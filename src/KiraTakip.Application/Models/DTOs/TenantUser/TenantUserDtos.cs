@@ -5,14 +5,7 @@ using KiraTakip.Models.Dtos.Reservation;
 
 namespace KiraTakip.Models.Dtos.TenantUser;
 
-public record GetTenantUsersListInput(int TenantId);
-
 public record GetTenantUsersPageInput(int TenantId, TableQuery Query);
-
-public record TenantUsersListDto(
-    string TenantDisplayName,
-    List<TenantUserListItemDto> Users,
-    List<TenantInvitationListItemDto> PendingInvitations);
 
 public record TenantUsersPageDto(
     string TenantDisplayName,
@@ -49,7 +42,8 @@ public record GetInviteDataInput(int TenantId, string? ActorUserId = null);
 public record TenantInviteDataDto(
     string TenantDisplayName,
     List<RoleLookupDto> Roles,
-    List<LeaseSpaceOptionDto> Spaces);
+    List<LeaseSpaceOptionDto> Spaces,
+    bool CanGrantAllSpaces);
 
 public record RoleLookupDto(int Id, string Name);
 
@@ -81,8 +75,7 @@ public record TenantUserEditCoreDto(
 public record GetTenantUserForEditInput(
     int TenantId,
     string UserId,
-    string CurrentUserId,
-    SpaceAccessScope AccessScope);
+    string CurrentUserId);
 
 public record TenantUserEditDataDto(
     string Id,
@@ -94,7 +87,8 @@ public record TenantUserEditDataDto(
     List<int> SelectedSpaceIds,
     List<RoleLookupDto> Roles,
     List<LeaseSpaceOptionDto> LeaseSpaces,
-    List<ReservationSpaceOptionDto> ReservableSpaces);
+    List<ReservationSpaceOptionDto> ReservableSpaces,
+    bool CanGrantAllSpaces);
 
 public record EditTenantUserInput(
     int TenantId,
@@ -103,5 +97,4 @@ public record EditTenantUserInput(
     int RoleId,
     bool HasAccessToAllSpaces,
     List<int> SpaceIds,
-    string CurrentUserId,
-    SpaceAccessScope AccessScope);
+    string CurrentUserId);

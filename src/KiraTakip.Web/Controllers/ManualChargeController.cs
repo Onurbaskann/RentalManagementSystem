@@ -11,9 +11,7 @@ using KiraTakip.Models.Dtos.ManualCharge;
 namespace KiraTakip.Web.Controllers;
 
 [Authorize]
-public class ManualChargeController(
-    IManualChargeService manualChargeService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+public class ManualChargeController(IManualChargeService manualChargeService) : Controller
 {
     [Authorize(Policy = PermissionCatalog.ManualCharge.Module)]
     public async Task<IActionResult> Index(
@@ -21,16 +19,12 @@ public class ManualChargeController(
         string? relation,
         int? leaseId)
     {
-        var accessScope = permissionScopeProvider.SpaceScope;
-
         var manualCharges = await manualChargeService.GetPageAsync(new GetManualChargesPageInput(
             query,
-            accessScope,
             relation,
             leaseId));
 
-        ViewBag.CancelledCount = await manualChargeService.GetCancelledCountAsync(
-            new GetCancelledManualChargeCountInput(accessScope));
+        ViewBag.CancelledCount = await manualChargeService.GetCancelledCountAsync();
 
         ViewBag.Query = query;
         ViewBag.Status = query.Status ?? "tum";
@@ -84,8 +78,7 @@ public class ManualChargeController(
                 viewModel.IsVatApplied,
                 viewModel.VatRate,
                 viewModel.DueDate,
-                viewModel.Note,
-                permissionScopeProvider.SpaceScope));
+                viewModel.Note));
         }
         catch (BusinessValidationException exception)
         {
@@ -114,20 +107,15 @@ public class ManualChargeController(
 
         await manualChargeService.CancelAsync(new CancelManualChargeInput(
             id,
-            viewModel.Reason,
-            permissionScopeProvider.SpaceScope));
+            viewModel.Reason));
 
         return RedirectToAction(nameof(Index));
     }
 
     private async Task PopulateOptionsAsync(CreateManualChargeViewModel viewModel)
     {
-        var accessScope = permissionScopeProvider.SpaceScope;
-
-        viewModel.ActiveLeases = await manualChargeService.GetActiveLeasesAsync(
-            new GetActiveManualChargeLeasesInput(accessScope));
+        viewModel.ActiveLeases = await manualChargeService.GetActiveLeasesAsync();
         viewModel.ChargeTypes = await manualChargeService.GetManualChargeTypesAsync();
-        viewModel.Spaces = await manualChargeService.GetActiveSpacesAsync(
-            new GetManualChargeSpacesInput(accessScope));
+        viewModel.Spaces = await manualChargeService.GetActiveSpacesAsync();
     }
 }

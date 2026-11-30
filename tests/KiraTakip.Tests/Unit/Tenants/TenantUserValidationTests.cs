@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using KiraTakip.Models.Dtos.TenantUser;
-using KiraTakip.Models.Dtos.Reservation;
 using KiraTakip.Web.Authorization;
 
 namespace KiraTakip.Tests;
@@ -19,7 +18,7 @@ namespace KiraTakip.Tests;
 public class TenantUserValidationTests
 {
     [Fact]
-    public void InvitationValidator_ShouldRejectInvalidLengthsRoleAndUnits()
+    public void InvitationValidator_ShouldRejectInvalidLengthsRoleAndSpaces()
     {
         var result = new TenantInvitationFormViewModelValidator().Validate(
             new TenantInvitationFormViewModel
@@ -27,14 +26,14 @@ public class TenantUserValidationTests
                 Email = new string('a', 250) + "@test.com",
                 FullName = new string('a', 201),
                 RoleId = 0,
-                UnitIds = [1, 1]
+                SpaceIds = [1, 1]
             });
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantInvitationFormViewModel.Email));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantInvitationFormViewModel.FullName));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantInvitationFormViewModel.RoleId));
-        Assert.Contains(result.Errors, error => error.Field == nameof(TenantInvitationFormViewModel.UnitIds));
+        Assert.Contains(result.Errors, error => error.Field == nameof(TenantInvitationFormViewModel.SpaceIds));
     }
 
     [Fact]
@@ -44,7 +43,7 @@ public class TenantUserValidationTests
             new TenantUserEditViewModel
             {
                 RoleId = 0,
-                HasAccessToAllUnits = true
+                HasAccessToAllSpaces = true
             });
 
         Assert.False(result.IsValid);
@@ -53,26 +52,26 @@ public class TenantUserValidationTests
     }
 
     [Fact]
-    public void EditValidator_ShouldRequireAUniqueUnitWhenGlobalAccessIsDisabled()
+    public void EditValidator_ShouldRequireAUniqueSpaceWhenGlobalAccessIsDisabled()
     {
-        var noUnitResult = new TenantUserEditViewModelValidator().Validate(
+        var noSpaceResult = new TenantUserEditViewModelValidator().Validate(
             new TenantUserEditViewModel
             {
                 RoleId = 1,
-                HasAccessToAllUnits = false
+                HasAccessToAllSpaces = false
             });
         var duplicateResult = new TenantUserEditViewModelValidator().Validate(
             new TenantUserEditViewModel
             {
                 RoleId = 1,
-                HasAccessToAllUnits = false,
-                UnitIds = [10, 10]
+                HasAccessToAllSpaces = false,
+                SpaceIds = [10, 10]
             });
 
-        Assert.Contains(noUnitResult.Errors, error =>
-            error.Field == nameof(TenantUserEditViewModel.UnitIds));
+        Assert.Contains(noSpaceResult.Errors, error =>
+            error.Field == nameof(TenantUserEditViewModel.SpaceIds));
         Assert.Contains(duplicateResult.Errors, error =>
-            error.Field == nameof(TenantUserEditViewModel.UnitIds));
+            error.Field == nameof(TenantUserEditViewModel.SpaceIds));
     }
 
     [Fact]
@@ -84,8 +83,7 @@ public class TenantUserValidationTests
                 new GetTenantUserForEditInput(
                     1,
                     "current-user",
-                    "current-user",
-                    new ReservationAccessScopeInput())));
+                    "current-user")));
         var toggleException = await Assert.ThrowsAsync<BusinessException>(() =>
             service.ToggleUserActiveAsync(
                 new ToggleTenantUserActiveInput(1, "current-user", "current-user")));
@@ -129,8 +127,8 @@ public class TenantUserValidationTests
 
         Assert.Contains("_TenantUserEditFields", tenantView);
         Assert.Contains("_TenantUserEditFields", adminView);
-        Assert.Contains("Tüm Birimlere Erişim", sharedForm);
-        Assert.Contains("Rezervasyon Birimleri", sharedForm);
+        Assert.Contains("Tüm Alanlara Erişim", sharedForm);
+        Assert.Contains("Rezervasyon Alanları", sharedForm);
     }
 
     [Fact]
@@ -149,6 +147,7 @@ public class TenantUserValidationTests
     private static TenantUserService CreateService()
     {
         return new(null!, null!, null!, null!, null!, null!, null!,
-                   null!, null!, null!, null!, null!, null!, null!, null!);
+                   null!, null!, null!, null!, null!, null!, null!, null!,
+                   null!, null!, null!, null!, null!);
     }
 }

@@ -35,7 +35,7 @@ public class LeaseDraftOverlapTests : IDisposable
 
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => ExtendAsync(seed, active));
 
-        Assert.Equal("Lease.ActiveUnitConflict", ex.Code);
+        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
         Assert.Equal(LeaseStatus.Draft, draft.Status);
     }
 
@@ -48,7 +48,7 @@ public class LeaseDraftOverlapTests : IDisposable
 
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => ExtendAsync(seed, active));
 
-        Assert.Equal("Lease.ActiveUnitConflict", ex.Code);
+        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
     }
 
     [Fact]
@@ -93,6 +93,5 @@ public class LeaseDraftOverlapTests : IDisposable
             null,
             false,
             false,
-            [],
-            LeaseServiceTestHarness.Scope()));
+            []));
 }

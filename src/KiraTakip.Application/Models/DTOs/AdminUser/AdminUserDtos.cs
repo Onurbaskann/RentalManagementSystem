@@ -66,7 +66,8 @@ public record AdminUserRoleOptionDto(int Id, string Name);
 
 public record AdminUserFormOptionsDto(
     List<AdminUserRoleOptionDto> Roles,
-    List<SpaceOptionDto> Spaces);
+    List<SpaceOptionDto> Spaces,
+    bool CanGrantAllSpaces);
 
 public record AdminUserEditDataDto(
     string Id,

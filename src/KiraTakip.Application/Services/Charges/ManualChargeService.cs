@@ -10,6 +10,7 @@ using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Models.Dtos.ManualCharge;
 using KiraTakip.Models.Dtos.Charge;
 
@@ -21,37 +22,32 @@ public class ManualChargeService(
     IChargeTypeRepository chargeTypeRepository,
     ISpaceRepository spaceRepository,
     ITenantRepository tenantRepository,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork unitOfWork) : IManualChargeService, ITransactionalService
 {
-    public Task<List<ManualChargeListItemDto>> GetAllAsync(GetManualChargesInput input)
-        => chargeRepository.GetManualChargeListAsync(
-            input.Scope,
-            input.Status,
-            input.Relation,
-            input.LeaseId);
-
     public Task<PagedResult<ManualChargeListItemDto>> GetPageAsync(GetManualChargesPageInput input)
         => chargeRepository.GetManualChargePagedListAsync(
             input.Query,
-            input.Scope,
+            scopeReader.SpaceScope,
             input.Relation,
             input.LeaseId);
 
-    public Task<int> GetCancelledCountAsync(GetCancelledManualChargeCountInput input)
-        => chargeRepository.GetCancelledManualChargeCountAsync(input.Scope);
+    public Task<int> GetCancelledCountAsync()
+        => chargeRepository.GetCancelledManualChargeCountAsync(scopeReader.SpaceScope);
 
-    public Task<List<LeaseDropdownDto>> GetActiveLeasesAsync(GetActiveManualChargeLeasesInput input)
-        => leaseRepository.GetActiveDropdownAsync(input.AccessScope);
+    public Task<List<LeaseDropdownDto>> GetActiveLeasesAsync()
+        => leaseRepository.GetActiveDropdownAsync(scopeReader.SpaceScope);
 
+    // G: borç tipi kataloğu
     public Task<List<ChargeTypeLookupDto>> GetManualChargeTypesAsync()
         => chargeTypeRepository.GetManualChargeTypesAsync();
 
-    public Task<List<ChargeSpaceOptionDto>> GetActiveSpacesAsync(GetManualChargeSpacesInput input)
-        => chargeRepository.GetManualChargeSpaceOptionsAsync(input.Scope);
+    public Task<List<ChargeSpaceOptionDto>> GetActiveSpacesAsync()
+        => chargeRepository.GetManualChargeSpaceOptionsAsync(scopeReader.SpaceScope);
 
     public async Task CreateAsync(CreateManualChargeInput input)
     {
-        var scope = input.AccessScope;
+        var scope = scopeReader.SpaceScope;
 
         var space = await spaceRepository.GetNoTrackingAsync(input.SpaceId);
         Guard.InvalidField(
@@ -182,7 +178,7 @@ public class ManualChargeService(
         var charge = Guard.NotFound(
             await chargeRepository.GetManualChargeByIdAsync(
                 input.ChargeId,
-                input.AccessScope),
+                scopeReader.SpaceScope),
             "Manuel borç kaydı bulunamadı.",
             "MANUAL_CHARGE_NOT_FOUND");
 

@@ -8,13 +8,11 @@ public class ReservationCalendarQueryViewModel
     public DateTime? Date { get; set; }
     public int? SpaceId { get; set; }
 
-    public GetReservationCalendarInput ToInternalInput(SpaceAccessScope accessScope)
-        => new(Date, SpaceId, accessScope);
+    public GetReservationCalendarInput ToInternalInput()
+        => new(Date, SpaceId);
 
-    public GetTenantReservationCalendarInput ToTenantInput(
-        int tenantId,
-        SpaceAccessScope accessScope)
-        => new(tenantId, Date, SpaceId, accessScope);
+    public GetTenantReservationCalendarInput ToTenantInput(int tenantId)
+        => new(tenantId, Date, SpaceId);
 }
 
 public class ReservationAvailabilityQueryViewModel
@@ -24,9 +22,7 @@ public class ReservationAvailabilityQueryViewModel
     public DateTime? EndDate { get; set; }
     public int? ExcludedReservationId { get; set; }
 
-    public bool TryMap(
-        SpaceAccessScope accessScope,
-        out CheckReservationAvailabilityInput? input)
+    public bool TryMap(out CheckReservationAvailabilityInput? input)
     {
         if (!SpaceId.HasValue || !StartDate.HasValue || !EndDate.HasValue)
         {
@@ -38,8 +34,7 @@ public class ReservationAvailabilityQueryViewModel
             SpaceId.Value,
             StartDate.Value,
             EndDate.Value,
-            ExcludedReservationId,
-            accessScope);
+            ExcludedReservationId);
         return true;
     }
 }

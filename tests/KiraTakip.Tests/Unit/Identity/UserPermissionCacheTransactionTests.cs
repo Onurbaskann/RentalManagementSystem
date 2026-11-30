@@ -6,6 +6,7 @@ using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Persistence;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Role;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -13,6 +14,8 @@ using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Reservations;
+using KiraTakip.Repositories.Spaces;
+using KiraTakip.Services.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Auditing;
@@ -46,6 +49,36 @@ public class TestLogger<T> : ILogger<T>
     {
         Logs.Add((logLevel, formatter(state, exception), exception));
     }
+}
+
+internal sealed class NoOpPermissionScopeCacheInvalidator : IPermissionScopeCacheInvalidator
+{
+    public void InvalidateAfterCommit(string userId) { }
+    public void InvalidateManyAfterCommit(IEnumerable<string> userIds) { }
+}
+
+public class FakePermissionScopeCache : IPermissionScopeCache
+{
+    public List<string> InvalidatedUsers { get; } = [];
+    public bool ShouldThrow { get; set; }
+
+    public Task<UserScopeDto> GetAsync(string userId) => Task.FromResult(new UserScopeDto());
+
+    public void Invalidate(string userId)
+    {
+        if (ShouldThrow)
+            throw new InvalidOperationException($"Scope cache invalidation failed for {userId}");
+        InvalidatedUsers.Add(userId);
+    }
+
+    public void InvalidateMany(IEnumerable<string> userIds)
+    {
+        if (ShouldThrow)
+            throw new InvalidOperationException("Scope cache invalidation failed");
+        InvalidatedUsers.AddRange(userIds);
+    }
+
+    public void InvalidateAll() => InvalidatedUsers.Clear();
 }
 
 public class UserPermissionCacheTransactionUnitTests
@@ -140,22 +173,6 @@ public class UserPermissionCacheTransactionUnitTests
     }
 
     [Fact]
-    public void TransactionState_ClearAllPending_RemovesAllEntriesAcrossTransactions()
-    {
-        using var state = new PermissionCacheTransactionState();
-        var tx1 = Guid.NewGuid();
-        var tx2 = Guid.NewGuid();
-
-        state.AddPending(tx1, "u1");
-        state.AddPending(tx2, "u2");
-
-        state.ClearAllPending();
-
-        Assert.Empty(state.RemovePending(tx1));
-        Assert.Empty(state.RemovePending(tx2));
-    }
-
-    [Fact]
     public void TransactionState_IsolatesDifferentTransactions()
     {
         using var state = new PermissionCacheTransactionState();
@@ -177,7 +194,7 @@ public class UserPermissionCacheTransactionUnitTests
     {
         var cache = new FakeUserPermissionCache();
         var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state);
         var txId = Guid.NewGuid();
 
         state.AddPending(txId, "user-abc");
@@ -197,7 +214,7 @@ public class UserPermissionCacheTransactionUnitTests
     {
         var cache = new FakeUserPermissionCache();
         var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state);
         var txId = Guid.NewGuid();
 
         state.AddPending(txId, "user-abc");
@@ -215,7 +232,7 @@ public class UserPermissionCacheTransactionUnitTests
     {
         var cache = new FakeUserPermissionCache();
         var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state);
         var txId = Guid.NewGuid();
 
         state.AddPending(txId, "user-abc");
@@ -229,11 +246,11 @@ public class UserPermissionCacheTransactionUnitTests
     }
 
     [Fact]
-    public void Interceptor_TransactionStarting_ClearsAllPending()
+    public void Interceptor_TransactionStarting_DoesNotClearPending()
     {
         var cache = new FakeUserPermissionCache();
         var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state);
 
         var tx1 = Guid.NewGuid();
         var tx2 = Guid.NewGuid();
@@ -242,16 +259,16 @@ public class UserPermissionCacheTransactionUnitTests
 
         interceptor.TransactionStarting(null!, null!, default);
 
-        Assert.Empty(state.RemovePending(tx1));
-        Assert.Empty(state.RemovePending(tx2));
+        Assert.Single(state.RemovePending(tx1), "u1");
+        Assert.Single(state.RemovePending(tx2), "u2");
     }
 
     [Fact]
-    public async Task Interceptor_TransactionStartingAsync_ClearsAllPending()
+    public async Task Interceptor_TransactionStartingAsync_DoesNotClearPending()
     {
         var cache = new FakeUserPermissionCache();
         var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state);
 
         var tx1 = Guid.NewGuid();
         var tx2 = Guid.NewGuid();
@@ -260,8 +277,83 @@ public class UserPermissionCacheTransactionUnitTests
 
         await interceptor.TransactionStartingAsync(null!, null!, default);
 
-        Assert.Empty(state.RemovePending(tx1));
-        Assert.Empty(state.RemovePending(tx2));
+        Assert.Single(state.RemovePending(tx1), "u1");
+        Assert.Single(state.RemovePending(tx2), "u2");
+    }
+
+    [Fact]
+    public void TransactionState_ScopeAndPermissionQueues_AreSeparate()
+    {
+        using var state = new PermissionCacheTransactionState();
+        var txId = Guid.NewGuid();
+
+        state.AddPending(txId, "perm-user");
+        state.AddPendingScope(txId, "scope-user");
+        state.AddPendingScopeRange(txId, ["scope-user", "scope-user2", ""]);
+
+        Assert.Single(state.RemovePending(txId), "perm-user");
+        var scope = state.RemovePendingScope(txId);
+        Assert.Equal(2, scope.Count);
+        Assert.Contains("scope-user", scope);
+        Assert.Contains("scope-user2", scope);
+        Assert.Empty(state.RemovePendingScope(txId));
+    }
+
+    [Fact]
+    public void Interceptor_OnTransactionCommitted_AppliesScopeAndPermissionInvalidationSeparately()
+    {
+        var cache = new FakeUserPermissionCache();
+        var scopeCache = new FakePermissionScopeCache();
+        var state = new PermissionCacheTransactionState();
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, scopeCache, state);
+        var txId = Guid.NewGuid();
+
+        state.AddPending(txId, "perm-user");
+        state.AddPendingScope(txId, "scope-user");
+
+        interceptor.TransactionCommitted(null!, CreateEndEventData(txId));
+
+        Assert.Single(cache.InvalidatedUsers, "perm-user");
+        Assert.Single(scopeCache.InvalidatedUsers, "scope-user");
+    }
+
+    [Fact]
+    public void Interceptor_OnTransactionRolledBack_DiscardsScopeQueue_WithoutInvalidation()
+    {
+        var cache = new FakeUserPermissionCache();
+        var scopeCache = new FakePermissionScopeCache();
+        var state = new PermissionCacheTransactionState();
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, scopeCache, state);
+        var txId = Guid.NewGuid();
+
+        state.AddPending(txId, "perm-user");
+        state.AddPendingScope(txId, "scope-user");
+
+        interceptor.TransactionRolledBack(null!, CreateEndEventData(txId));
+
+        Assert.Empty(cache.InvalidatedUsers);
+        Assert.Empty(scopeCache.InvalidatedUsers);
+        Assert.Empty(state.RemovePendingScope(txId));
+    }
+
+    [Fact]
+    public void Interceptor_OnTransactionCommitted_ScopeInvalidationFailure_DoesNotBlockPermissionInvalidation()
+    {
+        var cache = new FakeUserPermissionCache();
+        var scopeCache = new FakePermissionScopeCache { ShouldThrow = true };
+        var state = new PermissionCacheTransactionState();
+        var logger = new TestLogger<PermissionCacheTransactionInterceptor>();
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, scopeCache, state, logger);
+        var txId = Guid.NewGuid();
+
+        state.AddPending(txId, "perm-user");
+        state.AddPendingScope(txId, "scope-user");
+
+        var ex = Record.Exception(() => interceptor.TransactionCommitted(null!, CreateEndEventData(txId)));
+
+        Assert.Null(ex);
+        Assert.Single(cache.InvalidatedUsers, "perm-user");
+        Assert.Single(logger.Logs, l => l.Level == LogLevel.Error);
     }
 
     [Fact]
@@ -272,7 +364,7 @@ public class UserPermissionCacheTransactionUnitTests
 
         var state = new PermissionCacheTransactionState();
         var logger = new TestLogger<PermissionCacheTransactionInterceptor>();
-        var interceptor = new PermissionCacheTransactionInterceptor(cache, state, logger);
+        var interceptor = new PermissionCacheTransactionInterceptor(cache, new FakePermissionScopeCache(), state, logger);
         var txId = Guid.NewGuid();
 
         state.AddPending(txId, "user-fail");
@@ -344,6 +436,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
 {
     private readonly ApplicationDbContext _context;
     private readonly FakeUserPermissionCache _cache;
+    private readonly FakePermissionScopeCache _scopeCache = new();
     private readonly ObservingTransactionState _state;
     private readonly PermissionCacheTransactionInterceptor _interceptor;
     private readonly UserPermissionCacheInvalidator _invalidator;
@@ -444,14 +537,12 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             _inner.ClearPending(transactionId);
         }
 
-        public void ClearAllPending()
-        {
-            lock (_lock)
-            {
-                _tracked.Clear();
-            }
-            _inner.ClearAllPending();
-        }
+        public void AddPendingScope(Guid transactionId, string userId) => _inner.AddPendingScope(transactionId, userId);
+
+        public void AddPendingScopeRange(Guid transactionId, IEnumerable<string> userIds)
+            => _inner.AddPendingScopeRange(transactionId, userIds);
+
+        public IReadOnlyList<string> RemovePendingScope(Guid transactionId) => _inner.RemovePendingScope(transactionId);
 
         public void Dispose()
         {
@@ -485,7 +576,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
     {
         _cache = new FakeUserPermissionCache();
         _state = new ObservingTransactionState();
-        _interceptor = new PermissionCacheTransactionInterceptor(_cache, _state);
+        _interceptor = new PermissionCacheTransactionInterceptor(_cache, _scopeCache, _state);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
@@ -544,7 +635,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void Transaction_WhenDisposedWithoutCommit_RetainsPendingUntilNextTransactionStarts_ThenClearsWithoutInvalidation()
+    public void Transaction_WhenDisposedWithoutCommit_RetainsPendingUnderOwnTransactionId_AndNeverInvalidates()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var oldUser = $"old-{suffix}";
@@ -563,21 +654,21 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         Assert.Contains(oldUser, _state.GetPending(txId));
         Assert.Empty(_cache.InvalidatedUsers);
 
-        // Next transaction starting hook (TransactionStarting) purges stale pending state
+        // Starting a new transaction does not touch the stale entry; it stays under its own transaction id
         using (var nextTx = _context.Database.BeginTransaction())
         {
-            Assert.False(_state.HasPending(txId));
+            Assert.True(_state.HasPending(txId));
             _invalidator.InvalidateAfterCommit(newUser);
             nextTx.Commit();
         }
 
-        // Only newUser is invalidated; oldUser was purged and is NEVER invalidated
+        // Only newUser is invalidated; oldUser's entry is retained under the old transaction id and is NEVER applied
         Assert.Contains(newUser, _cache.InvalidatedUsers);
         Assert.DoesNotContain(oldUser, _cache.InvalidatedUsers);
     }
 
     [Fact]
-    public async Task Transaction_WhenDisposedAsyncWithoutCommit_RetainsPendingUntilNextTransactionStarts_ThenClearsWithoutInvalidation()
+    public async Task Transaction_WhenDisposedAsyncWithoutCommit_RetainsPendingUnderOwnTransactionId_AndNeverInvalidates()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var oldUser = $"old-async-{suffix}";
@@ -596,21 +687,21 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         Assert.Contains(oldUser, _state.GetPending(txId));
         Assert.Empty(_cache.InvalidatedUsers);
 
-        // Next transaction starting hook (TransactionStartingAsync) purges stale pending state
+        // Starting a new transaction does not touch the stale entry; it stays under its own transaction id
         await using (var nextTx = await _context.Database.BeginTransactionAsync())
         {
-            Assert.False(_state.HasPending(txId));
+            Assert.True(_state.HasPending(txId));
             _invalidator.InvalidateAfterCommit(newUser);
             await nextTx.CommitAsync();
         }
 
-        // Only newUser is invalidated; oldUser was purged and is NEVER invalidated
+        // Only newUser is invalidated; oldUser's entry is retained under the old transaction id and is NEVER applied
         Assert.Contains(newUser, _cache.InvalidatedUsers);
         Assert.DoesNotContain(oldUser, _cache.InvalidatedUsers);
     }
 
     [Fact]
-    public async Task ExecutionStrategy_AutomaticRetry_PurgesPendingFromFailedAttempt_AndOnlyInvalidatesCommittedAttempt()
+    public async Task ExecutionStrategy_AutomaticRetry_RetainsFailedAttemptPendingUnapplied_AndOnlyInvalidatesCommittedAttempt()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var attempt1User = $"att1-{suffix}";
@@ -653,8 +744,8 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         Assert.DoesNotContain(attempt1User, _cache.InvalidatedUsers);
         Assert.Contains(attempt2User, _cache.InvalidatedUsers);
 
-        // 3. Verify that old pending records for attempt 1 were purged
-        Assert.False(_state.HasPending(attempt1TxId));
+        // 3. Attempt 1 record stays under its own transaction id and is never applied; attempt 2 was consumed on commit
+        Assert.True(_state.HasPending(attempt1TxId));
         Assert.False(_state.HasPending(attempt2TxId));
     }
 
@@ -691,7 +782,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         var realCache = new UserPermissionCacheService(sp.GetRequiredService<IMemoryCache>(), scopeFactory);
 
         using var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(realCache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(realCache, new FakePermissionScopeCache(), state);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(_context.Database.GetConnectionString())
@@ -789,7 +880,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         var realCache = new UserPermissionCacheService(sp.GetRequiredService<IMemoryCache>(), scopeFactory);
 
         using var state = new PermissionCacheTransactionState();
-        var interceptor = new PermissionCacheTransactionInterceptor(realCache, state);
+        var interceptor = new PermissionCacheTransactionInterceptor(realCache, new FakePermissionScopeCache(), state);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(_context.Database.GetConnectionString())
@@ -1167,9 +1258,14 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             null!,
             new NoOpAuditService(),
             new NoOpUserSecurityService(),
-            new NoOpPermissionScopeCache(),
+            new NoOpPermissionScopeCacheInvalidator(),
             _invalidator,
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(actor.Id),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         try
         {
@@ -1183,8 +1279,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
                 role2.Id,
                 true,
                 [],
-                actor.Id,
-                new Models.Dtos.Reservation.ReservationAccessScopeInput()));
+                actor.Id));
 
             // Before commit
             Assert.Empty(_cache.InvalidatedUsers);
@@ -1262,9 +1357,14 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             null!,
             new NoOpAuditService(),
             new NoOpUserSecurityService(),
-            new NoOpPermissionScopeCache(),
+            new NoOpPermissionScopeCacheInvalidator(),
             _invalidator,
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(actor.Id),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         try
         {
@@ -1278,8 +1378,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
                 role1.Id,
                 true,
                 [],
-                actor.Id,
-                new Models.Dtos.Reservation.ReservationAccessScopeInput()));
+                actor.Id));
 
             await tx.CommitAsync();
 

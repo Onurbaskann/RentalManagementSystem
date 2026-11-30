@@ -46,6 +46,7 @@ public class TenantInvitationFormViewModel
     public List<int> SpaceIds { get; set; } = [];
     public List<RoleOptionViewModel> Roles { get; set; } = [];
     public List<LeaseSpaceOptionDto> Spaces { get; set; } = [];
+    public bool CanGrantAllSpaces { get; set; }
 }
 
 public class TenantUserEditViewModel
@@ -60,4 +61,5 @@ public class TenantUserEditViewModel
     public List<RoleOptionViewModel> Roles { get; set; } = [];
     public List<LeaseSpaceOptionDto> LeaseSpaces { get; set; } = [];
     public List<ReservationSpaceOptionDto> ReservableSpaces { get; set; } = [];
+    public bool CanGrantAllSpaces { get; set; }
 }

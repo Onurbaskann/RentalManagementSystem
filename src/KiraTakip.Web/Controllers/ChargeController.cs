@@ -11,9 +11,7 @@ namespace KiraTakip.Web.Controllers;
 
 [Authorize]
 [Route("Charge")]
-public class ChargeController(
-    IChargeService chargeService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+public class ChargeController(IChargeService chargeService) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Payment.Module)]
@@ -21,12 +19,10 @@ public class ChargeController(
     {
         await chargeService.UpdateDelaysAsync();
 
-        var scope = permissionScopeProvider.SpaceScope;
-
         var pagedResult = await chargeService.GetPagedAsync(
-            new GetChargesPageInput(query, Scope: scope, SpaceId: spaceId));
+            new GetChargesPageInput(query, SpaceId: spaceId));
         var options = await chargeService.GetIndexOptionsAsync(
-            new GetChargeIndexOptionsInput(scope, query.Status));
+            new GetChargeIndexOptionsInput(query.Status));
 
         var model = new ChargeIndexViewModel
         {
@@ -50,14 +46,6 @@ public class ChargeController(
         var charge = await chargeService.GetDetailsAsync(new GetChargeDetailsInput(id));
         if (charge == null) return NotFound();
 
-        if (!IsInScope(charge))
-            return Forbid();
-
         return View(charge);
     }
-
-    private bool IsInScope(ChargeDetailDto charge)
-        => permissionScopeProvider.GlobalAccess
-            || (!string.IsNullOrEmpty(charge.SpacePath)
-                && permissionScopeProvider.IsSpaceInScope(charge.SpacePath));
 }

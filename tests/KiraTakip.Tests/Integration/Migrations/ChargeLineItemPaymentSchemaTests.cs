@@ -114,19 +114,12 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
         // kayıtları gerçek DBTeknoPark_Test'te kalıcı çöp olarak kalmıştı.
         var suffix = Guid.NewGuid().ToString("N")[..8];
         int firstTenantId = 0, secondTenantId = 0, firstLineItemId = 0, secondLineItemId = 0;
-        int firstChargeId = 0, secondChargeId = 0, propertyId = 0, unitTypeId = 0, unitId = 0, chargeTypeId = 0;
+        int firstChargeId = 0, secondChargeId = 0, spaceTypeId = 0, spaceId = 0, chargeTypeId = 0;
 
         try
         {
             await using (var setup = _fixture.CreateContext())
             {
-                var property = new Property { Name = $"Kiracı İzolasyon {suffix}" };
-                var unitType = new UnitType
-                {
-                    Name = $"Kiracı İzolasyon Birimi {suffix}",
-                    Code = $"ISO_{suffix}",
-                    Usage = UnitTypeUsage.Rentable
-                };
                 var firstTenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"ISO-A-{suffix}", Name = $"İzolasyon Kiracı A {suffix}" };
                 var secondTenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"ISO-B-{suffix}", Name = $"İzolasyon Kiracı B {suffix}" };
                 var chargeType = new ChargeType
@@ -136,30 +129,21 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
                     IsActive = true,
                     Behavior = ChargeTypeBehavior.UserManual
                 };
-                setup.AddRange(property, unitType, firstTenant, secondTenant, chargeType);
+                setup.AddRange(firstTenant, secondTenant, chargeType);
                 await setup.SaveChangesAsync();
-                propertyId = property.Id;
-                unitTypeId = unitType.Id;
                 firstTenantId = firstTenant.Id;
                 secondTenantId = secondTenant.Id;
                 chargeTypeId = chargeType.Id;
 
-                var unit = new Unit
-                {
-                    PropertyId = property.Id,
-                    UnitTypeId = unitType.Id,
-                    Name = $"İzolasyon Ofis {suffix}",
-                    Area = 40m
-                };
-                setup.Units.Add(unit);
-                await setup.SaveChangesAsync();
-                unitId = unit.Id;
+                var space = await SpaceTestSeed.AddRootAsync(setup, $"İzolasyon Ofis {suffix}", 40m);
+                spaceTypeId = space.SpaceTypeId;
+                spaceId = space.Id;
 
                 var firstCharge = new Charge
                 {
                     ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
                     TenantId = firstTenant.Id,
-                    UnitId = unit.Id,
+                    SpaceId = space.Id,
                     PeriodStart = new DateTime(2026, 1, 1),
                     PeriodEnd = new DateTime(2026, 1, 31),
                     DueDate = new DateTime(2026, 2, 5),
@@ -171,7 +155,7 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
                 {
                     ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
                     TenantId = secondTenant.Id,
-                    UnitId = unit.Id,
+                    SpaceId = space.Id,
                     PeriodStart = new DateTime(2026, 1, 1),
                     PeriodEnd = new DateTime(2026, 1, 31),
                     DueDate = new DateTime(2026, 2, 5),
@@ -227,13 +211,12 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
                 cleanup.Charges.Where(c => c.Id == firstChargeId || c.Id == secondChargeId));
             await cleanup.SaveChangesAsync();
             cleanup.ChargeTypes.RemoveRange(cleanup.ChargeTypes.Where(ct => ct.Id == chargeTypeId));
-            cleanup.Units.RemoveRange(cleanup.Units.Where(u => u.Id == unitId));
+            cleanup.Spaces.RemoveRange(cleanup.Spaces.Where(s => s.Id == spaceId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { firstTenantId, secondTenantId });
             cleanup.Tenants.RemoveRange(
                 cleanup.Tenants.Where(t => t.Id == firstTenantId || t.Id == secondTenantId));
-            cleanup.UnitTypes.RemoveRange(cleanup.UnitTypes.Where(ut => ut.Id == unitTypeId));
-            cleanup.Properties.RemoveRange(cleanup.Properties.Where(p => p.Id == propertyId));
+            cleanup.SpaceTypes.RemoveRange(cleanup.SpaceTypes.Where(st => st.Id == spaceTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }
@@ -248,13 +231,6 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
     private async Task<(ChargeLineItem LineItem, int StoreAccountId)> SeedLineItemWithStoreAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Şema Test Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Şema Test Birim Türü {suffix}",
-            Code = $"SCHEMA_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"SCHEMA-{suffix}", Name = $"Şema Test Kiracı {suffix}" };
         var chargeType = new ChargeType
         {
@@ -274,24 +250,16 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
             ValidFrom = DateTime.UtcNow,
             IsActive = true
         });
-        _context.AddRange(property, unitType, tenant, chargeType, store);
+        _context.AddRange(tenant, chargeType, store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Şema Test Ofis {suffix}",
-            Area = 40m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Şema Test Ofis {suffix}", 40m);
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 2, 5),

@@ -4,7 +4,7 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Reservations;
 using KiraTakip.Services;
 using KiraTakip.Services.Reservations;
@@ -18,6 +18,7 @@ public class ReservationAvailabilityTests : IDisposable
 {
     private readonly ApplicationDbContext _context;
     private readonly IDbContextTransaction _transaction;
+    private int _chargeTypeId;
 
     public ReservationAvailabilityTests(DatabaseFixture fixture)
     {
@@ -105,21 +106,20 @@ public class ReservationAvailabilityTests : IDisposable
             new DateTime(2026, 8, 17),
             new DateTime(2026, 8, 24),
             null,
-            [seed.FirstPropertyId],
-            [seed.SecondUnitId]);
+            new SpaceAccessScope(false, [seed.FirstPropertyPath, seed.SecondUnitPath]));
 
         var internalItems = await repository.GetCalendarItemsAsync(query);
         var tenantItems = await repository.GetTenantCalendarItemsAsync(seed.FirstTenantId, query);
 
         Assert.Equal(3, internalItems.Count);
-        Assert.Contains(internalItems, item => item.UnitId == seed.FirstUnitId && item.Status == ReservationStatus.Confirmed);
-        Assert.Contains(internalItems, item => item.UnitId == seed.SecondUnitId && item.Status == ReservationStatus.PendingApproval);
-        Assert.Contains(internalItems, item => item.UnitId == seed.FirstUnitId && item.Status == ReservationStatus.Completed);
-        Assert.DoesNotContain(internalItems, item => item.UnitId == seed.OutsideUnitId);
+        Assert.Contains(internalItems, item => item.SpaceId == seed.FirstUnitId && item.Status == ReservationStatus.Confirmed);
+        Assert.Contains(internalItems, item => item.SpaceId == seed.SecondUnitId && item.Status == ReservationStatus.PendingApproval);
+        Assert.Contains(internalItems, item => item.SpaceId == seed.FirstUnitId && item.Status == ReservationStatus.Completed);
+        Assert.DoesNotContain(internalItems, item => item.SpaceId == seed.OutsideUnitId);
         Assert.Equal(3, tenantItems.Count);
-        Assert.Contains(tenantItems, item => item.UnitId == seed.FirstUnitId && item.IsOwnedByCurrentTenant);
-        Assert.Contains(tenantItems, item => item.UnitId == seed.SecondUnitId && !item.IsOwnedByCurrentTenant);
-        Assert.Contains(tenantItems, item => item.UnitId == seed.FirstUnitId && item.Status == ReservationStatus.Completed);
+        Assert.Contains(tenantItems, item => item.SpaceId == seed.FirstUnitId && item.IsOwnedByCurrentTenant);
+        Assert.Contains(tenantItems, item => item.SpaceId == seed.SecondUnitId && !item.IsOwnedByCurrentTenant);
+        Assert.Contains(tenantItems, item => item.SpaceId == seed.FirstUnitId && item.Status == ReservationStatus.Completed);
         Assert.Null(typeof(TenantReservationCalendarItemDto).GetProperty("Title"));
         Assert.Null(typeof(TenantReservationCalendarItemDto).GetProperty("TenantDisplayName"));
         Assert.Null(typeof(TenantReservationCalendarItemDto).GetProperty("Description"));
@@ -136,39 +136,37 @@ public class ReservationAvailabilityTests : IDisposable
             ReservationStatus.Confirmed,
             startDate,
             startDate.AddHours(1));
+        var scopeReader = TestScopes.For(seed.FirstPropertyPath);
         var service = new ReservationService(
             new ReservationRepository(_context),
             null!,
             null!,
             null!,
-            new UnitRepository(_context),
             null!,
-            ReservationBusinessRulesTestFactory.Create(),
+            ReservationBusinessRulesTestFactory.Create(scopeReader: scopeReader),
+            scopeReader,
+            null!,
             null!,
             new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
 
         var policyResult = await service.CheckAvailabilityAsync(
             new CheckReservationAvailabilityInput(
                 seed.FirstUnitId,
                 startDate.AddHours(2),
                 startDate.AddHours(2).AddMinutes(5),
-                null,
-                scope));
+                null));
         var conflictResult = await service.CheckAvailabilityAsync(
             new CheckReservationAvailabilityInput(
                 seed.FirstUnitId,
                 startDate.AddMinutes(15),
                 startDate.AddMinutes(45),
-                null,
-                scope));
+                null));
         var editResult = await service.CheckAvailabilityAsync(
             new CheckReservationAvailabilityInput(
                 seed.FirstUnitId,
                 startDate,
                 startDate.AddHours(1),
-                reservation.Id,
-                scope));
+                reservation.Id));
 
         Assert.False(policyResult.IsAvailable);
         Assert.Equal("RESERVATION_DURATION_TOO_SHORT", policyResult.Code);
@@ -182,8 +180,7 @@ public class ReservationAvailabilityTests : IDisposable
                 seed.OutsideUnitId,
                 startDate,
                 startDate.AddHours(1),
-                null,
-                scope)));
+                null)));
         Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
     }
@@ -193,8 +190,16 @@ public class ReservationAvailabilityTests : IDisposable
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var firstTenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"TA-{suffix}", Name = $"Kiracı A {suffix}" };
         var secondTenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"TB-{suffix}", Name = $"Kiracı B {suffix}" };
-        _context.AddRange(firstTenant, secondTenant);
+        var chargeType = new ChargeType
+        {
+            Name = $"Rezervasyon Borç Tipi {suffix}",
+            Code = $"RCT_{suffix}",
+            IsActive = true,
+            Behavior = ChargeTypeBehavior.UserManual
+        };
+        _context.AddRange(firstTenant, secondTenant, chargeType);
         await _context.SaveChangesAsync();
+        _chargeTypeId = chargeType.Id;
 
         var firstProperty = await SpaceTestSeed.AddRootAsync(_context, $"Takvim A {suffix}");
         var secondProperty = await SpaceTestSeed.AddRootAsync(_context, $"Takvim B {suffix}");
@@ -207,6 +212,8 @@ public class ReservationAvailabilityTests : IDisposable
 
         return new AvailabilitySeed(
             firstProperty.Id,
+            firstProperty.Path,
+            secondUnit.Path,
             firstUnit.Id,
             secondUnit.Id,
             outsideUnit.Id,
@@ -225,7 +232,8 @@ public class ReservationAvailabilityTests : IDisposable
         var reservation = new Reservation
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unitId,
+            SpaceId = unitId,
+            ChargeTypeId = _chargeTypeId,
             TenantId = tenantId,
             StartDate = startDate,
             EndDate = endDate,
@@ -240,6 +248,8 @@ public class ReservationAvailabilityTests : IDisposable
 
     private sealed record AvailabilitySeed(
         int FirstPropertyId,
+        string FirstPropertyPath,
+        string SecondUnitPath,
         int FirstUnitId,
         int SecondUnitId,
         int OutsideUnitId,

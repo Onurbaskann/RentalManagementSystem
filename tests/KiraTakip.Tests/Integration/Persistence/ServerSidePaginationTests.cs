@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Models.Common;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Web.Models.Common;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Auditing;
@@ -9,7 +10,7 @@ using KiraTakip.Repositories.Documents;
 using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Reservations;
 using KiraTakip.Repositories.Tenants;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,6 @@ public class ServerSidePaginationUiTests
             "Views/AdminTenantUser/Index.cshtml",
             "Views/Reservation/Index.cshtml",
             "Views/ManualCharge/Index.cshtml",
-            "Views/Property/Index.cshtml",
             "Views/AdminAuditLog/Index.cshtml",
             "Views/Charge/Index.cshtml",
             "Views/TenantCharge/Index.cshtml",
@@ -43,8 +43,6 @@ public class ServerSidePaginationUiTests
             "Views/BankTransaction/Index.cshtml",
             "Views/AdminChargeType/Index.cshtml",
             "Views/AdminDocumentType/Index.cshtml",
-            "Views/AdminPropertyType/Index.cshtml",
-            "Views/AdminUnitType/Index.cshtml",
             "Views/AdminSector/Index.cshtml",
             "Views/AdminTenantCategory/Index.cshtml",
             "Views/AdminRate/Index.cshtml",
@@ -107,7 +105,6 @@ public class ServerSidePaginationUiTests
         Assert.Contains("ThenBy(user => user.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Identity", "ApplicationUserRepository.cs")));
         Assert.Contains("ThenByDescending(lease => lease.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Leases", "LeaseRepository.cs")));
         Assert.Contains("ThenByDescending(reservation => reservation.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Reservations", "ReservationRepository.cs")));
-        Assert.Contains("ThenBy(property => property.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Properties", "PropertyRepository.cs")));
         Assert.Contains("ThenBy(tenant => tenant.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Tenants", "TenantRepository.cs")));
         Assert.Contains("ThenByDescending(charge => charge.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Charges", "ChargeRepository.cs")));
         Assert.Contains("ThenByDescending(o => o.Id)", File.ReadAllText(Path.Combine(repositoriesPath, "Payments", "PaymentAllocationRepository.cs")));
@@ -190,49 +187,45 @@ public class ServerSidePaginationRepositoryTests : IDisposable
         var pageQuery = new TableQuery { Page = 1, Size = 2 };
         var searchQuery = new TableQuery { Page = 1, Size = 2, Q = "a" };
 
+        var globalScope = LeaseServiceTestHarness.Scope();
+
         var leases = await new LeaseRepository(_context)
-            .GetPagedListAsync(pageQuery, "tum", null);
+            .GetPagedListAsync(pageQuery, "tum", globalScope);
         var searchedLeases = await new LeaseRepository(_context)
-            .GetPagedListAsync(searchQuery, "tum", null);
+            .GetPagedListAsync(searchQuery, "tum", globalScope);
         var tenants = await new TenantRepository(_context)
-            .GetPagedListAsync(pageQuery, null);
+            .GetPagedListAsync(pageQuery, globalScope);
         var searchedTenants = await new TenantRepository(_context)
-            .GetPagedListAsync(searchQuery, null);
-        var scopedUnitId = await _context.Leases
-            .Select(lease => lease.UnitId)
+            .GetPagedListAsync(searchQuery, globalScope);
+        var scopedPath = await _context.LeaseAreas
+            .Select(area => area.Space.Path)
             .FirstAsync();
         var scopedTenants = await new TenantRepository(_context)
-            .GetPagedListAsync(pageQuery, [], [scopedUnitId]);
+            .GetPagedListAsync(pageQuery, new SpaceAccessScope(false, [scopedPath]));
 
         var tenantId = await _context.Tenants
             .Select(tenant => tenant.Id)
             .FirstAsync();
         var tenantLeases = await new LeaseRepository(_context)
-            .GetTenantPortalPagedListAsync(tenantId, searchQuery);
+            .GetTenantPortalPagedListAsync(tenantId, searchQuery, globalScope);
         var tenantReservations = await new ReservationRepository(_context)
-            .GetTenantPagedListAsync(tenantId, searchQuery);
+            .GetTenantPagedListAsync(tenantId, searchQuery, globalScope);
         var reservations = await new ReservationRepository(_context)
-            .GetPagedListAsync(searchQuery, null);
+            .GetPagedListAsync(searchQuery, globalScope);
         var completedReservations = await new ReservationRepository(_context)
-            .GetPagedListAsync(new TableQuery { Page = 1, Size = 2, Status = "tamamlandi" }, null);
-        var properties = await new PropertyRepository(_context)
-            .GetPagedListAsync(searchQuery, null);
-        var lastPropertyPage = await new PropertyRepository(_context)
-            .GetPagedListAsync(new TableQuery { Page = int.MaxValue, Size = 2 }, null);
+            .GetPagedListAsync(new TableQuery { Page = 1, Size = 2, Status = "tamamlandi" }, globalScope);
         var manualCharges = await new ChargeRepository(_context)
-            .GetManualChargePagedListAsync(searchQuery, null);
+            .GetManualChargePagedListAsync(searchQuery, globalScope);
         var auditLogs = await new AuditLogRepository(_context)
             .QueryAsync(null, null, null, null, null, pageQuery);
         var chargeTypes = await new ChargeTypeRepository(_context).GetPagedListAsync(searchQuery);
         var documentTypes = await new DocumentTypeRepository(_context).GetPagedListAsync(searchQuery);
-        var propertyTypes = await new PropertyTypeRepository(_context).GetPagedListAsync(searchQuery);
-        var unitTypes = await new UnitTypeRepository(_context).GetPagedListAsync(searchQuery);
         var sectors = await new CategoryRepository(_context)
             .GetPagedListByTypeAsync(Models.Entities.CategoryType.Sector, searchQuery);
         var tenantCategories = await new CategoryRepository(_context)
             .GetPagedListByTypeAsync(Models.Entities.CategoryType.Tenant, searchQuery);
         var rateYears = await new RateScheduleRepository(_context).GetYearSummariesPagedAsync(pageQuery);
-        var rateRules = await new ReservationRateOverrideRepository(_context).GetRateRulesPagedAsync(searchQuery);
+        var rateRules = await new ReservationRateOverrideRepository(_context).GetRateRulesPagedAsync(searchQuery, globalScope);
         var roles = new RoleRepository(_context);
         var internalRoles = await roles.GetInternalRolesWithDetailsPagedAsync(searchQuery);
         var tenantRoles = await roles.GetTenantRolesWithDetailsPagedAsync(tenantId, searchQuery);
@@ -251,15 +244,10 @@ public class ServerSidePaginationRepositoryTests : IDisposable
         AssertPage(tenantReservations);
         AssertPage(reservations);
         AssertPage(completedReservations);
-        AssertPage(properties);
-        Assert.Equal(Math.Max(1, lastPropertyPage.TotalPages), lastPropertyPage.Page);
-        Assert.InRange(lastPropertyPage.Items.Count, 0, 2);
         AssertPage(manualCharges);
         AssertPage(auditLogs);
         AssertPage(chargeTypes);
         AssertPage(documentTypes);
-        AssertPage(propertyTypes);
-        AssertPage(unitTypes);
         AssertPage(sectors);
         AssertPage(tenantCategories);
         AssertPage(rateYears);

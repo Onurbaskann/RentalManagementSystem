@@ -5,10 +5,6 @@ namespace KiraTakip.Services.Interfaces.Charges;
 
 public interface IChargeReminderService
 {
-    Task<int> GetDebtorCountAsync(
-        ChargeReminderScopeInput input,
-        CancellationToken cancellationToken = default);
-    Task SendDebtRemindersAsync(
-        ChargeReminderScopeInput input,
-        CancellationToken cancellationToken = default);
+    Task<int> GetDebtorCountAsync(CancellationToken cancellationToken = default);
+    Task SendDebtRemindersAsync(CancellationToken cancellationToken = default);
 }

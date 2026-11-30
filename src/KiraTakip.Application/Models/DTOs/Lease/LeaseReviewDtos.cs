@@ -38,18 +38,18 @@ public sealed class LeaseDraftEditDto
     public LeaseReviewHistoryDto? LatestRevision { get; set; }
 }
 
-public sealed record GetTenantPortalLeasesInput(
-    int TenantId,
-    SpaceAccessScope AccessScope);
-
 public sealed record GetTenantPortalLeasesPageInput(
     int TenantId,
-    KiraTakip.Models.Common.TableQuery Query,
-    SpaceAccessScope AccessScope);
+    KiraTakip.Models.Common.TableQuery Query);
 
-public sealed record GetLeaseDraftInput(
-    int LeaseId,
-    SpaceAccessScope AccessScope);
+public sealed record GetLeaseDraftInput(int LeaseId);
+
+/// <summary>Taslak oluşturma sırasında sözleşmeye eklenen belge (taslakla aynı işlemde yazılır).</summary>
+public sealed record LeaseDraftDocumentUploadInput(
+    int DocumentTypeId,
+    string FileName,
+    string MimeType,
+    byte[] Content);
 
 public sealed record CreateLeaseDraftInput(
     int SpaceId,
@@ -61,9 +61,9 @@ public sealed record CreateLeaseDraftInput(
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     string ActorUserId,
-    SpaceAccessScope AccessScope,
     bool IsRentFree = false,
-    decimal? RentedArea = null);
+    decimal? RentedArea = null,
+    IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null);
 
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
@@ -77,7 +77,6 @@ public sealed record UpdateLeaseDraftInput(
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     byte[] ExpectedRowVersion,
     string ActorUserId,
-    SpaceAccessScope AccessScope,
     bool IsRentFree = false,
     decimal? RentedArea = null);
 
@@ -94,7 +93,6 @@ public sealed record ResubmitLeaseRevisionInput(
     string? Explanation,
     byte[] ExpectedRowVersion,
     string ActorUserId,
-    SpaceAccessScope AccessScope,
     bool IsRentFree = false,
     decimal? RentedArea = null);
 
@@ -102,19 +100,16 @@ public sealed record RequestLeaseRevisionInput(
     int LeaseId,
     string Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record ApproveLeaseInput(
     int LeaseId,
     string? Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record DeleteLeaseDraftInput(
     int LeaseId,
     string Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);

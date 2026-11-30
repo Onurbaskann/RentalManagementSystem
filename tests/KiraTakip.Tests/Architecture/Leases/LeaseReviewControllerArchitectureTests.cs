@@ -15,8 +15,8 @@ namespace KiraTakip.Tests;
 public class LeaseReviewControllerArchitectureTests
 {
     [Theory]
-    [InlineData(nameof(LeaseController.UpdateDraft), PermissionCatalog.Lease.Create)]
-    [InlineData(nameof(LeaseController.ResubmitRevision), PermissionCatalog.Lease.Create)]
+    [InlineData(nameof(LeaseController.UpdateDraft), PermissionCatalog.Lease.UpdateDraft)]
+    [InlineData(nameof(LeaseController.ResubmitRevision), PermissionCatalog.Lease.ResubmitRevision)]
     [InlineData(nameof(LeaseController.Approve), PermissionCatalog.Lease.Approve)]
     [InlineData(nameof(LeaseController.RequestRevision), PermissionCatalog.Lease.RequestRevision)]
     [InlineData(nameof(LeaseController.DeleteDraft), PermissionCatalog.Lease.DeleteDraft)]
@@ -59,7 +59,7 @@ public class LeaseReviewControllerArchitectureTests
         Assert.NotNull(method.GetCustomAttribute<HttpPostAttribute>());
         Assert.NotNull(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
         Assert.Equal(
-            PermissionCatalog.Lease.Create,
+            PermissionCatalog.Lease.UploadDraftDocument,
             Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>()).Policy);
     }
 

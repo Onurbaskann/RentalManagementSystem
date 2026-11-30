@@ -8,9 +8,12 @@ namespace KiraTakip.Repositories.Interfaces.Banking;
 public interface IBankTransactionRepository : IRepositoryBase<BankTransaction>
 {
     // Listeleme (DTO)
-    Task<List<BankTransactionListItemDto>> GetListAsync(BankMatchStatus? status = null);
-    Task<PagedResult<BankTransactionListItemDto>> GetPagedListAsync(TableQuery query);
-    Task<BankTransactionDetailDto?> GetDetailAsync(int id);
+    // Görünürlük (S1/D7): eşleşmemiş hareket global; eşleşmiş hareket yalnız eşleştiği ödeme kapsamdaysa.
+    // Liste, sayfalama ve detay aynı predicate'i DB sorgusunda uygular.
+    Task<List<BankTransactionListItemDto>> GetListAsync(BankMatchStatus? status, SpaceAccessScope scope);
+    Task<PagedResult<BankTransactionListItemDto>> GetPagedListAsync(TableQuery query, SpaceAccessScope scope);
+    Task<BankTransactionDetailDto?> GetDetailAsync(int id, SpaceAccessScope scope);
+    Task<int> CountUnmatchedAsync();
 
     // Eşleştirme adayları (DTO)
     Task<PaymentMatchingBasisDto?> GetMatchingBasisAsync(int bankTransactionId);

@@ -79,17 +79,24 @@
                     Alan Erişim Kapsamı
                 </div>
 
-                <label class="flex items-center gap-2.5 cursor-pointer">
-                    <input type="checkbox" name="HasAccessToAllSpaces" value="true"
-                           @(Model.HasAccessToAllSpaces ? "checked" : "")
-                           @@change="globalErisim = $event.target.checked"
-                           class="w-4 h-4 rounded border-slate-300 accent-primary" />
+                @if (Model.CanGrantAllSpaces)
+                {
+                    <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="HasAccessToAllSpaces" value="true"
+                               @(Model.HasAccessToAllSpaces ? "checked" : "")
+                               @@change="globalErisim = $event.target.checked"
+                               class="w-4 h-4 rounded border-slate-300 accent-primary" />
+                        <input type="hidden" name="HasAccessToAllSpaces" value="false" />
+                        <span class="text-[13.5px] font-semibold text-slate-700">Tüm Alanlara Erişim</span>
+                    </label>
+                    <p class="text-[11.5px] text-slate-400 mt-1.5 ml-6" x-show="globalErisim">
+                        Kullanıcı sistemdeki tüm alanlara erişebilir.
+                    </p>
+                }
+                else
+                {
                     <input type="hidden" name="HasAccessToAllSpaces" value="false" />
-                    <span class="text-[13.5px] font-semibold text-slate-700">Tüm Alanlara Erişim</span>
-                </label>
-                <p class="text-[11.5px] text-slate-400 mt-1.5 ml-6" x-show="globalErisim">
-                    Kullanıcı sistemdeki tüm alanlara erişebilir.
-                </p>
+                }
 
                 <!-- Spesifik alan kapsamı: global toggle kapalıyken -->
                 @if (Model.Spaces.Any())

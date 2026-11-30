@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
 using KiraTakip.Repositories.Tenants;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -42,7 +43,7 @@ public class TenantPanelArchitectureTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
-        var count = await repository.CountActiveByTenantAsync(seed.TenantId, Today);
+        var count = await repository.CountActiveByTenantAsync(seed.TenantId, Today, new SpaceAccessScope(true, []));
 
         Assert.Equal(1, count);
     }
@@ -59,8 +60,11 @@ public class TenantPanelArchitectureTests : IDisposable
                 seed.TenantId,
                 Today,
                 IncludeDebtData: true,
-                IncludeMonthlyExpected: true));
-        var distribution = await lineItemRepository.GetTenantDebtDistributionAsync(seed.TenantId);
+                IncludeMonthlyExpected: true),
+            new SpaceAccessScope(true, []));
+        var distribution = await lineItemRepository.GetTenantDebtDistributionAsync(
+            seed.TenantId,
+            new SpaceAccessScope(true, []));
 
         Assert.Equal(250m, chargeData.TotalOutstandingDebt);
         Assert.Equal(1, chargeData.UpcomingPaymentCount);
@@ -144,51 +148,42 @@ public class TenantPanelArchitectureTests : IDisposable
                    new LeaseRepository(_context),
                    new ChargeRepository(_context),
                    new ChargeLineItemRepository(_context),
-                   new PaymentAllocationRepository(_context));
+                   new PaymentAllocationRepository(_context),
+                   TestScopes.Global());
     }
 
     [Fact]
-    public async Task DashboardRepositories_ShouldHonorEmptyUnitScope()
+    public async Task DashboardRepositories_ShouldHonorEmptySpaceScope()
     {
         var seed = await SeedAsync();
-        var unitId = await _context.Leases
-            .Where(lease => lease.TenantId == seed.TenantId)
-            .Select(lease => lease.UnitId)
-            .FirstAsync();
-        var emptyPropertyScope = new List<int>();
-        var emptyUnitScope = new List<int>();
+        var emptyScope = new SpaceAccessScope(false, []);
 
         Assert.Equal(1, await new LeaseRepository(_context).CountActiveByTenantAsync(
             seed.TenantId,
             Today,
-            [],
-            [unitId]));
+            new SpaceAccessScope(false, [seed.SpacePath])));
         Assert.Equal(0, await new LeaseRepository(_context).CountActiveByTenantAsync(
             seed.TenantId,
             Today,
-            emptyPropertyScope,
-            emptyUnitScope));
+            emptyScope));
         var chargeData = await new ChargeRepository(_context).GetTenantPanelDataAsync(
             new GetTenantPanelChargeDataInput(
                 seed.TenantId,
                 Today,
                 true,
-                true,
-                emptyPropertyScope,
-                emptyUnitScope));
+                true),
+            emptyScope);
         Assert.Equal(0m, chargeData.TotalOutstandingDebt);
         Assert.Empty(chargeData.UpcomingCharges);
         Assert.Empty(await new ChargeLineItemRepository(_context)
             .GetTenantDebtDistributionAsync(
                 seed.TenantId,
-                emptyPropertyScope,
-                emptyUnitScope));
+                emptyScope));
         Assert.Empty((await new PaymentAllocationRepository(_context)
             .GetTenantPanelDataAsync(new GetTenantPanelPaymentDataInput(
                 seed.TenantId,
-                Today,
-                emptyPropertyScope,
-                emptyUnitScope))).RecentPayments);
+                Today),
+                emptyScope)).RecentPayments);
     }
     private async Task<TenantPanelSeed> SeedAsync()
     {
@@ -205,13 +200,6 @@ public class TenantPanelArchitectureTests : IDisposable
             TenantNo = $"TPX-{suffix}",
             Name = $"Diğer Kiracı {suffix}"
         };
-        var property = new Property { Name = $"Panel Taşınmazı {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Panel Birim Türü {suffix}",
-            Code = $"TP_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var chargeType = new ChargeType
         {
             Name = $"Panel Borç Türü {suffix}",
@@ -219,7 +207,7 @@ public class TenantPanelArchitectureTests : IDisposable
             Behavior = ChargeTypeBehavior.MonthlyFixed
         };
 
-        _context.AddRange(tenant, otherTenant, property, unitType, chargeType);
+        _context.AddRange(tenant, otherTenant, chargeType);
         await _context.SaveChangesAsync();
 
         var user = new ApplicationUser
@@ -234,26 +222,30 @@ public class TenantPanelArchitectureTests : IDisposable
             UserType = UserType.Tenant,
             SecurityStamp = Guid.NewGuid().ToString()
         };
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Panel Birimi {suffix}",
-            Area = 50m
-        };
         _context.Users.Add(user);
-        _context.Units.Add(unit);
         await _context.SaveChangesAsync();
+        var unit = await SpaceTestSeed.AddRootAsync(_context, $"Panel Alanı {suffix}", 50m);
 
-        var currentLease = CreateLease(tenant.Id, unit.Id, Today.AddMonths(-1), Today.AddMonths(1));
-        var futureLease = CreateLease(tenant.Id, unit.Id, Today.AddDays(1), Today.AddMonths(2));
-        var expiredLease = CreateLease(tenant.Id, unit.Id, Today.AddMonths(-2), Today.AddDays(-1));
+        var currentLease = CreateLease(tenant.Id, Today.AddMonths(-1), Today.AddMonths(1));
+        var futureLease = CreateLease(tenant.Id, Today.AddDays(1), Today.AddMonths(2));
+        var expiredLease = CreateLease(tenant.Id, Today.AddMonths(-2), Today.AddDays(-1));
         var otherTenantLease = CreateLease(
             otherTenant.Id,
-            unit.Id,
             Today.AddMonths(-1),
             Today.AddMonths(1));
         _context.Leases.AddRange(currentLease, futureLease, expiredLease, otherTenantLease);
+        await _context.SaveChangesAsync();
+        _context.LeaseAreas.AddRange(
+            new[] { currentLease, futureLease, expiredLease, otherTenantLease }.Select(lease => new LeaseArea
+            {
+                LeaseId = lease.Id,
+                SpaceId = unit.Id,
+                RentedArea = unit.Area,
+                SnapshotCode = unit.Code,
+                SnapshotName = unit.Name,
+                SnapshotPath = unit.Path,
+                SnapshotArea = unit.Area
+            }));
         await _context.SaveChangesAsync();
 
         var overdueCharge = CreateCharge(
@@ -332,19 +324,18 @@ public class TenantPanelArchitectureTests : IDisposable
             tenant.Id,
             user.Id,
             fullyPaidCharge.Id,
-            cancelledCharge.Id);
+            cancelledCharge.Id,
+            unit.Path);
     }
 
     private static Lease CreateLease(
         int tenantId,
-        int unitId,
         DateTime startDate,
         DateTime endDate)
         => new()
         {
             LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
             StartDate = startDate,
             EndDate = endDate,
             Status = LeaseStatus.Active
@@ -352,7 +343,7 @@ public class TenantPanelArchitectureTests : IDisposable
 
     private static Charge CreateCharge(
         int tenantId,
-        int unitId,
+        int spaceId,
         int? leaseId,
         DateTime dueDate,
         decimal totalAmount,
@@ -362,7 +353,7 @@ public class TenantPanelArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
+            SpaceId = spaceId,
             LeaseId = leaseId,
             PeriodStart = new DateTime(dueDate.Year, dueDate.Month, 1),
             PeriodEnd = new DateTime(dueDate.Year, dueDate.Month, 1).AddMonths(1).AddDays(-1),
@@ -395,5 +386,6 @@ public class TenantPanelArchitectureTests : IDisposable
         int TenantId,
         string UserId,
         int FullyPaidChargeId,
-        int CancelledChargeId);
+        int CancelledChargeId,
+        string SpacePath);
 }

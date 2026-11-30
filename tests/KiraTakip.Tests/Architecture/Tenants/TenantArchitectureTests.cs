@@ -15,6 +15,7 @@ using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Documents;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Services.Tenants;
 using KiraTakip.Web.Validators;
@@ -104,14 +105,15 @@ public class TenantArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task Repository_AppliesDirectUnitScopeToListAndDetails()
+    public async Task Repository_AppliesDirectSpaceScopeToListAndDetails()
     {
         var seed = await SeedAsync();
         var repository = new TenantRepository(_context);
+        var scope = new SpaceAccessScope(false, [seed.FirstSpacePath]);
 
-        var list = await repository.GetListAsync([], [seed.FirstUnitId]);
-        var visible = await repository.GetDetailsAsync(seed.FirstTenantId, [], [seed.FirstUnitId]);
-        var hidden = await repository.GetDetailsAsync(seed.SecondTenantId, [], [seed.FirstUnitId]);
+        var list = await repository.GetListAsync(scope);
+        var visible = await repository.GetDetailsAsync(seed.FirstTenantId, scope);
+        var hidden = await repository.GetDetailsAsync(seed.SecondTenantId, scope);
 
         Assert.Contains(list, tenant => tenant.Id == seed.FirstTenantId);
         Assert.DoesNotContain(list, tenant => tenant.Id == seed.SecondTenantId);
@@ -123,7 +125,7 @@ public class TenantArchitectureTests : IDisposable
     public async Task Update_ChangesTenantNoWithoutReactivatingInactiveTenant()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(seed.FirstSpacePath));
         var newTenantNo = $"NEW-{Guid.NewGuid():N}"[..20];
 
         await service.UpdateAsync(new UpdateTenantInput(
@@ -138,8 +140,7 @@ public class TenantArchitectureTests : IDisposable
             "updated@test.local",
             "Adres",
             seed.TenantCategoryId,
-            seed.SectorId,
-            new TenantAccessScopeInput([], [seed.FirstUnitId])));
+            seed.SectorId));
 
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
@@ -152,20 +153,18 @@ public class TenantArchitectureTests : IDisposable
     public async Task Update_RejectsForeignScopeAndDuplicateTaxNumber()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(seed.FirstSpacePath));
 
         var scopeException = await Assert.ThrowsAsync<BusinessException>(() =>
             service.UpdateAsync(BuildUpdateInput(
                 seed.SecondTenantId,
                 seed.FirstTaxNo,
-                seed,
-                new TenantAccessScopeInput([], [seed.FirstUnitId]))));
+                seed)));
         var taxException = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             service.UpdateAsync(BuildUpdateInput(
                 seed.FirstTenantId,
                 seed.SecondTaxNo,
-                seed,
-                new TenantAccessScopeInput([], [seed.FirstUnitId]))));
+                seed)));
 
         Assert.Equal(ErrorType.NotFound, scopeException.ErrorType);
         Assert.Equal(nameof(UpdateTenantInput.TaxNo), taxException.Field);
@@ -175,12 +174,11 @@ public class TenantArchitectureTests : IDisposable
     public async Task Update_RejectsCategoryWithWrongType()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(seed.FirstSpacePath));
         var input = BuildUpdateInput(
             seed.FirstTenantId,
             seed.FirstTaxNo,
-            seed,
-            new TenantAccessScopeInput([], [seed.FirstUnitId])) with
+            seed) with
         {
             TenantCategoryId = seed.SectorId
         };
@@ -201,7 +199,7 @@ public class TenantArchitectureTests : IDisposable
         await _context.SaveChangesAsync();
         var service = CreateService();
 
-        await service.DeleteAsync(tenant.Id, new TenantAccessScopeInput());
+        await service.DeleteAsync(tenant.Id);
 
         var deleted = await _context.Tenants.IgnoreQueryFilters().SingleAsync(item => item.Id == tenant.Id);
         Assert.True(deleted.IsDeleted);
@@ -216,7 +214,7 @@ public class TenantArchitectureTests : IDisposable
         var service = CreateService();
 
         var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => service.DeleteAsync(seed.FirstTenantId, new TenantAccessScopeInput()));
+            () => service.DeleteAsync(seed.FirstTenantId));
 
         Assert.Equal("Tenant.HasHistory", exception.Code);
         Assert.False(await _context.Tenants
@@ -230,11 +228,10 @@ public class TenantArchitectureTests : IDisposable
     public async Task Delete_ThrowsNotFound_WhenTenantOutOfScope()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(seed.FirstSpacePath));
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DeleteAsync(
-            seed.SecondTenantId,
-            new TenantAccessScopeInput([], [seed.FirstUnitId])));
+            seed.SecondTenantId));
 
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);
     }
@@ -251,23 +248,26 @@ public class TenantArchitectureTests : IDisposable
         var repository = new TenantRepository(_context);
         var service = CreateService();
 
-        await service.DeleteAsync(tenant.Id, new TenantAccessScopeInput());
+        await service.DeleteAsync(tenant.Id);
 
         Assert.False(await repository.TenantNoExistsAsync(tenantNo));
     }
 
-    private TenantService CreateService()
+    private TenantService CreateService(PermissionScopeContext? scopeContext = null)
     {
+        var scope = scopeContext ?? TestScopes.Global();
         var unitOfWork = new UnitOfWork(_context);
         return new TenantService(
             new TenantRepository(_context),
             new CategoryRepository(_context),
             unitOfWork,
-            CreateDocumentService(unitOfWork),
-            new SqlServerUniqueConstraintViolationDetector());
+            CreateDocumentService(unitOfWork, scope),
+            new SqlServerUniqueConstraintViolationDetector(),
+            scope,
+            new PaymentTestUserContext());
     }
 
-    private DocumentService CreateDocumentService(IUnitOfWork unitOfWork)
+    private DocumentService CreateDocumentService(IUnitOfWork unitOfWork, PermissionScopeContext scope)
         => new(
             new DocumentRepository(_context),
             new DocumentContentRepository(_context),
@@ -275,6 +275,9 @@ public class TenantArchitectureTests : IDisposable
             new TenantRepository(_context),
             new LeaseRepository(_context),
             new PaymentAllocationRepository(_context),
+            new PaymentTestDocumentAccessPolicy(),
+            scope,
+            new PaymentTestUserContext(),
             unitOfWork);
 
     private async Task<TenantSeed> SeedAsync()
@@ -300,14 +303,6 @@ public class TenantArchitectureTests : IDisposable
             Code = $"SEK_{suffix}",
             Order = 1
         };
-        var property1 = new Property { Name = $"Taşınmaz 1 {suffix}" };
-        var property2 = new Property { Name = $"Taşınmaz 2 {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Birim Türü {suffix}",
-            Code = $"UNIT_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant1 = new Tenant
         {
             TenantNo = $"T1-{suffix}",
@@ -326,51 +321,58 @@ public class TenantArchitectureTests : IDisposable
             Sector = sector
         };
 
-        _context.AddRange(category, sector, property1, property2, unitType, tenant1, tenant2);
+        _context.AddRange(category, sector, tenant1, tenant2);
         await _context.SaveChangesAsync();
 
-        var unit1 = new Unit
+        var space1 = await SpaceTestSeed.AddRootAsync(_context, $"Alan 1 {suffix}", 10);
+        var space2 = await SpaceTestSeed.AddRootAsync(_context, $"Alan 2 {suffix}", 10);
+
+        var lease1 = new Lease
         {
-            PropertyId = property1.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 1 {suffix}",
-            Area = 10
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = tenant1.Id,
+            StartDate = new DateTime(2026, 1, 1),
+            EndDate = new DateTime(2026, 12, 31),
+            Status = LeaseStatus.Active
         };
-        var unit2 = new Unit
+        var lease2 = new Lease
         {
-            PropertyId = property2.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 2 {suffix}",
-            Area = 10
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = tenant2.Id,
+            StartDate = new DateTime(2026, 1, 1),
+            EndDate = new DateTime(2026, 12, 31),
+            Status = LeaseStatus.Active
         };
-        _context.Units.AddRange(unit1, unit2);
+        _context.Leases.AddRange(lease1, lease2);
         await _context.SaveChangesAsync();
 
-        _context.Leases.AddRange(
-            new Lease
+        _context.LeaseAreas.AddRange(
+            new LeaseArea
             {
-                LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-                UnitId = unit1.Id,
-                TenantId = tenant1.Id,
-                StartDate = new DateTime(2026, 1, 1),
-                EndDate = new DateTime(2026, 12, 31),
-                Status = LeaseStatus.Active
+                LeaseId = lease1.Id,
+                SpaceId = space1.Id,
+                RentedArea = space1.Area,
+                SnapshotCode = space1.Code,
+                SnapshotName = space1.Name,
+                SnapshotPath = space1.Path,
+                SnapshotArea = space1.Area
             },
-            new Lease
+            new LeaseArea
             {
-                LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-                UnitId = unit2.Id,
-                TenantId = tenant2.Id,
-                StartDate = new DateTime(2026, 1, 1),
-                EndDate = new DateTime(2026, 12, 31),
-                Status = LeaseStatus.Active
+                LeaseId = lease2.Id,
+                SpaceId = space2.Id,
+                RentedArea = space2.Area,
+                SnapshotCode = space2.Code,
+                SnapshotName = space2.Name,
+                SnapshotPath = space2.Path,
+                SnapshotArea = space2.Area
             });
         await _context.SaveChangesAsync();
 
         return new TenantSeed(
             tenant1.Id,
             tenant2.Id,
-            unit1.Id,
+            space1.Path,
             category.Id,
             sector.Id,
             firstTaxNo,
@@ -380,8 +382,7 @@ public class TenantArchitectureTests : IDisposable
     private static UpdateTenantInput BuildUpdateInput(
         int tenantId,
         string taxNo,
-        TenantSeed seed,
-        TenantAccessScopeInput accessScope)
+        TenantSeed seed)
         => new(
             tenantId,
             $"UPD-{Guid.NewGuid():N}"[..20],
@@ -394,13 +395,12 @@ public class TenantArchitectureTests : IDisposable
             "updated@test.local",
             "Adres",
             seed.TenantCategoryId,
-            seed.SectorId,
-            accessScope);
+            seed.SectorId);
 
     private sealed record TenantSeed(
         int FirstTenantId,
         int SecondTenantId,
-        int FirstUnitId,
+        string FirstSpacePath,
         int TenantCategoryId,
         int SectorId,
         string FirstTaxNo,
@@ -444,8 +444,13 @@ public class TenantTransactionTests
                 new TenantRepository(context),
                 new LeaseRepository(context),
                 new PaymentAllocationRepository(context),
+                new PaymentTestDocumentAccessPolicy(),
+                TestScopes.Global(),
+                new PaymentTestUserContext(),
                 unitOfWork),
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(),
+            TestScopes.Global(),
+            new PaymentTestUserContext());
         var interceptor = new TransactionInterceptor(
             context,
             NullLogger<TransactionInterceptor>.Instance);
@@ -476,8 +481,7 @@ public class TenantTransactionTests
                 "Adres",
                 category.Id,
                 sector.Id,
-                documents,
-                new TenantAccessScopeInput())));
+                documents)));
 
         context.ChangeTracker.Clear();
         Assert.False(await context.Tenants

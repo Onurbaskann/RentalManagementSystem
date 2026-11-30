@@ -6,10 +6,12 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
-using KiraTakip.Repositories.Properties;
 using KiraTakip.Repositories.Reservations;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
+using KiraTakip.Services.Identity;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Pricing;
 using KiraTakip.Services.Reservations;
 using Microsoft.EntityFrameworkCore;
@@ -41,32 +43,35 @@ public class ChargeArchitectureTests : IDisposable
 
     // ── Yardımcılar ──────────────────────────────────────────────────────────
 
-    private ManualChargeService CreateManuelBorcService()
+    private ManualChargeService CreateManuelBorcService(PermissionScopeContext? scopeContext = null)
     {
         return new ManualChargeService(new ChargeRepository(_ctx),
                                        new LeaseRepository(_ctx),
                                        new ChargeTypeRepository(_ctx),
-                                       new UnitRepository(_ctx),
+                                       new SpaceRepository(_ctx),
                                        new TenantRepository(_ctx),
+                                       scopeContext ?? TestScopes.Global(),
                                        new UnitOfWork(_ctx));
     }
 
     private ChargeGenerationService CreateUretimService()
     {
+        var leaseRepository = new LeaseRepository(_ctx);
         return new ChargeGenerationService(new ChargeRepository(_ctx),
                                            new ChargeTypeRepository(_ctx),
                                            new UnitOfWork(_ctx),
                                            new RateResolverService(
                                                new LeaseRateOverrideRepository(_ctx),
-                                               new UnitRateRepository(_ctx),
-                                               new PropertyRateOverrideRepository(_ctx),
-                                               new RateScheduleRepository(_ctx),
-                                               new LeaseRepository(_ctx),
-                                               new UnitRepository(_ctx),
+                                               new SpaceRateResolver(
+                                                   new SpaceRepository(_ctx),
+                                                   new SpaceRateRepository(_ctx),
+                                                   new RateScheduleRepository(_ctx)),
+                                               leaseRepository,
                                                new TenantRepository(_ctx)),
-                                           new LeaseRepository(_ctx),
-                                           new UnitRepository(_ctx),
-                                           new TenantRepository(_ctx));
+                                           leaseRepository,
+                                           new SpaceRepository(_ctx),
+                                           new TenantRepository(_ctx),
+                                           TestScopes.Global());
     }
 
     private ReservationService CreateReservationService()
@@ -75,71 +80,94 @@ public class ChargeArchitectureTests : IDisposable
                                       new ReservationRateOverrideRepository(_ctx),
                                       new ChargeRepository(_ctx),
                                       new ChargeTypeRepository(_ctx),
-                                      new UnitRepository(_ctx),
                                       new TenantRepository(_ctx),
                                       ReservationBusinessRulesTestFactory.Create(),
+                                      TestScopes.Global(),
+                                      new TestUserContext(),
                                       new UnitOfWork(_ctx),
                                       new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
     }
 
-    private async Task<(Property, Unit, Tenant, ChargeType)> SeedTemelAsync()
+    private sealed class TestUserContext : ICurrentUserContext
+    {
+        public string? UserId => "test-user";
+        public UserType? UserType => KiraTakip.Models.Enums.UserType.Internal;
+        public int? TenantId => null;
+        public bool IsKiraciUser => false;
+        public bool IsSuperAdmin => false;
+    }
+
+    private async Task<Lease> AddLeaseAsync(Space space, Tenant tenant, DateTime start, DateTime end)
+    {
+        var lease = new Lease
+        {
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = tenant.Id,
+            StartDate = start,
+            EndDate = end
+        };
+        _ctx.Leases.Add(lease);
+        await _ctx.SaveChangesAsync();
+
+        _ctx.LeaseAreas.Add(new LeaseArea
+        {
+            LeaseId = lease.Id,
+            SpaceId = space.Id,
+            RentedArea = space.Area,
+            SnapshotCode = space.Code,
+            SnapshotName = space.Name,
+            SnapshotPath = space.Path,
+            SnapshotArea = space.Area
+        });
+        await _ctx.SaveChangesAsync();
+        return lease;
+    }
+
+    private async Task<ChargeType> AddManualChargeTypeAsync(string uid)
+    {
+        var manualChargeType = new ChargeType
+        {
+            Name = $"Manuel_{uid}",
+            Code = $"MN_{uid}",
+            Behavior = ChargeTypeBehavior.UserManual
+        };
+        _ctx.ChargeTypes.Add(manualChargeType);
+        await _ctx.SaveChangesAsync();
+        return manualChargeType;
+    }
+
+    private async Task<(Space, Tenant, ChargeType)> SeedTemelAsync()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
 
-        var property = new Property { Name = $"Plaza_{uid}", City = "İstanbul", District = "Kadıköy" };
-        _ctx.Properties.Add(property);
-
         var borcTipi = new ChargeType { Name = $"Kira_{uid}", Code = $"KR_{uid}", Behavior = ChargeTypeBehavior.MonthlyFixed };
         _ctx.ChargeTypes.Add(borcTipi);
-
-        var unitType = new UnitType { Name = $"Ofis_{uid}", Code = $"OF_{uid}", Usage = UnitTypeUsage.Rentable };
-        _ctx.UnitTypes.Add(unitType);
-
-        await _ctx.SaveChangesAsync();
-
-        var unit = new Unit { PropertyId = property.Id, Name = $"Ofis_{uid}", Area = 50, UnitTypeId = unitType.Id };
-        _ctx.Units.Add(unit);
 
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"Kiraci_{uid}" };
         _ctx.Tenants.Add(tenant);
 
         await _ctx.SaveChangesAsync();
 
-        return (property, unit, tenant, borcTipi);
+        var space = await SpaceTestSeed.AddRootAsync(_ctx, $"Ofis_{uid}", 50);
+
+        return (space, tenant, borcTipi);
     }
 
-    // ── Test 1: Sözleşme tahakkuku BirimId invariantı ────────────────────────
+    // ── Test 1: Sözleşme tahakkuku AlanId invariantı ─────────────────────────
 
     [Fact]
-    public async Task SozlesmeTahakkuku_BirimId_DogruSetEdilir()
+    public async Task SozlesmeTahakkuku_AlanId_DogruSetEdilir()
     {
-        var (property, unit, tenant, borcTipi) = await SeedTemelAsync();
-        var kategori = new Category { Type = CategoryType.Tenant, Name = "Kat", Code = $"KT_{unit.Name}" };
+        var (space, tenant, borcTipi) = await SeedTemelAsync();
+        var kategori = new Category { Type = CategoryType.Tenant, Name = "Kat", Code = $"KT_{Guid.NewGuid():N}"[..20] };
         _ctx.Kategoriler.Add(kategori);
         await _ctx.SaveChangesAsync();
 
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = property.Id,
-            TenantCategoryId = kategori.Id,
-            ChargeTypeId = borcTipi.Id,
-            UnitValue = 3000,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 0
-        });
+        await SpaceTestSeed.AddRateAsync(_ctx, space, kategori.Id, borcTipi.Id, 3000);
         tenant.TenantCategoryId = kategori.Id;
         await _ctx.SaveChangesAsync();
 
-        var lease = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unit.Id,
-            TenantId = tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 3, 31)
-        };
-        _ctx.Leases.Add(lease);
-        await _ctx.SaveChangesAsync();
+        var lease = await AddLeaseAsync(space, tenant, new DateTime(2026, 1, 1), new DateTime(2026, 3, 31));
 
         await CreateUretimService().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
 
@@ -150,42 +178,30 @@ public class ChargeArchitectureTests : IDisposable
         Assert.NotEmpty(tahakkuklar);
         Assert.All(tahakkuklar, t =>
         {
-            Assert.Equal(unit.Id, t.UnitId);
+            Assert.Equal(space.Id, t.SpaceId);
             Assert.Equal(tenant.Id, t.TenantId);
             Assert.Equal(ChargeSourceType.Lease, t.SourceType);
             Assert.Null(t.ReservationId);
         });
     }
 
-    // ── Test 2: Manuel borç sözleşmesiz, BirimId zorunlu ────────────────────
+    // ── Test 2: Manuel borç sözleşmesiz, AlanId zorunlu ─────────────────────
 
     [Fact]
-    public async Task ManuelBorc_SozlesmeSiz_BirimIdIleOlusturulabilir()
+    public async Task ManuelBorc_SozlesmeSiz_AlanIdIleOlusturulabilir()
     {
-        var (_, unit, tenant, _) = await SeedTemelAsync();
-        var uid = unit.Name;
-
-        var manuelBorcTipi = new ChargeType
-        {
-            Name = $"Manuel_{uid}",
-            Code = $"MN_{uid}",
-            Behavior = ChargeTypeBehavior.UserManual
-        };
-        _ctx.ChargeTypes.Add(manuelBorcTipi);
-        await _ctx.SaveChangesAsync();
+        var (space, tenant, _) = await SeedTemelAsync();
+        var manuelBorcTipi = await AddManualChargeTypeAsync(Guid.NewGuid().ToString("N")[..8]);
 
         var input = new CreateManualChargeInput(
-            tenant.Id, null, unit.Id, manuelBorcTipi.Id, "Test manuel borç",
-            1500m, false, 0m, new DateTime(2026, 2, 1), null,
-            new ManualChargeAccessScopeInput());
+            tenant.Id, null, space.Id, manuelBorcTipi.Id, "Test manuel borç",
+            1500m, false, 0m, new DateTime(2026, 2, 1), null);
 
         await CreateManuelBorcService().CreateAsync(input);
 
-        var charge = await _ctx.Charges.FirstOrDefaultAsync(c => c.TenantId == tenant.Id && c.UnitId == unit.Id);
+        var charge = await _ctx.Charges.FirstOrDefaultAsync(c => c.TenantId == tenant.Id && c.SpaceId == space.Id);
         Assert.NotNull(charge);
-        var chargeId = charge.Id;
-        Assert.NotNull(charge);
-        Assert.Equal(unit.Id, charge.UnitId);
+        Assert.Equal(space.Id, charge.SpaceId);
         Assert.Equal(tenant.Id, charge.TenantId);
         Assert.Equal(ChargeSourceType.Manual, charge.SourceType);
         Assert.Null(charge.LeaseId);
@@ -196,36 +212,19 @@ public class ChargeArchitectureTests : IDisposable
     [Fact]
     public async Task ManuelBorc_FarkliKiraci_HataVerir()
     {
-        var (_, unit, kiraci1, _) = await SeedTemelAsync();
+        var (space, kiraci1, _) = await SeedTemelAsync();
         var uid = Guid.NewGuid().ToString("N")[..8];
 
         var kiraci2 = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"Kiraci2_{uid}", TenantNo = uid };
         _ctx.Tenants.Add(kiraci2);
-
-        var manuelBorcTipi = new ChargeType
-        {
-            Name = $"Manuel_{uid}",
-            Code = $"MN_{uid}",
-            Behavior = ChargeTypeBehavior.UserManual
-        };
-        _ctx.ChargeTypes.Add(manuelBorcTipi);
         await _ctx.SaveChangesAsync();
 
-        var lease = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unit.Id,
-            TenantId = kiraci1.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 12, 31)
-        };
-        _ctx.Leases.Add(lease);
-        await _ctx.SaveChangesAsync();
+        var manuelBorcTipi = await AddManualChargeTypeAsync(uid);
+        var lease = await AddLeaseAsync(space, kiraci1, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
 
         var input = new CreateManualChargeInput(
-            kiraci2.Id, lease.Id, unit.Id, manuelBorcTipi.Id, "Test manuel borç",
-            500m, false, 0m, new DateTime(2026, 2, 1), null,
-            new ManualChargeAccessScopeInput());
+            kiraci2.Id, lease.Id, space.Id, manuelBorcTipi.Id, "Test manuel borç",
+            500m, false, 0m, new DateTime(2026, 2, 1), null);
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
             () => CreateManuelBorcService().CreateAsync(input));
@@ -234,114 +233,70 @@ public class ChargeArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task ManuelBorc_SozlesmeBirimiyleEslesmeyenBirim_HataVerir()
+    public async Task ManuelBorc_SozlesmeAlaniylaEslesmeyenAlan_HataVerir()
     {
-        var (property, leaseUnit, tenant, _) = await SeedTemelAsync();
+        var (leaseSpace, tenant, _) = await SeedTemelAsync();
         var uid = Guid.NewGuid().ToString("N")[..8];
-        var otherUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = leaseUnit.UnitTypeId,
-            Name = $"DigerOfis_{uid}",
-            Area = 25
-        };
-        var manualChargeType = new ChargeType
-        {
-            Name = $"Manuel_{uid}",
-            Code = $"MN_{uid}",
-            Behavior = ChargeTypeBehavior.UserManual
-        };
-        _ctx.Units.Add(otherUnit);
-        _ctx.ChargeTypes.Add(manualChargeType);
-        await _ctx.SaveChangesAsync();
-
-        var lease = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = leaseUnit.Id,
-            TenantId = tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 12, 31)
-        };
-        _ctx.Leases.Add(lease);
-        await _ctx.SaveChangesAsync();
+        var otherSpace = await SpaceTestSeed.AddRootAsync(_ctx, $"DigerOfis_{uid}", 25);
+        var manualChargeType = await AddManualChargeTypeAsync(uid);
+        var lease = await AddLeaseAsync(leaseSpace, tenant, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
 
         var input = new CreateManualChargeInput(
-            tenant.Id, lease.Id, otherUnit.Id, manualChargeType.Id, "Test manuel borç",
-            500m, false, 0m, new DateTime(2026, 2, 1), null,
-            new ManualChargeAccessScopeInput());
+            tenant.Id, lease.Id, otherSpace.Id, manualChargeType.Id, "Test manuel borç",
+            500m, false, 0m, new DateTime(2026, 2, 1), null);
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
             () => CreateManuelBorcService().CreateAsync(input));
 
-        Assert.Equal("MANUAL_CHARGE_LEASE_UNIT_MISMATCH", exception.Code);
+        Assert.Equal("MANUAL_CHARGE_LEASE_SPACE_MISMATCH", exception.Code);
     }
 
     [Fact]
-    public async Task ManuelBorc_YetkisizBirimdeOlusturulamaz()
+    public async Task ManuelBorc_YetkisizAlandaOlusturulamaz()
     {
-        var (_, unit, tenant, _) = await SeedTemelAsync();
+        var (space, tenant, _) = await SeedTemelAsync();
         var uid = Guid.NewGuid().ToString("N")[..8];
-        var manualChargeType = new ChargeType
-        {
-            Name = $"Manuel_{uid}",
-            Code = $"MN_{uid}",
-            Behavior = ChargeTypeBehavior.UserManual
-        };
-        _ctx.ChargeTypes.Add(manualChargeType);
-        await _ctx.SaveChangesAsync();
+        var otherSpace = await SpaceTestSeed.AddRootAsync(_ctx, $"YetkiliOfis_{uid}", 25);
+        var manualChargeType = await AddManualChargeTypeAsync(uid);
 
         var input = new CreateManualChargeInput(
-            tenant.Id, null, unit.Id, manualChargeType.Id, "Test manuel borç",
-            500m, false, 0m, new DateTime(2026, 2, 1), null,
-            new ManualChargeAccessScopeInput([], []));
+            tenant.Id, null, space.Id, manualChargeType.Id, "Test manuel borç",
+            500m, false, 0m, new DateTime(2026, 2, 1), null);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => CreateManuelBorcService().CreateAsync(input));
+            () => CreateManuelBorcService(TestScopes.For(otherSpace.Path)).CreateAsync(input));
 
-        Assert.Equal("MANUAL_CHARGE_UNIT_FORBIDDEN", exception.Code);
+        Assert.Equal("MANUAL_CHARGE_SPACE_FORBIDDEN", exception.Code);
     }
 
     [Fact]
     public async Task ManuelBorc_YetkisizKapsamdanIptalEdilemez()
     {
-        var (_, unit, tenant, _) = await SeedTemelAsync();
+        var (space, tenant, _) = await SeedTemelAsync();
         var uid = Guid.NewGuid().ToString("N")[..8];
-        var manualChargeType = new ChargeType
-        {
-            Name = $"Manuel_{uid}",
-            Code = $"MN_{uid}",
-            Behavior = ChargeTypeBehavior.UserManual
-        };
-        _ctx.ChargeTypes.Add(manualChargeType);
-        await _ctx.SaveChangesAsync();
+        var otherSpace = await SpaceTestSeed.AddRootAsync(_ctx, $"YetkiliOfis_{uid}", 25);
+        var manualChargeType = await AddManualChargeTypeAsync(uid);
 
-        var service = CreateManuelBorcService();
-        await service.CreateAsync(new CreateManualChargeInput(
-            tenant.Id, null, unit.Id, manualChargeType.Id, "Test manuel borç",
-            500m, false, 0m, new DateTime(2026, 2, 1), null,
-            new ManualChargeAccessScopeInput()));
+        await CreateManuelBorcService().CreateAsync(new CreateManualChargeInput(
+            tenant.Id, null, space.Id, manualChargeType.Id, "Test manuel borç",
+            500m, false, 0m, new DateTime(2026, 2, 1), null));
 
-        var createdCharge = await _ctx.Charges.FirstAsync(c => c.TenantId == tenant.Id && c.UnitId == unit.Id);
+        var createdCharge = await _ctx.Charges.FirstAsync(c => c.TenantId == tenant.Id && c.SpaceId == space.Id);
         var chargeId = createdCharge.Id;
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.CancelAsync(
-            new CancelManualChargeInput(
-                chargeId,
-                "Test iptal nedeni",
-                new ManualChargeAccessScopeInput([], []))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(
+            () => CreateManuelBorcService(TestScopes.For(otherSpace.Path)).CancelAsync(
+                new CancelManualChargeInput(chargeId, "Test iptal nedeni")));
 
         Assert.Equal("MANUAL_CHARGE_NOT_FOUND", exception.Code);
     }
 
-    // ── Test 4: Reservation tahakkuku BirimId + ReservationId invariantı ─────
+    // ── Test 4: Reservation tahakkuku AlanId + ReservationId invariantı ──────
 
     [Fact]
-    public async Task RezervasyonTahakkuku_BirimId_VeRezervasyonId_SetEdilir()
+    public async Task RezervasyonTahakkuku_AlanId_VeRezervasyonId_SetEdilir()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Rez_Plaza_{uid}", City = "Ankara", District = "Çankaya" };
-        _ctx.Properties.Add(property);
 
         var rezBorcTipi = new ChargeType
         {
@@ -351,23 +306,13 @@ public class ChargeArchitectureTests : IDisposable
             IsSystem = true
         };
         _ctx.ChargeTypes.Add(rezBorcTipi);
-        await _ctx.SaveChangesAsync();
-
-        var birimTuru = new UnitType
-        {
-            Name = $"Salon_{uid}",
-            Code = $"SL_{uid}",
-            Usage = UnitTypeUsage.Reservable,
-            ChargeTypeId = rezBorcTipi.Id
-        };
-        _ctx.UnitTypes.Add(birimTuru);
-        await _ctx.SaveChangesAsync();
-
-        var unit = new Unit { PropertyId = property.Id, Name = $"Salon101_{uid}", Area = 80, UnitTypeId = birimTuru.Id };
-        _ctx.Units.Add(unit);
 
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"KiraciRez_{uid}" };
         _ctx.Tenants.Add(tenant);
+        await _ctx.SaveChangesAsync();
+
+        var space = await SpaceTestSeed.AddRootAsync(_ctx, $"Salon101_{uid}", 80);
+        space.Usage = SpaceUsage.Reservable;
         await _ctx.SaveChangesAsync();
 
         var baslangic = new DateTime(2026, 3, 1, 10, 0, 0);
@@ -375,7 +320,8 @@ public class ChargeArchitectureTests : IDisposable
         var reservation = new Reservation
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unit.Id,
+            SpaceId = space.Id,
+            ChargeTypeId = rezBorcTipi.Id,
             TenantId = tenant.Id,
             StartDate = baslangic,
             EndDate = bitis,
@@ -391,48 +337,37 @@ public class ChargeArchitectureTests : IDisposable
         await _ctx.SaveChangesAsync();
 
         var chargeId = await CreateReservationService().TransferToChargeAsync(
-            new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput()));
+            new TransferReservationToChargeInput(reservation.Id));
 
         var charge = await _ctx.Charges.FindAsync(chargeId);
         Assert.NotNull(charge);
-        Assert.Equal(unit.Id, charge.UnitId);
+        Assert.Equal(space.Id, charge.SpaceId);
         Assert.Equal(tenant.Id, charge.TenantId);
         Assert.Equal(reservation.Id, charge.ReservationId);
         Assert.Equal(ChargeSourceType.Reservation, charge.SourceType);
         Assert.Null(charge.LeaseId);
     }
 
-    // ── Test 5: Kapsam filtresi — yetkiliBirimIds ─────────────────────────────
+    // ── Test 5: Kapsam filtresi — yetkili alan yolu ───────────────────────────
 
     [Fact]
-    public async Task ScopeFiltresi_YetkiliBirimIds_DogruFiltreler()
+    public async Task ScopeFiltresi_YetkiliAlanYolu_DogruFiltreler()
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Scope_Plaza_{uid}", City = "İzmir", District = "Konak" };
-        _ctx.Properties.Add(property);
 
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"ScopeKiraci_{uid}" };
         _ctx.Tenants.Add(tenant);
-
-        var borcTipi = new ChargeType { Name = $"ScopeBT_{uid}", Code = $"SC_{uid}", Behavior = ChargeTypeBehavior.MonthlyFixed };
-        _ctx.ChargeTypes.Add(borcTipi);
-
-        var unitType = new UnitType { Name = $"ScopeUT_{uid}", Code = $"SU_{uid}", Usage = UnitTypeUsage.Rentable };
-        _ctx.UnitTypes.Add(unitType);
         await _ctx.SaveChangesAsync();
 
-        var birim1 = new Unit { PropertyId = property.Id, Name = $"Birim1_{uid}", Area = 30, UnitTypeId = unitType.Id };
-        var birim2 = new Unit { PropertyId = property.Id, Name = $"Birim2_{uid}", Area = 40, UnitTypeId = unitType.Id };
-        _ctx.Units.AddRange(birim1, birim2);
-        await _ctx.SaveChangesAsync();
+        var root = await SpaceTestSeed.AddRootAsync(_ctx, $"Scope_Plaza_{uid}", 100);
+        var birim1 = await SpaceTestSeed.AddChildAsync(_ctx, root, $"Birim1_{uid}", 30);
+        var birim2 = await SpaceTestSeed.AddChildAsync(_ctx, root, $"Birim2_{uid}", 40);
 
         var t1 = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = birim1.Id,
+            SpaceId = birim1.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 1, 31),
@@ -445,7 +380,7 @@ public class ChargeArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = birim2.Id,
+            SpaceId = birim2.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 1, 31),
@@ -458,11 +393,11 @@ public class ChargeArchitectureTests : IDisposable
         await _ctx.SaveChangesAsync();
 
         var repo = new ChargeRepository(_ctx);
-        var sonuclar = await repo.GetListAsync(null, authorizedPropertyIds: null, authorizedUnitIds: [birim1.Id]);
+        var sonuclar = await repo.GetListAsync(null, new SpaceAccessScope(false, [birim1.Path]));
 
         Assert.NotEmpty(sonuclar);
         Assert.All(sonuclar.Where(s => s.Id == t1.Id || s.Id == t2.Id), s =>
-            Assert.Equal(birim1.Id, s.UnitId));
+            Assert.Equal(birim1.Id, s.SpaceId));
         Assert.DoesNotContain(sonuclar, s => s.Id == t2.Id);
         Assert.Contains(sonuclar, s => s.Id == t1.Id);
     }

@@ -8,7 +8,6 @@ public interface ITenantUserService
     Task EnsureTenantManagerExistsAsync(
         EnsureTenantManagerExistsInput input,
         CancellationToken ct = default);
-    Task<TenantUsersListDto> GetTenantUsersListAsync(GetTenantUsersListInput input);
     Task<TenantUsersPageDto> GetTenantUsersPageAsync(GetTenantUsersPageInput input);
     Task ToggleUserActiveAsync(ToggleTenantUserActiveInput input);
     Task CancelInvitationAsync(CancelTenantInvitationInput input);

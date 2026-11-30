@@ -22,9 +22,12 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
         // Seed try içinde — seed sırasında bir hata olursa o ana kadar commit edilmiş kayıtlar yine
         // de finally'de temizlenir (bkz. PaymentConcurrentLineItemTests'teki aynı düzeltme).
         int propertyId = 0;
+        string propertyPath = string.Empty;
+        int propertyTypeId = 0;
         int unitTypeId = 0;
         int unitId = 0;
         int tenantId = 0;
+        int chargeTypeId = 0;
         int firstReservationId = 0;
         int secondReservationId = 0;
         string actorId = string.Empty;
@@ -35,34 +38,26 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
         {
         await using (var setup = fixture.CreateContext())
         {
-            var property = new Property { Name = $"Paralel Karar {suffix}" };
-            var unitType = new UnitType
-            {
-                Name = $"Paralel Salon {suffix}",
-                Code = $"PK-{suffix}",
-                Usage = UnitTypeUsage.Reservable
-            };
             var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"PK-{suffix}", Name = $"Paralel Kiracı {suffix}" };
-            setup.AddRange(property, unitType, tenant);
+            var chargeType = new ChargeType { Name = $"Paralel Borç Tipi {suffix}", Code = $"PCT_{suffix}", IsActive = true, Behavior = ChargeTypeBehavior.UserManual };
+            setup.AddRange(tenant, chargeType);
             await setup.SaveChangesAsync();
-            var unit = new Unit
-            {
-                PropertyId = property.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Toplantı Salonu {suffix}",
-                Area = 20m
-            };
-            setup.Add(unit);
+            tenantId = tenant.Id;
+            chargeTypeId = chargeType.Id;
+            var property = await SpaceTestSeed.AddRootAsync(setup, $"Paralel Karar {suffix}");
+            propertyId = property.Id;
+            propertyPath = property.Path;
+            propertyTypeId = property.SpaceTypeId;
+            var unit = await SpaceTestSeed.AddChildAsync(setup, property, $"Toplantı Salonu {suffix}", 20m);
+            unit.Usage = SpaceUsage.Reservable;
+            unitTypeId = unit.SpaceTypeId;
+            unitId = unit.Id;
             await setup.SaveChangesAsync();
-            var first = CreatePending(unit.Id, tenant.Id);
-            var second = CreatePending(unit.Id, tenant.Id);
+            var first = CreatePending(unit.Id, tenant.Id, chargeType.Id);
+            var second = CreatePending(unit.Id, tenant.Id, chargeType.Id);
             setup.AddRange(first, second);
             await setup.SaveChangesAsync();
 
-            propertyId = property.Id;
-            unitTypeId = unitType.Id;
-            unitId = unit.Id;
-            tenantId = tenant.Id;
             firstReservationId = first.Id;
             secondReservationId = second.Id;
             firstVersion = first.RowVersion.ToArray();
@@ -91,12 +86,14 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
             cleanup.Reservations.RemoveRange(cleanup.Reservations.Where(reservation =>
                 reservation.Id == firstReservationId || reservation.Id == secondReservationId));
             await cleanup.SaveChangesAsync();
-            cleanup.Units.RemoveRange(cleanup.Units.Where(unit => unit.Id == unitId));
+            cleanup.Spaces.RemoveRange(cleanup.Spaces.Where(space => space.Id == unitId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { tenantId });
             cleanup.Tenants.RemoveRange(cleanup.Tenants.Where(tenant => tenant.Id == tenantId));
-            cleanup.UnitTypes.RemoveRange(cleanup.UnitTypes.Where(unitType => unitType.Id == unitTypeId));
-            cleanup.Properties.RemoveRange(cleanup.Properties.Where(property => property.Id == propertyId));
+            cleanup.ChargeTypes.RemoveRange(cleanup.ChargeTypes.Where(type => type.Id == chargeTypeId));
+            cleanup.Spaces.RemoveRange(cleanup.Spaces.Where(space => space.Id == propertyId));
+            await cleanup.SaveChangesAsync();
+            cleanup.SpaceTypes.RemoveRange(cleanup.SpaceTypes.Where(spaceType => spaceType.Id == unitTypeId || spaceType.Id == propertyTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }
@@ -106,10 +103,13 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
             await start;
             await using var context = fixture.CreateContext();
             await using var transaction = await context.Database.BeginTransactionAsync();
+            var scopeReader = TestScopes.For(propertyPath);
             var service = new ReservationService(
                 new ReservationRepository(context),
-                null!, null!, null!, null!, null!,
-                ReservationBusinessRulesTestFactory.Create(),
+                null!, null!, null!, null!,
+                ReservationBusinessRulesTestFactory.Create(scopeReader: scopeReader),
+                scopeReader,
+                null!,
                 new UnitOfWork(context),
                 new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
             try
@@ -117,8 +117,7 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
                 await service.ApproveAsync(new ApproveReservationInput(
                     reservationId,
                     rowVersion,
-                    actorId,
-                    new ReservationAccessScopeInput([propertyId], [])));
+                    actorId));
                 await transaction.CommitAsync();
                 return "approved";
             }
@@ -130,11 +129,12 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
         }
     }
 
-    private static Reservation CreatePending(int unitId, int tenantId)
+    private static Reservation CreatePending(int unitId, int tenantId, int chargeTypeId)
         => new()
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unitId,
+            SpaceId = unitId,
+            ChargeTypeId = chargeTypeId,
             TenantId = tenantId,
             StartDate = new DateTime(2026, 10, 1, 9, 0, 0),
             EndDate = new DateTime(2026, 10, 1, 10, 0, 0),

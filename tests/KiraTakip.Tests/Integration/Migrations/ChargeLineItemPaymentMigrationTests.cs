@@ -35,13 +35,6 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
     private async Task<(Charge Charge, ChargeType ChargeType, string UserId, int StoreAccountId)> SeedBaseAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Preflight {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Preflight Birim {suffix}",
-            Code = $"PRE_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"PRE-{suffix}", Name = $"Preflight Kiracı {suffix}" };
         var chargeType = new ChargeType
         {
@@ -61,24 +54,16 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
             ValidFrom = DateTime.UtcNow,
             IsActive = true
         });
-        _context.AddRange(property, unitType, tenant, chargeType, store);
+        _context.AddRange(tenant, chargeType, store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Preflight Ofis {suffix}",
-            Area = 40m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Preflight Ofis {suffix}", 40m);
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 2, 5),

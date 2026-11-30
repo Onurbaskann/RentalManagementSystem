@@ -58,15 +58,16 @@ public class TenantProfileArchitectureTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             service.GetProfileAsync(new GetTenantProfileInput(seed.SecondTenantId)));
 
-        Assert.Equal("Tenant.ProfileNotFound", exception.Code);
-        Assert.Equal(ErrorType.NotFound, exception.ErrorType);
+        Assert.Equal("Tenant.ProfileForbidden", exception.Code);
+        Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
+        Assert.Null(await new TenantRepository(_context).GetDetailsAsync(seed.SecondTenantId));
     }
 
     [Fact]
     public async Task Profile_ShouldGuardMissingTenant()
     {
-        var seed = await SeedAsync();
-        _currentUser.TenantId = seed.FirstTenantId;
+        await SeedAsync();
+        _currentUser.TenantId = int.MaxValue;
         var service = CreateService(_context);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
@@ -76,13 +77,15 @@ public class TenantProfileArchitectureTests : IDisposable
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);
     }
 
-    private static TenantService CreateService(ApplicationDbContext context)
+    private TenantService CreateService(ApplicationDbContext context)
     {
         return new(new TenantRepository(context),
                    null!,
                    null!,
                    null!,
-                   null!);
+                   null!,
+                   TestScopes.Global(),
+                   _currentUser);
     }
 
     private async Task<TenantProfileSeed> SeedAsync()

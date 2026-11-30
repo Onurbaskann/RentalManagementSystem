@@ -43,6 +43,7 @@ public class BankTransactionMatchingTests : IDisposable
                    new TestOperationalPolicyProvider(),
                    new StoreRepository(_context),
                    new StoreAccountRepository(_context),
+                   TestScopes.Global(),
                    new UnitOfWork(_context));
     }
 
@@ -73,8 +74,6 @@ public class BankTransactionMatchingTests : IDisposable
     private async Task<(Charge Charge, int StoreAccountId)> SeedChargeAsync(int storeAccountId)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"BTM Plaza {suffix}", City = "İstanbul", District = "Kadıköy" };
-        var unitType = new UnitType { Name = $"BTM Ofis {suffix}", Code = $"BTM_{suffix}", Usage = UnitTypeUsage.Rentable };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"BTM Kiracı {suffix}", TenantNo = $"BTM-{suffix}" };
         var chargeType = new ChargeType
         {
@@ -83,20 +82,16 @@ public class BankTransactionMatchingTests : IDisposable
             IsActive = true,
             Behavior = ChargeTypeBehavior.UserManual
         };
-        _context.Properties.Add(property);
-        _context.UnitTypes.Add(unitType);
         _context.Tenants.Add(tenant);
         _context.ChargeTypes.Add(chargeType);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit { PropertyId = property.Id, UnitTypeId = unitType.Id, Name = $"Ofis {suffix}", Area = 50 };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Ofis {suffix}", 50);
 
         var lease = new Lease
         {
             LeaseNo = $"TEST-{suffix}",
-            UnitId = unit.Id,
+            Areas = [new LeaseArea { SpaceId = space.Id, RentedArea = 50, SnapshotPath = space.Path }],
             TenantId = tenant.Id,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 12, 31),
@@ -109,7 +104,7 @@ public class BankTransactionMatchingTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             LeaseId = lease.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),

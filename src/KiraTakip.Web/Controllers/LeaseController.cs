@@ -36,7 +36,6 @@ public partial class LeaseController(
     IRateHierarchyService rateHierarchyService,
     IChargeReminderService chargeReminderService,
     IDocumentService documentService,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService,
     IOperationalPolicyProvider operationalPolicyProvider) : Controller
@@ -44,14 +43,12 @@ public partial class LeaseController(
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> Index(string? filter, [FromQuery] TableQuery query)
     {
-        var scope = BuildAccessScope();
-
         var leases = await leaseService.GetPagedAsync(
-            new GetPagedLeasesInput(query, filter, scope));
+            new GetPagedLeasesInput(query, filter));
 
-        ViewBag.DebtorCount = await chargeReminderService.GetDebtorCountAsync(new ChargeReminderScopeInput(scope));
+        ViewBag.DebtorCount = await chargeReminderService.GetDebtorCountAsync();
         ViewBag.TerminatedCount = await leaseService.GetTerminatedCountAsync(
-            new GetTerminatedLeaseCountInput(scope));
+            new GetTerminatedLeaseCountInput());
         ViewBag.Filter = filter ?? "tum";
         ViewBag.Query = query;
 
@@ -62,8 +59,6 @@ public partial class LeaseController(
     public async Task<IActionResult> Details(int id)
     {
         var leaseDetails = await leaseService.GetDetailsAsync(new GetLeaseDetailsInput(id));
-        if (leaseDetails == null) return NotFound();
-        if (!IsInScope(leaseDetails.SpaceIdPath)) return Forbid();
         if (leaseDetails.Status is LeaseStatus.Draft or LeaseStatus.RevisionRequested)
             return RedirectToAction(nameof(Draft), new { id });
 
@@ -87,8 +82,7 @@ public partial class LeaseController(
             PreviousLeases = previousLeases.Where(item => item.Id != id).ToList(),
             TenantOtherLeases = tenantLeases
                 .Where(item => item.Id != id
-                    && item.SpaceId != leaseDetails.SpaceId
-                    && IsInScope(item.SpaceIdPath))
+                    && item.SpaceId != leaseDetails.SpaceId)
                 .ToList(),
             EffectiveVatRate = leaseDetails.LeaseRateOverrides
                 .FirstOrDefault(rate => rate.ChargeTypeBehavior == ChargeTypeBehavior.MonthlyFixed)?.VatRate ?? 20m
@@ -146,7 +140,7 @@ public partial class LeaseController(
         if (canCreateGroup && (!canCreate || tur == LeaseCreateRoutes.SharedType))
             return await CreateGroupFormAsync(spaceId, tenantId);
         if (canCreateGroup && spaceId.HasValue
-            && (await leaseService.GetSelectableSpacesAsync(true, BuildAccessScope())).Any(space => space.Id == spaceId.Value))
+            && (await leaseService.GetSelectableSpacesAsync(true)).Any(space => space.Id == spaceId.Value))
             return RedirectToAction(nameof(Create), new { spaceId, tenantId, tur = LeaseCreateRoutes.SharedType });
 
         var viewModel = new CreateLeaseViewModel
@@ -194,9 +188,9 @@ public partial class LeaseController(
                 viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree),
                 CurrentActorUserId(),
-                BuildAccessScope(),
                 viewModel.IsRentFree,
-                viewModel.RentedArea));
+                viewModel.RentedArea,
+                await ReadDraftDocumentsAsync(viewModel.DocumentTypes)));
         }
         catch (BusinessValidationException exception)
         {
@@ -205,7 +199,6 @@ public partial class LeaseController(
             return View(viewModel);
         }
 
-        await UploadDocumentsAsync(lease.Id, viewModel.DocumentTypes);
         return RedirectToAction(nameof(Draft), new { id = lease.Id });
     }
 
@@ -213,7 +206,7 @@ public partial class LeaseController(
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> Draft(int id)
     {
-        var draft = await leaseService.GetDraftForEditAsync(new GetLeaseDraftInput(id, BuildAccessScope()));
+        var draft = await leaseService.GetDraftForEditAsync(new GetLeaseDraftInput(id));
         if (draft == null) return NotFound();
 
         var actorUserId = CurrentActorUserId();
@@ -288,7 +281,7 @@ public partial class LeaseController(
             viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
             viewModel.DueDay, viewModel.Description,
             BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
-            CurrentActorUserId(), BuildAccessScope(), viewModel.IsRentFree,
+            CurrentActorUserId(), viewModel.IsRentFree,
             viewModel.RentedArea));
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
@@ -304,7 +297,7 @@ public partial class LeaseController(
             viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
             viewModel.DueDay, viewModel.Description,
             BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
-            CurrentActorUserId(), BuildAccessScope(), viewModel.IsRentFree,
+            CurrentActorUserId(), viewModel.IsRentFree,
             viewModel.RentedArea));
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
@@ -317,7 +310,7 @@ public partial class LeaseController(
         ThrowIfModelStateInvalid();
         await leaseService.ApproveAsync(new ApproveLeaseInput(
             viewModel.LeaseId, viewModel.Explanation, viewModel.RowVersion,
-            CurrentActorUserId(), BuildAccessScope()));
+            CurrentActorUserId()));
         return RedirectToAction(nameof(Details), new { id = viewModel.LeaseId });
     }
 
@@ -329,7 +322,7 @@ public partial class LeaseController(
         ThrowIfModelStateInvalid();
         await leaseService.RequestRevisionAsync(new RequestLeaseRevisionInput(
             viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion,
-            CurrentActorUserId(), BuildAccessScope()));
+            CurrentActorUserId()));
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
 
@@ -341,7 +334,7 @@ public partial class LeaseController(
         ThrowIfModelStateInvalid();
         await leaseService.DeleteDraftAsync(new DeleteLeaseDraftInput(
             viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion,
-            CurrentActorUserId(), BuildAccessScope()));
+            CurrentActorUserId()));
         return RedirectToAction(nameof(Index));
     }
 
@@ -353,24 +346,16 @@ public partial class LeaseController(
         if (viewModel.File is null || viewModel.File.Length == 0)
             throw new BusinessValidationException(nameof(viewModel.File), "Yüklenecek belgeyi seçin.");
 
-        var draft = await leaseService.GetDraftForEditAsync(
-            new GetLeaseDraftInput(viewModel.LeaseId, BuildAccessScope()));
-        if (draft == null) return NotFound();
-        if (!string.Equals(draft.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal))
-            return Forbid();
-
         using var memoryStream = new MemoryStream();
         await viewModel.File.CopyToAsync(memoryStream);
-        await documentService.UploadAsync(new UploadDocumentInput(
+        await documentService.UploadLeaseDraftDocumentAsync(new UploadDocumentInput(
             DocumentOwnerType.Lease,
             viewModel.LeaseId,
             viewModel.DocumentTypeId,
             viewModel.File.FileName,
             viewModel.File.ContentType,
             memoryStream.ToArray(),
-            InvalidateOld: true,
-            AccessScope: new DocumentAccessScopeInput(
-                [DocumentOwnerType.Lease], Scope: BuildAccessScope())));
+            InvalidateOld: true));
 
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
@@ -391,8 +376,7 @@ public partial class LeaseController(
             viewModel.Description,
             viewModel.UpdateRate,
             await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
-            BuildRateOverrideInputs(viewModel.LeaseLineItems),
-            BuildAccessScope()));
+            BuildRateOverrideInputs(viewModel.LeaseLineItems)));
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -408,8 +392,7 @@ public partial class LeaseController(
             id,
             viewModel.RuleType,
             viewModel.DueDay,
-            viewModel.Description,
-            BuildAccessScope()));
+            viewModel.Description));
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -425,8 +408,7 @@ public partial class LeaseController(
             id,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
-            viewModel.Description,
-            BuildAccessScope()));
+            viewModel.Description));
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -443,8 +425,7 @@ public partial class LeaseController(
             viewModel.StartDate,
             viewModel.UpdateRate,
             await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
-            BuildRateOverrideInputs(viewModel.LeaseLineItems ?? []),
-            BuildAccessScope()));
+            BuildRateOverrideInputs(viewModel.LeaseLineItems ?? [])));
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -483,8 +464,7 @@ public partial class LeaseController(
                 query.SpaceId,
                 query.TenantId,
                 query.StartDate,
-                query.LeaseId,
-                BuildAccessScope()));
+                query.LeaseId));
 
         var result = previews.Select(preview => new LeaseLineItemInputDto
         {
@@ -575,9 +555,8 @@ public partial class LeaseController(
 
     private async Task PopulateCreateOptionsAsync(CreateLeaseViewModel viewModel)
     {
-        var accessScope = BuildAccessScope();
-        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(false, accessScope);
-        viewModel.Tenants = await tenantService.GetAllAsync(new GetTenantsInput(BuildAccessScope()));
+        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(false);
+        viewModel.Tenants = await tenantService.GetAllAsync();
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Lease));
 
@@ -603,20 +582,14 @@ public partial class LeaseController(
     private async Task PopulateDraftOptionsAsync(LeaseDraftViewModel viewModel)
     {
         viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(
-            false, BuildAccessScope(), viewModel.LeaseId > 0 ? viewModel.SpaceId : null);
-        viewModel.Tenants = await tenantService.GetAllAsync(new GetTenantsInput(BuildAccessScope()));
+            false, viewModel.LeaseId > 0 ? viewModel.SpaceId : null);
+        viewModel.Tenants = await tenantService.GetAllAsync();
         ViewBag.SpaceAreas = SerializeSpaceAreas(viewModel.AvailableSpaces);
     }
 
     private string CurrentActorUserId()
         => currentUserContext.UserId
             ?? throw new BusinessException("Oturum kullanıcısı bulunamadı.", ErrorType.Forbidden, "Lease.ActorNotFound");
-
-    private SpaceAccessScope BuildAccessScope()
-        => permissionScopeProvider.SpaceScope;
-
-    private bool IsInScope(string spaceIdPath)
-        => permissionScopeProvider.SpaceScope.Includes(spaceIdPath);
 
     private static void PopulateRegenerationDefaults(LeaseDetailsViewModel viewModel)
     {
@@ -648,8 +621,10 @@ public partial class LeaseController(
         }
     }
 
-    private async Task UploadDocumentsAsync(int leaseId, IEnumerable<DocumentType> documentTypes)
+    private async Task<List<LeaseDraftDocumentUploadInput>> ReadDraftDocumentsAsync(
+        IEnumerable<DocumentType> documentTypes)
     {
+        var uploads = new List<LeaseDraftDocumentUploadInput>();
         foreach (var documentType in documentTypes)
         {
             var file = Request.Form.Files.GetFile($"dosya_{documentType.Id}");
@@ -657,13 +632,12 @@ public partial class LeaseController(
 
             using var memoryStream = new MemoryStream();
             await file.CopyToAsync(memoryStream);
-            await documentService.UploadAsync(new UploadDocumentInput(
-                DocumentOwnerType.Lease,
-                leaseId,
+            uploads.Add(new LeaseDraftDocumentUploadInput(
                 documentType.Id,
                 file.FileName,
                 file.ContentType,
                 memoryStream.ToArray()));
         }
+        return uploads;
     }
 }

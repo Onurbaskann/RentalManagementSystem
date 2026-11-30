@@ -6,15 +6,14 @@ namespace KiraTakip.Services.Interfaces.Reservations;
 
 public interface IReservationService
 {
-    Task<List<ReservationListItemDto>> GetAllAsync(GetReservationsInput input);
-    Task<PagedResult<ReservationListItemDto>> GetPageAsync(GetReservationsPageInput input);
-    Task<int> GetCancelledCountAsync(GetCancelledReservationCountInput input);
+    Task<List<ReservationListItemDto>> GetAllAsync();
+    Task<PagedResult<ReservationListItemDto>> GetPageAsync(TableQuery query);
+    Task<int> GetCancelledCountAsync();
     Task<List<ReservationListItemDto>> GetTenantReservationsAsync(GetTenantReservationsInput input);
     Task<PagedResult<ReservationListItemDto>> GetTenantReservationsPageAsync(GetTenantReservationsPageInput input);
     Task<ReservationListItemDto> GetByIdAsync(GetReservationByIdInput input);
     Task<ReservationListItemDto> GetTenantByIdAsync(GetTenantReservationByIdInput input);
     Task<ReservationCalculationResultDto> CalculateAsync(CalculateReservationInput input);
-    Task<int> CreateAsync(CreateReservationInput input);
     Task<int> CreateRequestAsync(CreateReservationRequestInput input);
     Task CancelAsync(CancelReservationInput input);
     Task CancelTenantAsync(CancelTenantReservationInput input);
@@ -22,7 +21,7 @@ public interface IReservationService
     Task RejectAsync(RejectReservationInput input);
     Task UpdateAsync(UpdateReservationInput input);
     Task<int> TransferToChargeAsync(TransferReservationToChargeInput input);
-    Task<ReservationFormOptionsDto> GetFormOptionsAsync(GetReservationFormOptionsInput input);
+    Task<ReservationFormOptionsDto> GetFormOptionsAsync();
     Task<ReservationCalendarResultDto> GetCalendarAsync(GetReservationCalendarInput input);
     Task<TenantReservationCalendarResultDto> GetTenantCalendarAsync(
         GetTenantReservationCalendarInput input);
@@ -30,9 +29,9 @@ public interface IReservationService
         CheckReservationAvailabilityInput input);
 
     // Ücret kuralları (alan bazlı)
-    Task<List<ReservationSpaceOptionDto>> GetRateRuleSpaceOptionsAsync(SpaceAccessScope scope);
+    Task<List<ReservationSpaceOptionDto>> GetRateRuleSpaceOptionsAsync();
     Task<List<ChargeTypeLookupDto>> GetRateRuleChargeTypeOptionsAsync();
-    Task<PagedResult<ReservationRateOverrideListItemDto>> GetRateRulesPagedAsync(TableQuery query, SpaceAccessScope scope);
+    Task<PagedResult<ReservationRateOverrideListItemDto>> GetRateRulesPagedAsync(TableQuery query);
     Task<ReservationRateOverride?> GetRateRuleByIdAsync(GetRateRuleByIdInput input);
     Task SaveRateRuleAsync(SaveReservationRateRuleInput input);
     Task ToggleRateRuleStatusAsync(ToggleRateRuleStatusInput input);

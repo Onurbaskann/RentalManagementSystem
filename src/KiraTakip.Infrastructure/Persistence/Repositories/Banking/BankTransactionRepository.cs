@@ -14,9 +14,9 @@ public class BankTransactionRepository : RepositoryBase<BankTransaction>, IBankT
     public BankTransactionRepository(ApplicationDbContext ctx) : base(ctx) { }
 
     // ── Listeleme (DTO) ───────────────────────────────────────────────────
-    public async Task<List<BankTransactionListItemDto>> GetListAsync(BankMatchStatus? status = null)
+    public async Task<List<BankTransactionListItemDto>> GetListAsync(BankMatchStatus? status, SpaceAccessScope scope)
     {
-        IQueryable<BankTransaction> query = _dbSet.AsNoTracking();
+        IQueryable<BankTransaction> query = ApplyVisibility(_dbSet.AsNoTracking(), scope);
         if (status.HasValue) query = query.Where(transaction => transaction.MatchStatus == status.Value);
         return await query.OrderByDescending(transaction => transaction.TransactionDate)
                       .Select(transaction => new BankTransactionListItemDto
@@ -34,9 +34,9 @@ public class BankTransactionRepository : RepositoryBase<BankTransaction>, IBankT
                       .ToListAsync();
     }
 
-    public async Task<PagedResult<BankTransactionListItemDto>> GetPagedListAsync(TableQuery tableQuery)
+    public async Task<PagedResult<BankTransactionListItemDto>> GetPagedListAsync(TableQuery tableQuery, SpaceAccessScope scope)
     {
-        IQueryable<BankTransaction> query = _dbSet.AsNoTracking();
+        IQueryable<BankTransaction> query = ApplyVisibility(_dbSet.AsNoTracking(), scope);
 
         if (!string.IsNullOrWhiteSpace(tableQuery.Q))
         {
@@ -81,8 +81,26 @@ public class BankTransactionRepository : RepositoryBase<BankTransaction>, IBankT
         return await GetPagedResultAsync(query, itemsQuery, tableQuery);
     }
 
-    public async Task<BankTransactionDetailDto?> GetDetailAsync(int id)
-        => await _dbSet.AsNoTracking()
+    public Task<int> CountUnmatchedAsync()
+        => _dbSet.CountAsync(transaction => transaction.MatchStatus == BankMatchStatus.Unmatched && !transaction.Matches.Any());
+
+    // S1/D7: eşleşmemiş hareket global; eşleşmiş hareket yalnız eşleştiği ödeme kapsamdaysa görünür.
+    // Liste, sayfalama (sayım dahil) ve detay bu tek predicate'i DB sorgusunda uygular; maskeleme yok.
+    private IQueryable<BankTransaction> ApplyVisibility(IQueryable<BankTransaction> query, SpaceAccessScope scope)
+    {
+        if (scope.HasGlobalAccess)
+            return query;
+
+        var scopedPayments = _ctx.PaymentAllocations
+            .Where(KiraTakip.Repositories.Payments.PaymentAllocationRepository.InScope(scope));
+        return query.Where(transaction =>
+            (transaction.MatchStatus == BankMatchStatus.Unmatched && !transaction.Matches.Any())
+            || transaction.Matches.Any(match =>
+                scopedPayments.Any(payment => payment.Id == match.PaymentAllocationId)));
+    }
+
+    public async Task<BankTransactionDetailDto?> GetDetailAsync(int id, SpaceAccessScope scope)
+        => await ApplyVisibility(_dbSet.AsNoTracking(), scope)
                        .Where(transaction => transaction.Id == id)
                        .Select(transaction => new BankTransactionDetailDto
                        {

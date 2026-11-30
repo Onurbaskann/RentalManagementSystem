@@ -49,7 +49,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         Status = lease.Status
     };
 
-    public async Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope? scope)
+    public async Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope)
     {
         var now = DateTime.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
@@ -72,14 +72,14 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             .ToListAsync();
     }
 
-    public Task<LeaseDetailDto?> GetDetailsAsync(int id)
-        => ProjectDetails(_dbSet.AsNoTracking().Where(lease => lease.Id == id))
+    public Task<LeaseDetailDto?> GetDetailsAsync(int id, SpaceAccessScope scope)
+        => ProjectDetails(ApplyScope(_dbSet.AsNoTracking().Where(lease => lease.Id == id), scope))
             .FirstOrDefaultAsync();
 
     public Task<LeaseDetailDto?> GetTenantDetailsAsync(
         int leaseId,
         int tenantId,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var query = _dbSet.AsNoTracking().Where(lease =>
             lease.Id == leaseId
@@ -89,26 +89,10 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         return ProjectDetails(ApplyScope(query, scope)).FirstOrDefaultAsync();
     }
 
-    public async Task<List<LeaseListItemDto>> GetTenantPortalListAsync(
-        int tenantId,
-        SpaceAccessScope? scope = null)
-    {
-        var query = ApplyScope(
-            _dbSet.AsNoTracking().Where(lease =>
-                lease.TenantId == tenantId
-                && TenantVisibleStatuses.Contains(lease.Status)),
-            scope);
-
-        return await query
-            .OrderByDescending(lease => lease.StartDate)
-            .Select(ListItemProjection)
-            .ToListAsync();
-    }
-
     public async Task<PagedResult<LeaseListItemDto>> GetPagedListAsync(
         TableQuery tableQuery,
         string? filter,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var now = DateTime.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
@@ -146,7 +130,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
     public async Task<PagedResult<LeaseListItemDto>> GetTenantPortalPagedListAsync(
         int tenantId,
         TableQuery tableQuery,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(lease =>
@@ -243,7 +227,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
                     }).ToList()
         });
 
-    public async Task<List<LeaseListItemDto>> GetByTenantIdAsync(int tenantId, SpaceAccessScope? scope = null)
+    public async Task<List<LeaseListItemDto>> GetByTenantIdAsync(int tenantId, SpaceAccessScope scope)
     {
         var query = ApplyScope(_dbSet.AsNoTracking().Where(s => s.TenantId == tenantId), scope);
 
@@ -265,7 +249,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
     public Task<int> CountActiveByTenantAsync(
         int tenantId,
         DateTime currentTime,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
         => ApplyScope(
                 _dbSet.AsNoTracking().Where(lease =>
                     lease.TenantId == tenantId
@@ -275,7 +259,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
                 scope)
             .CountAsync();
 
-    public Task<int> GetTerminatedCountAsync(SpaceAccessScope? scope)
+    public Task<int> GetTerminatedCountAsync(SpaceAccessScope scope)
         => ApplyScope(
                 _dbSet.AsNoTracking().Where(lease => lease.Status == LeaseStatus.Terminated),
                 scope)
@@ -328,7 +312,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             .ToDictionary(row => row.Id, row => (row.Area!.SpaceId, row.Area.Path, row.TenantCategoryId));
     }
 
-    public async Task<List<LeaseDropdownDto>> GetActiveDropdownAsync(SpaceAccessScope? scope)
+    public async Task<List<LeaseDropdownDto>> GetActiveDropdownAsync(SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(lease => lease.Status == LeaseStatus.Active),
@@ -347,17 +331,35 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             .ToListAsync();
     }
 
-    public async Task<List<LeaseSpaceOptionDto>> GetActiveLeaseSpacesByTenantIdAsync(
+    public Task<List<LeaseSpaceOptionDto>> GetActiveLeaseSpacesByTenantIdAsync(
         int tenantId,
-        SpaceAccessScope? scope = null,
+        SpaceAccessScope scope,
         CancellationToken ct = default)
+        => LoadActiveLeaseSpacesAsync(tenantId, scope, areaLevelScope: false, ct);
+
+    public Task<List<LeaseSpaceOptionDto>> GetActiveLeaseSpacesInScopeAsync(
+        int tenantId,
+        SpaceAccessScope scope,
+        CancellationToken ct = default)
+        => LoadActiveLeaseSpacesAsync(tenantId, scope, areaLevelScope: true, ct);
+
+    private async Task<List<LeaseSpaceOptionDto>> LoadActiveLeaseSpacesAsync(
+        int tenantId,
+        SpaceAccessScope scope,
+        bool areaLevelScope,
+        CancellationToken ct)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(s => s.TenantId == tenantId && s.Status == LeaseStatus.Active),
             scope);
+        var areas = query.SelectMany(s => s.Areas);
+        if (areaLevelScope && !scope.HasGlobalAccess)
+        {
+            var roots = scope.RootPaths.ToList();
+            areas = areas.Where(area => roots.Any(root => area.Space.Path.StartsWith(root)));
+        }
 
-        var rows = await query
-            .SelectMany(s => s.Areas)
+        var rows = await areas
             .Select(area => new
             {
                 Id = area.SpaceId,
@@ -376,8 +378,8 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             .ToList();
     }
 
-    public Task<bool> IsTenantInScopeAsync(int tenantId, SpaceAccessScope? scope)
-        => scope == null || scope.HasGlobalAccess
+    public Task<bool> IsTenantInScopeAsync(int tenantId, SpaceAccessScope scope)
+        => scope.HasGlobalAccess
             ? ctx.Tenants.AsNoTracking().AnyAsync(tenant => tenant.Id == tenantId)
             : ApplyScope(_dbSet.AsNoTracking().Where(lease => lease.TenantId == tenantId), scope).AnyAsync();
 
@@ -416,14 +418,14 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
 
     public async Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
         bool sharedOnly,
-        SpaceAccessScope? scope,
+        SpaceAccessScope scope,
         int? includeSpaceId = null)
     {
         var query = ctx.Spaces.AsNoTracking().Where(space =>
             (space.IsActive && space.Usage == SpaceUsage.Rentable && space.IsShared == sharedOnly)
             || (includeSpaceId.HasValue && space.Id == includeSpaceId.Value));
 
-        if (scope is { HasGlobalAccess: false })
+        if (!scope.HasGlobalAccess)
         {
             var roots = scope.RootPaths.ToList();
             query = query.Where(space =>
@@ -488,7 +490,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             && lease.EndDate.Date >= start);
     }
 
-    public async Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope? scope)
+    public async Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(lease =>
@@ -564,7 +566,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         return draft;
     }
 
-    public Task<Lease?> GetForDecisionAsync(int leaseId, SpaceAccessScope? scope)
+    public Task<Lease?> GetForDecisionAsync(int leaseId, SpaceAccessScope scope)
         => ApplyScope(
                 _dbSet
                     .Include(lease => lease.Areas)
@@ -645,6 +647,46 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             : new LeaseOwnerContextDto(context.TenantId, context.SpacePaths);
     }
 
+    public async Task<LeaseDraftUploadContextDto?> GetDraftUploadContextAsync(int leaseId)
+    {
+        var context = await _dbSet
+            .AsNoTracking()
+            .Where(lease => lease.Id == leaseId
+                && (lease.Status == LeaseStatus.Draft
+                    || lease.Status == LeaseStatus.RevisionRequested))
+            .Select(lease => new
+            {
+                lease.CreatedBy,
+                lease.TenantId,
+                SpacePaths = lease.Areas.Select(area => area.Space.Path).ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        return context == null
+            ? null
+            : new LeaseDraftUploadContextDto(context.CreatedBy, context.TenantId, context.SpacePaths);
+    }
+
+    public async Task<LeasePricingIdentityDto?> GetPricingIdentityAsync(int leaseId)
+    {
+        var identity = await _dbSet
+            .AsNoTracking()
+            .Where(lease => lease.Id == leaseId)
+            .Select(lease => new
+            {
+                lease.TenantId,
+                SpaceId = lease.Areas
+                    .OrderBy(area => area.Id)
+                    .Select(area => (int?)area.SpaceId)
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
+
+        return identity == null
+            ? null
+            : new LeasePricingIdentityDto(identity.SpaceId ?? 0, identity.TenantId);
+    }
+
     public Task<List<string>> GetExistingLeaseNosAsync()
         => _dbSet
             .IgnoreQueryFilters()
@@ -699,9 +741,9 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         }
     }
 
-    private static IQueryable<Lease> ApplyScope(IQueryable<Lease> query, SpaceAccessScope? scope)
+    private static IQueryable<Lease> ApplyScope(IQueryable<Lease> query, SpaceAccessScope scope)
     {
-        if (scope == null || scope.HasGlobalAccess) return query;
+        if (scope.HasGlobalAccess) return query;
 
         var roots = scope.RootPaths.ToList();
         return query.Where(lease => lease.Areas.Any(area =>

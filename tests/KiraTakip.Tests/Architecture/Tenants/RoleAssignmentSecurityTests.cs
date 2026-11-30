@@ -14,6 +14,8 @@ using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Spaces;
+using KiraTakip.Repositories.Spaces;
+using KiraTakip.Services.Spaces;
 using KiraTakip.Repositories.Interfaces.Reservations;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Repositories.Tenants;
@@ -475,7 +477,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             null!,
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         // Act 1: Tenant Actor
         var inviteDataForTenant = await service.GetInviteDataAsync(new GetInviteDataInput(tenant.Id, tenantActor.Id));
@@ -556,7 +563,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             null!,
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.SendInvitationAsync(new SendTenantInvitationInput(
@@ -632,7 +644,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             new NoOpUserSecurityService(),
             new NoOpPermissionScopeCache(),
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         // Act: Update user fullName, keeping the same RoleId (KiraciYoneticisi)
         await service.EditTenantUserAsync(new EditTenantUserInput(
@@ -642,8 +659,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             kiraciYoneticisiRole.Id,
             true,
             [],
-            tenantActor.Id,
-            new Models.Dtos.Reservation.ReservationAccessScopeInput()));
+            tenantActor.Id));
 
         _context.ChangeTracker.Clear();
         var updatedUserRole = await _context.UserRoller.SingleOrDefaultAsync(ur => ur.UserId == targetUser.Id);
@@ -853,7 +869,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             null!,
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         // Authorized Internal Actor should see KiraciYoneticisi even if target user currently has customRole
         var authorizedOptions = await service.GetEditRoleOptionsAsync(tenant.Id, customRole.Id, authorizedActor.Id);
@@ -933,7 +954,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             null!,
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         var options = await service.GetEditRoleOptionsAsync(
             tenant.Id,
@@ -951,8 +977,7 @@ public class RoleAssignmentSecurityTests : IDisposable
                 customRole.Id,
                 true,
                 [],
-                tenantActor.Id,
-                new Models.Dtos.Reservation.ReservationAccessScopeInput())));
+                tenantActor.Id)));
 
         Assert.Equal("TENANT_USER_ROLE_ASSIGNMENT_FORBIDDEN", exception.Code);
         _context.ChangeTracker.Clear();
@@ -1040,7 +1065,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             new NoOpUserSecurityService(),
             new NoOpPermissionScopeCache(),
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         await service.EditTenantUserAsync(new EditTenantUserInput(
             tenant.Id,
@@ -1049,8 +1079,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             kiraciYoneticisiRole.Id,
             true,
             [],
-            authorizedActor.Id,
-            new Models.Dtos.Reservation.ReservationAccessScopeInput()));
+            authorizedActor.Id));
 
         _context.ChangeTracker.Clear();
         var userRole = await _context.UserRoller.SingleOrDefaultAsync(ur => ur.UserId == targetUser.Id);
@@ -1123,7 +1152,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             new NoOpUserSecurityService(),
             new NoOpPermissionScopeCache(),
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.EditTenantUserAsync(new EditTenantUserInput(
@@ -1133,8 +1167,7 @@ public class RoleAssignmentSecurityTests : IDisposable
                 kiraciYoneticisiRole.Id,
                 true,
                 [],
-                unauthorizedActor.Id,
-                new Models.Dtos.Reservation.ReservationAccessScopeInput())));
+                unauthorizedActor.Id)));
 
         Assert.Equal("TENANT_USER_ROLE_ASSIGNMENT_FORBIDDEN", ex.Code);
     }
@@ -1197,7 +1230,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             new NoOpUserSecurityService(),
             new NoOpPermissionScopeCache(),
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         try
         {
@@ -1210,8 +1248,7 @@ public class RoleAssignmentSecurityTests : IDisposable
                     nonExistentRoleId,
                     true,
                     [],
-                    actor.Id,
-                    new Models.Dtos.Reservation.ReservationAccessScopeInput())));
+                    actor.Id)));
 
             Assert.Equal("RoleId", ex.Field);
             Assert.Equal("TENANT_USER_INVALID_ROLE", ex.Code);
@@ -1290,7 +1327,12 @@ public class RoleAssignmentSecurityTests : IDisposable
             null!,
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new SpaceRepository(_context),
+            new SpaceScopeService(new SpaceRepository(_context)),
+            NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.SendInvitationAsync(new SendTenantInvitationInput(
@@ -1539,12 +1581,10 @@ internal sealed class NoOpApplicationUserManager : IApplicationUserManager
     public Task<AppIdentityResult> ResetPasswordAsync(ApplicationUser user, string token, string newPassword) => Task.FromResult(AppIdentityResult.Success());
 }
 
-internal sealed class NoOpPermissionScopeCache : IPermissionScopeCache
+internal sealed class NoOpPermissionScopeCache : IPermissionScopeCacheInvalidator
 {
-    public Task<UserScopeDto> GetAsync(string userId) => Task.FromResult(new UserScopeDto());
-    public void Invalidate(string userId) { }
-    public void InvalidateMany(IEnumerable<string> userIds) { }
-    public void InvalidateAll() { }
+    public void InvalidateAfterCommit(string userId) { }
+    public void InvalidateManyAfterCommit(IEnumerable<string> userIds) { }
 }
 
 internal sealed class NoOpUserPermissionCacheInvalidator : IUserPermissionCacheInvalidator

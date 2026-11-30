@@ -1,4 +1,4 @@
-@model KiraTakip.Web.Models.ViewModels.DashboardViewModel
+@model KiraTakip.Models.Dtos.Home.HomeDashboardDto
 @{
     ViewData["Title"] = "Ana Sayfa";
     ViewData["UseCentralFeedback"] = true;
@@ -41,7 +41,7 @@
 
 @functions {
     // Aylık Kira Geliri kartı — kaynak x zaman aralığı kombinasyonlarını JS objesine gömmek için.
-    string SerializeTrendRows(List<KiraTakip.Web.Models.ViewModels.DashboardMonthlyRevenueTrendRow> rows)
+    string SerializeTrendRows(List<KiraTakip.Models.Dtos.Home.DashboardMonthlyRevenueTrendRow> rows)
     {
         // rows en yeni ay üstte gelir (Model.RevenueTrend*'in genel kuralı) — grafikte soldan
         // sağa kronolojik (en eski solda, en yeni sağda) gitmesi için ters çeviriyoruz.
@@ -54,7 +54,7 @@
         return $"{{ aylar: [{aylar}], tahakkuk: [{tahakkuk}], tahsilat: [{tahsilat}], oran: [{oran}] }}";
     }
 
-    string SerializeTrendSet(KiraTakip.Web.Models.ViewModels.DashboardRevenueTrendSet set)
+    string SerializeTrendSet(KiraTakip.Models.Dtos.Home.DashboardRevenueTrendSet set)
         => $"{{ ay3: {SerializeTrendRows(set.Months3)}, ay6: {SerializeTrendRows(set.Months6)}, yil1: {SerializeTrendRows(set.Months12)} }}";
 }
 

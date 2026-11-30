@@ -47,6 +47,7 @@ namespace KiraTakip.Infrastructure.DependencyInjection
             services.AddSingleton<IUserPermissionCache, UserPermissionCacheService>();
             services.AddScoped<IPermissionCacheTransactionState, PermissionCacheTransactionState>();
             services.AddScoped<IUserPermissionCacheInvalidator, UserPermissionCacheInvalidator>();
+            services.AddScoped<IPermissionScopeCacheInvalidator, PermissionScopeCacheInvalidator>();
 
 
 

@@ -17,13 +17,11 @@ public record TenantChargeQueryInput(
 public record GetTenantChargeIndexInput(
     int TenantId,
     DateTime Today,
-    TenantChargeQueryInput Query,
-    SpaceAccessScope Scope);
+    TenantChargeQueryInput Query);
 
 public record GetTenantChargeDetailsInput(
     int ChargeId,
-    int TenantId,
-    SpaceAccessScope Scope);
+    int TenantId);
 
 public record TenantChargeOverviewDto(
     decimal TotalChargeAmount,

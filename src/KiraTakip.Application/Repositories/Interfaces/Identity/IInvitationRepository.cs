@@ -12,5 +12,4 @@ public interface IInvitationRepository : IRepositoryBase<Invitation>
     Task<Invitation?> GetInternalByIdAsync(int id, CancellationToken ct = default);
     Task<Invitation?> GetByTokenHashIgnoringFiltersAsync(string tokenHash, CancellationToken ct = default);
     Task<List<Invitation>> GetPendingInternalAsync(CancellationToken ct = default);
-    Task MarkExpiredAsync(DateTime now, CancellationToken ct = default);
 }

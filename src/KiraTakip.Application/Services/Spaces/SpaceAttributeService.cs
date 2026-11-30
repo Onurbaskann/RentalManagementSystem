@@ -3,6 +3,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Spaces;
 
@@ -11,6 +12,7 @@ namespace KiraTakip.Services.Spaces;
 public class SpaceAttributeService(
     ISpaceAttributeRepository attributeRepository,
     ISpaceRepository spaceRepository,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork uow) : ISpaceAttributeService
 {
     private const char OptionSeparator = '\n';
@@ -19,6 +21,7 @@ public class SpaceAttributeService(
     private const string NameField = "Name";
     private const string OptionsField = "Options";
     private const string ValuesField = "Values";
+    private const string ForbiddenCode = "Space.Forbidden";
 
     public async Task<List<SpaceAttributeDto>> GetListAsync()
         => (await attributeRepository.GetAllOrderedAsync()).Select(ToDto).ToList();
@@ -71,16 +74,25 @@ public class SpaceAttributeService(
     }
 
     public async Task<List<SpaceAttributeValueDto>> GetValuesAsync(int spaceId)
-        => (await attributeRepository.GetValuesForUpdateAsync(spaceId))
+    {
+        await EnsureSpaceInScopeAsync(spaceId);
+        return (await attributeRepository.GetValuesAsync(spaceId))
             .Select(v => new SpaceAttributeValueDto(
                 v.AttributeDefinitionId, v.AttributeDefinition.Name, v.AttributeDefinition.DataType, v.Value))
             .OrderBy(v => v.Name)
             .ToList();
+    }
+
+    private async Task EnsureSpaceInScopeAsync(int spaceId)
+    {
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), "Alan bulunamadı.");
+        Guard.Forbidden(!scopeReader.IsSpaceInScope(space.Path), "Bu alan için yetkiniz yok.", ForbiddenCode);
+    }
 
     public Task SaveValuesAsync(int spaceId, IReadOnlyList<SpaceAttributeValueInput> values)
         => uow.ExecuteInTransactionAsync(async _ =>
         {
-            Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), "Alan bulunamadı.");
+            await EnsureSpaceInScopeAsync(spaceId);
             Guard.InvalidField(
                 values.Select(v => v.AttributeDefinitionId).Distinct().Count() != values.Count,
                 ValuesField,

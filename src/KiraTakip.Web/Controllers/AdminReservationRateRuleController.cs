@@ -3,7 +3,6 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Reservation;
 using KiraTakip.Web.Models.ViewModels;
-using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,14 +12,13 @@ namespace KiraTakip.Web.Controllers;
 [Authorize]
 [Route("Admin/ReservationRateOverride")]
 public class AdminReservationRateRuleController(
-    IReservationService reservationService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+    IReservationService reservationService) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.ReservationRateRule.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
     {
-        var liste = await reservationService.GetRateRulesPagedAsync(query, permissionScopeProvider.SpaceScope);
+        var liste = await reservationService.GetRateRulesPagedAsync(query);
         ViewBag.Query = query;
         return View(liste);
     }
@@ -62,8 +60,7 @@ public class AdminReservationRateRuleController(
                 vm.PeriodRate,
                 vm.KdvRate,
                 vm.Description,
-                vm.IsActive,
-                permissionScopeProvider.SpaceScope
+                vm.IsActive
             ));
         }
         catch (BusinessValidationException exception)
@@ -79,7 +76,7 @@ public class AdminReservationRateRuleController(
     [Authorize(Policy = PermissionCatalog.ReservationRateRule.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var kural = await reservationService.GetRateRuleByIdAsync(new GetRateRuleByIdInput(id, permissionScopeProvider.SpaceScope));
+        var kural = await reservationService.GetRateRuleByIdAsync(new GetRateRuleByIdInput(id));
         if (kural == null) return NotFound();
 
         var vm = new ReservationRateOverrideViewModel
@@ -125,8 +122,7 @@ public class AdminReservationRateRuleController(
                 vm.PeriodRate,
                 vm.KdvRate,
                 vm.Description,
-                vm.IsActive,
-                permissionScopeProvider.SpaceScope
+                vm.IsActive
             ));
         }
         catch (BusinessValidationException exception)
@@ -143,13 +139,13 @@ public class AdminReservationRateRuleController(
     [Authorize(Policy = PermissionCatalog.ReservationRateRule.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        await reservationService.ToggleRateRuleStatusAsync(new ToggleRateRuleStatusInput(id, permissionScopeProvider.SpaceScope));
+        await reservationService.ToggleRateRuleStatusAsync(new ToggleRateRuleStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 
     private async Task PopulateDropdownsAsync(ReservationRateOverrideViewModel vm)
     {
-        vm.Spaces = await reservationService.GetRateRuleSpaceOptionsAsync(permissionScopeProvider.SpaceScope);
+        vm.Spaces = await reservationService.GetRateRuleSpaceOptionsAsync();
         vm.ChargeTypes = await reservationService.GetRateRuleChargeTypeOptionsAsync();
     }
 }

@@ -1,6 +1,7 @@
 using KiraTakip.Models.Dtos.Report;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reporting;
 
 namespace KiraTakip.Services.Reporting;
@@ -9,13 +10,16 @@ public class ReportService(
     IChargeRepository chargeRepository,
     IPaymentAllocationRepository paymentAllocationRepository,
     IStoreRepository storeRepository,
-    IChargeTypeRepository chargeTypeRepository) : IReportService
+    IChargeTypeRepository chargeTypeRepository,
+    IPermissionScopeReader scopeReader) : IReportService
 {
+    // K: rakamlar kullanıcı kapsamıyla sınırlı; mağaza ve borç tipi filtre seçenekleri G (katalog).
     public async Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
         GetMonthlyCollectionReportInput input)
     {
-        var report = await chargeRepository.GetMonthlyCollectionReportAsync(input);
-        var collectedRows = await paymentAllocationRepository.GetCollectedByMonthAsync(input);
+        var scope = scopeReader.SpaceScope;
+        var report = await chargeRepository.GetMonthlyCollectionReportAsync(input, scope);
+        var collectedRows = await paymentAllocationRepository.GetCollectedByMonthAsync(input, scope);
         var collectedByMonth = collectedRows.ToDictionary(row => row.Month);
 
         var rowsByMonth = report.Rows.ToDictionary(row => row.Month);
@@ -53,10 +57,10 @@ public class ReportService(
         report.SelectedStoreId = input.StoreId;
         report.SelectedChargeTypeId = input.ChargeTypeId;
 
-        report.OdenenByPaymentYear = await paymentAllocationRepository.GetPaymentYearBreakdownForChargeYearAsync(input);
-        report.CashBasisByChargeYear = await paymentAllocationRepository.GetCashBasisByChargeYearAsync(input);
+        report.OdenenByPaymentYear = await paymentAllocationRepository.GetPaymentYearBreakdownForChargeYearAsync(input, scope);
+        report.CashBasisByChargeYear = await paymentAllocationRepository.GetCashBasisByChargeYearAsync(input, scope);
 
-        var priorYearsOverdue = await chargeRepository.GetPriorYearsOverdueAsync(input);
+        var priorYearsOverdue = await chargeRepository.GetPriorYearsOverdueAsync(input, scope);
         report.PriorYearsOverdueCount = priorYearsOverdue.OverdueChargeCount;
         report.PriorYearsOverdueAmount = priorYearsOverdue.OverdueAmount;
 

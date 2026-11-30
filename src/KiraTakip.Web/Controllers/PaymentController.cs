@@ -18,17 +18,14 @@ namespace KiraTakip.Web.Controllers;
 public class PaymentController(
     IPaymentService paymentService,
     IDocumentService documentService,
-    UserManager<ApplicationUser> userManager,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+    UserManager<ApplicationUser> userManager) : Controller
 {
     [Authorize(Policy = PermissionCatalog.Payment.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query, int? chargeId = null)
     {
-        var accessScope = GetAccessScope();
         var pagedResult = await paymentService.GetPagedAsync(new GetPagedPaymentsInput(
             query,
-            chargeId,
-            accessScope));
+            chargeId));
 
         ViewBag.ChargeId = chargeId;
         ViewBag.Query = query;
@@ -41,7 +38,7 @@ public class PaymentController(
     public async Task<IActionResult> Details(int id)
     {
         var payment = await paymentService.GetByIdAsync(
-            new GetPaymentByIdInput(id, GetAccessScope()));
+            new GetPaymentByIdInput(id));
         if (payment == null) return NotFound();
 
         ViewBag.Documents = await documentService.GetListAsync(
@@ -57,7 +54,7 @@ public class PaymentController(
     public async Task<IActionResult> Create(int chargeId)
     {
         var charge = await paymentService.GetCreationContextAsync(
-            new GetPaymentCreationContextInput(chargeId, GetAccessScope()));
+            new GetPaymentCreationContextInput(chargeId));
         var payable = charge.LineItems.Where(item => item.AvailableAmount > 0).ToList();
 
         return View(new CreatePaymentViewModel
@@ -77,7 +74,7 @@ public class PaymentController(
         if (!ModelState.IsValid)
         {
             viewModel.Charge = await paymentService.GetCreationContextAsync(
-                new GetPaymentCreationContextInput(viewModel.ChargeId, GetAccessScope()));
+                new GetPaymentCreationContextInput(viewModel.ChargeId));
 
             return View(viewModel);
         }
@@ -93,14 +90,13 @@ public class PaymentController(
                 PaymentSourceType.Manual,
                 viewModel.Description,
                 userManager.GetUserId(User)!,
-                GetAccessScope(),
                 ChargeLineItemId: viewModel.ChargeLineItemId));
         }
         catch (BusinessValidationException exception)
         {
             ModelState.AddModelError(exception.Field, exception.Message);
             viewModel.Charge = await paymentService.GetCreationContextAsync(
-                new GetPaymentCreationContextInput(viewModel.ChargeId, GetAccessScope()));
+                new GetPaymentCreationContextInput(viewModel.ChargeId));
             return View(viewModel);
         }
 
@@ -114,8 +110,7 @@ public class PaymentController(
     {
         await paymentService.ApproveAsync(new ApprovePaymentInput(
             id,
-            userManager.GetUserId(User)!,
-            GetAccessScope()));
+            userManager.GetUserId(User)!));
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -136,10 +131,7 @@ public class PaymentController(
 
         await paymentService.RejectAsync(new RejectPaymentInput(
             viewModel.PaymentId,
-            viewModel.Reason,
-            GetAccessScope()));
+            viewModel.Reason));
         return RedirectToAction(nameof(Details), new { id = viewModel.PaymentId });
     }
-
-    private SpaceAccessScope GetAccessScope() => permissionScopeProvider.SpaceScope;
 }

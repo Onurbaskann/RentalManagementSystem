@@ -14,10 +14,10 @@ public class TenantRepository(ApplicationDbContext context)
     : RepositoryBase<Tenant>(context), ITenantRepository
 {
     public async Task<List<TenantListItemDto>> GetListAsync(
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
-        var roots = scope is { HasGlobalAccess: false } ? scope.RootPaths.ToList() : null;
+        var roots = scope.HasGlobalAccess ? null : scope.RootPaths.ToList();
 
         var now = DateTime.Now;
         return await query
@@ -45,10 +45,10 @@ public class TenantRepository(ApplicationDbContext context)
 
     public async Task<PagedResult<TenantListItemDto>> GetPagedListAsync(
         TableQuery tableQuery,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
-        var roots = scope is { HasGlobalAccess: false } ? scope.RootPaths.ToList() : null;
+        var roots = scope.HasGlobalAccess ? null : scope.RootPaths.ToList();
 
         if (!string.IsNullOrWhiteSpace(tableQuery.Q))
         {
@@ -87,21 +87,27 @@ public class TenantRepository(ApplicationDbContext context)
         return await GetPagedResultAsync(query, itemsQuery, tableQuery);
     }
 
-    public Task<bool> IsInScopeAsync(int tenantId, SpaceAccessScope? scope)
+    public Task<bool> IsInScopeAsync(int tenantId, SpaceAccessScope scope)
         => ApplyScope(_dbSet.AsNoTracking(), scope).AnyAsync(tenant => tenant.Id == tenantId);
 
-    public Task<List<ReservationTenantOptionDto>> GetReservationOptionsAsync()
-        => _dbSet.AsNoTracking()
+    public Task<List<ReservationTenantOptionDto>> GetReservationOptionsAsync(SpaceAccessScope scope)
+        => ApplyScope(_dbSet.AsNoTracking(), scope)
             .Where(tenant => tenant.IsActive)
             .OrderBy(tenant => tenant.TenantNo)
             .Select(tenant => new ReservationTenantOptionDto(tenant.Id, tenant.Name))
             .ToListAsync();
 
+    public Task<TenantDetailsDto?> GetDetailsAsync(int id)
+        => ProjectDetails(_dbSet.AsNoTracking().Where(tenant => tenant.Id == id)).FirstOrDefaultAsync();
+
     public Task<TenantDetailsDto?> GetDetailsAsync(
         int id,
-        SpaceAccessScope? scope = null)
-        => ApplyScope(_dbSet.AsNoTracking(), scope)
-            .Where(tenant => tenant.Id == id)
+        SpaceAccessScope scope)
+        => ProjectDetails(ApplyScope(_dbSet.AsNoTracking(), scope).Where(tenant => tenant.Id == id))
+            .FirstOrDefaultAsync();
+
+    private static IQueryable<TenantDetailsDto> ProjectDetails(IQueryable<Tenant> query)
+        => query
             .Select(tenant => new TenantDetailsDto
             {
                 Id = tenant.Id,
@@ -119,12 +125,11 @@ public class TenantRepository(ApplicationDbContext context)
                 Email = tenant.Email,
                 Address = tenant.Address,
                 RegistrationDate = tenant.RegistrationDate
-            })
-            .FirstOrDefaultAsync();
+            });
 
     public Task<Tenant?> GetForUpdateAsync(
         int id,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
         => ApplyScope(_dbSet, scope)
             .FirstOrDefaultAsync(tenant => tenant.Id == id);
 
@@ -195,9 +200,9 @@ public class TenantRepository(ApplicationDbContext context)
             || await _ctx.Users.IgnoreQueryFilters().AnyAsync(user => user.TenantId == tenantId)
             || await _ctx.Roller.IgnoreQueryFilters().AnyAsync(role => role.TenantId == tenantId);
 
-    private IQueryable<Tenant> ApplyScope(IQueryable<Tenant> query, SpaceAccessScope? scope)
+    private IQueryable<Tenant> ApplyScope(IQueryable<Tenant> query, SpaceAccessScope scope)
     {
-        if (scope == null || scope.HasGlobalAccess)
+        if (scope.HasGlobalAccess)
             return query;
 
         var roots = scope.RootPaths.ToList();

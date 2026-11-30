@@ -4,8 +4,7 @@ namespace KiraTakip.Models.Dtos.Document;
 
 public record GetDocumentsInput(
     DocumentOwnerType OwnerType,
-    int OwnerId,
-    DocumentAccessScopeInput? AccessScope = null);
+    int OwnerId);
 
 public record UploadDocumentInput(
     DocumentOwnerType OwnerType,
@@ -15,16 +14,11 @@ public record UploadDocumentInput(
     string MimeType,
     byte[] Content,
     string? Description = null,
-    bool InvalidateOld = true,
-    DocumentAccessScopeInput? AccessScope = null);
+    bool InvalidateOld = true);
 
-public record DownloadDocumentInput(
-    int DocumentId,
-    DocumentAccessScopeInput AccessScope);
+public record DownloadDocumentInput(int DocumentId);
 
-public record DeleteDocumentInput(
-    int DocumentId,
-    DocumentAccessScopeInput AccessScope);
+public record DeleteDocumentInput(int DocumentId);
 
 public record GetDocumentTypesInput(
     DocumentOwnerType TargetEntity,
@@ -34,9 +28,17 @@ public record DocumentDownloadResult(KiraTakip.Models.Entities.Document Metadata
 
 public record DocumentMutationResult(DocumentOwnerType OwnerType, int OwnerId);
 
-public record DocumentAccessScopeInput(
+public enum DocumentOperation
+{
+    View,
+    Modify,
+    UploadLeaseDraft
+}
+
+// Politikanın verdiği sonuç: işlem için izinli sahip türleri ve kiracı kullanıcıda TenantId.
+// Alan kapsamı burada taşınmaz; DocumentService reader'dan okur.
+public record DocumentAccessContext(
     IReadOnlyList<DocumentOwnerType> AllowedOwnerTypes,
-    SpaceAccessScope? Scope = null,
     int? TenantId = null);
 
 public record GetDocumentsForOwnersInput(

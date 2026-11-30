@@ -138,7 +138,7 @@ public class SpaceCatalogServiceTests : IDisposable
             () => _svc.Rates.SaveAsync(new(rootId, category.Id, chargeType.Id, CalculationMethod.Fixed, -1m, 10m)),
             "SPACE_RATE_INVALID_VALUE");
 
-        await _svc.Rates.DeleteAsync(first);
+        await _svc.Rates.DeleteAsync(rootId, first);
         Assert.Empty(await _svc.Rates.GetListAsync(rootId));
         Assert.True((await _ctx.SpaceRates.IgnoreQueryFilters().SingleAsync(r => r.Id == first)).IsDeleted);
     }

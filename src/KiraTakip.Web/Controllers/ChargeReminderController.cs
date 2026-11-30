@@ -10,16 +10,14 @@ namespace KiraTakip.Web.Controllers;
 
 [Authorize]
 [Route("ChargeReminder")]
-public class ChargeReminderController(
-    IChargeReminderService chargeReminderService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+public class ChargeReminderController(IChargeReminderService chargeReminderService) : Controller
 {
     [HttpPost("SendDebtorEmails")]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCatalog.Notification.BorcHatirlatma)]
     public async Task<IActionResult> SendDebtorEmails()
     {
-        await chargeReminderService.SendDebtRemindersAsync(new ChargeReminderScopeInput(permissionScopeProvider.SpaceScope));
+        await chargeReminderService.SendDebtRemindersAsync();
         return RedirectToAction(nameof(LeaseController.Index), "Lease");
     }
 }

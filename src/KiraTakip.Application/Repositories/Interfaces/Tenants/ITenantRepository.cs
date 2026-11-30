@@ -8,20 +8,22 @@ namespace KiraTakip.Repositories.Interfaces.Tenants;
 public interface ITenantRepository : IRepositoryBase<Tenant>
 {
     Task<List<TenantListItemDto>> GetListAsync(
-        SpaceAccessScope? scope);
+        SpaceAccessScope scope);
     Task<PagedResult<TenantListItemDto>> GetPagedListAsync(
         TableQuery query,
-        SpaceAccessScope? scope);
+        SpaceAccessScope scope);
     Task<bool> IsInScopeAsync(
         int tenantId,
-        SpaceAccessScope? scope);
-    Task<List<ReservationTenantOptionDto>> GetReservationOptionsAsync();
+        SpaceAccessScope scope);
+    Task<List<ReservationTenantOptionDto>> GetReservationOptionsAsync(SpaceAccessScope scope);
     Task<TenantDetailsDto?> GetDetailsAsync(
         int id,
-        SpaceAccessScope? scope = null);
+        SpaceAccessScope scope);
+    /// <summary>Kapsam uygulamadan kiracı ayrıntısı; yalnız kendi kiracısı (KT) ve iç çözüm (I) çağrıları için.</summary>
+    Task<TenantDetailsDto?> GetDetailsAsync(int id);
     Task<Tenant?> GetForUpdateAsync(
         int id,
-        SpaceAccessScope? scope = null);
+        SpaceAccessScope scope);
     Task<bool> TenantNoExistsAsync(string tenantNo, int? excludeTenantId = null);
     Task<bool> TaxNoExistsAsync(string taxNo, int? excludeTenantId = null);
     Task<List<string>> GetExistingTenantNosAsync();

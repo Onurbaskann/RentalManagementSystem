@@ -12,7 +12,6 @@ public interface IApplicationUserRepository : IRepository<ApplicationUser, strin
     Task<PagedResult<AdminUserListItemDto>> GetInternalAdminUsersPageAsync(TableQuery query, CancellationToken ct = default);
     Task<PagedResult<AdminTenantUserListItemDto>> GetAdminTenantUsersPageAsync(TableQuery query, CancellationToken ct = default);
     Task<List<ApplicationUser>> GetUsersByTenantIdAsync(int tenantId, bool ignoreQueryFilters = false, CancellationToken ct = default);
-    Task<List<TenantUserListItemDto>> GetTenantUserListAsync(int tenantId, CancellationToken ct = default);
     Task<PagedResult<TenantUserListItemDto>> GetTenantUserPageAsync(int tenantId, TableQuery query, CancellationToken ct = default);
     Task<TenantUserEditCoreDto?> GetTenantUserForEditAsync(string userId, int tenantId, CancellationToken ct = default);
     Task<bool> EmailExistsAsync(string normalizedEmail, CancellationToken ct = default);

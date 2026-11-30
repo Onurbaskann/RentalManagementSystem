@@ -3,6 +3,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Settings;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
 using System.Net.Mail;
 using KiraTakip.Models.Dtos.Reservation;
@@ -11,6 +12,7 @@ namespace KiraTakip.Services.Reservations;
 
 public class ReservationBusinessRules(
     IReservationPolicyProvider policyProvider,
+    IPermissionScopeReader scopeReader,
     TimeProvider timeProvider) : IReservationBusinessRules
 {
 
@@ -27,7 +29,7 @@ public class ReservationBusinessRules(
         var policy = policyProvider.Current;
         Guard.InvalidField(
             !ReservationSchedulePolicy.HasValidDateRange(startDate, endDate),
-            nameof(CreateReservationInput.EndDate),
+            nameof(CreateReservationRequestInput.EndDate),
             "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
             "RESERVATION_INVALID_DATE_RANGE");
 
@@ -38,7 +40,7 @@ public class ReservationBusinessRules(
                     startDate,
                     currentTime,
                     policy.MinimumAdvanceMinutes),
-            nameof(CreateReservationInput.StartDate),
+            nameof(CreateReservationRequestInput.StartDate),
             policy.MinimumAdvanceMinutes == 0
                 ? "Geçmiş bir tarih için rezervasyon oluşturulamaz."
                 : $"Rezervasyon başlangıcı en az {policy.MinimumAdvanceMinutes} dakika sonrası olmalıdır.",
@@ -49,7 +51,7 @@ public class ReservationBusinessRules(
                 startDate,
                 endDate,
                 policy.MinimumDurationMinutes),
-            nameof(CreateReservationInput.EndDate),
+            nameof(CreateReservationRequestInput.EndDate),
             $"Rezervasyon süresi en az {policy.MinimumDurationMinutes} dakika olmalıdır.",
             "RESERVATION_DURATION_TOO_SHORT");
         Guard.InvalidField(
@@ -57,7 +59,7 @@ public class ReservationBusinessRules(
                 startDate,
                 endDate,
                 policy.MaximumDurationMinutes),
-            nameof(CreateReservationInput.EndDate),
+            nameof(CreateReservationRequestInput.EndDate),
             $"Rezervasyon süresi en fazla {policy.MaximumDurationMinutes} dakika olabilir.",
             "RESERVATION_DURATION_TOO_LONG");
         Guard.InvalidField(
@@ -65,7 +67,7 @@ public class ReservationBusinessRules(
                 startDate,
                 currentTime,
                 policy.MaximumAdvanceDays),
-            nameof(CreateReservationInput.StartDate),
+            nameof(CreateReservationRequestInput.StartDate),
             $"En fazla {policy.MaximumAdvanceDays} gün sonrası için rezervasyon oluşturulabilir.",
             "RESERVATION_TOO_FAR_IN_ADVANCE");
     }
@@ -164,9 +166,9 @@ public class ReservationBusinessRules(
             "RESERVATION_SPACE_NOT_RESERVABLE");
     }
 
-    public void EnsureAccessScope(string spacePath, SpaceAccessScope accessScope)
+    public void EnsureAccessScope(string spacePath)
         => Guard.Forbidden(
-            !accessScope.Includes(spacePath),
+            !scopeReader.IsSpaceInScope(spacePath),
             "Bu rezervasyon yetki kapsamınızın dışındadır.",
             "RESERVATION_OUT_OF_SCOPE");
 

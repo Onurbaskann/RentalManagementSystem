@@ -1,11 +1,13 @@
 using KiraTakip.Data;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Document;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Settings;
 using KiraTakip.Repositories.Charges;
+using KiraTakip.Repositories.Payments;
 using KiraTakip.Repositories.Documents;
 using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Leases;
@@ -13,6 +15,9 @@ using KiraTakip.Repositories.Pricing;
 using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
+using KiraTakip.Services.Documents;
+using KiraTakip.Services.Identity;
+using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Leases;
@@ -22,8 +27,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KiraTakip.Tests;
 
-internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
+internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, PermissionScopeContext? scopeContext = null)
 {
+    private readonly PermissionScopeContext _scopeContext = scopeContext ?? TestScopes.Global();
+
     public sealed record Seed(
         string Suffix,
         int SpaceId,
@@ -33,6 +40,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
         int RentChargeTypeId);
 
     public static SpaceAccessScope Scope() => new(true, []);
+
+    public IPermissionScopeReader ScopeReader => _scopeContext;
 
     public IReadOnlyCollection<LeaseRateOverrideInput> Rates(Seed seed)
         => [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1000, CalculationMethod.Fixed, 20)];
@@ -90,8 +99,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
             10,
             "Test başvurusu",
             Rates(seed),
-            seed.ApplicantId,
-            Scope()));
+            seed.ApplicantId));
         lease.CreatedBy = seed.ApplicantId;
         await context.SaveChangesAsync();
         await context.Entry(lease).ReloadAsync();
@@ -143,7 +151,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
             rateResolver,
             leaseRepository,
             new SpaceRepository(context),
-            new TenantRepository(context));
+            new TenantRepository(context),
+            _scopeContext);
         return new LeaseService(
             leaseRepository,
             rateRepository,
@@ -163,8 +172,23 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
             new DocumentTypeRepository(context),
             new ApplicationUserRepository(context),
             new TestUserContext(actorUserId),
-            CreateRules(leaseRepository, rateRepository, chargeTypeRepository, chargeGeneration));
+            CreateRules(leaseRepository, rateRepository, chargeTypeRepository, chargeGeneration),
+            CreateDocumentService(actorUserId),
+            _scopeContext);
     }
+
+    private DocumentService CreateDocumentService(string actorUserId)
+        => new(
+            new DocumentRepository(context),
+            new DocumentContentRepository(context),
+            new DocumentTypeRepository(context),
+            new TenantRepository(context),
+            new LeaseRepository(context),
+            new PaymentAllocationRepository(context),
+            new TestDocumentAccessPolicy(),
+            _scopeContext,
+            new TestUserContext(actorUserId),
+            new UnitOfWork(context));
 
     private LeaseApplicationRules CreateRules(
         LeaseRepository leaseRepository,
@@ -179,7 +203,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
             chargeGeneration,
             new DocumentRepository(context),
             new DocumentTypeRepository(context),
-            new LeaseReviewHistoryRepository(context));
+            new LeaseReviewHistoryRepository(context),
+            _scopeContext);
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,
@@ -203,7 +228,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
             rateResolver,
             leaseRepository,
             new SpaceRepository(context),
-            new TenantRepository(context));
+            new TenantRepository(context),
+            _scopeContext);
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context),
@@ -226,6 +252,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
                 new TestOperationalPolicyProvider()),
             depositRefundStatusService ?? new DummyDepositRefundStatusService(),
             new TestUserContext(actorUserId),
+            _scopeContext,
             new UnitOfWork(context));
     }
 
@@ -237,6 +264,15 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context)
         AdSoyad = displayName,
         UserType = UserType.Internal
     };
+
+    private sealed class TestDocumentAccessPolicy : IDocumentAccessPolicy
+    {
+        public Task<DocumentAccessContext> GetAsync(
+            DocumentOperation operation,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new DocumentAccessContext(
+                [DocumentOwnerType.Tenant, DocumentOwnerType.Payment, DocumentOwnerType.Lease]));
+    }
 
     private sealed class TestUserContext(string userId) : ICurrentUserContext
     {

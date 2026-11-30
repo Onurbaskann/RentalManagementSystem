@@ -14,8 +14,7 @@ public record InitiateOnlinePaymentInput(
     int ChargeId,
     int ChargeLineItemId,
     decimal Amount,
-    string InitiatedByUserId,
-    SpaceAccessScope AccessScope);
+    string InitiatedByUserId);
 
 public record InitiateOnlinePaymentResult(
     int OnlinePaymentTransactionId,

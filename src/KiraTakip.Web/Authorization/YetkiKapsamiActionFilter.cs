@@ -1,6 +1,4 @@
-using KiraTakip.Authorization;
 using KiraTakip.Services.Interfaces.Identity;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Security.Claims;
 
@@ -9,32 +7,33 @@ namespace KiraTakip.Web.Authorization;
 public class YetkiKapsamiActionFilter : IAsyncActionFilter
 {
     private readonly IPermissionScopeCache _cache;
-    private readonly IPermissionScopeProvider _provider;
+    private readonly IPermissionScopeInitializer _initializer;
 
-    public YetkiKapsamiActionFilter(IPermissionScopeCache cache, IPermissionScopeProvider provider)
+    public YetkiKapsamiActionFilter(IPermissionScopeCache cache, IPermissionScopeInitializer initializer)
     {
         _cache = cache;
-        _provider = provider;
+        _initializer = initializer;
     }
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var user = context.HttpContext.User;
+        var skip = context.ActionDescriptor.EndpointMetadata.OfType<SkipPermissionScopeAttribute>().Any();
 
-        if (user.Identity?.IsAuthenticated == true)
+        if (!skip && user.Identity?.IsAuthenticated == true)
         {
-            var isTenantUser = user.HasClaim(c => c.Type == AppClaimTypes.TenantId);
-            var isScopeAware = isTenantUser || context.ActionDescriptor.EndpointMetadata
-                .OfType<AuthorizeAttribute>()
-                .Any(a => a.Policy != null && PermissionCatalog.IsScopeAware(a.Policy));
-
-            if (isScopeAware)
+            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(userId))
             {
-                var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (userId != null)
+                var initializedUserId = _initializer.InitializedUserId;
+                if (initializedUserId == null)
                 {
                     var dto = await _cache.GetAsync(userId);
-                    _provider.Initialize(dto);
+                    _initializer.InitializeUser(userId, dto);
+                }
+                else if (!string.Equals(initializedUserId, userId, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("Yetki kapsamı farklı bir kullanıcı için başlatılmış.");
                 }
             }
         }

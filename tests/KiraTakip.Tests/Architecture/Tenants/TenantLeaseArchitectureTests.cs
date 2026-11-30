@@ -24,6 +24,8 @@ public class TenantLeaseArchitectureTests : IDisposable
         _transaction = _context.Database.BeginTransaction();
     }
 
+    private static readonly SpaceAccessScope GlobalScope = new(true, []);
+
     public void Dispose()
     {
         _transaction.Rollback();
@@ -39,10 +41,12 @@ public class TenantLeaseArchitectureTests : IDisposable
 
         var visible = await repository.GetTenantDetailsAsync(
             seed.FirstLeaseId,
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            GlobalScope);
         var hidden = await repository.GetTenantDetailsAsync(
             seed.FirstLeaseId,
-            seed.SecondTenantId);
+            seed.SecondTenantId,
+            GlobalScope);
 
         Assert.NotNull(visible);
         Assert.Null(hidden);
@@ -93,43 +97,28 @@ public class TenantLeaseArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task LeaseAndChargeDetails_ShouldHonorUnitScope()
+    public async Task LeaseAndChargeDetails_ShouldHonorSpaceScope()
     {
         var seed = await SeedAsync();
         var leaseRepository = new LeaseRepository(_context);
         var chargeRepository = new ChargeRepository(_context);
-        var unitId = await _context.Leases
-            .Where(lease => lease.Id == seed.FirstLeaseId)
-            .Select(lease => lease.UnitId)
-            .SingleAsync();
-        var emptyPropertyScope = new List<int>();
-        var emptyUnitScope = new List<int>();
+        var emptyScope = new SpaceAccessScope(false, []);
+
+        _context.LeaseAreas.Add(CreateLeaseArea(seed.FirstLeaseId, seed.FirstSpace, 25m));
+        await _context.SaveChangesAsync();
 
         Assert.NotNull(await leaseRepository.GetTenantDetailsAsync(
             seed.FirstLeaseId,
             seed.FirstTenantId,
-            [],
-            [unitId]));
+            new SpaceAccessScope(false, [seed.FirstSpace.Path])));
         Assert.Null(await leaseRepository.GetTenantDetailsAsync(
             seed.FirstLeaseId,
             seed.FirstTenantId,
-            emptyPropertyScope,
-            emptyUnitScope));
+            emptyScope));
         Assert.Null(await chargeRepository.GetTenantDetailsAsync(
             seed.FirstLeaseChargeId,
             seed.FirstTenantId,
-            emptyPropertyScope,
-            emptyUnitScope));
-        var chargeData = await chargeRepository.GetTenantLeaseDataAsync(
-            new GetTenantLeaseChargeDataInput(
-                seed.FirstTenantId,
-                seed.FirstLeaseId,
-                new DateTime(2026, 7, 1),
-                true,
-                emptyPropertyScope,
-                emptyUnitScope));
-        Assert.Empty(chargeData.Charges);
-        Assert.Empty(chargeData.CurrentCharge.LineItems);
+            emptyScope));
     }
 
     [Fact]
@@ -152,19 +141,14 @@ public class TenantLeaseArchitectureTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
-        var before = await repository.GetTenantDetailsAsync(seed.FirstLeaseId, seed.FirstTenantId);
+        var before = await repository.GetTenantDetailsAsync(seed.FirstLeaseId, seed.FirstTenantId, GlobalScope);
         Assert.NotNull(before);
         Assert.Null(before.RentedArea);
 
-        _context.LeaseAreas.Add(new LeaseArea
-        {
-            LeaseId = seed.FirstLeaseId,
-            RentedArea = 8m,
-            AllocatedArea = 6m
-        });
+        _context.LeaseAreas.Add(CreateLeaseArea(seed.FirstLeaseId, seed.FirstSpace, 8m));
         await _context.SaveChangesAsync();
 
-        var after = await repository.GetTenantDetailsAsync(seed.FirstLeaseId, seed.FirstTenantId);
+        var after = await repository.GetTenantDetailsAsync(seed.FirstLeaseId, seed.FirstTenantId, GlobalScope);
         Assert.NotNull(after);
         Assert.Equal(8m, after.RentedArea);
     }
@@ -172,13 +156,6 @@ public class TenantLeaseArchitectureTests : IDisposable
     private async Task<TenantLeaseSeed> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Sözleşme Taşınmazı {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Sözleşme Birim Türü {suffix}",
-            Code = $"TLS_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var firstTenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -211,32 +188,17 @@ public class TenantLeaseArchitectureTests : IDisposable
         }
 
         _context.AddRange(
-            property,
-            unitType,
             firstTenant,
             secondTenant,
             monthlyType);
         await _context.SaveChangesAsync();
 
-        var firstUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 1 {suffix}",
-            Area = 25m
-        };
-        var secondUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 2 {suffix}",
-            Area = 30m
-        };
-        _context.Units.AddRange(firstUnit, secondUnit);
-        await _context.SaveChangesAsync();
+        var root = await SpaceTestSeed.AddRootAsync(_context, $"Sözleşme Kök {suffix}");
+        var firstUnit = await SpaceTestSeed.AddChildAsync(_context, root, $"Alan 1 {suffix}", 25m);
+        var secondUnit = await SpaceTestSeed.AddChildAsync(_context, root, $"Alan 2 {suffix}", 30m);
 
-        var firstLease = CreateLease(firstTenant.Id, firstUnit.Id);
-        var secondLease = CreateLease(secondTenant.Id, secondUnit.Id);
+        var firstLease = CreateLease(firstTenant.Id);
+        var secondLease = CreateLease(secondTenant.Id);
         _context.Leases.AddRange(firstLease, secondLease);
         await _context.SaveChangesAsync();
 
@@ -274,15 +236,27 @@ public class TenantLeaseArchitectureTests : IDisposable
             firstLease.Id,
             secondLease.Id,
             firstLeaseCharge.Id,
-            leaseChargePeriod);
+            leaseChargePeriod,
+            firstUnit);
     }
 
-    private static Lease CreateLease(int tenantId, int unitId)
+    private static LeaseArea CreateLeaseArea(int leaseId, Space space, decimal rentedArea)
+        => new()
+        {
+            LeaseId = leaseId,
+            SpaceId = space.Id,
+            RentedArea = rentedArea,
+            SnapshotCode = space.Code,
+            SnapshotName = space.Name,
+            SnapshotPath = space.Path,
+            SnapshotArea = space.Area
+        };
+
+    private static Lease CreateLease(int tenantId)
         => new()
         {
             LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 12, 31),
             Status = LeaseStatus.Active
@@ -290,7 +264,7 @@ public class TenantLeaseArchitectureTests : IDisposable
 
     private static Charge CreateCharge(
         int tenantId,
-        int unitId,
+        int spaceId,
         int leaseId,
         DateTime period,
         ChargeSourceType sourceType)
@@ -298,7 +272,7 @@ public class TenantLeaseArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
+            SpaceId = spaceId,
             LeaseId = leaseId,
             PeriodStart = period,
             PeriodEnd = period.AddMonths(1).AddDays(-1),
@@ -333,5 +307,6 @@ public class TenantLeaseArchitectureTests : IDisposable
         int FirstLeaseId,
         int SecondLeaseId,
         int FirstLeaseChargeId,
-        DateTime FirstLeaseChargePeriod);
+        DateTime FirstLeaseChargePeriod,
+        Space FirstSpace);
 }

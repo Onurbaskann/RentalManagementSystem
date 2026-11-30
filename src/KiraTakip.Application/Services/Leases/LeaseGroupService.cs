@@ -34,6 +34,7 @@ public class LeaseGroupService(
     IStatisticsService statisticsService,
     IDepositRefundStatusService depositRefundStatusService,
     ICurrentUserContext currentUserContext,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork uow) : ILeaseGroupService, ITransactionalService
 {
     public async Task<LeaseGroup> CreateGroupAsync(CreateLeaseGroupInput input)
@@ -46,7 +47,6 @@ public class LeaseGroupService(
             input.DueDay,
             input.IsRentFree,
             input.Members,
-            input.AccessScope,
             excludeGroupId: null,
             existingLeaseIds: new HashSet<int>());
 
@@ -87,7 +87,6 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
-            input.AccessScope,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true);
         var existingIds = group.Leases.Select(lease => lease.Id).ToHashSet();
@@ -98,7 +97,6 @@ public class LeaseGroupService(
             input.DueDay,
             input.IsRentFree,
             input.Members,
-            input.AccessScope,
             group.Id,
             existingIds);
 
@@ -165,7 +163,6 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
-            input.AccessScope,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true);
         var revisions = group.Leases
@@ -195,7 +192,6 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
-            input.AccessScope,
             LeaseApplicationLifecycle.CanDeleteApplication,
             requireOwner: false);
         foreach (var lease in group.Leases)
@@ -225,7 +221,6 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
-            input.AccessScope,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: false);
         Guard.Conflict(
@@ -239,8 +234,7 @@ public class LeaseGroupService(
             await rules.ActivateAsync(
                 lease,
                 input.ActorUserId,
-                input.Explanation,
-                input.AccessScope);
+                input.Explanation);
         }
         await uow.SaveChangesAsync();
         foreach (var lease in group.Leases)
@@ -251,7 +245,7 @@ public class LeaseGroupService(
     public async Task ExtendGroupAsync(ExtendLeaseGroupInput input)
     {
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.AccessScope, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             group,
             LeaseLifecycle.CanExtend,
@@ -327,7 +321,7 @@ public class LeaseGroupService(
     public async Task TerminateGroupAsync(TerminateLeaseGroupInput input)
     {
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.AccessScope, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             group,
             LeaseLifecycle.CanTerminate,
@@ -343,7 +337,7 @@ public class LeaseGroupService(
     public async Task<LeaseGroup> RestructureGroupAsync(RestructureLeaseGroupInput input)
     {
         var oldGroup = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.AccessScope, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             oldGroup,
             LeaseLifecycle.CanTerminate,
@@ -368,8 +362,7 @@ public class LeaseGroupService(
             input.Description,
             input.IsRentFree,
             input.Members,
-            input.ActorUserId,
-            input.AccessScope);
+            input.ActorUserId);
         var space = await ValidateGroupAsync(
             createInput.SpaceId,
             createInput.StartDate,
@@ -377,7 +370,6 @@ public class LeaseGroupService(
             createInput.DueDay,
             createInput.IsRentFree,
             createInput.Members,
-            createInput.AccessScope,
             excludeGroupId: oldGroup.Id,
             existingLeaseIds: new HashSet<int>());
 
@@ -445,7 +437,7 @@ public class LeaseGroupService(
     }
 
     public Task<LeaseGroupDetailDto?> GetDetailAsync(GetLeaseGroupInput input)
-        => groupRepository.GetDetailAsync(input.GroupId, input.AccessScope);
+        => groupRepository.GetDetailAsync(input.GroupId, scopeReader.SpaceScope);
 
     public Task<LeaseGroupLinkDto?> GetLinkByLeaseIdAsync(int leaseId)
         => groupRepository.GetLinkByLeaseIdAsync(leaseId);
@@ -457,7 +449,6 @@ public class LeaseGroupService(
         int dueDay,
         bool isRentFree,
         IReadOnlyCollection<LeaseGroupMemberInput> members,
-        SpaceAccessScope accessScope,
         int? excludeGroupId,
         IReadOnlySet<int> existingLeaseIds)
     {
@@ -465,7 +456,10 @@ public class LeaseGroupService(
             await leaseRepository.GetSpaceContextAsync(spaceId),
             "Seçilen alan bulunamadı.",
             "Lease.SpaceNotFound");
-        EnsureSpaceInScope(space.Path, accessScope);
+        Guard.Forbidden(
+            !scopeReader.IsSpaceInScope(space.Path),
+            "Bu sözleşme yetki kapsamınızın dışındadır.",
+            "Lease.OutOfScope");
         Guard.InvalidField(
             !space.IsActive || space.Usage != SpaceUsage.Rentable,
             nameof(spaceId),
@@ -521,7 +515,6 @@ public class LeaseGroupService(
                 endDate,
                 dueDay,
                 member.RateOverrides,
-                accessScope,
                 isRentFree,
                 member.Area,
                 isGroupFlow: true,
@@ -597,13 +590,12 @@ public class LeaseGroupService(
     private async Task<LeaseGroup> GetGroupForMutationAsync(
         int groupId,
         string actorUserId,
-        SpaceAccessScope accessScope,
         Func<LeaseStatus, bool> canProceed,
         bool requireOwner)
     {
         await EnsureActorAsync(actorUserId);
         var group = Guard.NotFound(
-            await groupRepository.GetForMutationAsync(groupId, accessScope),
+            await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
             "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
             "LeaseGroup.NotFound");
         Guard.Conflict(

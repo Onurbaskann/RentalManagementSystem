@@ -17,7 +17,7 @@ public class PaymentBusinessRulesTests
             chargeLineItemId,
             chargeId,
             ChargeTypeId: 5,
-            UnitId: 7,
+            SpaceId: 7,
             TenantId: 3,
             ChargeTypeName: "Kira Bedeli",
             Description: "Test kalemi",

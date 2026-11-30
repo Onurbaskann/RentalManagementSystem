@@ -1,39 +1,28 @@
 using KiraTakip.Domain.Payments;
-using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Tests;
 
 public class PaymentRoutingPolicyTests
 {
     [Theory]
-    [InlineData(PaymentRoutingScope.General, null, null, true)]
-    [InlineData(PaymentRoutingScope.General, 1, null, false)]
-    [InlineData(PaymentRoutingScope.Property, 1, null, true)]
-    [InlineData(PaymentRoutingScope.Property, 1, 2, false)]
-    [InlineData(PaymentRoutingScope.Unit, null, 2, true)]
-    [InlineData(PaymentRoutingScope.Unit, 1, 2, false)]
-    public void HasValidScopeSelection_ShouldMatchScopeWithIdentifiers(
-        PaymentRoutingScope scope,
-        int? propertyId,
-        int? unitId,
+    [InlineData(null, true)]
+    [InlineData(2, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    public void HasValidScopeSelection_ShouldMatchSpaceIdentifier(
+        int? spaceId,
         bool expected)
         => Assert.Equal(
             expected,
-            PaymentRoutingPolicy.HasValidScopeSelection(scope, propertyId, unitId));
-
-    [Fact]
-    public void IsDefinedScope_ShouldRejectUnknownValue()
-        => Assert.False(PaymentRoutingPolicy.IsDefinedScope((PaymentRoutingScope)999));
+            PaymentRoutingPolicy.HasValidScopeSelection(spaceId));
 
     [Theory]
-    [InlineData(null, null, false)]
-    [InlineData(1, null, true)]
-    [InlineData(null, 2, true)]
+    [InlineData(null, false)]
+    [InlineData(2, true)]
     public void CanDeactivateOverride_ShouldRejectGeneralRouting(
-        int? propertyId,
-        int? unitId,
+        int? spaceId,
         bool expected)
         => Assert.Equal(
             expected,
-            PaymentRoutingPolicy.CanDeactivateOverride(propertyId, unitId));
+            PaymentRoutingPolicy.CanDeactivateOverride(spaceId));
 }

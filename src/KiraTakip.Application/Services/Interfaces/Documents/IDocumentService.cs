@@ -9,6 +9,9 @@ public interface IDocumentService
     Task<List<Document>> GetListAsync(GetDocumentsInput input);
     Task<Dictionary<int, List<Document>>> GetListsAsync(GetDocumentsForOwnersInput input);
     Task UploadAsync(UploadDocumentInput input);
+    Task UploadLeaseDraftDocumentAsync(UploadDocumentInput input);
+    // I: yalnız aynı işlemde oluşturulan kaydın Id'siyle çağrılır; kapsam/izin okumaz.
+    Task AttachToCreatedRecordAsync(UploadDocumentInput input);
     Task<DocumentDownloadResult> DownloadAsync(DownloadDocumentInput input);
     Task<DocumentMutationResult> DeleteAsync(DeleteDocumentInput input);
     Task<List<DocumentType>> GetTypesAsync(GetDocumentTypesInput input);

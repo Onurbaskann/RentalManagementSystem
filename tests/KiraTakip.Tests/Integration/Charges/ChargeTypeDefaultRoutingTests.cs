@@ -7,7 +7,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Reservations;
 using KiraTakip.Services.Charges;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -39,7 +39,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var service = new ChargeTypeService(
             new ChargeTypeRepository(_context),
-            new UnitTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
             routingRepository,
             new UnitOfWork(_context));
         var name = $"Yeni Borç {Guid.NewGuid():N}";
@@ -88,7 +88,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var service = new ChargeTypeService(
             new ChargeTypeRepository(_context),
-            new UnitTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
             routingRepository,
             new UnitOfWork(_context));
         var name = $"Güncellenecek {Guid.NewGuid():N}";
@@ -118,7 +118,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
 
         var service = new ChargeTypeService(
             new ChargeTypeRepository(_context),
-            new UnitTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
             new PaymentStoreRoutingRepository(_context),
             new UnitOfWork(_context));
 
@@ -153,7 +153,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
 
         var service = new ChargeTypeService(
             new ChargeTypeRepository(_context),
-            new UnitTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
             new PaymentStoreRoutingRepository(_context),
             new UnitOfWork(_context));
         var newName = $"Yeni Ad {Guid.NewGuid():N}";

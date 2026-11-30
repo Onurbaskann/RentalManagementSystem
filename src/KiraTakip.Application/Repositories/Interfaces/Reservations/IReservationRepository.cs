@@ -39,6 +39,6 @@ public interface IReservationRepository : IRepositoryBase<Reservation>
 
     Task<ReservationSpaceContextDto?> GetSpaceContextAsync(int spaceId);
     Task<List<ReservationSpaceOptionDto>> GetReservableSpacesAsync(SpaceAccessScope scope);
-    Task<List<ReservationSpaceOptionDto>> GetActiveSpaceOptionsAsync();
+    Task<List<ReservationSpaceOptionDto>> GetActiveSpaceOptionsAsync(SpaceAccessScope scope);
     Task<List<string>> GetExistingReservationNosAsync();
 }

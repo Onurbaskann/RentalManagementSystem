@@ -10,6 +10,7 @@ public class AdminUserInviteViewModel
 
     public List<AdminUserRoleOptionViewModel> Roles { get; set; } = [];
     public bool HasAccessToAllSpaces { get; set; }
+    public bool CanGrantAllSpaces { get; set; }
     public List<int> SelectedSpaceIds { get; set; } = [];
     public List<AdminUserSpaceOptionViewModel> Spaces { get; set; } = [];
 }

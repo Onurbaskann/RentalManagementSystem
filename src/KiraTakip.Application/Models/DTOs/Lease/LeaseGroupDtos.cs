@@ -21,8 +21,7 @@ public sealed record CreateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record UpdateLeaseGroupInput(
     int GroupId,
@@ -33,26 +32,22 @@ public sealed record UpdateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record ResubmitLeaseGroupInput(
     int GroupId,
     string? Explanation,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record DeleteLeaseGroupDraftInput(
     int GroupId,
     string Explanation,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record ApproveLeaseGroupInput(
     int GroupId,
     string? Explanation,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 /// <summary>Uzatmada sözleşme başına tarife satırları (A2). Listelenmeyen sözleşme için boş kabul edilir.</summary>
 public sealed record ExtendLeaseGroupMemberInput(
@@ -69,16 +64,14 @@ public sealed record ExtendLeaseGroupInput(
     bool UpdateRate,
     bool CanOverrideRate,
     IReadOnlyCollection<ExtendLeaseGroupMemberInput> Members,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public sealed record TerminateLeaseGroupInput(
     int GroupId,
     DateTime TerminationDate,
     string TerminationReason,
     string? Description,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 /// <summary>Eski grup feshedilir, yeni grup (PreviousGroupId = GroupId) Draft açılır. Members satırlarında LeaseId null olmalıdır.</summary>
 public sealed record RestructureLeaseGroupInput(
@@ -93,12 +86,9 @@ public sealed record RestructureLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
-public sealed record GetLeaseGroupInput(
-    int GroupId,
-    SpaceAccessScope AccessScope);
+public sealed record GetLeaseGroupInput(int GroupId);
 
 public sealed class LeaseGroupMemberDto
 {

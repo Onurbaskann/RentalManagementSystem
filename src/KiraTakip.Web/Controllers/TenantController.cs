@@ -25,7 +25,6 @@ namespace KiraTakip.Web.Controllers;
 public class TenantController(
     ITenantService tenantService,
     ILeaseService leaseService,
-    IPermissionScopeProvider permissionScopeProvider,
     IDocumentService documentService,
     ITenantUserService tenantUserService,
     ITenantCategoryService tenantCategoryService,
@@ -37,15 +36,14 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
     {
-        var accessScope = BuildAccessScope();
         var tenants = await tenantService.GetPagedAsync(
-            new GetPagedTenantsInput(query, accessScope));
+            new GetPagedTenantsInput(query));
 
         return View(new TenantIndexViewModel
         {
             Tenants = tenants,
             Query = query,
-            CanCreate = permissionScopeProvider.GlobalAccess
+            CanCreate = tenantService.CanCreate()
                 && await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Create),
             CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Edit)
         });
@@ -55,23 +53,14 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
     public async Task<IActionResult> Details(int id)
     {
-        var accessScope = BuildAccessScope();
-        var tenant = await tenantService.GetDetailsAsync(
-            new GetTenantDetailsInput(id, accessScope));
-        if (tenant == null)
-            return permissionScopeProvider.GlobalAccess ? NotFound() : Forbid();
+        var tenant = await tenantService.GetDetailsAsync(new GetTenantDetailsInput(id));
 
-        var leases = await leaseService.GetByTenantAsync(new GetLeasesByTenantInput(id, accessScope));
+        var leases = await leaseService.GetByTenantAsync(new GetLeasesByTenantInput(id));
 
         var depositAmounts = await leaseService.GetDepositsAsync(
             new GetLeaseDepositsInput(leases.Select(lease => lease.Id).ToList()));
         var documents = await documentService.GetListAsync(
-            new GetDocumentsInput(
-                DocumentOwnerType.Tenant,
-                id,
-                new DocumentAccessScopeInput(
-                    [DocumentOwnerType.Tenant],
-                    Scope: accessScope)));
+            new GetDocumentsInput(DocumentOwnerType.Tenant, id));
         var documentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Tenant));
 
@@ -89,8 +78,6 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
     public async Task<IActionResult> Create()
     {
-        if (!permissionScopeProvider.GlobalAccess) return Forbid();
-
         var viewModel = new TenantFormViewModel
         {
             TenantNo = await tenantService.GenerateTenantNoAsync()
@@ -104,8 +91,6 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Create)]
     public async Task<IActionResult> Create(TenantFormViewModel viewModel)
     {
-        if (!permissionScopeProvider.GlobalAccess) return Forbid();
-
         await PopulateDocumentTypesAsync(viewModel);
 
         if (!ModelState.IsValid)
@@ -129,7 +114,7 @@ public class TenantController(
         try
         {
             result = await tenantService.CreateAsync(
-                ToCreateInput(viewModel, documents, BuildAccessScope()));
+                ToCreateInput(viewModel, documents));
         }
         catch (BusinessValidationException exception)
         {
@@ -169,10 +154,7 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var tenant = await tenantService.GetDetailsAsync(
-            new GetTenantDetailsInput(id, BuildAccessScope()));
-        if (tenant == null)
-            return permissionScopeProvider.GlobalAccess ? NotFound() : Forbid();
+        var tenant = await tenantService.GetDetailsAsync(new GetTenantDetailsInput(id));
 
         var viewModel = new TenantFormViewModel
         {
@@ -208,8 +190,7 @@ public class TenantController(
 
         try
         {
-            await tenantService.UpdateAsync(
-                ToUpdateInput(id, viewModel, BuildAccessScope()));
+            await tenantService.UpdateAsync(ToUpdateInput(id, viewModel));
         }
         catch (BusinessValidationException exception)
         {
@@ -225,7 +206,7 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
-        await tenantService.DeleteAsync(id, BuildAccessScope());
+        await tenantService.DeleteAsync(id);
         return RedirectToAction(nameof(Index));
     }
 
@@ -253,8 +234,7 @@ public class TenantController(
 
     private static CreateTenantInput ToCreateInput(
         TenantFormViewModel viewModel,
-        IReadOnlyList<TenantDocumentUploadInput> documents,
-        SpaceAccessScope accessScope)
+        IReadOnlyList<TenantDocumentUploadInput> documents)
         => new(
             viewModel.TenantNo,
             viewModel.Name!,
@@ -267,13 +247,11 @@ public class TenantController(
             viewModel.Address,
             viewModel.TenantCategoryId!.Value,
             viewModel.SectorId,
-            documents,
-            accessScope);
+            documents);
 
     private static UpdateTenantInput ToUpdateInput(
         int id,
-        TenantFormViewModel viewModel,
-        SpaceAccessScope accessScope)
+        TenantFormViewModel viewModel)
         => new(
             id,
             viewModel.TenantNo,
@@ -286,8 +264,5 @@ public class TenantController(
             viewModel.Email,
             viewModel.Address,
             viewModel.TenantCategoryId!.Value,
-            viewModel.SectorId,
-            accessScope);
-
-    private SpaceAccessScope BuildAccessScope() => permissionScopeProvider.SpaceScope;
+            viewModel.SectorId);
 }

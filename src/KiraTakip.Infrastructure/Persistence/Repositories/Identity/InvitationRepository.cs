@@ -59,9 +59,4 @@ public class InvitationRepository(ApplicationDbContext ctx) : RepositoryBase<Inv
             .Include(invitation => invitation.Role)
             .OrderByDescending(invitation => invitation.CreatedAt)
             .ToListAsync(ct);
-
-    public Task MarkExpiredAsync(DateTime now, CancellationToken ct = default)
-        => _dbSet
-            .Where(invitation => invitation.Status == InvitationStatus.Pending && invitation.ExpiresAt < now)
-            .ExecuteUpdateAsync(update => update.SetProperty(invitation => invitation.Status, InvitationStatus.Expired), ct);
 }

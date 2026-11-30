@@ -1,16 +1,10 @@
-using KiraTakip.Models.Common;
+﻿using KiraTakip.Models.Common;
 
 namespace KiraTakip.Models.Dtos.Tenant;
 
-public record GetTenantsInput(SpaceAccessScope? Scope = null);
+public record GetPagedTenantsInput(TableQuery Query);
 
-public record GetPagedTenantsInput(
-    TableQuery Query,
-    SpaceAccessScope? Scope = null);
-
-public record GetTenantDetailsInput(
-    int TenantId,
-    SpaceAccessScope? AccessScope = null);
+public record GetTenantDetailsInput(int TenantId);
 
 public record GetTenantProfileInput(int TenantId);
 
@@ -26,8 +20,7 @@ public record CreateTenantInput(
     string? Address,
     int TenantCategoryId,
     int? SectorId,
-    IReadOnlyList<TenantDocumentUploadInput> Documents,
-    SpaceAccessScope AccessScope);
+    IReadOnlyList<TenantDocumentUploadInput> Documents);
 
 public record TenantDocumentUploadInput(
     int DocumentTypeId,
@@ -47,8 +40,7 @@ public record UpdateTenantInput(
     string Email,
     string? Address,
     int TenantCategoryId,
-    int? SectorId,
-    SpaceAccessScope AccessScope);
+    int? SectorId);
 
 public record CreatedTenantDto(int TenantId, string DisplayName);
 

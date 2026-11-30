@@ -17,11 +17,14 @@ public class SpaceService(
     ISpaceTypeRepository spaceTypeRepository,
     ISpaceLockRepository lockRepository,
     IUserPermissionScopeRepository scopeRepository,
-    IPermissionScopeCache scopeCache,
+    IPermissionScopeCacheInvalidator scopeCache,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork uow,
     ICurrentUserContext currentUser,
     TimeProvider timeProvider) : ISpaceService
 {
+    private SpaceAccessScope Scope => scopeReader.SpaceScope;
+
     private const string SpaceNotFound = "Alan bulunamadı.";
     private const string RootCreateForbidden = "Kök alan oluşturmak için tüm alanlara erişim yetkisi gerekir.";
     private const string ForbiddenCode = "Space.Forbidden";
@@ -31,17 +34,17 @@ public class SpaceService(
     private const string AddressField = "Address";
     private const string SpaceTypeField = "SpaceTypeId";
 
-    public Task<List<SpaceTreeRow>> GetRootsAsync(SpaceAccessScope scope) => spaceRepository.GetRootRowsAsync(scope);
+    public Task<List<SpaceTreeRow>> GetRootsAsync() => spaceRepository.GetRootRowsAsync(Scope);
 
-    public async Task EnsureInScopeAsync(int spaceId, SpaceAccessScope scope)
-        => EnsureInScope(Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound), scope);
+    private async Task EnsureInScopeAsync(int spaceId)
+        => EnsureInScope(Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound));
 
     public Task<List<SpaceOptionDto>> GetActiveOptionsAsync() => spaceRepository.GetActiveOptionsAsync();
 
-    public async Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId, SpaceAccessScope scope)
+    public async Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId)
     {
         var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(space, scope);
+        EnsureInScope(space);
         var rows = await spaceRepository.GetTreeRowsAsync(space.Path);
         var nodes = rows.ToDictionary(r => r.Id, ToNode);
         foreach (var row in rows)
@@ -52,49 +55,49 @@ public class SpaceService(
         return nodes[spaceId];
     }
 
-    public async Task<SpaceDetailDto> GetDetailAsync(int spaceId, SpaceAccessScope scope)
+    public async Task<SpaceDetailDto> GetDetailAsync(int spaceId)
     {
         var s = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(s, scope);
+        EnsureInScope(s);
         return new SpaceDetailDto(
             s.Id, s.ParentId, s.SpaceTypeId, s.Code, s.Name, s.SortOrder, s.Description,
             s.Area, s.Usage, s.IsPreAllocatable, s.IsShared, s.IsActive, s.Depth);
     }
 
-    public async Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId, SpaceAccessScope scope)
+    public async Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId)
     {
-        await EnsureInScopeAsync(spaceId, scope);
+        await EnsureInScopeAsync(spaceId);
         return await spaceRepository.GetHistoryAsync(spaceId);
     }
 
-    public Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => CreateCoreAsync(input, scope));
+    public Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input)
+        => uow.ExecuteInTransactionAsync(_ => CreateCoreAsync(input));
 
-    public Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => UpdateCoreAsync(input, scope));
+    public Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input)
+        => uow.ExecuteInTransactionAsync(_ => UpdateCoreAsync(input));
 
-    public async Task<SpaceAddressInput?> GetAddressAsync(int spaceId, SpaceAccessScope scope)
+    public async Task<SpaceAddressInput?> GetAddressAsync(int spaceId)
     {
-        await EnsureInScopeAsync(spaceId, scope);
+        await EnsureInScopeAsync(spaceId);
         var address = (await spaceRepository.GetLinkedDefinitionsAsync(spaceId)).Address;
         return address == null ? null : new SpaceAddressInput(address.City, address.District, address.Neighborhood, address.Address);
     }
 
-    public Task UpdateAddressAsync(int spaceId, SpaceAddressInput address, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => UpdateAddressCoreAsync(spaceId, address, scope));
+    public Task UpdateAddressAsync(int spaceId, SpaceAddressInput address)
+        => uow.ExecuteInTransactionAsync(_ => UpdateAddressCoreAsync(spaceId, address));
 
-    public Task DeactivateAsync(int spaceId, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => DeactivateCoreAsync(spaceId, scope));
+    public Task DeactivateAsync(int spaceId)
+        => uow.ExecuteInTransactionAsync(_ => DeactivateCoreAsync(spaceId));
 
-    public Task ActivateAsync(int spaceId, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => ActivateCoreAsync(spaceId, scope));
+    public Task ActivateAsync(int spaceId)
+        => uow.ExecuteInTransactionAsync(_ => ActivateCoreAsync(spaceId));
 
-    public Task DeleteAsync(int spaceId, SpaceAccessScope scope)
-        => uow.ExecuteInTransactionAsync(_ => DeleteCoreAsync(spaceId, scope));
+    public Task DeleteAsync(int spaceId)
+        => uow.ExecuteInTransactionAsync(_ => DeleteCoreAsync(spaceId));
 
-    public async Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(int spaceId, SpaceAccessScope scope)
+    public async Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(int spaceId)
     {
-        await EnsureInScopeAsync(spaceId, scope);
+        await EnsureInScopeAsync(spaceId);
         var violations = await GetDeleteViolationsAsync(spaceId);
         var links = await spaceRepository.GetLinkedDefinitionsAsync(spaceId);
         return new SpaceDeletePreviewDto(
@@ -106,9 +109,9 @@ public class SpaceService(
             links.PaymentRoutings.Select(r => $"{r.ChargeType.Name} / {r.Store.Name}").ToList());
     }
 
-    private async Task<SpaceSaveResult> CreateCoreAsync(CreateSpaceInput input, SpaceAccessScope scope)
+    private async Task<SpaceSaveResult> CreateCoreAsync(CreateSpaceInput input)
     {
-        Guard.Forbidden(input.ParentId == null && !scope.HasGlobalAccess, RootCreateForbidden, ForbiddenCode);
+        Guard.Forbidden(input.ParentId == null && !Scope.HasGlobalAccess, RootCreateForbidden, ForbiddenCode);
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
         Guard.InvalidField(code.Length is 0 or > 50, CodeField, "Kod zorunludur ve en fazla 50 karakter olabilir.");
@@ -121,7 +124,7 @@ public class SpaceService(
         if (input.ParentId is int parentId)
         {
             var parentHint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(parentId), "Üst alan bulunamadı.");
-            EnsureInScope(parentHint, scope);
+            EnsureInScope(parentHint);
             await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(parentHint.Path)]);
 
             parent = Guard.NotFound(await spaceRepository.GetByIdAsync(parentId), "Üst alan bulunamadı.");
@@ -197,13 +200,13 @@ public class SpaceService(
         return new SpaceSaveResult(space.Id, await GetWarningsAsync(space));
     }
 
-    private async Task<SpaceSaveResult> UpdateCoreAsync(UpdateSpaceInput input, SpaceAccessScope scope)
+    private async Task<SpaceSaveResult> UpdateCoreAsync(UpdateSpaceInput input)
     {
         var name = input.Name?.Trim() ?? string.Empty;
         Guard.InvalidField(name.Length is 0 or > 200, NameField, "Ad zorunludur ve en fazla 200 karakter olabilir.");
 
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.Id), SpaceNotFound);
-        EnsureInScope(hint, scope);
+        EnsureInScope(hint);
         await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
         var space = Guard.NotFound(await spaceRepository.GetByIdAsync(input.Id), "Alan bulunamadı.");
 
@@ -254,7 +257,7 @@ public class SpaceService(
         return new SpaceSaveResult(space.Id, await GetWarningsAsync(space));
     }
 
-    private async Task UpdateAddressCoreAsync(int spaceId, SpaceAddressInput input, SpaceAccessScope scope)
+    private async Task UpdateAddressCoreAsync(int spaceId, SpaceAddressInput input)
     {
         Guard.InvalidField(
             string.IsNullOrWhiteSpace(input.City)
@@ -266,7 +269,7 @@ public class SpaceService(
             "Space.AddressRequired");
 
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(hint, scope);
+        EnsureInScope(hint);
         Guard.Conflict(hint.ParentId != null, "Adres yalnız kök alanda düzenlenebilir.", "Space.AddressRootOnly");
         await lockRepository.AcquireRootLockAsync([spaceId]);
 
@@ -278,10 +281,10 @@ public class SpaceService(
         await uow.SaveChangesAsync();
     }
 
-    private async Task DeactivateCoreAsync(int spaceId, SpaceAccessScope scope)
+    private async Task DeactivateCoreAsync(int spaceId)
     {
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(hint, scope);
+        EnsureInScope(hint);
         await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
         var space = Guard.NotFound(await spaceRepository.GetByIdAsync(spaceId), "Alan bulunamadı.");
         Guard.Conflict(!space.IsActive, "Alan zaten pasif.", "Space.AlreadyInactive");
@@ -297,10 +300,10 @@ public class SpaceService(
         await uow.SaveChangesAsync();
     }
 
-    private async Task ActivateCoreAsync(int spaceId, SpaceAccessScope scope)
+    private async Task ActivateCoreAsync(int spaceId)
     {
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(hint, scope);
+        EnsureInScope(hint);
         await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
         var space = Guard.NotFound(await spaceRepository.GetByIdAsync(spaceId), "Alan bulunamadı.");
         Guard.Conflict(space.IsActive, "Alan zaten aktif.", "Space.AlreadyActive");
@@ -315,10 +318,10 @@ public class SpaceService(
         await uow.SaveChangesAsync();
     }
 
-    private async Task DeleteCoreAsync(int spaceId, SpaceAccessScope scope)
+    private async Task DeleteCoreAsync(int spaceId)
     {
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
-        EnsureInScope(hint, scope);
+        EnsureInScope(hint);
         await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
         var space = Guard.NotFound(await spaceRepository.GetByIdAsync(spaceId), "Alan bulunamadı.");
 
@@ -334,7 +337,7 @@ public class SpaceService(
         SoftDelete(space);
         var affectedUsers = await scopeRepository.RemoveBySpaceAsync(spaceId);
         await uow.SaveChangesAsync();
-        scopeCache.InvalidateMany(affectedUsers);
+        scopeCache.InvalidateManyAfterCommit(affectedUsers);
     }
 
     private async Task<IReadOnlyList<SpaceChangeViolation>> GetDeleteViolationsAsync(int spaceId)
@@ -391,8 +394,8 @@ public class SpaceService(
             SpaceViolationMessages.Code(violations[0]));
     }
 
-    private static void EnsureInScope(Space space, SpaceAccessScope scope)
-        => Guard.Forbidden(!scope.Includes(space.Path), "Bu alan için yetkiniz yok.", ForbiddenCode);
+    private void EnsureInScope(Space space)
+        => Guard.Forbidden(!scopeReader.IsSpaceInScope(space.Path), "Bu alan için yetkiniz yok.", ForbiddenCode);
 
     private static void SoftDelete(BaseEntity entity)
     {

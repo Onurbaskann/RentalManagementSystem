@@ -19,7 +19,7 @@ namespace KiraTakip.Tests;
 public class PaymentStoreRoutingArchitectureTests
 {
     [Fact]
-    public void Permissions_ShouldBeInternalAndExcludedFromTenantAndScopeLists()
+    public void Permissions_ShouldBeInternalAndExcludedFromTenantList()
     {
         var module = Assert.Single(PermissionCatalog.AllModules,
             item => item.Path == PermissionCatalog.PaymentRouting.Module);
@@ -28,7 +28,6 @@ public class PaymentStoreRoutingArchitectureTests
         Assert.All(expected, permission => Assert.Contains(permission, module.Actions));
         Assert.Contains(PermissionCatalog.PaymentRouting.Module, PermissionCatalog.InternalAll);
         Assert.All(expected, permission => Assert.Contains(permission, PermissionCatalog.InternalAll));
-        Assert.DoesNotContain(PermissionCatalog.PaymentRouting.Module, PermissionCatalog.ScopeAware);
         Assert.DoesNotContain(PermissionCatalog.PaymentRouting.Module, PermissionCatalog.TenantAll);
         Assert.All(expected, permission => Assert.DoesNotContain(permission, PermissionCatalog.TenantAll));
     }
@@ -76,15 +75,19 @@ public class PaymentStoreRoutingArchitectureTests
         {
             ChargeTypeId = 1,
             StoreId = 1,
-            Scope = PaymentRoutingScope.General
+            SpaceId = null
+        }).IsValid);
+        Assert.True(validator.Validate(new PaymentStoreRoutingFormViewModel
+        {
+            ChargeTypeId = 1,
+            StoreId = 1,
+            SpaceId = 2
         }).IsValid);
         Assert.False(validator.Validate(new PaymentStoreRoutingFormViewModel
         {
             ChargeTypeId = 1,
             StoreId = 1,
-            Scope = PaymentRoutingScope.Unit,
-            PropertyId = 1,
-            UnitId = 2
+            SpaceId = 0
         }).IsValid);
     }
 

@@ -6,6 +6,7 @@ using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Reservations;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Reservations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -36,7 +37,6 @@ public class SpaceReservationRuleTests : IDisposable
     {
         var seed = await SeedAsync();
         var service = CreateReservationService();
-        var globalScope = new SpaceAccessScope(true, []);
 
         var duplicateException = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             service.SaveRateRuleAsync(new SaveReservationRateRuleInput(
@@ -48,8 +48,7 @@ public class SpaceReservationRuleTests : IDisposable
                 100,
                 20,
                 null,
-                true,
-                globalScope)));
+                true)));
         Assert.Equal(nameof(SaveReservationRateRuleInput.SpaceId), duplicateException.Field);
         Assert.Equal("Bu alan için zaten rezervasyon kuralı mevcut.", duplicateException.Message);
         _context.ChangeTracker.Clear();
@@ -57,9 +56,8 @@ public class SpaceReservationRuleTests : IDisposable
         Assert.NotEqual(seed.FirstSpace.Id, unchanged.SpaceId);
 
         var scopeException = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.ToggleRateRuleStatusAsync(new ToggleRateRuleStatusInput(
-                seed.SecondRuleId,
-                new SpaceAccessScope(false, [seed.FirstSpace.Path]))));
+            CreateReservationService(TestScopes.For(seed.FirstSpace.Path)).ToggleRateRuleStatusAsync(
+                new ToggleRateRuleStatusInput(seed.SecondRuleId)));
         Assert.Equal(ErrorType.Forbidden, scopeException.ErrorType);
         Assert.Equal("RESERVATION_RATE_SPACE_FORBIDDEN", scopeException.Code);
     }
@@ -70,21 +68,25 @@ public class SpaceReservationRuleTests : IDisposable
         var service = CreateReservationService();
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.ToggleRateRuleStatusAsync(new ToggleRateRuleStatusInput(
-                int.MaxValue,
-                new SpaceAccessScope(true, []))));
+            service.ToggleRateRuleStatusAsync(new ToggleRateRuleStatusInput(int.MaxValue)));
 
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);
     }
 
-    private ReservationService CreateReservationService()
+    private ReservationService CreateReservationService(PermissionScopeContext? scopeContext = null)
     {
+        var scope = scopeContext ?? TestScopes.Global();
         return new(new ReservationRepository(_context),
                    new ReservationRateOverrideRepository(_context),
                    null!,
                    new ChargeTypeRepository(_context),
                    null!,
-                   ReservationBusinessRulesTestFactory.Create(),
+                   new ReservationBusinessRules(
+                       ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
+                       scope,
+                       TimeProvider.System),
+                   scope,
+                   null!,
                    new UnitOfWork(_context),
                    new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
     }

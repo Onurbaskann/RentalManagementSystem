@@ -3,7 +3,6 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Domain.Spaces;
-using KiraTakip.Repositories.Interfaces.Reservations;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Models.Dtos.RateHierarchy;
 
@@ -12,8 +11,7 @@ namespace KiraTakip.Services.Pricing;
 public class RateHierarchyService(
     ISpaceRepository spaceRepository,
     ISpaceRateRepository spaceRateRepository,
-    IRateScheduleRepository rateScheduleRepository,
-    IReservationRateOverrideRepository reservationRateRepository) : IRateHierarchyService
+    IRateScheduleRepository rateScheduleRepository) : IRateHierarchyService
 {
 
     public async Task<ParentRateCardDto?> GetParentForAsync(GetParentRateInput input)
@@ -58,26 +56,5 @@ public class RateHierarchyService(
             $"Genel Tarife - {targetYear}",
             null,
             generalRows);
-    }
-
-    public async Task<ParentReservationRateOverrideCardDto?> GetReservationParentAsync(int spaceId)
-    {
-        var rule = await reservationRateRepository.GetInheritedForSpaceAsync(spaceId);
-        IReadOnlyList<ParentReservationRateOverrideRowDto> rows = rule == null
-            ? []
-            :
-            [
-                new ParentReservationRateOverrideRowDto(
-                    rule.Space.Name,
-                    rule.FreeDurationMinutes,
-                    rule.BillingPeriodMinutes,
-                    rule.PeriodRate,
-                    rule.KdvRate)
-            ];
-
-        return new ParentReservationRateOverrideCardDto(
-            "Rezervasyon Kuralı (en yakın üst alan)",
-            null,
-            rows);
     }
 }

@@ -7,9 +7,9 @@ namespace KiraTakip.Repositories.Interfaces.Leases;
 public interface ILeaseGroupRepository : IRepositoryBase<LeaseGroup>
 {
     /// <summary>İzlenen grup; silinmemiş sözleşmeleri (alan satırlarıyla) ve alanı yüklü. Kapsam dışıysa null.</summary>
-    Task<LeaseGroup?> GetForMutationAsync(int groupId, SpaceAccessScope? scope);
+    Task<LeaseGroup?> GetForMutationAsync(int groupId, SpaceAccessScope scope);
 
-    Task<LeaseGroupDetailDto?> GetDetailAsync(int groupId, SpaceAccessScope? scope);
+    Task<LeaseGroupDetailDto?> GetDetailAsync(int groupId, SpaceAccessScope scope);
 
     Task<LeaseGroupLinkDto?> GetLinkByLeaseIdAsync(int leaseId);
 

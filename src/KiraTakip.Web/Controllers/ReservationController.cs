@@ -17,7 +17,6 @@ namespace KiraTakip.Web.Controllers;
 [Route("Reservation")]
 public class ReservationController(
     IReservationService reservationService,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService) : Controller
 {
@@ -25,12 +24,8 @@ public class ReservationController(
     [Authorize(Policy = PermissionCatalog.Reservation.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
     {
-        var scope = permissionScopeProvider.SpaceScope;
-
-        var reservations = await reservationService.GetPageAsync(
-            new GetReservationsPageInput(query, scope));
-        var cancelledCount = await reservationService.GetCancelledCountAsync(
-            new GetCancelledReservationCountInput(scope));
+        var reservations = await reservationService.GetPageAsync(query);
+        var cancelledCount = await reservationService.GetCancelledCountAsync();
 
         ViewBag.Query = query;
         ViewBag.CancelledCount = cancelledCount;
@@ -40,13 +35,13 @@ public class ReservationController(
     [HttpGet("Calendar")]
     [Authorize(Policy = PermissionCatalog.Reservation.Module)]
     public async Task<IActionResult> Calendar([FromQuery] ReservationCalendarQueryViewModel query)
-        => View(await reservationService.GetCalendarAsync(query.ToInternalInput(GetAccessScope())));
+        => View(await reservationService.GetCalendarAsync(query.ToInternalInput()));
 
     [HttpGet("Availability")]
     [Authorize(Policy = PermissionCatalog.Reservation.Module)]
     public async Task<IActionResult> Availability([FromQuery] ReservationAvailabilityQueryViewModel query)
     {
-        if (!query.TryMap(GetAccessScope(), out var input))
+        if (!query.TryMap(out var input))
             return BadRequest(new { code = "RESERVATION_AVAILABILITY_INPUT_REQUIRED", message = "Alan, başlangıç ve bitiş zamanı zorunludur." });
 
         return Json(await reservationService.CheckAvailabilityAsync(input!));
@@ -57,7 +52,7 @@ public class ReservationController(
     public async Task<IActionResult> Details(int id)
     {
         var reservation = await reservationService.GetByIdAsync(
-            new GetReservationByIdInput(id, GetAccessScope()));
+            new GetReservationByIdInput(id));
 
         return View(reservation);
     }
@@ -69,13 +64,12 @@ public class ReservationController(
     {
         if (!ModelState.IsValid)
             return View(nameof(Details), await reservationService.GetByIdAsync(
-                new GetReservationByIdInput(id, GetAccessScope())));
+                new GetReservationByIdInput(id)));
 
         await reservationService.ApproveAsync(new ApproveReservationInput(
             id,
             viewModel.RowVersion,
-            currentUserContext.UserId!,
-            GetAccessScope()));
+            currentUserContext.UserId!));
         return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
     }
 
@@ -86,14 +80,13 @@ public class ReservationController(
     {
         if (!ModelState.IsValid)
             return View(nameof(Details), await reservationService.GetByIdAsync(
-                new GetReservationByIdInput(id, GetAccessScope())));
+                new GetReservationByIdInput(id)));
 
         await reservationService.RejectAsync(new RejectReservationInput(
             id,
             viewModel.Reason!,
             viewModel.RowVersion,
-            currentUserContext.UserId!,
-            GetAccessScope()));
+            currentUserContext.UserId!));
         return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
     }
 
@@ -120,7 +113,7 @@ public class ReservationController(
     public async Task<IActionResult> Edit(int id)
     {
         var reservation = await reservationService.GetByIdAsync(
-            new GetReservationByIdInput(id, GetAccessScope()));
+            new GetReservationByIdInput(id));
         var viewModel = new ReservationEditViewModel
         {
             Id = reservation.Id,
@@ -162,7 +155,6 @@ public class ReservationController(
         {
             await reservationService.UpdateAsync(viewModel.ToInput(
                 currentUserContext,
-                GetAccessScope(),
                 await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.OverrideTimeRestriction)));
             return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
         }
@@ -193,7 +185,6 @@ public class ReservationController(
             await reservationService.CreateRequestAsync(
                 viewModel.ToInput(
                     currentUserContext,
-                    GetAccessScope(),
                     createAndApprove));
 
             return RedirectToAction(nameof(Index));
@@ -219,7 +210,6 @@ public class ReservationController(
         await reservationService.CancelAsync(new CancelReservationInput(
             id,
             viewModel.Reason,
-            GetAccessScope(),
             await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.OverrideTimeRestriction),
             currentUserContext.UserId));
 
@@ -232,7 +222,7 @@ public class ReservationController(
     public async Task<IActionResult> TransferToCharge(int id)
     {
         await reservationService.TransferToChargeAsync(
-            new TransferReservationToChargeInput(id, GetAccessScope()));
+            new TransferReservationToChargeInput(id));
 
         return RedirectToAction(nameof(Index));
     }
@@ -245,15 +235,14 @@ public class ReservationController(
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var result = await reservationService.CalculateAsync(query.ToInput(GetAccessScope()));
+        var result = await reservationService.CalculateAsync(query.ToInput());
 
         return Json(result);
     }
 
     private async Task PopulateFormOptionsAsync(ReservationCreateViewModel viewModel)
     {
-        var options = await reservationService.GetFormOptionsAsync(
-            new GetReservationFormOptionsInput(GetAccessScope()));
+        var options = await reservationService.GetFormOptionsAsync();
 
         viewModel.Spaces = options.Spaces;
         viewModel.Tenants = options.Tenants;
@@ -261,12 +250,8 @@ public class ReservationController(
 
     private async Task PopulateEditOptionsAsync(ReservationEditViewModel viewModel)
     {
-        var options = await reservationService.GetFormOptionsAsync(
-            new GetReservationFormOptionsInput(GetAccessScope()));
+        var options = await reservationService.GetFormOptionsAsync();
         viewModel.Spaces = options.Spaces;
         viewModel.Tenants = options.Tenants;
     }
-
-    private SpaceAccessScope GetAccessScope()
-        => permissionScopeProvider.SpaceScope;
 }

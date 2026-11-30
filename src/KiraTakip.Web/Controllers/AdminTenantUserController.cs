@@ -27,6 +27,7 @@ public class AdminTenantUserController(
         var data = await tenantUserService.GetInviteDataAsync(new GetInviteDataInput(tenantId, actorUserId));
         model.Roles = data.Roles.Select(r => new RoleOptionViewModel { Id = r.Id, Name = r.Name }).ToList();
         model.Spaces = data.Spaces;
+        model.CanGrantAllSpaces = data.CanGrantAllSpaces;
         ViewBag.TenantId = tenantId;
         ViewBag.TenantName = data.TenantDisplayName;
     }
@@ -89,8 +90,7 @@ public class AdminTenantUserController(
             new GetTenantUserForEditInput(
                 tenantId,
                 id,
-                currentUserId,
-                new SpaceAccessScope(true, [])));
+                currentUserId));
         await PopulateEditContextAsync(tenantId);
         return View(ToEditViewModel(data));
     }
@@ -120,8 +120,7 @@ public class AdminTenantUserController(
                 model.RoleId,
                 model.HasAccessToAllSpaces,
                 model.SpaceIds,
-                currentUserId,
-                new SpaceAccessScope(true, [])));
+                currentUserId));
         }
         catch (BusinessValidationException exception)
         {
@@ -226,8 +225,7 @@ public class AdminTenantUserController(
             new GetTenantUserForEditInput(
                 tenantId,
                 userId,
-                currentUserId,
-                new SpaceAccessScope(true, [])));
+                currentUserId));
         model.Email = data.Email;
         model.IsActive = data.IsActive;
         model.Roles = data.Roles
@@ -235,6 +233,7 @@ public class AdminTenantUserController(
             .ToList();
         model.LeaseSpaces = data.LeaseSpaces;
         model.ReservableSpaces = data.ReservableSpaces;
+        model.CanGrantAllSpaces = data.CanGrantAllSpaces;
         await PopulateEditContextAsync(tenantId);
     }
 
@@ -260,6 +259,7 @@ public class AdminTenantUserController(
                 .Select(role => new RoleOptionViewModel { Id = role.Id, Name = role.Name })
                 .ToList(),
             LeaseSpaces = data.LeaseSpaces,
-            ReservableSpaces = data.ReservableSpaces
+            ReservableSpaces = data.ReservableSpaces,
+            CanGrantAllSpaces = data.CanGrantAllSpaces
         };
 }

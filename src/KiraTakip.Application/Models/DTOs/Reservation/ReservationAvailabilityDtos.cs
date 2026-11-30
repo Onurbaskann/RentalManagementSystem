@@ -10,21 +10,18 @@ public record ReservationCalendarRepositoryQuery(
 
 public record GetReservationCalendarInput(
     DateTime? AnchorDate,
-    int? SpaceId,
-    SpaceAccessScope AccessScope);
+    int? SpaceId);
 
 public record GetTenantReservationCalendarInput(
     int TenantId,
     DateTime? AnchorDate,
-    int? SpaceId,
-    SpaceAccessScope AccessScope);
+    int? SpaceId);
 
 public record CheckReservationAvailabilityInput(
     int SpaceId,
     DateTime StartDate,
     DateTime EndDate,
-    int? ExcludedReservationId,
-    SpaceAccessScope AccessScope);
+    int? ExcludedReservationId);
 
 public record ReservationCalendarItemDto(
     int ReservationId,

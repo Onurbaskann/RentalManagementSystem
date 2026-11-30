@@ -3,24 +3,19 @@ using KiraTakip.Models.Common;
 
 namespace KiraTakip.Models.Dtos.Charge;
 
-public record GetChargesInput(
-    int? LeaseId = null,
-    SpaceAccessScope? Scope = null);
+public record GetChargesInput(int? LeaseId = null);
 
 // SpaceId: seçilen alan ve altındaki alanların tahakkukları (Space.Path öneki).
 public record GetChargesPageInput(
     TableQuery Query,
     int? LeaseId = null,
-    SpaceAccessScope? Scope = null,
     int? SpaceId = null);
 
 public record GetChargeDetailsInput(int Id);
 
 public record UpdateChargePaidAmountInput(int ChargeId, int ChargeLineItemId);
 
-public record GetChargeIndexOptionsInput(
-    SpaceAccessScope Scope,
-    string? Status);
+public record GetChargeIndexOptionsInput(string? Status);
 
 public record ChargeSpaceOptionDto(int Id, string Name, string NamePath);
 
@@ -38,8 +33,7 @@ public record GetTenantLeaseChargeDataInput(
     int TenantId,
     int LeaseId,
     DateTime Today,
-    bool IncludeHistory,
-    SpaceAccessScope? Scope = null);
+    bool IncludeHistory);
 public record TenantLeaseChargeDataDto(
     List<ChargeListItemDto> Charges,
     CurrentLeaseChargeDto CurrentCharge);

@@ -19,6 +19,7 @@ public class ReservationCompletionTests : IDisposable
         new(2026, 8, 13, 7, 0, 0, TimeSpan.Zero);
     private readonly ApplicationDbContext _context;
     private readonly IDbContextTransaction _transaction;
+    private int _chargeTypeId;
 
     public ReservationCompletionTests(DatabaseFixture fixture)
     {
@@ -85,24 +86,14 @@ public class ReservationCompletionTests : IDisposable
     private async Task<(int UnitId, int TenantId)> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Tamamlama {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Tamamlama Salonu {suffix}",
-            Code = $"TS-{suffix}",
-            Usage = UnitTypeUsage.Reservable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"TC-{suffix}", Name = $"Tamamlama Kiracısı {suffix}" };
-        _context.AddRange(property, unitType, tenant);
+        var chargeType = new ChargeType { Name = $"Tamamlama Borç Tipi {suffix}", Code = $"TCT_{suffix}", IsActive = true, Behavior = ChargeTypeBehavior.UserManual };
+        _context.AddRange(tenant, chargeType);
         await _context.SaveChangesAsync();
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Salon {suffix}",
-            Area = 20m
-        };
-        _context.Add(unit);
+        _chargeTypeId = chargeType.Id;
+        var property = await SpaceTestSeed.AddRootAsync(_context, $"Tamamlama {suffix}");
+        var unit = await SpaceTestSeed.AddChildAsync(_context, property, $"Salon {suffix}", 20m);
+        unit.Usage = SpaceUsage.Reservable;
         await _context.SaveChangesAsync();
         return (unit.Id, tenant.Id);
     }
@@ -115,7 +106,8 @@ public class ReservationCompletionTests : IDisposable
         var reservation = new Reservation
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.UnitId,
+            SpaceId = seed.UnitId,
+            ChargeTypeId = _chargeTypeId,
             TenantId = seed.TenantId,
             StartDate = endDate.AddHours(-1),
             EndDate = endDate,
@@ -140,35 +132,27 @@ public class ReservationCompletionConcurrencyTests(DatabaseFixture fixture)
     {
         int reservationId;
         int propertyId;
+        int propertyTypeId;
         int unitTypeId;
         int unitId;
         int tenantId;
+        int chargeTypeId;
         await using (var setup = fixture.CreateContext())
         {
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var property = new Property { Name = $"Çoklu Tamamlama {suffix}" };
-            var unitType = new UnitType
-            {
-                Name = $"Çoklu Salon {suffix}",
-                Code = $"CS-{suffix}",
-                Usage = UnitTypeUsage.Reservable
-            };
             var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"CT-{suffix}", Name = $"Çoklu Kiracı {suffix}" };
-            setup.AddRange(property, unitType, tenant);
+            var chargeType = new ChargeType { Name = $"Çoklu Borç Tipi {suffix}", Code = $"CCT_{suffix}", IsActive = true, Behavior = ChargeTypeBehavior.UserManual };
+            setup.AddRange(tenant, chargeType);
             await setup.SaveChangesAsync();
-            var unit = new Unit
-            {
-                PropertyId = property.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Salon {suffix}",
-                Area = 20m
-            };
-            setup.Add(unit);
+            var property = await SpaceTestSeed.AddRootAsync(setup, $"Çoklu Tamamlama {suffix}");
+            var unit = await SpaceTestSeed.AddChildAsync(setup, property, $"Salon {suffix}", 20m);
+            unit.Usage = SpaceUsage.Reservable;
             await setup.SaveChangesAsync();
             var reservation = new Reservation
             {
                 ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-                UnitId = unit.Id,
+                SpaceId = unit.Id,
+                ChargeTypeId = chargeType.Id,
                 TenantId = tenant.Id,
                 StartDate = new DateTime(2026, 8, 13, 8, 0, 0),
                 EndDate = new DateTime(2026, 8, 13, 9, 45, 0),
@@ -180,9 +164,11 @@ public class ReservationCompletionConcurrencyTests(DatabaseFixture fixture)
             await setup.SaveChangesAsync();
             reservationId = reservation.Id;
             propertyId = property.Id;
-            unitTypeId = unitType.Id;
+            propertyTypeId = property.SpaceTypeId;
+            unitTypeId = unit.SpaceTypeId;
             unitId = unit.Id;
             tenantId = tenant.Id;
+            chargeTypeId = chargeType.Id;
         }
 
         try
@@ -201,12 +187,14 @@ public class ReservationCompletionConcurrencyTests(DatabaseFixture fixture)
             await using var cleanup = fixture.CreateContext();
             cleanup.Reservations.Remove(await cleanup.Reservations.SingleAsync(item => item.Id == reservationId));
             await cleanup.SaveChangesAsync();
-            cleanup.Units.Remove(await cleanup.Units.SingleAsync(item => item.Id == unitId));
+            cleanup.Spaces.Remove(await cleanup.Spaces.SingleAsync(item => item.Id == unitId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { tenantId });
             cleanup.Tenants.Remove(await cleanup.Tenants.SingleAsync(item => item.Id == tenantId));
-            cleanup.UnitTypes.Remove(await cleanup.UnitTypes.SingleAsync(item => item.Id == unitTypeId));
-            cleanup.Properties.Remove(await cleanup.Properties.SingleAsync(item => item.Id == propertyId));
+            cleanup.ChargeTypes.Remove(await cleanup.ChargeTypes.SingleAsync(item => item.Id == chargeTypeId));
+            cleanup.Spaces.Remove(await cleanup.Spaces.SingleAsync(item => item.Id == propertyId));
+            await cleanup.SaveChangesAsync();
+            cleanup.SpaceTypes.RemoveRange(cleanup.SpaceTypes.Where(item => item.Id == unitTypeId || item.Id == propertyTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }

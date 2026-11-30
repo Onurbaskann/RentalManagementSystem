@@ -9,10 +9,11 @@ using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Documents;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Documents;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -40,16 +41,18 @@ public class PaymentArchitectureTests : IDisposable
         _context.Dispose();
     }
 
-    private PaymentService CreateService()
+    private PaymentService CreateService(PermissionScopeContext? scopeContext = null)
     {
+        var scope = scopeContext ?? TestScopes.Global();
         var unitOfWork = new UnitOfWork(_context);
         var paymentRepository = new PaymentAllocationRepository(_context);
         var chargeLineItemRepository = new ChargeLineItemRepository(_context);
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new UnitRepository(_context),
+            new LeaseRepository(_context),
             chargeLineItemRepository,
+            scope,
             unitOfWork);
         var documentService = new DocumentService(
             new DocumentRepository(_context),
@@ -58,6 +61,9 @@ public class PaymentArchitectureTests : IDisposable
             new TenantRepository(_context),
             new LeaseRepository(_context),
             paymentRepository,
+            new PaymentTestDocumentAccessPolicy(),
+            scope,
+            new PaymentTestUserContext(),
             unitOfWork);
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
@@ -68,12 +74,12 @@ public class PaymentArchitectureTests : IDisposable
             documentService,
             chargeLineItemRepository,
             storeResolver,
-            new PaymentBusinessRules());
+            new PaymentBusinessRules(),
+            scope);
     }
 
     private async Task<(
-        Property Property,
-        Unit Unit,
+        Space Space,
         Tenant Tenant,
         Lease Lease,
         Charge Charge,
@@ -83,18 +89,6 @@ public class PaymentArchitectureTests : IDisposable
         int StoreAccountId)> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property
-        {
-            Name = $"Ödeme Plaza {suffix}",
-            City = "İstanbul",
-            District = "Kadıköy"
-        };
-        var unitType = new UnitType
-        {
-            Name = $"Ödeme Ofis {suffix}",
-            Code = $"PAY_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -135,28 +129,17 @@ public class PaymentArchitectureTests : IDisposable
             IsActive = true
         });
 
-        _context.Properties.Add(property);
-        _context.UnitTypes.Add(unitType);
         _context.Tenants.Add(tenant);
         _context.Users.Add(user);
         _context.ChargeTypes.Add(chargeType);
         _context.Stores.Add(store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Ofis {suffix}",
-            Area = 50
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Ödeme Ofis {suffix}", 50);
 
         var lease = new Lease
         {
             LeaseNo = $"TEST-{suffix}",
-            UnitId = unit.Id,
             TenantId = tenant.Id,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 12, 31),
@@ -164,12 +147,23 @@ public class PaymentArchitectureTests : IDisposable
         };
         _context.Leases.Add(lease);
         await _context.SaveChangesAsync();
+        _context.LeaseAreas.Add(new LeaseArea
+        {
+            LeaseId = lease.Id,
+            SpaceId = space.Id,
+            RentedArea = space.Area,
+            SnapshotCode = space.Code,
+            SnapshotName = space.Name,
+            SnapshotPath = space.Path,
+            SnapshotArea = space.Area
+        });
+        await _context.SaveChangesAsync();
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             LeaseId = lease.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
@@ -195,22 +189,20 @@ public class PaymentArchitectureTests : IDisposable
         _context.PaymentStoreRoutings.Add(new PaymentStoreRouting
         {
             ChargeTypeId = chargeType.Id,
-            PropertyId = null,
-            UnitId = null,
+            SpaceId = null,
             StoreId = store.Id,
             IsActive = true
         });
         await _context.SaveChangesAsync();
 
-        return (property, unit, tenant, lease, charge, user, chargeType, lineItem, store.Accounts.Single().Id);
+        return (space, tenant, lease, charge, user, chargeType, lineItem, store.Accounts.Single().Id);
     }
 
     [Fact]
     public async Task Create_SingleLineItemCharge_BindsLineItemAndResolvedStoreAccount()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
-        var accessScope = new PaymentAccessScopeInput([], [seed.Unit.Id]);
+        var service = CreateService(TestScopes.For(seed.Space.Path));
 
         var paymentId = await service.CreateAsync(new CreatePaymentInput(
             seed.Charge.Id,
@@ -220,7 +212,6 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             "Test ödeme",
             seed.User.Id,
-            accessScope,
             null));
 
         var payment = await _context.PaymentAllocations.FindAsync(paymentId);
@@ -230,10 +221,10 @@ public class PaymentArchitectureTests : IDisposable
         Assert.Equal(seed.LineItem.Id, payment.ChargeLineItemId);
         Assert.Equal(seed.StoreAccountId, payment.StoreAccountId);
 
-        var details = await service.GetByIdAsync(new GetPaymentByIdInput(paymentId, accessScope));
+        var details = await service.GetByIdAsync(new GetPaymentByIdInput(paymentId));
         Assert.NotNull(details);
-        var inaccessibleDetails = await service.GetByIdAsync(
-            new GetPaymentByIdInput(paymentId, new PaymentAccessScopeInput([], [])));
+        var inaccessibleDetails = await CreateService(TestScopes.For()).GetByIdAsync(
+            new GetPaymentByIdInput(paymentId));
         Assert.Null(inaccessibleDetails);
     }
 
@@ -242,7 +233,7 @@ public class PaymentArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CreateAsync(
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService(TestScopes.For()).CreateAsync(
             new CreatePaymentInput(
                 seed.Charge.Id,
                 new DateTime(2026, 2, 1),
@@ -251,10 +242,9 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput([], []),
                 null)));
 
-        Assert.Equal("PAYMENT_CHARGE_FORBIDDEN", exception.Code);
+        Assert.Equal("CHARGE_FORBIDDEN", exception.Code);
     }
 
     [Fact]
@@ -271,7 +261,6 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput(),
                 null)));
 
         Assert.Equal("PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
@@ -305,7 +294,6 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput(),
                 null)));
 
         Assert.Equal("PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
@@ -334,7 +322,6 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput(),
                 null)));
 
         Assert.Equal("PAYMENT_LINE_ITEM_SELECTION_REQUIRED", exception.Code);
@@ -348,7 +335,7 @@ public class PaymentArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = seed.Tenant.Id,
-            UnitId = seed.Unit.Id,
+            SpaceId = seed.Space.Id,
             LeaseId = seed.Lease.Id,
             PeriodStart = new DateTime(2026, 3, 1),
             PeriodEnd = new DateTime(2026, 3, 31),
@@ -380,7 +367,6 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput(),
                 ChargeLineItemId: otherLineItem.Id)));
 
         Assert.Equal("PAYMENT_LINE_ITEM_CHARGE_MISMATCH", exception.Code);
@@ -405,7 +391,7 @@ public class PaymentArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = seed.Tenant.Id,
-            UnitId = seed.Unit.Id,
+            SpaceId = seed.Space.Id,
             LeaseId = seed.Lease.Id,
             PeriodStart = new DateTime(2026, 4, 1),
             PeriodEnd = new DateTime(2026, 4, 30),
@@ -436,7 +422,6 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                new PaymentAccessScopeInput(),
                 null)));
 
         Assert.Equal("PAYMENT_ROUTING_NOT_FOUND", exception.Code);
@@ -457,7 +442,6 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            new PaymentAccessScopeInput(),
             null));
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -477,7 +461,7 @@ public class PaymentArchitectureTests : IDisposable
         var storeAccountBId = storeB.Accounts.Single().Id;
 
         var routing = await _context.PaymentStoreRoutings.SingleAsync(item =>
-            item.ChargeTypeId == seed.ChargeType.Id && item.PropertyId == null && item.UnitId == null);
+            item.ChargeTypeId == seed.ChargeType.Id && item.SpaceId == null);
         routing.StoreId = storeB.Id;
         await _context.SaveChangesAsync();
 
@@ -489,7 +473,6 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            new PaymentAccessScopeInput(),
             null));
 
         var firstPayment = await _context.PaymentAllocations.FindAsync(firstPaymentId);
@@ -534,8 +517,7 @@ public class PaymentArchitectureTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().ApproveAsync(
             new ApprovePaymentInput(
                 pendingPayment.Id,
-                seed.User.Id,
-                new PaymentAccessScopeInput())));
+                seed.User.Id)));
 
         Assert.Equal("PAYMENT_APPROVAL_EXCEEDS_LINE_ITEM_REMAINING", exception.Code);
         Assert.Equal(PaymentStatus.PendingApproval, pendingPayment.Status);
@@ -554,13 +536,11 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            new PaymentAccessScopeInput(),
             null));
 
         var input = new ApprovePaymentInput(
             paymentId,
-            seed.User.Id,
-            new PaymentAccessScopeInput());
+            seed.User.Id);
         await service.ApproveAsync(input);
 
         var charge = await _context.Charges.FindAsync(seed.Charge.Id);
@@ -586,13 +566,11 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            new PaymentAccessScopeInput(),
             null));
 
         var input = new RejectPaymentInput(
             paymentId,
-            "Dekont doğrulanamadı.",
-            new PaymentAccessScopeInput());
+            "Dekont doğrulanamadı.");
         await service.RejectAsync(input);
 
         var payment = await _context.PaymentAllocations.FindAsync(paymentId);
@@ -636,7 +614,6 @@ public class PaymentArchitectureTests : IDisposable
                 "dekont.pdf",
                 "application/pdf",
                 [1, 2, 3],
-                new PaymentAccessScopeInput(),
                 null)));
 
         Assert.Equal("TENANT_PAYMENT_AMOUNT_EXCEEDS_AVAILABLE", exception.Code);
@@ -658,7 +635,6 @@ public class PaymentArchitectureTests : IDisposable
             "dekont.pdf",
             "application/pdf",
             [1, 2, 3],
-            new PaymentAccessScopeInput(),
             null));
 
         var payment = await _context.PaymentAllocations
@@ -687,7 +663,7 @@ public class PaymentArchitectureTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = seed.Tenant.Id,
-            UnitId = seed.Unit.Id,
+            SpaceId = seed.Space.Id,
             LeaseId = seed.Lease.Id,
             PeriodStart = new DateTime(2025, 6, 1),
             PeriodEnd = new DateTime(2025, 6, 30),
@@ -744,8 +720,7 @@ public class PaymentArchitectureTests : IDisposable
         var result = await repository.GetPagedListAsync(
             new TableQuery { PeriodFrom = new DateTime(2026, 1, 1), PeriodTo = new DateTime(2026, 1, 31) },
             null,
-            [],
-            [seed.Unit.Id]);
+            new SpaceAccessScope(false, [seed.Space.Path]));
 
         var item = Assert.Single(result.Items);
         Assert.Equal(seed.Charge.Id, item.ChargeId);
@@ -774,31 +749,31 @@ public class PaymentArchitectureTests : IDisposable
         var repository = new ChargeRepository(_context);
         var query = new TenantChargeQueryInput(1, 10, null, "gecikti", null, null, null);
         var result = await repository.GetTenantPagedListAsync(
-            new GetTenantChargeIndexInput(seed.Tenant.Id, new DateTime(2026, 3, 1), query));
+            new GetTenantChargeIndexInput(seed.Tenant.Id, new DateTime(2026, 3, 1), query),
+            new SpaceAccessScope(true, []));
         var otherTenantResult = await repository.GetTenantPagedListAsync(
-            new GetTenantChargeIndexInput(seed.Tenant.Id + 1, new DateTime(2026, 3, 1), query));
+            new GetTenantChargeIndexInput(seed.Tenant.Id + 1, new DateTime(2026, 3, 1), query),
+            new SpaceAccessScope(true, []));
 
-        var directUnitScopeResult = await repository.GetTenantPagedListAsync(
+        var directSpaceScopeResult = await repository.GetTenantPagedListAsync(
             new GetTenantChargeIndexInput(
                 seed.Tenant.Id,
                 new DateTime(2026, 3, 1),
-                query,
-                [],
-                [seed.Unit.Id]));
+                query),
+            new SpaceAccessScope(false, [seed.Space.Path]));
         var outsideScopeResult = await repository.GetTenantPagedListAsync(
             new GetTenantChargeIndexInput(
                 seed.Tenant.Id,
                 new DateTime(2026, 3, 1),
-                query,
-                [],
-                []));
+                query),
+            new SpaceAccessScope(false, []));
 
         var item = Assert.Single(result.Items);
         Assert.Equal(ChargeStatus.Overdue, item.Status);
         Assert.Equal(250m, item.PendingPaymentAmount);
         Assert.Empty(otherTenantResult.Items);
         Assert.Empty(outsideScopeResult.Items);
-        Assert.Single(directUnitScopeResult.Items);
+        Assert.Single(directSpaceScopeResult.Items);
         Assert.Equal(ChargeStatus.Pending, seed.Charge.Status);
     }
 }

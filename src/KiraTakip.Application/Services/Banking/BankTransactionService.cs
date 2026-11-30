@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Banking;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Banking;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Models.Dtos.BankTransaction;
 
@@ -22,8 +23,10 @@ public class BankTransactionService(
     IOperationalPolicyProvider operationalPolicyProvider,
     IStoreRepository storeRepository,
     IStoreAccountRepository storeAccountRepository,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork unitOfWork) : IBankTransactionService, ITransactionalService
 {
+    // G (S1): içe aktarma izinle global; kapsam okunmaz.
     public async Task ImportAsync(ImportBankTransactionsInput input)
     {
         var parser = parsers.FirstOrDefault(item =>
@@ -55,14 +58,20 @@ public class BankTransactionService(
     public Task<List<StoreRoutingOptionDto>> GetImportStoreOptionsAsync()
         => storeRepository.GetRoutingOptionsAsync();
 
+    // G + K (S1/D7): eşleşmemiş hareket global; eşleşmiş hareket yalnız eşleştiği ödeme kapsamdaysa görünür.
+    // Liste, sayfalama, sayım ve detay repoda aynı predicate'i DB sorgusunda uygular.
     public Task<List<BankTransactionListItemDto>> GetAllAsync(GetBankTransactionsInput input)
-        => bankTransactionRepository.GetListAsync(input.Status);
+        => bankTransactionRepository.GetListAsync(input.Status, scopeReader.SpaceScope);
 
     public Task<PagedResult<BankTransactionListItemDto>> GetPagedAsync(TableQuery query)
-        => bankTransactionRepository.GetPagedListAsync(query);
+        => bankTransactionRepository.GetPagedListAsync(query, scopeReader.SpaceScope);
 
     public Task<BankTransactionDetailDto?> GetByIdAsync(GetBankTransactionByIdInput input)
-        => bankTransactionRepository.GetDetailAsync(input.Id);
+        => bankTransactionRepository.GetDetailAsync(input.Id, scopeReader.SpaceScope);
+
+    // G: eşleşmemiş hareket sayısı kullanıcı kapsamından bağımsızdır; reader okunmaz.
+    public Task<int> GetUnmatchedCountAsync()
+        => bankTransactionRepository.CountUnmatchedAsync();
 
     public async Task MatchAsync(MatchBankTransactionInput input)
     {
@@ -71,7 +80,7 @@ public class BankTransactionService(
             "Ödeme bulunamadı.");
 
         Guard.Forbidden(
-            await IsOutsideScopeAsync(input.PaymentId, input.Scope),
+            await IsOutsideScopeAsync(input.PaymentId),
             "Bu ödeme için banka eşleştirmesi yapma yetkiniz bulunmuyor.");
 
         Guard.Conflict(
@@ -81,6 +90,10 @@ public class BankTransactionService(
         Guard.Conflict(
             await paymentMatchRepository.ExistsForPaymentAsync(input.PaymentId),
             "Ödeme başka bir banka hareketiyle zaten eşleştirilmiş.");
+
+        Guard.NotFound(
+            await bankTransactionRepository.GetDetailAsync(input.BankTransactionId, scopeReader.SpaceScope),
+            "Banka hareketi bulunamadı.");
 
         var transaction = Guard.NotFound(
             await bankTransactionRepository.GetByIdAsync(input.BankTransactionId),
@@ -116,7 +129,7 @@ public class BankTransactionService(
             "Banka eşleşmesi bulunamadı.");
 
         Guard.Forbidden(
-            await IsOutsideScopeAsync(match.PaymentAllocationId, input.Scope),
+            await IsOutsideScopeAsync(match.PaymentAllocationId),
             "Bu banka eşleşmesini kaldırma yetkiniz bulunmuyor.");
 
         var paymentId = match.PaymentAllocationId;
@@ -140,11 +153,16 @@ public class BankTransactionService(
             : await paymentAllocationRepository.GetCandidatesAsync(
                 basis,
                 GetMatchingPolicy(),
-                input.Scope);
+                scopeReader.SpaceScope);
     }
 
+    // K: ödeme kapsam dışıysa (ya da yoksa) NotFound; adaylar eşleşmemiş hareketlerdir (global).
     public async Task<List<BankTransactionListItemDto>> GetTransactionCandidatesAsync(GetBankTransactionCandidatesInput input)
     {
+        Guard.NotFound(
+            await paymentAllocationRepository.GetDetailsAsync(input.PaymentId, scopeReader.SpaceScope),
+            "Ödeme bulunamadı.");
+
         if (await paymentMatchRepository.ExistsForPaymentAsync(input.PaymentId))
             return [];
 
@@ -156,9 +174,10 @@ public class BankTransactionService(
                 GetMatchingPolicy());
     }
 
-    private async Task<bool> IsOutsideScopeAsync(int paymentId, SpaceAccessScope? scope)
+    private async Task<bool> IsOutsideScopeAsync(int paymentId)
     {
-        if (scope == null || scope.HasGlobalAccess)
+        var scope = scopeReader.SpaceScope;
+        if (scope.HasGlobalAccess)
             return false;
 
         return await paymentAllocationRepository.GetDetailsAsync(paymentId, scope) == null;

@@ -9,11 +9,9 @@ public record SaveReservationRateRuleInput(
     decimal PeriodRate,
     decimal KdvRate,
     string? Description,
-    bool IsActive,
-    SpaceAccessScope AccessScope
-);
+    bool IsActive);
 
-public record GetRateRuleByIdInput(int Id, SpaceAccessScope AccessScope);
+public record GetRateRuleByIdInput(int Id);
 
-public record ToggleRateRuleStatusInput(int Id, SpaceAccessScope AccessScope);
+public record ToggleRateRuleStatusInput(int Id);
 

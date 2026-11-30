@@ -5,18 +5,37 @@ using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Catalog;
 using KiraTakip.Repositories.Charges;
+using KiraTakip.Repositories.Identity;
 using KiraTakip.Repositories.Spaces;
+using KiraTakip.Services.Identity;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Spaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace KiraTakip.Tests.Integration.Spaces;
 
-internal sealed class SpaceTestServices(ApplicationDbContext ctx)
+internal sealed class NoOpScopeCacheInvalidator : IPermissionScopeCacheInvalidator
 {
-    public SpaceService Spaces { get; } = new(
+    public void InvalidateAfterCommit(string userId)
+    {
+    }
+
+    public void InvalidateManyAfterCommit(IEnumerable<string> userIds)
+    {
+    }
+}
+
+internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScopeContext? scope = null)
+{
+    private readonly PermissionScopeContext _scope = scope ?? TestScopes.Global();
+
+    public SpaceService Spaces => new(
         new SpaceRepository(ctx),
         new SpaceTypeRepository(ctx),
         new SpaceLockRepository(ctx),
+        new UserPermissionScopeRepository(ctx),
+        new NoOpScopeCacheInvalidator(),
+        _scope,
         new UnitOfWork(ctx),
         new DummyCurrentUserContext(),
         TimeProvider.System);
@@ -27,16 +46,18 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx)
         new SpaceRepository(ctx),
         new UnitOfWork(ctx));
 
-    public SpaceAttributeService Attributes { get; } = new(
+    public SpaceAttributeService Attributes => new(
         new SpaceAttributeRepository(ctx),
         new SpaceRepository(ctx),
+        _scope,
         new UnitOfWork(ctx));
 
-    public SpaceRateService Rates { get; } = new(
+    public SpaceRateService Rates => new(
         new SpaceRateRepository(ctx),
         new SpaceRepository(ctx),
         new CategoryRepository(ctx),
         new ChargeTypeRepository(ctx),
+        _scope,
         new UnitOfWork(ctx));
 }
 

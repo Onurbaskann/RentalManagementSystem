@@ -4,21 +4,17 @@ using KiraTakip.Models.Enums;
 namespace KiraTakip.Models.Dtos.Payment;
 
 public record GetPaymentsInput(
-    int? ChargeId = null,
-    SpaceAccessScope? Scope = null);
+    int? ChargeId = null);
 
 public record GetPagedPaymentsInput(
     TableQuery Query,
-    int? ChargeId = null,
-    SpaceAccessScope? Scope = null);
+    int? ChargeId = null);
 
 public record GetPaymentByIdInput(
-    int PaymentId,
-    SpaceAccessScope AccessScope);
+    int PaymentId);
 
 public record GetPaymentCreationContextInput(
-    int ChargeId,
-    SpaceAccessScope AccessScope);
+    int ChargeId);
 
 public record CreatePaymentInput(
     int ChargeId,
@@ -28,7 +24,6 @@ public record CreatePaymentInput(
     PaymentSourceType PaymentSourceType,
     string? Description,
     string CreatedByUserId,
-    SpaceAccessScope AccessScope,
     int? ChargeLineItemId,
     string? PosReferenceNo = null);
 
@@ -43,15 +38,12 @@ public record ReportTenantPaymentInput(
     string ReceiptFileName,
     string ReceiptMimeType,
     byte[] ReceiptContent,
-    SpaceAccessScope AccessScope,
     int? ChargeLineItemId);
 
 public record ApprovePaymentInput(
     int PaymentId,
-    string ApprovedByUserId,
-    SpaceAccessScope AccessScope);
+    string ApprovedByUserId);
 
 public record RejectPaymentInput(
     int PaymentId,
-    string Reason,
-    SpaceAccessScope AccessScope);
+    string Reason);

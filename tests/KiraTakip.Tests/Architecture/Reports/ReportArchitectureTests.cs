@@ -6,7 +6,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Web.Models.ViewModels;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Reporting;
 using KiraTakip.Web.Validators;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -49,17 +49,15 @@ public class ReportArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task Report_DirectUnitScope_ShouldExcludeCancelledAndCalculateOverdueDynamically()
+    public async Task Report_DirectSpaceScope_ShouldExcludeCancelledAndCalculateOverdueDynamically()
     {
         var data = await SeedReportDataAsync();
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(data.FirstSpacePath));
 
         var report = await service.GetMonthlyCollectionReportAsync(
             new GetMonthlyCollectionReportInput(
                 2026,
-                new DateTime(2026, 2, 1),
-                PropertyIds: [],
-                UnitIds: [data.FirstUnitId]));
+                new DateTime(2026, 2, 1)));
 
         Assert.Equal(12, report.Rows.Count);
         var january = Assert.Single(report.Rows, row => row.Month == 1);
@@ -75,7 +73,7 @@ public class ReportArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task Report_PropertyAndUnitScopes_ShouldBeCombinedAsUnion()
+    public async Task Report_RootAndSpaceScopes_ShouldBeCombinedAsUnion()
     {
         var data = await SeedReportDataAsync();
         var repository = new ChargeRepository(_context);
@@ -83,9 +81,8 @@ public class ReportArchitectureTests : IDisposable
         var report = await repository.GetMonthlyCollectionReportAsync(
             new GetMonthlyCollectionReportInput(
                 2026,
-                new DateTime(2026, 2, 1),
-                PropertyIds: [data.FirstPropertyId],
-                UnitIds: [data.SecondUnitId]));
+                new DateTime(2026, 2, 1)),
+            Scope(data.FirstRootPath, data.SecondSpacePath));
 
         var january = Assert.Single(report.Rows);
         Assert.Equal(2, january.ChargeCount);
@@ -107,8 +104,8 @@ public class ReportArchitectureTests : IDisposable
         var unfiltered = await repository.GetMonthlyCollectionReportAsync(
             new GetMonthlyCollectionReportInput(
                 2026,
-                new DateTime(2026, 2, 1),
-                UnitIds: [data.UnitId]));
+                new DateTime(2026, 2, 1)),
+            Scope(data.SpacePath));
 
         var january = Assert.Single(unfiltered.Rows, row => row.Month == 1);
         // Tek tahakkuk, iki gecikmiş kalemi var (Kira + Ortak Gider) — kalem sayısı değil,
@@ -121,8 +118,8 @@ public class ReportArchitectureTests : IDisposable
             new GetMonthlyCollectionReportInput(
                 2026,
                 new DateTime(2026, 2, 1),
-                UnitIds: [data.UnitId],
-                ChargeTypeId: data.KiraChargeTypeId));
+                ChargeTypeId: data.KiraChargeTypeId),
+            Scope(data.SpacePath));
 
         var januaryKira = Assert.Single(filteredToKira.Rows, row => row.Month == 1);
         // Kalem Tipi filtresi seçiliyken de aynı tahakkuk bir kez sayılmalı.
@@ -139,8 +136,8 @@ public class ReportArchitectureTests : IDisposable
         var rows = await repository.GetCollectedByMonthAsync(
             new GetMonthlyCollectionReportInput(
                 2026,
-                new DateTime(2026, 4, 1),
-                UnitIds: [data.UnitId]));
+                new DateTime(2026, 4, 1)),
+            Scope(data.SpacePath));
 
         // Tahakkuk dönemi Ocak (2026-01), ödeme Mart'ta (2026-03-10) yapılmış — tutar dönem
         // ayına (Ocak) yazılmalı, ödeme ayına (Mart) değil.
@@ -158,8 +155,8 @@ public class ReportArchitectureTests : IDisposable
         var breakdown = await repository.GetCashBasisByChargeYearAsync(
             new GetMonthlyCollectionReportInput(
                 2026,
-                new DateTime(2026, 4, 1),
-                UnitIds: [data.UnitId]));
+                new DateTime(2026, 4, 1)),
+            Scope(data.SpacePath));
 
         // İkisi de 2026'da ödenmiş (nakit bazlı, ödeme tarihi eksenli) — biri 2026 dönemli
         // tahakkuka (100), biri 2025 dönemli (geçmiş yıl) tahakkuka (200) gitmiş.
@@ -177,9 +174,10 @@ public class ReportArchitectureTests : IDisposable
     {
         var data = await SeedMultiYearPaymentBreakdownAsync();
         var repository = new PaymentAllocationRepository(_context);
-        var input = new GetMonthlyCollectionReportInput(2026, new DateTime(2027, 2, 1), UnitIds: [data.UnitId]);
+        var input = new GetMonthlyCollectionReportInput(2026, new DateTime(2027, 2, 1));
+        var scope = Scope(data.SpacePath);
 
-        var breakdown = await repository.GetPaymentYearBreakdownForChargeYearAsync(input);
+        var breakdown = await repository.GetPaymentYearBreakdownForChargeYearAsync(input, scope);
 
         // 2026 dönemli tek tahakkuk, iki kısmi ödemeyle kapanmış: 100'ü 2026'da, 50'si 2027'de.
         Assert.Equal(2, breakdown.Count);
@@ -188,7 +186,7 @@ public class ReportArchitectureTests : IDisposable
 
         // "Ödenen" tanımı ödeme tarihinden bağımsız kalmalı — her iki ödeme de (100+50=150)
         // tahakkukun kendi dönem ayına (Ocak) yazılmalı.
-        var rows = await repository.GetCollectedByMonthAsync(input);
+        var rows = await repository.GetCollectedByMonthAsync(input, scope);
         var january = Assert.Single(rows, row => row.Month == 1);
         Assert.Equal(150m, january.CollectedAmount);
         Assert.Equal(2, january.CollectedPaymentCount);
@@ -199,15 +197,16 @@ public class ReportArchitectureTests : IDisposable
     {
         var data = await SeedPriorYearOverdueChargeAsync();
         var chargeRepository = new ChargeRepository(_context);
-        var input = new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 4, 1), UnitIds: [data.UnitId]);
+        var input = new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 4, 1));
+        var scope = Scope(data.SpacePath);
 
-        var priorYearsOverdue = await chargeRepository.GetPriorYearsOverdueAsync(input);
+        var priorYearsOverdue = await chargeRepository.GetPriorYearsOverdueAsync(input, scope);
         Assert.Equal(1, priorYearsOverdue.OverdueChargeCount);
         Assert.Equal(150m, priorYearsOverdue.OverdueAmount);
 
         // 2025 dönemli bu tahakkuk, 2026 yılı raporunun (dönem-yıl filtreli) satırlarına hiç
         // girmemeli — geçmiş yıl gecikmesi ayrı bir sorgudan (yukarıdaki) gelir.
-        var currentYearReport = await chargeRepository.GetMonthlyCollectionReportAsync(input);
+        var currentYearReport = await chargeRepository.GetMonthlyCollectionReportAsync(input, scope);
         Assert.Equal(0, currentYearReport.Rows.Sum(row => row.ChargeCount));
         Assert.Equal(0m, currentYearReport.Rows.Sum(row => row.ExpectedAmount));
     }
@@ -217,17 +216,16 @@ public class ReportArchitectureTests : IDisposable
     {
         var data = await SeedReportDataAsync();
         var repository = new PaymentAllocationRepository(_context);
-        var scopeUnitIds = new List<int> { data.FirstUnitId, data.SecondUnitId };
+        var scope = Scope(data.FirstSpacePath, data.SecondSpacePath);
 
         var store1Rows = await repository.GetCollectedByMonthAsync(
             new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 2, 1),
-                StoreId: data.FirstStoreId, UnitIds: scopeUnitIds));
+                StoreId: data.FirstStoreId), scope);
         var store2Rows = await repository.GetCollectedByMonthAsync(
             new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 2, 1),
-                StoreId: data.SecondStoreId, UnitIds: scopeUnitIds));
+                StoreId: data.SecondStoreId), scope);
         var allStoresRows = await repository.GetCollectedByMonthAsync(
-            new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 2, 1),
-                UnitIds: scopeUnitIds));
+            new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 2, 1)), scope);
 
         Assert.Equal(20m, Assert.Single(store1Rows, row => row.Month == 1).CollectedAmount);
         Assert.Equal(45m, Assert.Single(store2Rows, row => row.Month == 1).CollectedAmount);
@@ -241,33 +239,28 @@ public class ReportArchitectureTests : IDisposable
         var repository = new PaymentAllocationRepository(_context);
 
         var rows = await repository.GetCollectedByMonthAsync(
-            new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 3, 1),
-                UnitIds: [data.FirstUnitId, data.SecondUnitId]));
+            new GetMonthlyCollectionReportInput(2026, new DateTime(2026, 3, 1)),
+            Scope(data.FirstSpacePath, data.SecondSpacePath));
 
         // Şubat'ta yalnız reddedilmiş bir ödeme var (999 tutar) — onaylı olmadığı için hiç sayılmamalı.
         Assert.DoesNotContain(rows, row => row.Month == 2);
     }
 
-    private ReportService CreateService()
+    private ReportService CreateService(PermissionScopeContext? scopeContext = null)
     {
         return new(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
             new StoreRepository(_context),
-            new ChargeTypeRepository(_context));
+            new ChargeTypeRepository(_context),
+            scopeContext ?? TestScopes.Global());
     }
+
+    private static SpaceAccessScope Scope(params string[] rootPaths) => new(false, rootPaths);
 
     private async Task<ReportSeedData> SeedReportDataAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var firstProperty = new Property { Name = $"Rapor Taşınmaz 1 {suffix}" };
-        var secondProperty = new Property { Name = $"Rapor Taşınmaz 2 {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Rapor Birim Türü {suffix}",
-            Code = $"RPR_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -314,26 +307,14 @@ public class ReportArchitectureTests : IDisposable
             IsActive = true
         });
 
-        _context.AddRange(firstProperty, secondProperty, unitType, tenant, chargeType, user);
+        _context.AddRange(tenant, chargeType, user);
         _context.Stores.AddRange(firstStore, secondStore);
         await _context.SaveChangesAsync();
 
-        var firstUnit = new Unit
-        {
-            PropertyId = firstProperty.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Birim 1 {suffix}",
-            Area = 10m
-        };
-        var secondUnit = new Unit
-        {
-            PropertyId = secondProperty.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Birim 2 {suffix}",
-            Area = 20m
-        };
-        _context.Units.AddRange(firstUnit, secondUnit);
-        await _context.SaveChangesAsync();
+        var firstRoot = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Kök 1 {suffix}");
+        var secondRoot = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Kök 2 {suffix}");
+        var firstUnit = await SpaceTestSeed.AddChildAsync(_context, firstRoot, $"Rapor Alan 1 {suffix}", 10m);
+        var secondUnit = await SpaceTestSeed.AddChildAsync(_context, secondRoot, $"Rapor Alan 2 {suffix}", 20m);
 
         var chargeA = CreateCharge(tenant.Id, firstUnit.Id, 100m, ChargeStatus.Pending);
         var chargeCancelled = CreateCharge(tenant.Id, firstUnit.Id, 500m, ChargeStatus.Cancelled);
@@ -390,9 +371,9 @@ public class ReportArchitectureTests : IDisposable
         await _context.SaveChangesAsync();
 
         return new ReportSeedData(
-            firstProperty.Id,
-            firstUnit.Id,
-            secondUnit.Id,
+            firstRoot.Path,
+            firstUnit.Path,
+            secondUnit.Path,
             firstStore.Id,
             secondStore.Id);
     }
@@ -400,13 +381,6 @@ public class ReportArchitectureTests : IDisposable
     private async Task<MultiLineItemSeedData> SeedMultiLineItemChargeAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Rapor Çoklu Kalem Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Rapor Çoklu Kalem Birim Türü {suffix}",
-            Code = $"RPRMLI_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -428,18 +402,10 @@ public class ReportArchitectureTests : IDisposable
             Behavior = ChargeTypeBehavior.MonthlyFixed
         };
 
-        _context.AddRange(property, unitType, tenant, kiraChargeType, ortakGiderChargeType);
+        _context.AddRange(tenant, kiraChargeType, ortakGiderChargeType);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Çoklu Kalem Birim {suffix}",
-            Area = 10m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var unit = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Çoklu Kalem Birim {suffix}", 10m);
 
         var charge = CreateCharge(tenant.Id, unit.Id, 200m, ChargeStatus.PartiallyPaid);
         _context.Charges.Add(charge);
@@ -466,19 +432,12 @@ public class ReportArchitectureTests : IDisposable
         _context.ChargeLineItems.AddRange(kiraLineItem, ortakGiderLineItem);
         await _context.SaveChangesAsync();
 
-        return new MultiLineItemSeedData(unit.Id, kiraChargeType.Id);
+        return new MultiLineItemSeedData(unit.Path, kiraChargeType.Id);
     }
 
     private async Task<CrossYearSeedData> SeedCrossYearPaymentDataAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Rapor Çapraz Yıl Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Rapor Çapraz Yıl Birim Türü {suffix}",
-            Code = $"RPRCY_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -514,19 +473,11 @@ public class ReportArchitectureTests : IDisposable
             IsActive = true
         });
 
-        _context.AddRange(property, unitType, tenant, chargeType, user);
+        _context.AddRange(tenant, chargeType, user);
         _context.Stores.Add(store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Çapraz Yıl Birim {suffix}",
-            Area = 10m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var unit = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Çapraz Yıl Birim {suffix}", 10m);
 
         var chargeCurrentYear = CreateChargeWithPeriod(tenant.Id, unit.Id, 100m,
             new DateTime(2026, 1, 1), new DateTime(2026, 1, 15), ChargeStatus.Paid);
@@ -567,19 +518,12 @@ public class ReportArchitectureTests : IDisposable
                 new DateTime(2026, 2, 5), PaymentStatus.Approved));
         await _context.SaveChangesAsync();
 
-        return new CrossYearSeedData(unit.Id);
+        return new CrossYearSeedData(unit.Path);
     }
 
     private async Task<CrossYearSeedData> SeedMultiYearPaymentBreakdownAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Rapor Çok Yıllı Ödeme Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Rapor Çok Yıllı Ödeme Birim Türü {suffix}",
-            Code = $"RPRMYP_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -615,19 +559,11 @@ public class ReportArchitectureTests : IDisposable
             IsActive = true
         });
 
-        _context.AddRange(property, unitType, tenant, chargeType, user);
+        _context.AddRange(tenant, chargeType, user);
         _context.Stores.Add(store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Çok Yıllı Ödeme Birim {suffix}",
-            Area = 10m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var unit = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Çok Yıllı Ödeme Birim {suffix}", 10m);
 
         var charge = CreateChargeWithPeriod(tenant.Id, unit.Id, 150m,
             new DateTime(2026, 1, 1), new DateTime(2026, 1, 15), ChargeStatus.Paid);
@@ -657,19 +593,12 @@ public class ReportArchitectureTests : IDisposable
                 new DateTime(2027, 1, 10), PaymentStatus.Approved));
         await _context.SaveChangesAsync();
 
-        return new CrossYearSeedData(unit.Id);
+        return new CrossYearSeedData(unit.Path);
     }
 
     private async Task<PriorYearOverdueSeedData> SeedPriorYearOverdueChargeAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Rapor Geçmiş Yıl Gecikme Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Rapor Geçmiş Yıl Gecikme Birim Türü {suffix}",
-            Code = $"RPRPYO_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -684,18 +613,10 @@ public class ReportArchitectureTests : IDisposable
             Behavior = ChargeTypeBehavior.MonthlyFixed
         };
 
-        _context.AddRange(property, unitType, tenant, chargeType);
+        _context.AddRange(tenant, chargeType);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Rapor Geçmiş Yıl Gecikme Birim {suffix}",
-            Area = 10m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var unit = await SpaceTestSeed.AddRootAsync(_context, $"Rapor Geçmiş Yıl Gecikme Birim {suffix}", 10m);
 
         var charge = CreateChargeWithPeriod(tenant.Id, unit.Id, 150m,
             new DateTime(2025, 3, 1), new DateTime(2025, 3, 15), ChargeStatus.Overdue);
@@ -714,17 +635,17 @@ public class ReportArchitectureTests : IDisposable
         _context.ChargeLineItems.Add(lineItem);
         await _context.SaveChangesAsync();
 
-        return new PriorYearOverdueSeedData(unit.Id);
+        return new PriorYearOverdueSeedData(unit.Path);
     }
 
     // Not: Charge.TotalAmount/PaidAmount artık rapor tarafından okunmuyor (kaynak ChargeLineItem) —
     // burada yalnız Charge-seviyesi check constraint'leri (>=0, PaidAmount<=TotalAmount) tatmin edilir.
-    private static Charge CreateCharge(int tenantId, int unitId, decimal totalAmount, ChargeStatus status)
+    private static Charge CreateCharge(int tenantId, int spaceId, decimal totalAmount, ChargeStatus status)
         => new()
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
+            SpaceId = spaceId,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 1, 15),
@@ -736,12 +657,12 @@ public class ReportArchitectureTests : IDisposable
         };
 
     private static Charge CreateChargeWithPeriod(
-        int tenantId, int unitId, decimal totalAmount, DateTime periodStart, DateTime dueDate, ChargeStatus status)
+        int tenantId, int spaceId, decimal totalAmount, DateTime periodStart, DateTime dueDate, ChargeStatus status)
         => new()
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
+            SpaceId = spaceId,
             PeriodStart = periodStart,
             PeriodEnd = periodStart.AddMonths(1).AddDays(-1),
             DueDate = dueDate,
@@ -776,13 +697,13 @@ public class ReportArchitectureTests : IDisposable
         };
 
     private sealed record ReportSeedData(
-        int FirstPropertyId,
-        int FirstUnitId,
-        int SecondUnitId,
+        string FirstRootPath,
+        string FirstSpacePath,
+        string SecondSpacePath,
         int FirstStoreId,
         int SecondStoreId);
 
-    private sealed record MultiLineItemSeedData(int UnitId, int KiraChargeTypeId);
-    private sealed record CrossYearSeedData(int UnitId);
-    private sealed record PriorYearOverdueSeedData(int UnitId);
+    private sealed record MultiLineItemSeedData(string SpacePath, int KiraChargeTypeId);
+    private sealed record CrossYearSeedData(string SpacePath);
+    private sealed record PriorYearOverdueSeedData(string SpacePath);
 }

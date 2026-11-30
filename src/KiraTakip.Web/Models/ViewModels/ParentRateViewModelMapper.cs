@@ -21,22 +21,4 @@ public static class ParentRateViewModelMapper
                     Source = row.Source
                 }).ToList()
             };
-
-    public static ParentReservationRateOverrideCardViewModel? ToViewModel(
-        this ParentReservationRateOverrideCardDto? data)
-        => data == null
-            ? null
-            : new ParentReservationRateOverrideCardViewModel
-            {
-                SourceName = data.SourceName,
-                Description = data.Description,
-                Rows = data.Rows.Select(row => new ParentReservationRateOverrideRow
-                {
-                    SpaceName = row.SpaceName,
-                    FreeDurationMinutes = row.FreeDurationMinutes,
-                    BillingPeriodMinutes = row.BillingPeriodMinutes,
-                    PeriodRate = row.PeriodRate,
-                    VatRate = row.VatRate
-                }).ToList()
-            };
 }

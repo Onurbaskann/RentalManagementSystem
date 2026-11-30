@@ -12,8 +12,8 @@ public class ManualChargePolicyTests
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseUnitId: 20,
-            targetUnitId: 20);
+            leaseSpaceId: 20,
+            targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.Valid, result);
     }
@@ -25,8 +25,8 @@ public class ManualChargePolicyTests
             LeaseStatus.Terminated,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseUnitId: 20,
-            targetUnitId: 20);
+            leaseSpaceId: 20,
+            targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.Terminated, result);
     }
@@ -41,8 +41,8 @@ public class ManualChargePolicyTests
             status,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseUnitId: 20,
-            targetUnitId: 20);
+            leaseSpaceId: 20,
+            targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.NotActive, result);
     }
@@ -54,23 +54,23 @@ public class ManualChargePolicyTests
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 11,
-            leaseUnitId: 20,
-            targetUnitId: 20);
+            leaseSpaceId: 20,
+            targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.TenantMismatch, result);
     }
 
     [Fact]
-    public void ValidateLease_WhenUnitMismatch_ShouldReturnUnitMismatch()
+    public void ValidateLease_WhenSpaceMismatch_ShouldReturnSpaceMismatch()
     {
         var result = ManualChargePolicy.ValidateLease(
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseUnitId: 20,
-            targetUnitId: 21);
+            leaseSpaceId: 20,
+            targetSpaceId: 21);
 
-        Assert.Equal(ManualChargeLeaseValidationResult.UnitMismatch, result);
+        Assert.Equal(ManualChargeLeaseValidationResult.SpaceMismatch, result);
     }
 
     [Fact]

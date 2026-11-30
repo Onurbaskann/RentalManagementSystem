@@ -12,6 +12,7 @@ using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Pricing;
 
 namespace KiraTakip.Services.Charges;
@@ -23,7 +24,8 @@ public class ChargeGenerationService(
     IRateResolverService rateResolver,
     ILeaseRepository leaseRepository,
     ISpaceRepository spaceRepository,
-    ITenantRepository tenantRepository) : IChargeGenerationService, ITransactionalService
+    ITenantRepository tenantRepository,
+    IPermissionScopeReader scopeReader) : IChargeGenerationService, ITransactionalService
 {
     public async Task GenerateForLeaseAsync(GenerateLeaseChargesInput input)
     {
@@ -59,7 +61,7 @@ public class ChargeGenerationService(
                 periodStartDate,
                 lease.StartDate,
                 lease.EndDate);
-            var composedPreviews = await ComposeLineItemsAsync(
+            var composedPreviews = await ComposeLineItemsCoreAsync(
                 new ComposeLeaseLineItemsInput(leaseSpaceId, lease.TenantId, periodStartDate, input.LeaseId));
             var lineItems = new List<ChargeLineItem>();
 
@@ -201,6 +203,7 @@ public class ChargeGenerationService(
             await uow.SaveChangesAsync();
     }
 
+    // K: dış giriş (LeaseService.GetDefaultLineItemsAsync).
     public async Task<IList<ChargeLineItemPreview>> ComposeLineItemsAsync(ComposeLeaseLineItemsInput input)
     {
         var space = Guard.NotFound(
@@ -208,9 +211,23 @@ public class ChargeGenerationService(
             "Alan bulunamadı.",
             "Space.NotFound");
         Guard.Forbidden(
-            input.AccessScope != null && !input.AccessScope.Includes(space.Path),
+            !scopeReader.IsSpaceInScope(space.Path),
             "Bu alan yetki kapsamınızın dışındadır.",
             "Lease.SpaceOutOfScope");
+        // Kapsam dışı kiracı, var olmayan kiracıyla aynı yanıtı alır (varlık sızmasın).
+        if (!await tenantRepository.IsInScopeAsync(input.TenantId, scopeReader.SpaceScope))
+            throw new BusinessException("Kiracı bulunamadı.", ErrorType.NotFound, "Tenant.NotFound");
+
+        return await ComposeLineItemsCoreAsync(input);
+    }
+
+    // I: çağıran alanı/sözleşmeyi yetkilendirmiştir; kapsam okunmaz. Sözleşme bilgisi filtresiz iç sorgudan gelir.
+    public async Task<IList<ChargeLineItemPreview>> ComposeLineItemsCoreAsync(ComposeLeaseLineItemsInput input)
+    {
+        var space = Guard.NotFound(
+            await spaceRepository.GetNoTrackingAsync(input.SpaceId),
+            "Alan bulunamadı.",
+            "Space.NotFound");
 
         Guard.NotFound(
             await tenantRepository.GetByIdAsync(input.TenantId),
@@ -220,7 +237,7 @@ public class ChargeGenerationService(
         if (input.LeaseId.HasValue)
         {
             var lease = Guard.NotFound(
-                await leaseRepository.GetDetailsAsync(input.LeaseId.Value),
+                await leaseRepository.GetPricingIdentityAsync(input.LeaseId.Value),
                 $"Sözleşme {input.LeaseId.Value} bulunamadı.",
                 "Lease.NotFound");
             Guard.Against(

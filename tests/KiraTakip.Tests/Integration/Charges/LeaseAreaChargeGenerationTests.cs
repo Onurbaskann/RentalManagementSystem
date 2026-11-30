@@ -1,11 +1,12 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Pricing;
@@ -36,11 +37,11 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
 
     private RateResolverService CreateResolver() => new(
         new LeaseRateOverrideRepository(_ctx),
-        new UnitRateRepository(_ctx),
-        new PropertyRateOverrideRepository(_ctx),
-        new RateScheduleRepository(_ctx),
+        new SpaceRateResolver(
+            new SpaceRepository(_ctx),
+            new SpaceRateRepository(_ctx),
+            new RateScheduleRepository(_ctx)),
         new LeaseRepository(_ctx),
-        new UnitRepository(_ctx),
         new TenantRepository(_ctx));
 
     private ChargeGenerationService CreateGeneration() => new(
@@ -49,8 +50,9 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         new UnitOfWork(_ctx),
         CreateResolver(),
         new LeaseRepository(_ctx),
-        new UnitRepository(_ctx),
-        new TenantRepository(_ctx));
+        new SpaceRepository(_ctx),
+        new TenantRepository(_ctx),
+        TestScopes.Global());
 
     private StatisticsService CreateStatistics() => new(
         new ChargeTypeRepository(_ctx),
@@ -58,45 +60,31 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         CreateResolver(),
         new BatchRateResolver(
             new LeaseRateOverrideRepository(_ctx),
-            new UnitRateRepository(_ctx),
-            new PropertyRateOverrideRepository(_ctx),
+            new SpaceRepository(_ctx),
+            new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx),
             new LeaseRepository(_ctx)),
         new TestOperationalPolicyProvider());
 
-    private record Seed(Property Property, Unit Unit, Category Category, ChargeType Fee);
+    private record Seed(Space Parent, Space Space, Category Category, ChargeType Fee);
 
     private async Task<Seed> SeedAsync(decimal unitArea = 60m)
     {
         var uid = Guid.NewGuid().ToString("N")[..8];
         var fee = new ChargeType { Name = "Aidat", Code = $"AIDAT_{uid}", Behavior = ChargeTypeBehavior.MonthlyFixed };
         var category = new Category { Type = CategoryType.Tenant, Name = "Kategori", Code = $"KAT_{uid}" };
-        var property = new Property { Name = "Test Plaza", City = "Ankara", District = "Çankaya" };
-        var unitType = new UnitType { Name = $"Alan_{uid}", Code = $"AL_{uid}", Usage = UnitTypeUsage.Rentable };
         _ctx.ChargeTypes.Add(fee);
         _ctx.Kategoriler.Add(category);
-        _ctx.Properties.Add(property);
-        _ctx.UnitTypes.Add(unitType);
         await _ctx.SaveChangesAsync();
 
-        var unit = new Unit { PropertyId = property.Id, Name = "Alan 1", Area = unitArea, UnitTypeId = unitType.Id };
-        _ctx.Units.Add(unit);
-        await _ctx.SaveChangesAsync();
-        return new Seed(property, unit, category, fee);
+        var parent = await SpaceTestSeed.AddRootAsync(_ctx, "Test Plaza");
+        var space = await SpaceTestSeed.AddChildAsync(_ctx, parent, "Alan 1", unitArea);
+        return new Seed(parent, space, category, fee);
     }
 
     private async Task AddPropertyRateAsync(Seed seed, int chargeTypeId, decimal value, CalculationMethod method)
     {
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.Category.Id,
-            ChargeTypeId = chargeTypeId,
-            UnitValue = value,
-            CalculationMethod = method,
-            KdvRate = 20
-        });
-        await _ctx.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.Category.Id, chargeTypeId, value, method, 20);
     }
 
     private async Task<Lease> AddLeaseAsync(Seed seed, decimal? rentedArea)
@@ -108,7 +96,6 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         var lease = new Lease
         {
             LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
             TenantId = tenant.Id,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 1, 31),
@@ -117,16 +104,14 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         _ctx.Leases.Add(lease);
         await _ctx.SaveChangesAsync();
 
-        if (rentedArea.HasValue)
+        _ctx.LeaseAreas.Add(new LeaseArea
         {
-            _ctx.LeaseAreas.Add(new LeaseArea
-            {
-                LeaseId = lease.Id,
-                RentedArea = rentedArea.Value,
-                AllocatedArea = rentedArea.Value
-            });
-            await _ctx.SaveChangesAsync();
-        }
+            LeaseId = lease.Id,
+            SpaceId = seed.Space.Id,
+            RentedArea = rentedArea ?? seed.Space.Area,
+            SnapshotPath = seed.Space.Path
+        });
+        await _ctx.SaveChangesAsync();
 
         return lease;
     }
@@ -222,7 +207,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         await _ctx.SaveChangesAsync();
         var statistics = CreateStatistics();
 
-        var leases = await _ctx.Leases.Include(l => l.Unit)
+        var leases = await _ctx.Leases.Include(l => l.Areas).ThenInclude(area => area.Space)
             .Where(l => l.Id == a.Id || l.Id == b.Id || l.Id == c.Id).ToListAsync();
         var batch = await statistics.GetMonthlyAmountsAsync(leases);
 

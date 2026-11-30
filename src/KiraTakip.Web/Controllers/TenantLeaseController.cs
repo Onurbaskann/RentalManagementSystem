@@ -27,7 +27,6 @@ public class TenantLeaseController(
     IStatisticsService statisticsService,
     IChargeService chargeService,
     IDocumentService documentService,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserPermissionService permissionService) : Controller
 {
     [HttpGet("")]
@@ -35,7 +34,7 @@ public class TenantLeaseController(
     {
         var tenantId = currentUserContext.TenantId!.Value;
         var leases = await leaseService.GetTenantPortalLeasesPageAsync(
-            new GetTenantPortalLeasesPageInput(tenantId, query, BuildAccessScope()));
+            new GetTenantPortalLeasesPageInput(tenantId, query));
 
         ViewBag.Query = query;
         return View(leases);
@@ -47,7 +46,7 @@ public class TenantLeaseController(
         var tenantId = currentUserContext.TenantId!.Value;
         var now = DateTime.Now;
         var leaseDetails = await leaseService.GetTenantDetailsAsync(
-            new GetTenantLeaseDetailsInput(id, tenantId, BuildAccessScope()));
+            new GetTenantLeaseDetailsInput(id, tenantId));
         var summary = await statisticsService.GetLeaseSummaryAsync(
             new GetLeaseSummaryInput(
                 leaseDetails.Id,
@@ -92,15 +91,8 @@ public class TenantLeaseController(
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Lease));
         viewModel.Documents = await documentService.GetListAsync(
-            new GetDocumentsInput(
-                DocumentOwnerType.Lease,
-                id,
-                new DocumentAccessScopeInput(
-                    [DocumentOwnerType.Lease],
-                    TenantId: tenantId)));
+            new GetDocumentsInput(DocumentOwnerType.Lease, id));
 
         return View(viewModel);
     }
-
-    private SpaceAccessScope BuildAccessScope() => permissionScopeProvider.SpaceScope;
 }

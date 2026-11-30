@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Documents;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Models.Dtos.Payment;
 using KiraTakip.Models.Dtos.Charge;
@@ -23,23 +24,25 @@ public class PaymentService(
     IDocumentService documentService,
     IChargeLineItemRepository chargeLineItemRepository,
     IPaymentStoreResolver storeResolver,
-    IPaymentBusinessRules paymentBusinessRules) : IPaymentService, ITransactionalService
+    IPaymentBusinessRules paymentBusinessRules,
+    IPermissionScopeReader scopeReader) : IPaymentService, ITransactionalService
 {
+    // K: kapsam işlem anında reader'dan okunur.
     public Task<List<PaymentListItemDto>> GetAllAsync(GetPaymentsInput input)
         => paymentRepository.GetListAsync(
             input.ChargeId,
-            input.Scope);
+            scopeReader.SpaceScope);
 
     public Task<PagedResult<PaymentListItemDto>> GetPagedAsync(GetPagedPaymentsInput input)
         => paymentRepository.GetPagedListAsync(
             input.Query,
             input.ChargeId,
-            input.Scope);
+            scopeReader.SpaceScope);
 
     public Task<PaymentDetailDto?> GetByIdAsync(GetPaymentByIdInput input)
         => paymentRepository.GetDetailsAsync(
             input.PaymentId,
-            input.AccessScope);
+            scopeReader.SpaceScope);
 
     public async Task<ChargeDetailDto> GetCreationContextAsync(GetPaymentCreationContextInput input)
     {
@@ -48,10 +51,6 @@ public class PaymentService(
             "Tahakkuk bulunamadı.",
             "PAYMENT_CHARGE_NOT_FOUND");
 
-        Guard.Forbidden(
-            IsOutsideScope(charge, input.AccessScope),
-            "Bu tahakkuk için işlem yetkiniz bulunmuyor.",
-            "PAYMENT_CHARGE_FORBIDDEN");
         var eligibility = PaymentChargeEligibilityPolicy.CheckEligibility(
             charge.Status,
             charge.TotalAmount,
@@ -69,13 +68,10 @@ public class PaymentService(
         return charge;
     }
 
-    public Task<List<ChargeLineItemPaymentBalanceDto>> GetPayableLineItemsAsync(int chargeId)
-        => GetPayableLineItemBalancesAsync(chargeId);
-
     public async Task<int> CreateAsync(CreatePaymentInput input)
     {
         var charge = await GetCreationContextAsync(
-            new GetPaymentCreationContextInput(input.ChargeId, input.AccessScope));
+            new GetPaymentCreationContextInput(input.ChargeId));
 
         var lineItemId = await ResolveTargetLineItemIdAsync(input.ChargeId, input.ChargeLineItemId);
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
@@ -119,8 +115,7 @@ public class PaymentService(
         var charge = await chargeService.GetTenantDetailsAsync(
             new GetTenantChargeDetailsInput(
                 input.ChargeId,
-                input.TenantId,
-                input.AccessScope));
+                input.TenantId));
         var eligibility = PaymentChargeEligibilityPolicy.CheckEligibility(
             charge.Status,
             charge.TotalAmount,
@@ -175,17 +170,14 @@ public class PaymentService(
         await paymentRepository.AddAsync(payment);
         await unitOfWork.SaveChangesAsync();
 
-        await documentService.UploadAsync(new UploadDocumentInput(
+        await documentService.AttachToCreatedRecordAsync(new UploadDocumentInput(
             DocumentOwnerType.Payment,
             payment.Id,
             receiptType.Id,
             input.ReceiptFileName,
             input.ReceiptMimeType,
             input.ReceiptContent,
-            InvalidateOld: false,
-            AccessScope: new DocumentAccessScopeInput(
-                [DocumentOwnerType.Payment],
-                TenantId: input.TenantId)));
+            InvalidateOld: false));
     }
 
     public async Task ApproveAsync(ApprovePaymentInput input)
@@ -197,7 +189,7 @@ public class PaymentService(
         var payment = Guard.NotFound(
             await paymentRepository.GetForDecisionAsync(
                 input.PaymentId,
-                input.AccessScope),
+                scopeReader.SpaceScope),
             "Ödeme bulunamadı.",
             "PAYMENT_NOT_FOUND");
         Guard.Conflict(
@@ -230,7 +222,7 @@ public class PaymentService(
         var payment = Guard.NotFound(
             await paymentRepository.GetForDecisionAsync(
                 input.PaymentId,
-                input.AccessScope),
+                scopeReader.SpaceScope),
             "Ödeme bulunamadı.",
             "PAYMENT_NOT_FOUND");
         Guard.Conflict(
@@ -273,15 +265,5 @@ public class PaymentService(
     {
         var balances = await chargeLineItemRepository.GetPaymentBalancesByChargeAsync(chargeId);
         return balances.Where(balance => PaymentAmountPolicy.HasAvailableBalance(balance.AvailableAmount)).ToList();
-    }
-
-    private static bool IsOutsideScope(
-        ChargeDetailDto charge,
-        SpaceAccessScope accessScope)
-    {
-        if (accessScope.HasGlobalAccess)
-            return false;
-
-        return !charge.SpacePaths.Any(accessScope.Includes);
     }
 }

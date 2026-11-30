@@ -18,7 +18,6 @@ namespace KiraTakip.Web.Controllers;
 public class TenantPanelController(
     ICurrentUserContext currentUserContext,
     ITenantPanelService tenantPanelService,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserPermissionService permissionService) : Controller
 {
     [HttpGet("")]
@@ -38,8 +37,7 @@ public class TenantPanelController(
                 today,
                 canViewLeases,
                 canViewCharges,
-                canViewPayments,
-                permissionScopeProvider.SpaceScope));
+                canViewPayments));
 
         var userRole = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Invite)
             ? "Firma Yetkilisi"

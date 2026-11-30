@@ -192,6 +192,7 @@ public class AdminUserController(
 
     private static void ApplyFormOptions(AdminUserEditViewModel model, AdminUserFormOptionsDto options)
     {
+        model.CanGrantAllSpaces = options.CanGrantAllSpaces;
         model.Roles = options.Roles
             .Select(role => new AdminUserRoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();
@@ -206,6 +207,7 @@ public class AdminUserController(
 
     private static void ApplyFormOptions(AdminUserInviteViewModel model, AdminUserFormOptionsDto options)
     {
+        model.CanGrantAllSpaces = options.CanGrantAllSpaces;
         model.Roles = options.Roles
             .Select(role => new AdminUserRoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();

@@ -32,7 +32,7 @@ public record UpdateSpaceInput(
 
 public record SpaceSaveResult(int Id, IReadOnlyList<SpaceChangeWarning> Warnings);
 
-public record SpaceOptionDto(int Id, string Name, string NamePath);
+public record SpaceOptionDto(int Id, string Name, string NamePath, string Path);
 
 public record SpaceTreeRow(
     int Id,

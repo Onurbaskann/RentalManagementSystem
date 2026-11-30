@@ -14,15 +14,3 @@ public sealed record ParentRateRowDto(
     decimal UnitValue,
     decimal VatRate,
     string? Source = null);
-
-public sealed record ParentReservationRateOverrideCardDto(
-    string SourceName,
-    string? Description,
-    IReadOnlyList<ParentReservationRateOverrideRowDto> Rows);
-
-public sealed record ParentReservationRateOverrideRowDto(
-    string SpaceName,
-    int FreeDurationMinutes,
-    int BillingPeriodMinutes,
-    decimal PeriodRate,
-    decimal VatRate);

@@ -17,8 +17,7 @@ namespace KiraTakip.Web.Controllers;
 [Route("Tenant/MyReservations")]
 public class TenantReservationController(
     IReservationService reservationService,
-    ICurrentUserContext currentUserContext,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+    ICurrentUserContext currentUserContext) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
@@ -27,8 +26,7 @@ public class TenantReservationController(
         var list = await reservationService.GetTenantReservationsPageAsync(
             new GetTenantReservationsPageInput(
                 tenantId,
-                query,
-                permissionScopeProvider.SpaceScope));
+                query));
         ViewBag.Query = query;
         return View(list);
     }
@@ -60,7 +58,7 @@ public class TenantReservationController(
         try
         {
             await reservationService.CreateRequestAsync(
-                viewModel.ToInput(currentUserContext, GetAccessScope()));
+                viewModel.ToInput(currentUserContext));
             return RedirectToAction(nameof(Index));
         }
         catch (BusinessValidationException exception)
@@ -76,8 +74,7 @@ public class TenantReservationController(
         => View(await reservationService.GetTenantByIdAsync(
             new GetTenantReservationByIdInput(
                 id,
-                currentUserContext.TenantId!.Value,
-                GetAccessScope())));
+                currentUserContext.TenantId!.Value)));
 
     [HttpPost("Cancel/{id}")]
     [Authorize(Policy = PermissionCatalog.TenantPortal.Reservation.Cancel)]
@@ -88,14 +85,12 @@ public class TenantReservationController(
             return View(nameof(Details), await reservationService.GetTenantByIdAsync(
                 new GetTenantReservationByIdInput(
                     id,
-                    currentUserContext.TenantId!.Value,
-                    GetAccessScope())));
+                    currentUserContext.TenantId!.Value)));
 
         await reservationService.CancelTenantAsync(new CancelTenantReservationInput(
             id,
             currentUserContext.TenantId!.Value,
             viewModel.Reason,
-            GetAccessScope(),
             currentUserContext.UserId!));
         return RedirectToAction(nameof(Index));
     }
@@ -104,17 +99,14 @@ public class TenantReservationController(
     public async Task<IActionResult> Calendar([FromQuery] ReservationCalendarQueryViewModel query)
     {
         var tenantId = currentUserContext.TenantId!.Value;
-        var scope = permissionScopeProvider.SpaceScope;
-
         return View(await reservationService.GetTenantCalendarAsync(
-            query.ToTenantInput(tenantId, scope)));
+            query.ToTenantInput(tenantId)));
     }
 
     [HttpGet("Availability")]
     public async Task<IActionResult> Availability([FromQuery] ReservationAvailabilityQueryViewModel query)
     {
-        var scope = permissionScopeProvider.SpaceScope;
-        if (!query.TryMap(scope, out var input))
+        if (!query.TryMap(out var input))
             return BadRequest(new { code = "RESERVATION_AVAILABILITY_INPUT_REQUIRED", message = "Alan, başlangıç ve bitiş zamanı zorunludur." });
 
         return Json(await reservationService.CheckAvailabilityAsync(input!));
@@ -122,11 +114,7 @@ public class TenantReservationController(
 
     private async Task PopulateCreateOptionsAsync(TenantReservationCreateViewModel viewModel)
     {
-        var options = await reservationService.GetFormOptionsAsync(
-            new GetReservationFormOptionsInput(GetAccessScope()));
+        var options = await reservationService.GetFormOptionsAsync();
         viewModel.Spaces = options.Spaces;
     }
-
-    private SpaceAccessScope GetAccessScope()
-        => permissionScopeProvider.SpaceScope;
 }

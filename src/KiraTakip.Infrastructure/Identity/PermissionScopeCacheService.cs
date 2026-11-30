@@ -15,12 +15,35 @@ public class PermissionScopeCacheService(
     IServiceScopeFactory scopeFactory) : IPermissionScopeCache
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(30);
+    private readonly object[] _lockStripes = Enumerable.Range(0, 128).Select(_ => new object()).ToArray();
     private CancellationTokenSource _resetToken = new();
+    private long _globalGeneration;
 
     public async Task<UserScopeDto> GetAsync(string userId)
     {
-        if (cache.TryGetValue(CacheKey(userId), out UserScopeDto? cached) && cached != null)
+        var cacheKey = CacheKey(userId);
+        if (cache.TryGetValue(cacheKey, out UserScopeDto? cached) && cached != null)
             return cached;
+
+        Guid expectedVersion;
+        long expectedGeneration;
+        CancellationToken expectedResetToken;
+        lock (GetLock(userId))
+        {
+            if (cache.TryGetValue(cacheKey, out cached) && cached != null)
+                return cached;
+
+            if (!cache.TryGetValue(VersionKey(userId), out expectedVersion))
+            {
+                expectedVersion = Guid.NewGuid();
+                cache.Set(VersionKey(userId), expectedVersion, Ttl);
+            }
+
+            // Token generation ile aynı noktada alınır: sonradan InvalidateAll çağrılırsa bu token iptal olur
+            // (eski girdi hemen düşer) ve generation kontrolü Set'i zaten engeller.
+            expectedGeneration = Interlocked.Read(ref _globalGeneration);
+            expectedResetToken = ReadResetToken();
+        }
 
         using var scope = scopeFactory.CreateScope();
         var userRepository = scope.ServiceProvider.GetRequiredService<IApplicationUserRepository>();
@@ -41,29 +64,68 @@ public class PermissionScopeCacheService(
             SpaceRootPaths = spaceScope.RootPaths
         };
 
-        cache.Set(
-            CacheKey(userId),
-            dto,
-            new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(Ttl)
-                .AddExpirationToken(new CancellationChangeToken(_resetToken.Token)));
+        lock (GetLock(userId))
+        {
+            if (cache.TryGetValue(VersionKey(userId), out Guid currentVersion)
+                && currentVersion == expectedVersion
+                && Interlocked.Read(ref _globalGeneration) == expectedGeneration)
+            {
+                cache.Set(
+                    cacheKey,
+                    dto,
+                    new MemoryCacheEntryOptions()
+                        .SetAbsoluteExpiration(Ttl)
+                        .AddExpirationToken(new CancellationChangeToken(expectedResetToken)));
+            }
+        }
+
         return dto;
     }
 
-    public void Invalidate(string userId) => cache.Remove(CacheKey(userId));
+    public void Invalidate(string userId)
+    {
+        lock (GetLock(userId))
+        {
+            cache.Remove(CacheKey(userId));
+            cache.Set(VersionKey(userId), Guid.NewGuid(), Ttl);
+        }
+    }
 
     public void InvalidateMany(IEnumerable<string> userIds)
     {
-        foreach (var userId in userIds)
-            cache.Remove(CacheKey(userId));
+        foreach (var userId in userIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal))
+            Invalidate(userId);
     }
 
     public void InvalidateAll()
     {
+        Interlocked.Increment(ref _globalGeneration);
         var previous = Interlocked.Exchange(ref _resetToken, new CancellationTokenSource());
         previous.Cancel();
         previous.Dispose();
     }
 
+    // InvalidateAll eski kaynağı dispose edebilir; yeni kaynak önce yerleştirildiği için tekrar denemek yeter.
+    private CancellationToken ReadResetToken()
+    {
+        while (true)
+        {
+            try
+            {
+                return Volatile.Read(ref _resetToken).Token;
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    private object GetLock(string userId)
+    {
+        var hash = (uint)StringComparer.Ordinal.GetHashCode(userId);
+        return _lockStripes[hash % _lockStripes.Length];
+    }
+
     private static string CacheKey(string userId) => $"YetkiKapsami_{userId}";
+    private static string VersionKey(string userId) => $"YetkiKapsami_Ver_{userId}";
 }

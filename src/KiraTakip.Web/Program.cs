@@ -50,3 +50,5 @@ await app.SeedAsync();
 await app.InitializeSystemSettingsAsync();
 
 app.Run();
+
+public partial class Program;

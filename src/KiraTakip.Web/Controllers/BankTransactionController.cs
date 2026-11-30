@@ -16,8 +16,7 @@ namespace KiraTakip.Web.Controllers;
 [Route("BankTransaction")]
 public class BankTransactionController(
     IBankTransactionService bankTransactionService,
-    IPaymentService paymentService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+    IPaymentService paymentService) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Payment.Module)]
@@ -75,11 +74,8 @@ public class BankTransactionController(
         var bankTransaction = await bankTransactionService.GetByIdAsync(new GetBankTransactionByIdInput(id));
         if (bankTransaction == null) return NotFound();
 
-        var accessScope = GetPaymentAccessScope();
         var paymentCandidates = await bankTransactionService.GetPaymentCandidatesAsync(
-            new GetBankTransactionPaymentCandidatesInput(
-                id,
-                accessScope));
+            new GetBankTransactionPaymentCandidatesInput(id));
 
         return View(new BankTransactionMatchSelectionViewModel
         {
@@ -93,7 +89,7 @@ public class BankTransactionController(
     public async Task<IActionResult> SelectForPayment(int id)
     {
         var payment = await paymentService.GetByIdAsync(
-            new GetPaymentByIdInput(id, GetPaymentAccessScope()));
+            new GetPaymentByIdInput(id));
         if (payment == null) return NotFound();
 
         var transactionCandidates = await bankTransactionService.GetTransactionCandidatesAsync(
@@ -120,11 +116,9 @@ public class BankTransactionController(
             throw new BusinessException(message);
         }
 
-        var accessScope = GetPaymentAccessScope();
         await bankTransactionService.MatchAsync(new MatchBankTransactionInput(
             model.PaymentId,
-            model.BankTransactionId,
-            accessScope));
+            model.BankTransactionId));
 
         return RedirectToAction(nameof(Index));
     }
@@ -134,9 +128,7 @@ public class BankTransactionController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Unmatch(int matchId)
     {
-        await bankTransactionService.UnmatchAsync(new UnmatchBankTransactionInput(
-            matchId,
-            GetPaymentAccessScope()));
+        await bankTransactionService.UnmatchAsync(new UnmatchBankTransactionInput(matchId));
         return RedirectToAction(nameof(Index));
     }
 
@@ -145,15 +137,11 @@ public class BankTransactionController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RemovePaymentMatch(int matchId)
     {
-        var paymentId = await bankTransactionService.UnmatchAsync(new UnmatchBankTransactionInput(
-            matchId,
-            GetPaymentAccessScope()));
+        var paymentId = await bankTransactionService.UnmatchAsync(new UnmatchBankTransactionInput(matchId));
 
         return RedirectToAction(
             nameof(PaymentController.Details),
             "Payment",
             new { id = paymentId });
     }
-
-    private SpaceAccessScope GetPaymentAccessScope() => permissionScopeProvider.SpaceScope;
 }

@@ -144,6 +144,8 @@ public class PermissionCachePhase4IntegrationTests : IDisposable
         // 4. Cache & Invalidator
         services.AddSingleton<IUserPermissionCache, UserPermissionCacheService>();
         services.AddScoped<IUserPermissionCacheInvalidator, UserPermissionCacheInvalidator>();
+        services.AddSingleton<IPermissionScopeCache, PermissionScopeCacheService>();
+        services.AddScoped<IPermissionScopeCacheInvalidator, PermissionScopeCacheInvalidator>();
 
         // 5. Repositories
         services.AddSingleton<RepositoryReadCounter>();

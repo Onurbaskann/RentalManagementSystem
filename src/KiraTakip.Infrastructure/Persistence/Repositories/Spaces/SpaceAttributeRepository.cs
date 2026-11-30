@@ -28,6 +28,9 @@ public class SpaceAttributeRepository(ApplicationDbContext ctx)
             .OrderBy(d => d.Name)
             .ToListAsync();
 
+    public Task<List<SpaceAttributeValue>> GetValuesAsync(int spaceId)
+        => ctx.SpaceAttributeValues.AsNoTracking().Include(v => v.AttributeDefinition).Where(v => v.SpaceId == spaceId).ToListAsync();
+
     public Task<List<SpaceAttributeValue>> GetValuesForUpdateAsync(int spaceId)
         => ctx.SpaceAttributeValues.Include(v => v.AttributeDefinition).Where(v => v.SpaceId == spaceId).ToListAsync();
 

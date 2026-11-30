@@ -8,7 +8,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Interfaces.Payments;
@@ -98,8 +98,7 @@ public class OnlinePaymentServiceTests : IDisposable
                 scenario.ChargeId,
                 scenario.LineItemId,
                 600m,
-                scenario.ActorId,
-                new PaymentAccessScopeInput()));
+                scenario.ActorId));
 
         Assert.Equal(OnlinePaymentTransactionStatus.Pending, result.Status);
         Assert.Equal(PaymentProviderCodes.Paratika, result.ProviderCode);
@@ -131,8 +130,7 @@ public class OnlinePaymentServiceTests : IDisposable
                     scenario.ChargeId,
                     scenario.LineItemId,
                     1500m,
-                    scenario.ActorId,
-                    new PaymentAccessScopeInput())));
+                    scenario.ActorId)));
 
         Assert.Equal("ONLINE_PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
         Assert.False(await _context.OnlinePaymentTransactions.AnyAsync(t => t.ChargeLineItemId == scenario.LineItemId));
@@ -162,8 +160,7 @@ public class OnlinePaymentServiceTests : IDisposable
                     scenario.ChargeId,
                     scenario.LineItemId,
                     300m,
-                    scenario.ActorId,
-                    new PaymentAccessScopeInput())));
+                    scenario.ActorId)));
 
         Assert.Equal("ONLINE_PAYMENT_ACTIVE_ATTEMPT_EXISTS", exception.Code);
     }
@@ -180,8 +177,7 @@ public class OnlinePaymentServiceTests : IDisposable
                     scenario.ChargeId,
                     scenario.LineItemId,
                     300m,
-                    scenario.ActorId,
-                    new PaymentAccessScopeInput())));
+                    scenario.ActorId)));
 
         Assert.Equal("ONLINE_PAYMENT_PROVIDER_NOT_FOUND", exception.Code);
     }
@@ -229,8 +225,7 @@ public class OnlinePaymentServiceTests : IDisposable
                 scenario.ChargeId,
                 scenario.LineItemId,
                 600m,
-                scenario.ActorId,
-                new PaymentAccessScopeInput()));
+                scenario.ActorId));
 
         var queryResult = new PaymentInquiryResult(
             IsSuccessful: true,
@@ -274,8 +269,7 @@ public class OnlinePaymentServiceTests : IDisposable
                 scenario.ChargeId,
                 scenario.LineItemId,
                 600m,
-                scenario.ActorId,
-                new PaymentAccessScopeInput()));
+                scenario.ActorId));
 
         var queryResult = new PaymentInquiryResult(
             IsSuccessful: true,
@@ -303,8 +297,7 @@ public class OnlinePaymentServiceTests : IDisposable
                 scenario.ChargeId,
                 scenario.LineItemId,
                 600m,
-                scenario.ActorId,
-                new PaymentAccessScopeInput()));
+                scenario.ActorId));
 
         var approvedResult = new PaymentInquiryResult(
             IsSuccessful: true,
@@ -334,8 +327,7 @@ public class OnlinePaymentServiceTests : IDisposable
                 scenario.ChargeId,
                 scenario.LineItemId,
                 600m,
-                scenario.ActorId,
-                new PaymentAccessScopeInput()));
+                scenario.ActorId));
 
         var otherTenantId = scenario.TenantId + 1;
 
@@ -353,8 +345,9 @@ public class OnlinePaymentServiceTests : IDisposable
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new UnitRepository(_context),
+            new LeaseRepository(_context),
             chargeLineItemRepository,
+            TestScopes.Global(),
             unitOfWork);
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
@@ -379,13 +372,6 @@ public class OnlinePaymentServiceTests : IDisposable
     private async Task<Scenario> SeedScenarioAsync(string providerCode = PaymentProviderCodes.Paratika)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Sanal POS Tasınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Sanal POS Birim Tipi {suffix}",
-            Code = $"OPT-{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"OPT-{suffix}", Name = $"Sanal POS Kiracı {suffix}" };
         var chargeType = new ChargeType
         {
@@ -405,24 +391,16 @@ public class OnlinePaymentServiceTests : IDisposable
             ValidFrom = DateTime.UtcNow,
             IsActive = true
         });
-        _context.AddRange(property, unitType, tenant, chargeType, store);
+        _context.AddRange(tenant, chargeType, store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Sanal POS Ofis {suffix}",
-            Area = 40m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Sanal POS Ofis {suffix}", 40m);
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 2, 5),
@@ -446,8 +424,7 @@ public class OnlinePaymentServiceTests : IDisposable
         _context.PaymentStoreRoutings.Add(new PaymentStoreRouting
         {
             ChargeTypeId = chargeType.Id,
-            PropertyId = null,
-            UnitId = null,
+            SpaceId = null,
             StoreId = store.Id,
             IsActive = true
         });
@@ -472,18 +449,11 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var protector = new StoreAccountCredentialProtector(new EphemeralDataProtectionProvider());
-        int chargeId, lineItemId, propertyId, unitTypeId, unitId, tenantId, chargeTypeId, storeId;
+        int chargeId, lineItemId, spaceTypeId, spaceId, tenantId, chargeTypeId, storeId;
         string actorId;
 
         await using (var setup = fixture.CreateContext())
         {
-            var property = new Property { Name = $"Eşzamanlı Sanal POS {suffix}" };
-            var unitType = new UnitType
-            {
-                Name = $"Eşzamanlı Sanal POS Birimi {suffix}",
-                Code = $"OPTC-{suffix}",
-                Usage = UnitTypeUsage.Rentable
-            };
             var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"OPTC-{suffix}", Name = $"Eşzamanlı Sanal POS Kiracı {suffix}" };
             var chargeType = new ChargeType
             {
@@ -503,24 +473,16 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
                 ValidFrom = DateTime.UtcNow,
                 IsActive = true
             });
-            setup.AddRange(property, unitType, tenant, chargeType, store);
+            setup.AddRange(tenant, chargeType, store);
             await setup.SaveChangesAsync();
 
-            var unit = new Unit
-            {
-                PropertyId = property.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Eşzamanlı Sanal POS Ofis {suffix}",
-                Area = 40m
-            };
-            setup.Units.Add(unit);
-            await setup.SaveChangesAsync();
+            var space = await SpaceTestSeed.AddRootAsync(setup, $"Eşzamanlı Sanal POS Ofis {suffix}", 40m);
 
             var charge = new Charge
             {
                 ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 TenantId = tenant.Id,
-                UnitId = unit.Id,
+                SpaceId = space.Id,
                 PeriodStart = new DateTime(2026, 1, 1),
                 PeriodEnd = new DateTime(2026, 1, 31),
                 DueDate = new DateTime(2026, 2, 5),
@@ -544,8 +506,7 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
             setup.PaymentStoreRoutings.Add(new PaymentStoreRouting
             {
                 ChargeTypeId = chargeType.Id,
-                PropertyId = null,
-                UnitId = null,
+                SpaceId = null,
                 StoreId = store.Id,
                 IsActive = true
             });
@@ -554,9 +515,8 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
             actorId = await setup.Users.Select(user => user.Id).FirstAsync();
             chargeId = charge.Id;
             lineItemId = lineItem.Id;
-            propertyId = property.Id;
-            unitTypeId = unitType.Id;
-            unitId = unit.Id;
+            spaceTypeId = space.SpaceTypeId;
+            spaceId = space.Id;
             tenantId = tenant.Id;
             chargeTypeId = chargeType.Id;
             storeId = store.Id;
@@ -597,12 +557,11 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
             await cleanup.SaveChangesAsync();
             cleanup.Stores.Remove(await cleanup.Stores.SingleAsync(s => s.Id == storeId));
             cleanup.ChargeTypes.Remove(await cleanup.ChargeTypes.SingleAsync(ct => ct.Id == chargeTypeId));
-            cleanup.Units.Remove(await cleanup.Units.SingleAsync(u => u.Id == unitId));
+            cleanup.Spaces.Remove(await cleanup.Spaces.SingleAsync(s => s.Id == spaceId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { tenantId });
             cleanup.Tenants.Remove(await cleanup.Tenants.SingleAsync(t => t.Id == tenantId));
-            cleanup.UnitTypes.Remove(await cleanup.UnitTypes.SingleAsync(ut => ut.Id == unitTypeId));
-            cleanup.Properties.Remove(await cleanup.Properties.SingleAsync(p => p.Id == propertyId));
+            cleanup.SpaceTypes.Remove(await cleanup.SpaceTypes.SingleAsync(st => st.Id == spaceTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }
@@ -617,8 +576,9 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
             var chargeService = new ChargeService(
                 new ChargeRepository(context),
                 new PaymentAllocationRepository(context),
-                new UnitRepository(context),
+                new LeaseRepository(context),
                 chargeLineItemRepository,
+                TestScopes.Global(),
                 unitOfWork);
             var service = new OnlinePaymentService(
                 chargeService,
@@ -640,8 +600,7 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
                     chargeId,
                     lineItemId,
                     300m,
-                    actorId,
-                    new PaymentAccessScopeInput()));
+                    actorId));
                 await transaction.CommitAsync();
                 return "initiated";
             }
@@ -702,7 +661,7 @@ public class OnlinePaymentBusinessRulesTests
     {
         var rules = new OnlinePaymentBusinessRules();
         var balance = new ChargeLineItemPaymentBalanceDto(
-            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, UnitId: 7, TenantId: 3,
+            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, SpaceId: 7, TenantId: 3,
             ChargeTypeName: "Kira Bedeli", Description: "Test kalemi",
             TotalAmount: 1000m, ApprovedAmount: 0m, PendingAmount: 0m);
 

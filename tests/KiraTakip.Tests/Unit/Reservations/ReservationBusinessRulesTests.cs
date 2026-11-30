@@ -3,6 +3,8 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Dtos.Reservation;
+using KiraTakip.Services.Identity;
+using KiraTakip.Services.Reservations;
 
 namespace KiraTakip.Tests;
 
@@ -79,16 +81,25 @@ public class ReservationBusinessRulesTests
     }
 
     [Fact]
-    public void AccessScope_ShouldCombinePropertyAndDirectUnitAccess()
+    public void AccessScope_ShouldCombineRootAndDirectSpaceAccess()
     {
-        var rules = ReservationBusinessRulesTestFactory.Create(UtcNow);
+        ReservationBusinessRules CreateRules(PermissionScopeContext scope)
+            => new(
+                ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
+                scope,
+                new FixedTimeProvider(UtcNow));
 
-        rules.EnsureAccessScope(10, 20, new ReservationAccessScopeInput([10], []));
-        rules.EnsureAccessScope(10, 20, new ReservationAccessScopeInput([], [20]));
+        CreateRules(TestScopes.For("/10/")).EnsureAccessScope("/10/20/");
+        CreateRules(TestScopes.For("/10/20/")).EnsureAccessScope("/10/20/");
 
         var exception = Assert.Throws<BusinessException>(() =>
-            rules.EnsureAccessScope(10, 20, new ReservationAccessScopeInput([], [])));
+            CreateRules(TestScopes.For()).EnsureAccessScope("/10/20/"));
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     [Fact]

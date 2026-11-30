@@ -4,8 +4,7 @@ public record GetMonthlyCollectionReportInput(
     int Year,
     DateTime Today,
     int? StoreId = null,
-    int? ChargeTypeId = null,
-    SpaceAccessScope? Scope = null);
+    int? ChargeTypeId = null);
 
 public class MonthlyCollectionReportRowDto
 {

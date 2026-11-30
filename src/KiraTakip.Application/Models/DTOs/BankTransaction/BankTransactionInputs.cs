@@ -10,16 +10,13 @@ public record GetBankTransactionByIdInput(int Id);
 
 public record MatchBankTransactionInput(
     int PaymentId,
-    int BankTransactionId,
-    SpaceAccessScope? Scope = null);
+    int BankTransactionId);
 
 public record UnmatchBankTransactionInput(
-    int MatchId,
-    SpaceAccessScope? Scope = null);
+    int MatchId);
 
 public record GetBankTransactionPaymentCandidatesInput(
-    int BankTransactionId,
-    SpaceAccessScope? Scope = null);
+    int BankTransactionId);
 
 public record GetBankTransactionCandidatesInput(int PaymentId);
 

@@ -8,6 +8,7 @@ using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces.Documents;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Models.Dtos.Document;
 
 namespace KiraTakip.Services.Documents;
@@ -19,21 +20,20 @@ public class DocumentService(
     ITenantRepository tenantRepository,
     ILeaseRepository leaseRepository,
     IPaymentAllocationRepository paymentAllocationRepository,
+    IDocumentAccessPolicy accessPolicy,
+    IPermissionScopeReader scopeReader,
+    ICurrentUserContext currentUserContext,
     IUnitOfWork unitOfWork) : IDocumentService
 {
+    // ── K / KT: kullanıcı kapsamlı girişler ──────────────────────────────
     public async Task<List<Document>> GetListAsync(GetDocumentsInput input)
     {
-        if (input.AccessScope != null)
-        {
-            var ownerContext = Guard.NotFound(
-                await GetOwnerContextAsync(
-                    input.OwnerType,
-                    input.OwnerId,
-                    input.AccessScope.TenantId.HasValue),
-                "Belge sahibi kayıt bulunamadı.",
-                "Document.OwnerNotFound");
-            EnsureAccess(input.OwnerType, ownerContext, input.AccessScope);
-        }
+        var access = await accessPolicy.GetAsync(DocumentOperation.View);
+        var ownerContext = Guard.NotFound(
+            await GetOwnerContextAsync(input.OwnerType, input.OwnerId, access.TenantId.HasValue),
+            "Belge sahibi kayıt bulunamadı.",
+            "Document.OwnerNotFound");
+        await EnsureAccessAsync(input.OwnerType, input.OwnerId, ownerContext, access);
 
         return await documentRepository.GetListAsync(input.OwnerType, input.OwnerId);
     }
@@ -43,15 +43,143 @@ public class DocumentService(
     {
         if (input.OwnerIds.Count == 0) return [];
 
-        var documents = await documentRepository.GetListAsync(input.OwnerType, input.OwnerIds);
-        return input.OwnerIds
-            .Distinct()
-            .ToDictionary(
-                ownerId => ownerId,
-                ownerId => documents.Where(document => document.OwnerId == ownerId).ToList());
+        var access = await accessPolicy.GetAsync(DocumentOperation.View);
+        Guard.Forbidden(
+            !access.AllowedOwnerTypes.Contains(input.OwnerType),
+            "Bu belge üzerinde işlem yetkiniz bulunmuyor.",
+            "Document.Forbidden");
+
+        var ownerIds = input.OwnerIds.Distinct().ToList();
+        var visibleOwnerIds = new List<int>();
+        foreach (var ownerId in ownerIds)
+        {
+            var ownerContext = await GetOwnerContextAsync(input.OwnerType, ownerId, access.TenantId.HasValue);
+            if (ownerContext != null
+                && await IsOwnerVisibleAsync(input.OwnerType, ownerId, ownerContext, access))
+                visibleOwnerIds.Add(ownerId);
+        }
+
+        var documents = visibleOwnerIds.Count == 0
+            ? []
+            : await documentRepository.GetListAsync(input.OwnerType, visibleOwnerIds);
+        return ownerIds.ToDictionary(
+            ownerId => ownerId,
+            ownerId => documents.Where(document => document.OwnerId == ownerId).ToList());
     }
 
     public async Task UploadAsync(UploadDocumentInput input)
+    {
+        var access = await accessPolicy.GetAsync(DocumentOperation.Modify);
+        await UploadCoreAsync(input, async () =>
+        {
+            var ownerContext = Guard.NotFound(
+                await GetOwnerContextAsync(input.OwnerType, input.OwnerId, access.TenantId.HasValue),
+                "Belge sahibi kayıt bulunamadı.",
+                "Document.OwnerNotFound");
+            await EnsureAccessAsync(input.OwnerType, input.OwnerId, ownerContext, access);
+        });
+    }
+
+    // R04 (a): sözleşme taslağına belge yükleme. Lease.UploadDraftDocument izni + taslak sahibi + alan kapsamı;
+    // Lease.Edit aranmaz. Kapsam dışı veya taslak olmayan sözleşme NotFound (mevcut davranış), başkasının taslağı Forbidden.
+    public async Task UploadLeaseDraftDocumentAsync(UploadDocumentInput input)
+    {
+        Guard.Against(
+            input.OwnerType != DocumentOwnerType.Lease,
+            "Geçersiz belge sahibi türü.",
+            "Document.InvalidOwnerType");
+
+        var access = await accessPolicy.GetAsync(DocumentOperation.UploadLeaseDraft);
+        Guard.Forbidden(
+            !access.AllowedOwnerTypes.Contains(DocumentOwnerType.Lease),
+            "Bu belge üzerinde işlem yetkiniz bulunmuyor.",
+            "Document.Forbidden");
+
+        await UploadCoreAsync(input, async () =>
+        {
+            var draft = await leaseRepository.GetDraftUploadContextAsync(input.OwnerId);
+            var inScope = draft != null
+                && (scopeReader.GlobalAccess || draft.SpacePaths.Any(scopeReader.IsSpaceInScope));
+            Guard.NotFound(
+                inScope ? draft : null,
+                "Belge sahibi kayıt bulunamadı.",
+                "Document.OwnerNotFound");
+            Guard.Forbidden(
+                !string.Equals(draft!.OwnerUserId, currentUserContext.UserId, StringComparison.Ordinal),
+                "Bu belge üzerinde işlem yetkiniz bulunmuyor.",
+                "Document.Forbidden");
+        });
+    }
+
+    public async Task<DocumentDownloadResult> DownloadAsync(DownloadDocumentInput input)
+    {
+        var metadata = Guard.NotFound(
+            await documentRepository.GetMetadataAsync(input.DocumentId),
+            $"Belge {input.DocumentId} bulunamadı.",
+            "Document.NotFound");
+
+        var access = await accessPolicy.GetAsync(DocumentOperation.View);
+        var ownerContext = Guard.NotFound(
+            await GetOwnerContextAsync(metadata.OwnerType, metadata.OwnerId, access.TenantId.HasValue),
+            "Belge sahibi kayıt bulunamadı.",
+            "Document.OwnerNotFound");
+        await EnsureAccessAsync(metadata.OwnerType, metadata.OwnerId, ownerContext, access);
+
+        var content = Guard.NotFound(
+            await documentContentRepository.GetContentAsync(input.DocumentId),
+            "Belge içeriği bulunamadı.",
+            "Document.ContentNotFound");
+
+        return new DocumentDownloadResult(metadata, content);
+    }
+
+    public async Task<DocumentMutationResult> DeleteAsync(DeleteDocumentInput input)
+    {
+        var metadata = Guard.NotFound(
+            await documentRepository.GetMetadataAsync(input.DocumentId),
+            "Belge bulunamadı.",
+            "Document.NotFound");
+
+        var access = await accessPolicy.GetAsync(DocumentOperation.Modify);
+        var ownerContext = Guard.NotFound(
+            await GetOwnerContextAsync(metadata.OwnerType, metadata.OwnerId, access.TenantId.HasValue),
+            "Belge sahibi kayıt bulunamadı.",
+            "Document.OwnerNotFound");
+        await EnsureAccessAsync(metadata.OwnerType, metadata.OwnerId, ownerContext, access);
+        Guard.Conflict(
+            metadata.DocumentType.Required,
+            "Zorunlu belge silinemez.",
+            "Document.Required");
+
+        var document = Guard.NotFound(
+            await documentRepository.FindAsync(input.DocumentId),
+            "Belge bulunamadı.",
+            "Document.NotFound");
+        document.IsDeleted = true;
+
+        await unitOfWork.SaveChangesAsync();
+
+        return new DocumentMutationResult(document.OwnerType, document.OwnerId);
+    }
+
+    // ── G ────────────────────────────────────────────────────────────────
+    public Task<List<DocumentType>> GetTypesAsync(GetDocumentTypesInput input)
+        => documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly);
+
+    // ── I: yeni kayıt belge çekirdeği ────────────────────────────────────
+    // Yalnız aynı işlemde oluşturulan kaydın Id'siyle çağrılır (TenantService.CreateAsync, sözleşme taslağı oluşturma,
+    // PaymentService.ReportTenantPaymentAsync). Kapsam/izin okunmaz; yalnız sahibin varlığı doğrulanır.
+    public async Task AttachToCreatedRecordAsync(UploadDocumentInput input)
+        => await UploadCoreAsync(input, async () =>
+        {
+            Guard.NotFound(
+                await GetOwnerContextAsync(input.OwnerType, input.OwnerId, tenantPortalOnly: false),
+                "Belge sahibi kayıt bulunamadı.",
+                "Document.OwnerNotFound");
+        });
+
+    // ── Ortak yükleme çekirdeği ──────────────────────────────────────────
+    private async Task UploadCoreAsync(UploadDocumentInput input, Func<Task> authorizeOwnerAsync)
     {
         Guard.Against(
             input.OwnerType is not DocumentOwnerType.Tenant
@@ -88,15 +216,7 @@ public class DocumentService(
             $"Dosya boyutu {documentType.MaxSizeMb} MB sınırını aşıyor.",
             "Document.FileTooLarge");
 
-        var ownerContext = Guard.NotFound(
-            await GetOwnerContextAsync(
-                input.OwnerType,
-                input.OwnerId,
-                input.AccessScope?.TenantId.HasValue == true),
-            "Belge sahibi kayıt bulunamadı.",
-            "Document.OwnerNotFound");
-        if (input.AccessScope != null)
-            EnsureAccess(input.OwnerType, ownerContext, input.AccessScope);
+        await authorizeOwnerAsync();
 
         var oldDocument = input.InvalidateOld
             ? await documentRepository.GetCurrentAsync(input.OwnerType, input.OwnerId, input.DocumentTypeId)
@@ -128,64 +248,6 @@ public class DocumentService(
         }
     }
 
-    public async Task<DocumentDownloadResult> DownloadAsync(DownloadDocumentInput input)
-    {
-        var metadata = Guard.NotFound(
-            await documentRepository.GetMetadataAsync(input.DocumentId),
-            $"Belge {input.DocumentId} bulunamadı.",
-            "Document.NotFound");
-
-        var ownerContext = Guard.NotFound(
-            await GetOwnerContextAsync(
-                metadata.OwnerType,
-                metadata.OwnerId,
-                input.AccessScope.TenantId.HasValue),
-            "Belge sahibi kayıt bulunamadı.",
-            "Document.OwnerNotFound");
-        EnsureAccess(metadata.OwnerType, ownerContext, input.AccessScope);
-
-        var content = Guard.NotFound(
-            await documentContentRepository.GetContentAsync(input.DocumentId),
-            "Belge içeriği bulunamadı.",
-            "Document.ContentNotFound");
-
-        return new DocumentDownloadResult(metadata, content);
-    }
-
-    public async Task<DocumentMutationResult> DeleteAsync(DeleteDocumentInput input)
-    {
-        var metadata = Guard.NotFound(
-            await documentRepository.GetMetadataAsync(input.DocumentId),
-            "Belge bulunamadı.",
-            "Document.NotFound");
-
-        var ownerContext = Guard.NotFound(
-            await GetOwnerContextAsync(
-                metadata.OwnerType,
-                metadata.OwnerId,
-                input.AccessScope.TenantId.HasValue),
-            "Belge sahibi kayıt bulunamadı.",
-            "Document.OwnerNotFound");
-        EnsureAccess(metadata.OwnerType, ownerContext, input.AccessScope);
-        Guard.Conflict(
-            metadata.DocumentType.Required,
-            "Zorunlu belge silinemez.",
-            "Document.Required");
-
-        var document = Guard.NotFound(
-            await documentRepository.FindAsync(input.DocumentId),
-            "Belge bulunamadı.",
-            "Document.NotFound");
-        document.IsDeleted = true;
-
-        await unitOfWork.SaveChangesAsync();
-
-        return new DocumentMutationResult(document.OwnerType, document.OwnerId);
-    }
-
-    public Task<List<DocumentType>> GetTypesAsync(GetDocumentTypesInput input)
-        => documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly);
-
     private async Task<DocumentOwnerContextDto?> GetOwnerContextAsync(
         DocumentOwnerType ownerType,
         int ownerId,
@@ -207,27 +269,51 @@ public class DocumentService(
         }
     }
 
-    private static void EnsureAccess(
+    private async Task EnsureAccessAsync(
         DocumentOwnerType ownerType,
+        int ownerId,
         DocumentOwnerContextDto ownerContext,
-        DocumentAccessScopeInput accessScope)
+        DocumentAccessContext access)
     {
         Guard.Forbidden(
-            !accessScope.AllowedOwnerTypes.Contains(ownerType),
-            "Bu belge üzerinde işlem yapma yetkiniz bulunmuyor.",
+            !access.AllowedOwnerTypes.Contains(ownerType),
+            "Bu belge üzerinde işlem yetkiniz bulunmuyor.",
             "Document.Forbidden");
 
         Guard.Forbidden(
-            accessScope.TenantId.HasValue
-                && ownerContext.TenantId != accessScope.TenantId.Value,
+            access.TenantId.HasValue
+                && ownerContext.TenantId != access.TenantId.Value,
             "Bu belge yetki kapsamınızın dışındadır.",
             "Document.TenantOutOfScope");
 
-        if (accessScope.Scope == null || accessScope.Scope.HasGlobalAccess) return;
-
         Guard.Forbidden(
-            !ownerContext.SpacePaths.Any(accessScope.Scope.Includes),
+            !await IsInSpaceScopeAsync(ownerType, ownerId, ownerContext, access),
             "Bu belge yetki kapsamınızın dışındadır.",
             "Document.OutOfScope");
+    }
+
+    // Toplu liste: tür izni serviste önceden denetlenir; kapsam dışı sahip istisna değil boş sonuç üretir.
+    private async Task<bool> IsOwnerVisibleAsync(
+        DocumentOwnerType ownerType,
+        int ownerId,
+        DocumentOwnerContextDto ownerContext,
+        DocumentAccessContext access)
+        => (!access.TenantId.HasValue || ownerContext.TenantId == access.TenantId.Value)
+            && await IsInSpaceScopeAsync(ownerType, ownerId, ownerContext, access);
+
+    // S3: sözleşme ve ödeme belgesi → alan kapsamı. Kiracı (şirket) belgesi → kiracı kullanıcıda yalnız TenantId,
+    // iç kullanıcıda D2 "kapsamdaki kiracı" (TenantRepository kapsam kuralı; sözleşmesiz kiracı yalnız global, D3).
+    private async Task<bool> IsInSpaceScopeAsync(
+        DocumentOwnerType ownerType,
+        int ownerId,
+        DocumentOwnerContextDto ownerContext,
+        DocumentAccessContext access)
+    {
+        if (ownerType == DocumentOwnerType.Tenant)
+            return access.TenantId.HasValue
+                || await tenantRepository.IsInScopeAsync(ownerId, scopeReader.SpaceScope);
+
+        return scopeReader.GlobalAccess
+            || ownerContext.SpacePaths.Any(scopeReader.IsSpaceInScope);
     }
 }

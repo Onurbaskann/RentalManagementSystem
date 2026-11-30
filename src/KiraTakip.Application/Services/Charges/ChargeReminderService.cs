@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Documents;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Notifications;
 using KiraTakip.Services.Interfaces.Payments;
 using Microsoft.Extensions.Logging;
@@ -25,12 +26,11 @@ public class ChargeReminderService(
     ILogger<ChargeReminderService> logger,
     IOperationalPolicyProvider operationalPolicyProvider,
     ISmtpConfigurationValidator smtpValidator,
-    IHashIdEncoder hashIdEncoder) : IChargeReminderService
+    IHashIdEncoder hashIdEncoder,
+    IPermissionScopeReader scopeReader) : IChargeReminderService
 {
 
-    public async Task<int> GetDebtorCountAsync(
-        ChargeReminderScopeInput input,
-        CancellationToken cancellationToken = default)
+    public async Task<int> GetDebtorCountAsync(CancellationToken cancellationToken = default)
     {
         var dueDateLimit = ChargeReminderSchedulePolicy.CalculateDueDateLimit(
             DateTime.Today,
@@ -38,15 +38,13 @@ public class ChargeReminderService(
         var debts = await chargeRepository.GetPendingReminderChargesAsync(
             new GetPendingChargeRemindersInput(
                 dueDateLimit,
-                input.Scope),
+                scopeReader.SpaceScope),
             cancellationToken);
 
         return debts.GroupBy(charge => charge.TenantId).Count();
     }
 
-    public async Task SendDebtRemindersAsync(
-        ChargeReminderScopeInput input,
-        CancellationToken cancellationToken = default)
+    public async Task SendDebtRemindersAsync(CancellationToken cancellationToken = default)
     {
         var successfulSends = 0;
         var skippedDuringCooldown = 0;
@@ -63,7 +61,7 @@ public class ChargeReminderService(
         var debts = await chargeRepository.GetPendingReminderChargesAsync(
             new GetPendingChargeRemindersInput(
                 dueDateLimit,
-                input.Scope),
+                scopeReader.SpaceScope),
             cancellationToken);
         var groups = debts.GroupBy(charge => charge.TenantId).ToList();
 

@@ -52,7 +52,7 @@ public class DependencyInjectionArchitectureTests
     [Theory]
     [InlineData(typeof(IMaskingService), typeof(MaskingService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IPermissionService), typeof(PermissionService), ServiceLifetime.Scoped)]
-    [InlineData(typeof(IPermissionScopeProvider), typeof(PermissionScopeProvider), ServiceLifetime.Scoped)]
+    [InlineData(typeof(PermissionScopeContext), typeof(PermissionScopeContext), ServiceLifetime.Scoped)]
     [InlineData(typeof(IUserRoleService), typeof(UserRoleService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IRoleService), typeof(RoleService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IAdminUserService), typeof(AdminUserService), ServiceLifetime.Scoped)]
@@ -144,6 +144,63 @@ public class DependencyInjectionArchitectureTests
         Assert.NotNull(descriptor);
         Assert.Equal(implementationType, descriptor.ImplementationType);
         Assert.Equal(expectedLifetime, descriptor.Lifetime);
+    }
+
+    [Fact]
+    public void AddApplicationModule_ScopeReaderAndInitializer_AreScopedAndResolveToSameInstance()
+    {
+        var services = new ServiceCollection();
+        services.AddApplicationModule();
+
+        Assert.Equal(ServiceLifetime.Scoped, services.Single(d => d.ServiceType == typeof(IPermissionScopeReader)).Lifetime);
+        Assert.Equal(ServiceLifetime.Scoped, services.Single(d => d.ServiceType == typeof(IPermissionScopeInitializer)).Lifetime);
+        Assert.DoesNotContain(services, d => d.ServiceType.Name == "IPermissionScopeProvider");
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var scope1 = provider.CreateScope();
+        using var scope2 = provider.CreateScope();
+
+        var reader = scope1.ServiceProvider.GetRequiredService<IPermissionScopeReader>();
+        var initializer = scope1.ServiceProvider.GetRequiredService<IPermissionScopeInitializer>();
+        var context = scope1.ServiceProvider.GetRequiredService<PermissionScopeContext>();
+
+        Assert.Same(context, reader);
+        Assert.Same(context, initializer);
+        Assert.NotSame(reader, scope2.ServiceProvider.GetRequiredService<IPermissionScopeReader>());
+    }
+
+    [Fact]
+    public void AddInfrastructureModule_ScopeCache_IsSingletonAndInvalidatorsAreScoped()
+    {
+        var services = new ServiceCollection();
+        services.AddInfrastructureModule(new ConfigurationBuilder().Build());
+
+        Assert.Equal(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == typeof(IPermissionScopeCache)).Lifetime);
+        Assert.Equal(ServiceLifetime.Scoped, services.Single(d => d.ServiceType == typeof(IPermissionScopeCacheInvalidator)).Lifetime);
+        Assert.Equal(ServiceLifetime.Scoped, services.Single(d => d.ServiceType == typeof(IPermissionCacheTransactionState)).Lifetime);
+    }
+
+    [Fact]
+    public void AddInfrastructureModule_SingletonScopeCache_DoesNotCaptureScopedServices()
+    {
+        var services = new ServiceCollection();
+        services.AddApplicationModule();
+        services.AddInfrastructureModule(new ConfigurationBuilder().Build());
+        services.AddRepositoryModule();
+
+        var implementation = services.Single(d => d.ServiceType == typeof(IPermissionScopeCache)).ImplementationType!;
+        var scopedServiceTypes = services
+            .Where(d => d.Lifetime == ServiceLifetime.Scoped)
+            .Select(d => d.ServiceType)
+            .ToHashSet();
+
+        var captured = implementation.GetConstructors()
+            .SelectMany(c => c.GetParameters())
+            .Select(p => p.ParameterType)
+            .Where(scopedServiceTypes.Contains)
+            .ToList();
+
+        Assert.Empty(captured);
     }
 
     [Fact]

@@ -28,7 +28,7 @@ public class InvitationService(
     IAuditService auditService,
     IApplicationUserManager userManager,
     IUserRoleService userRoleService,
-    IPermissionScopeCache permissionScopeCache,
+    IPermissionScopeCacheInvalidator permissionScopeCache,
     IOperationalPolicyProvider operationalPolicyProvider,
     ILogger<InvitationService> logger) : IInvitationService
 {
@@ -177,7 +177,7 @@ public class InvitationService(
         invitation.AcceptedAt = DateTime.UtcNow;
         invitation.CreatedUserId = user.Id;
         await unitOfWork.SaveChangesAsync(ct);
-        permissionScopeCache.Invalidate(user.Id);
+        permissionScopeCache.InvalidateAfterCommit(user.Id);
 
         await auditService.LogAsync(AuditEventTypes.InviteAccepted, AuditEntityTypes.Invitation, invitation.Id.ToString(),
             AuditDetails.Serialize(new { userId = user.Id }));
@@ -241,12 +241,6 @@ public class InvitationService(
 
     public async Task<List<Invitation>> GetPendingAsync(CancellationToken ct = default)
         => await invitationRepository.GetPendingInternalAsync(ct);
-
-    public async Task MarkExpiredAsync(CancellationToken ct = default)
-    {
-        var now = DateTime.UtcNow;
-        await invitationRepository.MarkExpiredAsync(now, ct);
-    }
 
     private async Task SendEmailAsync(Invitation invitation, string rawToken, CancellationToken ct)
     {

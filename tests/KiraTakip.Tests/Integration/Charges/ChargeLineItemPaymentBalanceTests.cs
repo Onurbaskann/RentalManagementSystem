@@ -8,7 +8,6 @@ using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Documents;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Documents;
@@ -40,14 +39,16 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
 
     private PaymentService CreateService()
     {
+        var scopeReader = TestScopes.Global();
         var unitOfWork = new UnitOfWork(_context);
         var paymentRepository = new PaymentAllocationRepository(_context);
         var chargeLineItemRepository = new ChargeLineItemRepository(_context);
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new UnitRepository(_context),
+            new LeaseRepository(_context),
             chargeLineItemRepository,
+            scopeReader,
             unitOfWork);
         var documentService = new DocumentService(
             new DocumentRepository(_context),
@@ -56,6 +57,9 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             new TenantRepository(_context),
             new LeaseRepository(_context),
             paymentRepository,
+            new PaymentTestDocumentAccessPolicy(),
+            scopeReader,
+            new PaymentTestUserContext(),
             unitOfWork);
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
@@ -66,7 +70,8 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             documentService,
             chargeLineItemRepository,
             storeResolver,
-            new PaymentBusinessRules());
+            new PaymentBusinessRules(),
+            scopeReader);
     }
 
     private async Task<(
@@ -77,13 +82,6 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
         int StoreAccountId)> SeedTwoLineItemChargeAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Bakiye Test {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Bakiye Birim Türü {suffix}",
-            Code = $"BAL_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"BAL-{suffix}", Name = $"Bakiye Kiracı {suffix}" };
         var user = new ApplicationUser
         {
@@ -123,24 +121,16 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             IsActive = true
         });
 
-        _context.AddRange(property, unitType, tenant, user, firstChargeType, secondChargeType, store);
+        _context.AddRange(tenant, user, firstChargeType, secondChargeType, store);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Bakiye Ofis {suffix}",
-            Area = 40m
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Bakiye Ofis {suffix}", 40m);
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = new DateTime(2026, 2, 5),
@@ -176,16 +166,14 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             new PaymentStoreRouting
             {
                 ChargeTypeId = firstChargeType.Id,
-                PropertyId = null,
-                UnitId = null,
+                SpaceId = null,
                 StoreId = store.Id,
                 IsActive = true
             },
             new PaymentStoreRouting
             {
                 ChargeTypeId = secondChargeType.Id,
-                PropertyId = null,
-                UnitId = null,
+                SpaceId = null,
                 StoreId = store.Id,
                 IsActive = true
             });
@@ -249,47 +237,20 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetPayableLineItemsAsync_ShouldExcludeFullyCoveredLineItems()
-    {
-        var seed = await SeedTwoLineItemChargeAsync();
-        _context.PaymentAllocations.Add(new PaymentAllocation
-        {
-            PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            ChargeId = seed.Charge.Id,
-            ChargeLineItemId = seed.SecondLineItem.Id,
-            StoreAccountId = seed.StoreAccountId,
-            CreatedByUserId = seed.User.Id,
-            PaymentDate = DateTime.Today,
-            Amount = 500m,
-            PaymentChannel = PaymentChannel.Eft,
-            Status = PaymentStatus.Approved
-        });
-        await _context.SaveChangesAsync();
-
-        var service = CreateService();
-        var payable = await service.GetPayableLineItemsAsync(seed.Charge.Id);
-
-        var payableIds = payable.Select(item => item.ChargeLineItemId).ToList();
-        Assert.Contains(seed.FirstLineItem.Id, payableIds);
-        Assert.DoesNotContain(seed.SecondLineItem.Id, payableIds);
-    }
-
-    [Fact]
     public async Task ChargeAndLineItemPaidAmounts_ShouldStayConsistentAfterApproveAndReject()
     {
         var seed = await SeedTwoLineItemChargeAsync();
         var service = CreateService();
-        var scope = new PaymentAccessScopeInput();
 
         var approvedPaymentId = await service.CreateAsync(new CreatePaymentInput(
             seed.Charge.Id, DateTime.Today, 400m, PaymentChannel.Eft, PaymentSourceType.Manual,
-            null, seed.User.Id, scope, ChargeLineItemId: seed.FirstLineItem.Id));
+            null, seed.User.Id, seed.FirstLineItem.Id));
         var rejectedPaymentId = await service.CreateAsync(new CreatePaymentInput(
             seed.Charge.Id, DateTime.Today, 500m, PaymentChannel.Eft, PaymentSourceType.Manual,
-            null, seed.User.Id, scope, ChargeLineItemId: seed.SecondLineItem.Id));
+            null, seed.User.Id, seed.SecondLineItem.Id));
 
-        await service.ApproveAsync(new ApprovePaymentInput(approvedPaymentId, seed.User.Id, scope));
-        await service.RejectAsync(new RejectPaymentInput(rejectedPaymentId, "Test reddi", scope));
+        await service.ApproveAsync(new ApprovePaymentInput(approvedPaymentId, seed.User.Id));
+        await service.RejectAsync(new RejectPaymentInput(rejectedPaymentId, "Test reddi"));
 
         var firstLineItem = await _context.ChargeLineItems.FindAsync(seed.FirstLineItem.Id);
         var secondLineItem = await _context.ChargeLineItems.FindAsync(seed.SecondLineItem.Id);

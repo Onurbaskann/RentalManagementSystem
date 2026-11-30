@@ -43,33 +43,46 @@ public class LeaseService(
     IDocumentTypeRepository documentTypeRepository,
     IApplicationUserRepository applicationUserRepository,
     ICurrentUserContext currentUserContext,
-    ILeaseApplicationRules rules) : ILeaseService, ITransactionalService
+    ILeaseApplicationRules rules,
+    IDocumentService documentService,
+    IPermissionScopeReader scopeReader) : ILeaseService, ITransactionalService
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
-        var list = await leaseRepository.GetListAsync(input.Filter, input.Scope);
+        var list = await leaseRepository.GetListAsync(input.Filter, scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(list);
 
         return list;
     }
 
-    public Task<LeaseDetailDto?> GetDetailsAsync(GetLeaseDetailsInput input)
-        => leaseRepository.GetDetailsAsync(input.LeaseId);
+    public async Task<LeaseDetailDto> GetDetailsAsync(GetLeaseDetailsInput input)
+    {
+        var details = await leaseRepository.GetDetailsAsync(input.LeaseId, scopeReader.SpaceScope);
+        if (details != null) return details;
+
+        Guard.NotFound(
+            await leaseRepository.GetByIdAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
+            "Lease.NotFound");
+        throw new BusinessException(
+            "Bu sözleşme yetki kapsamınızın dışındadır.",
+            ErrorType.Forbidden,
+            "Lease.OutOfScope");
+    }
 
     public async Task<LeaseDetailDto> GetTenantDetailsAsync(GetTenantLeaseDetailsInput input)
         => Guard.NotFound(
             await leaseRepository.GetTenantDetailsAsync(
                 input.LeaseId,
                 input.TenantId,
-                input.AccessScope),
+                scopeReader.SpaceScope),
             "Sözleşme bulunamadı.",
             "TENANT_LEASE_NOT_FOUND");
 
     public Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
         bool sharedOnly,
-        SpaceAccessScope? scope,
         int? includeSpaceId = null)
-        => leaseRepository.GetSelectableSpacesAsync(sharedOnly, scope, includeSpaceId);
+        => leaseRepository.GetSelectableSpacesAsync(sharedOnly, scopeReader.SpaceScope, includeSpaceId);
 
     public async Task<Lease> CreateAsync(CreateLeaseInput input)
     {
@@ -87,7 +100,6 @@ public class LeaseService(
             input.Description,
             input.RateOverrides,
             actorUserId,
-            input.AccessScope,
             input.IsRentFree,
             input.RentedArea));
     }
@@ -102,7 +114,6 @@ public class LeaseService(
             input.EndDate,
             input.DueDay,
             input.RateOverrides,
-            input.AccessScope,
             input.IsRentFree,
             input.RentedArea);
         Guard.InvalidField(
@@ -143,14 +154,32 @@ public class LeaseService(
         });
         await uow.SaveChangesAsync();
 
+        foreach (var document in input.Documents ?? [])
+        {
+            await documentService.AttachToCreatedRecordAsync(new UploadDocumentInput(
+                DocumentOwnerType.Lease,
+                lease.Id,
+                document.DocumentTypeId,
+                document.FileName,
+                document.MimeType,
+                document.Content));
+        }
+
         return lease;
     }
 
     public Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input)
-        => leaseRepository.GetDraftForEditAsync(input.LeaseId, input.AccessScope);
+        => leaseRepository.GetDraftForEditAsync(input.LeaseId, scopeReader.SpaceScope);
 
     public async Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(int leaseId)
-        => await reviewHistoryRepository.GetByLeaseIdAsync(leaseId);
+    {
+        var lease = Guard.NotFound(
+            await leaseRepository.GetWithActivityLogAsync(leaseId),
+            $"Sözleşme {leaseId} bulunamadı.",
+            "Lease.NotFound");
+        EnsureLeaseInScope(lease);
+        return await reviewHistoryRepository.GetByLeaseIdAsync(leaseId);
+    }
 
     public async Task UpdateDraftAsync(UpdateLeaseDraftInput input)
     {
@@ -158,7 +187,6 @@ public class LeaseService(
             input.LeaseId,
             input.ActorUserId,
             input.ExpectedRowVersion,
-            input.AccessScope,
             LeaseApplicationLifecycle.CanEditDraft,
             requireOwner: true);
         EnsureNotGrouped(lease);
@@ -172,7 +200,6 @@ public class LeaseService(
             input.DueDay,
             input.Description,
             input.RateOverrides,
-            input.AccessScope,
             input.IsRentFree,
             input.RentedArea);
         await AddReviewAsync(
@@ -190,7 +217,6 @@ public class LeaseService(
             input.LeaseId,
             input.ActorUserId,
             input.ExpectedRowVersion,
-            input.AccessScope,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             requireOwner: true);
         EnsureNotGrouped(lease);
@@ -204,7 +230,6 @@ public class LeaseService(
             input.DueDay,
             input.Description,
             input.RateOverrides,
-            input.AccessScope,
             input.IsRentFree,
             input.RentedArea);
         lease.Status = LeaseStatus.Draft;
@@ -224,7 +249,6 @@ public class LeaseService(
             input.LeaseId,
             input.ActorUserId,
             input.ExpectedRowVersion,
-            input.AccessScope,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.RevisionRequested),
             requireOwner: false);
         var explanation = NormalizeRequiredExplanation(input.Explanation);
@@ -245,7 +269,6 @@ public class LeaseService(
             input.LeaseId,
             input.ActorUserId,
             input.ExpectedRowVersion,
-            input.AccessScope,
             LeaseApplicationLifecycle.CanDeleteApplication,
             requireOwner: false);
         EnsureNotGrouped(lease);
@@ -274,15 +297,13 @@ public class LeaseService(
             input.LeaseId,
             input.ActorUserId,
             input.ExpectedRowVersion,
-            input.AccessScope,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Active),
             requireOwner: false);
         EnsureNotGrouped(lease);
         await rules.ActivateAsync(
             lease,
             input.ActorUserId,
-            input.Explanation,
-            input.AccessScope);
+            input.Explanation);
         await uow.SaveChangesAsync();
         await chargeGenerationService.GenerateForLeaseAsync(
             new GenerateLeaseChargesInput(lease.Id));
@@ -295,7 +316,7 @@ public class LeaseService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
 
-        EnsureLeaseInScope(lease, input.AccessScope);
+        EnsureLeaseInScope(lease);
         EnsureNotGrouped(lease);
         await rules.EnsureExtensionAllowedAsync(
             lease,
@@ -353,7 +374,7 @@ public class LeaseService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
 
-        EnsureLeaseInScope(lease, input.AccessScope);
+        EnsureLeaseInScope(lease);
         EnsureNotGrouped(lease);
         Guard.Conflict(
             !LeaseLifecycle.CanTerminate(lease.Status),
@@ -388,7 +409,7 @@ public class LeaseService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
 
-        EnsureLeaseInScope(lease, input.AccessScope);
+        EnsureLeaseInScope(lease);
         Guard.Conflict(
             !LeaseLifecycle.CanUpdateDueDate(lease.Status),
             "Yalnız aktif sözleşmenin vadesi güncellenebilir.",
@@ -421,7 +442,7 @@ public class LeaseService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
 
-        EnsureLeaseInScope(lease, input.AccessScope);
+        EnsureLeaseInScope(lease);
         Guard.Conflict(
             !LeaseLifecycle.CanRegenerateCharges(lease.Status),
             "Yalnız aktif sözleşmenin tahakkukları yeniden üretilebilir.",
@@ -459,7 +480,7 @@ public class LeaseService(
 
     public async Task<List<LeaseListItemDto>> GetByTenantAsync(GetLeasesByTenantInput input)
     {
-        var list = await leaseRepository.GetByTenantIdAsync(input.TenantId, input.AccessScope);
+        var list = await leaseRepository.GetByTenantIdAsync(input.TenantId, scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(list);
 
         return list;
@@ -467,22 +488,16 @@ public class LeaseService(
 
     public async Task<PagedResult<LeaseListItemDto>> GetPagedAsync(GetPagedLeasesInput input)
     {
-        var result = await leaseRepository.GetPagedListAsync(input.Query, input.Filter, input.Scope);
+        var result = await leaseRepository.GetPagedListAsync(
+            input.Query,
+            input.Filter,
+            scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(result.Items);
         return result;
     }
 
     public Task<int> GetTerminatedCountAsync(GetTerminatedLeaseCountInput input)
-        => leaseRepository.GetTerminatedCountAsync(input.Scope);
-
-    public async Task<List<LeaseListItemDto>> GetTenantPortalLeasesAsync(
-        GetTenantPortalLeasesInput input)
-    {
-        var list = await leaseRepository.GetTenantPortalListAsync(input.TenantId, input.AccessScope);
-        await PopulateMonthlyAmountsAsync(list);
-
-        return list;
-    }
+        => leaseRepository.GetTerminatedCountAsync(scopeReader.SpaceScope);
 
     public async Task<PagedResult<LeaseListItemDto>> GetTenantPortalLeasesPageAsync(
         GetTenantPortalLeasesPageInput input)
@@ -490,7 +505,7 @@ public class LeaseService(
         var result = await leaseRepository.GetTenantPortalPagedListAsync(
             input.TenantId,
             input.Query,
-            input.AccessScope);
+            scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(result.Items);
         return result;
     }
@@ -518,7 +533,6 @@ public class LeaseService(
         int dueDay,
         string? description,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
-        SpaceAccessScope accessScope,
         bool isRentFree,
         decimal? rentedArea)
     {
@@ -529,7 +543,6 @@ public class LeaseService(
             endDate,
             dueDay,
             rateOverrides,
-            accessScope,
             isRentFree,
             rentedArea,
             excludeLeaseId: lease.Id);
@@ -554,6 +567,13 @@ public class LeaseService(
             BuildRateOverrides(lease.Id, rateOverrides));
     }
 
+    /// <summary>Sözleşmenin alanı kapsamdaysa görünür (F2a ara kuralı). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>
+    private void EnsureLeaseInScope(Lease lease)
+        => Guard.Forbidden(
+            !lease.Areas.Any(area => scopeReader.IsSpaceInScope(area.Space.Path)),
+            "Bu sözleşme yetki kapsamınızın dışındadır.",
+            "Lease.OutOfScope");
+
     private static void EnsureNotGrouped(Lease lease)
         => Guard.Conflict(
             lease.LeaseGroupId != null,
@@ -564,13 +584,12 @@ public class LeaseService(
         int leaseId,
         string actorUserId,
         byte[] expectedRowVersion,
-        SpaceAccessScope accessScope,
         Func<LeaseStatus, bool> canProceed,
         bool requireOwner)
     {
         await EnsureActorAsync(actorUserId);
         var lease = Guard.NotFound(
-            await leaseRepository.GetForDecisionAsync(leaseId, accessScope),
+            await leaseRepository.GetForDecisionAsync(leaseId, scopeReader.SpaceScope),
             "Sözleşme başvurusu bulunamadı veya yetki kapsamınızın dışında.",
             "Lease.DraftNotFound");
         Guard.Conflict(

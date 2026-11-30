@@ -353,12 +353,16 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
             .ToListAsync();
     }
 
-    public Task<List<ReservationSpaceOptionDto>> GetActiveSpaceOptionsAsync()
-        => _ctx.Spaces.AsNoTracking()
+    public Task<List<ReservationSpaceOptionDto>> GetActiveSpaceOptionsAsync(SpaceAccessScope scope)
+    {
+        var roots = scope.RootPaths.ToList();
+        return _ctx.Spaces.AsNoTracking()
             .Where(space => space.IsActive)
+            .Where(space => scope.HasGlobalAccess || roots.Any(path => space.Path.StartsWith(path)))
             .OrderBy(space => space.Path)
             .Select(space => new ReservationSpaceOptionDto(space.Id, space.Name, space.Path))
             .ToListAsync();
+    }
 
     private static IQueryable<Reservation> ApplyScope(IQueryable<Reservation> query, SpaceAccessScope scope)
     {

@@ -29,7 +29,6 @@ public class TenantChargeController(
     IOnlinePaymentService onlinePaymentService,
     IDocumentService documentService,
     ICurrentUserContext currentUserContext,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserPermissionService permissionService) : Controller
 {
     [HttpGet("")]
@@ -49,8 +48,7 @@ public class TenantChargeController(
                     query.Status,
                     query.SpaceId,
                     query.Source,
-                    query.Year),
-                permissionScopeProvider.SpaceScope));
+                    query.Year)));
 
         var viewModel = new TenantChargeIndexViewModel
         {
@@ -76,8 +74,7 @@ public class TenantChargeController(
         var charge = await chargeService.GetTenantDetailsAsync(
             new GetTenantChargeDetailsInput(
                 id,
-                currentUserContext.TenantId!.Value,
-                permissionScopeProvider.SpaceScope));
+                currentUserContext.TenantId!.Value));
         var paymentDocuments = await documentService.GetListsAsync(
             new GetDocumentsForOwnersInput(
                 DocumentOwnerType.Payment,
@@ -121,7 +118,6 @@ public class TenantChargeController(
             viewModel.Receipt.FileName,
             viewModel.Receipt.ContentType,
             stream.ToArray(),
-            permissionScopeProvider.SpaceScope,
             ChargeLineItemId: viewModel.ChargeLineItemId));
 
         return RedirectToAction(nameof(Details), new { id = viewModel.ChargeId });
@@ -137,8 +133,7 @@ public class TenantChargeController(
             chargeId,
             chargeLineItemId,
             amount,
-            currentUserContext.UserId!,
-            permissionScopeProvider.SpaceScope));
+            currentUserContext.UserId!));
 
         if (string.IsNullOrWhiteSpace(result.RedirectUrl))
         {

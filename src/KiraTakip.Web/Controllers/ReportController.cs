@@ -11,8 +11,7 @@ namespace KiraTakip.Web.Controllers;
 [Authorize(Policy = PermissionCatalog.Payment.Module)]
 [Route("Report")]
 public class ReportController(
-    IReportService reportService,
-    IPermissionScopeProvider permissionScopeProvider) : Controller
+    IReportService reportService) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(ReportQueryViewModel query)
@@ -27,8 +26,7 @@ public class ReportController(
                 selectedYear,
                 DateTime.Today,
                 query.StoreId,
-                query.ChargeTypeId,
-                permissionScopeProvider.SpaceScope));
+                query.ChargeTypeId));
 
         return View(report.ToViewModel());
     }

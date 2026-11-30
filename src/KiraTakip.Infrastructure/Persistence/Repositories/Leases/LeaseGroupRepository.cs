@@ -11,7 +11,7 @@ namespace KiraTakip.Repositories.Leases;
 public class LeaseGroupRepository(ApplicationDbContext ctx)
     : RepositoryBase<LeaseGroup>(ctx), ILeaseGroupRepository
 {
-    public Task<LeaseGroup?> GetForMutationAsync(int groupId, SpaceAccessScope? scope)
+    public Task<LeaseGroup?> GetForMutationAsync(int groupId, SpaceAccessScope scope)
         => ApplyScope(
                 _dbSet
                     .Include(group => group.Space)
@@ -20,7 +20,7 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
                 scope)
             .FirstOrDefaultAsync();
 
-    public async Task<LeaseGroupDetailDto?> GetDetailAsync(int groupId, SpaceAccessScope? scope)
+    public async Task<LeaseGroupDetailDto?> GetDetailAsync(int groupId, SpaceAccessScope scope)
     {
         var group = await ApplyScope(
                 _dbSet.AsNoTracking().Where(item => item.Id == groupId),
@@ -157,9 +157,9 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
             .Select(lease => lease.Id)
             .ToListAsync();
 
-    private static IQueryable<LeaseGroup> ApplyScope(IQueryable<LeaseGroup> query, SpaceAccessScope? scope)
+    private static IQueryable<LeaseGroup> ApplyScope(IQueryable<LeaseGroup> query, SpaceAccessScope scope)
     {
-        if (scope == null || scope.HasGlobalAccess) return query;
+        if (scope.HasGlobalAccess) return query;
 
         var roots = scope.RootPaths.ToList();
         return query.Where(group => roots.Any(root => group.Space.Path.StartsWith(root)));

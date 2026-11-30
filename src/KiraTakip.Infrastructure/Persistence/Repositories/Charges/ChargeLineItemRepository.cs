@@ -47,14 +47,14 @@ public class ChargeLineItemRepository(ApplicationDbContext context)
 
     public async Task<List<TenantPanelDebtSliceDto>> GetTenantDebtDistributionAsync(
         int tenantId,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var query = _dbSet.AsNoTracking()
             .Where(lineItem => lineItem.Charge.TenantId == tenantId
                 && lineItem.Charge.Status != ChargeStatus.Cancelled
                 && lineItem.Charge.TotalAmount > lineItem.Charge.PaidAmount
                 && lineItem.Charge.TotalAmount > 0);
-        if (scope is { HasGlobalAccess: false })
+        if (!scope.HasGlobalAccess)
         {
             var roots = scope.RootPaths.ToList();
             query = query.Where(lineItem => lineItem.Charge.Space != null

@@ -9,6 +9,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Reservations;
 using KiraTakip.Repositories.Tenants;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Reservations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -52,7 +53,8 @@ public class TenantReservationArchitectureTests : IDisposable
         var repository = new ReservationRepository(_context);
 
         var reservations = await repository.GetTenantListAsync(
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            new SpaceAccessScope(true, []));
 
         var reservation = Assert.Single(reservations);
         Assert.Equal(seed.FirstTenantId, reservation.TenantId);
@@ -66,7 +68,8 @@ public class TenantReservationArchitectureTests : IDisposable
         var repository = new ReservationRepository(_context);
 
         var reservations = await repository.GetTenantListAsync(
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            new SpaceAccessScope(true, []));
 
         Assert.Equal(ReservationStatus.Confirmed, Assert.Single(reservations).Status);
 
@@ -86,40 +89,36 @@ public class TenantReservationArchitectureTests : IDisposable
             null!,
             null!,
             null!,
-            null!,
             new TenantRepository(_context),
-            ReservationBusinessRulesTestFactory.Create(),
+            new ReservationBusinessRules(
+                ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
+                TestScopes.Global(),
+                TimeProvider.System),
+            TestScopes.Global(),
+            null!,
             null!,
             new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             service.GetTenantReservationsAsync(
-                new GetTenantReservationsInput(
-                    int.MaxValue,
-                    new ReservationAccessScopeInput())));
+                new GetTenantReservationsInput(int.MaxValue)));
 
         Assert.Equal("TENANT_RESERVATION_TENANT_NOT_FOUND", exception.Code);
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);
     }
 
     [Fact]
-    public async Task TenantList_ShouldHonorEmptyUnitScope()
+    public async Task TenantList_ShouldHonorEmptySpaceScope()
     {
         var seed = await SeedAsync();
-        var unitId = await _context.Reservations
-            .Where(reservation => reservation.Id == seed.FirstReservationId)
-            .Select(reservation => reservation.UnitId)
-            .SingleAsync();
-        var directUnitReservations = await new ReservationRepository(_context).GetTenantListAsync(
+        var directSpaceReservations = await new ReservationRepository(_context).GetTenantListAsync(
             seed.FirstTenantId,
-            [],
-            [unitId]);
-        Assert.Single(directUnitReservations);
+            new SpaceAccessScope(false, [seed.FirstSpacePath]));
+        Assert.Single(directSpaceReservations);
 
         var reservations = await new ReservationRepository(_context).GetTenantListAsync(
             seed.FirstTenantId,
-            [],
-            []);
+            new SpaceAccessScope(false, []));
 
         Assert.Empty(reservations);
     }
@@ -138,41 +137,32 @@ public class TenantReservationArchitectureTests : IDisposable
             TenantNo = $"TR2-{suffix}",
             Name = $"İkinci Rezervasyon Kiracısı {suffix}"
         };
-        var property = new Property { Name = $"Rezervasyon Taşınmazı {suffix}" };
-        var unitType = new UnitType
+        var chargeType = new ChargeType
         {
-            Name = $"Rezervasyon Birim Türü {suffix}",
+            Name = $"Rezervasyon Borç Tipi {suffix}",
             Code = $"TR_{suffix}",
-            Usage = UnitTypeUsage.Reservable
+            Behavior = ChargeTypeBehavior.ReservationSpecific
         };
 
-        _context.AddRange(firstTenant, secondTenant, property, unitType);
+        _context.AddRange(firstTenant, secondTenant, chargeType);
         await _context.SaveChangesAsync();
 
-        var firstUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birinci Birim {suffix}",
-            Area = 10
-        };
-        var secondUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"İkinci Birim {suffix}",
-            Area = 10
-        };
-        _context.AddRange(firstUnit, secondUnit);
+        var root = await SpaceTestSeed.AddRootAsync(_context, $"Rezervasyon Kök {suffix}");
+        var firstUnit = await SpaceTestSeed.AddChildAsync(_context, root, $"Birinci Alan {suffix}", 10);
+        var secondUnit = await SpaceTestSeed.AddChildAsync(_context, root, $"İkinci Alan {suffix}", 10);
+        firstUnit.Usage = SpaceUsage.Reservable;
+        secondUnit.Usage = SpaceUsage.Reservable;
         await _context.SaveChangesAsync();
 
         var firstReservation = CreateReservation(
             firstUnit.Id,
+            chargeType.Id,
             firstTenant.Id,
             CurrentTime.AddHours(-2),
             CurrentTime.AddHours(-1));
         var secondReservation = CreateReservation(
             secondUnit.Id,
+            chargeType.Id,
             secondTenant.Id,
             CurrentTime.AddHours(1),
             CurrentTime.AddHours(2));
@@ -181,18 +171,21 @@ public class TenantReservationArchitectureTests : IDisposable
 
         return new TenantReservationSeed(
             firstTenant.Id,
-            firstReservation.Id);
+            firstReservation.Id,
+            firstUnit.Path);
     }
 
     private static Reservation CreateReservation(
-        int unitId,
+        int spaceId,
+        int chargeTypeId,
         int tenantId,
         DateTime startDate,
         DateTime endDate)
         => new()
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unitId,
+            SpaceId = spaceId,
+            ChargeTypeId = chargeTypeId,
             TenantId = tenantId,
             StartDate = startDate,
             EndDate = endDate,
@@ -206,5 +199,6 @@ public class TenantReservationArchitectureTests : IDisposable
 
     private sealed record TenantReservationSeed(
         int FirstTenantId,
-        int FirstReservationId);
+        int FirstReservationId,
+        string FirstSpacePath);
 }

@@ -14,6 +14,7 @@ public interface ILeaseApplicationRules
 {
     /// <summary>
     /// Alan (aktif, kiralanabilir, kapsamda), kiracı, tarih ve tarife doğrulaması; çakışma yalnız aynı alan için.
+    /// Kapsam (alan ve kiracı) reader'dan işlem anında okunur (K).
     /// isGroupFlow: true = alan paylaşımlı olmalı, false = paylaşımlı alan reddedilir (K27).
     /// rentedArea boşsa alanın m²'si kullanılır.
     /// </summary>
@@ -24,7 +25,6 @@ public interface ILeaseApplicationRules
         DateTime endDate,
         int dueDay,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
-        SpaceAccessScope accessScope,
         bool isRentFree,
         decimal? rentedArea,
         bool isGroupFlow = false,
@@ -58,8 +58,7 @@ public interface ILeaseApplicationRules
     Task ActivateAsync(
         Lease lease,
         string actorUserId,
-        string? explanation,
-        SpaceAccessScope accessScope);
+        string? explanation);
 
     Task AddReviewAsync(
         Lease lease,

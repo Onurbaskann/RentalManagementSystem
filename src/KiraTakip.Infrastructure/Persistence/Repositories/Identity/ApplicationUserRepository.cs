@@ -144,27 +144,6 @@ public class ApplicationUserRepository(ApplicationDbContext ctx)
             .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId, ct);
     }
 
-    public Task<List<TenantUserListItemDto>> GetTenantUserListAsync(
-        int tenantId,
-        CancellationToken ct = default)
-        => _ctx.Users.AsNoTracking()
-            .Where(user => user.TenantId == tenantId)
-            .OrderBy(user => user.AdSoyad)
-            .Select(user => new TenantUserListItemDto(
-                user.Id,
-                user.AdSoyad ?? user.Email ?? "—",
-                user.Email ?? "—",
-                _ctx.UserRoller
-                    .Where(userRole => userRole.UserId == user.Id)
-                    .Select(userRole => userRole.Role!.Name)
-                    .FirstOrDefault() ?? "—",
-                _ctx.UserRoller
-                    .Where(userRole => userRole.UserId == user.Id)
-                    .Select(userRole => userRole.RoleId)
-                    .FirstOrDefault(),
-                user.IsActive))
-            .ToListAsync(ct);
-
     public async Task<PagedResult<TenantUserListItemDto>> GetTenantUserPageAsync(
         int tenantId,
         TableQuery tableQuery,

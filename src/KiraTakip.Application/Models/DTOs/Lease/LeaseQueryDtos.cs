@@ -3,25 +3,19 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Lease;
 
-public record GetLeasesInput(
-    string? Filter = null,
-    SpaceAccessScope? Scope = null);
+public record GetLeasesInput(string? Filter = null);
 
 public record GetPagedLeasesInput(
     TableQuery Query,
-    string? Filter = null,
-    SpaceAccessScope? Scope = null);
+    string? Filter = null);
 
-public record GetTerminatedLeaseCountInput(SpaceAccessScope? Scope = null);
+public record GetTerminatedLeaseCountInput();
 
 public record GetLeaseDetailsInput(int LeaseId);
 public record GetTenantLeaseDetailsInput(
     int LeaseId,
-    int TenantId,
-    SpaceAccessScope AccessScope);
-public record GetLeasesByTenantInput(
-    int TenantId,
-    SpaceAccessScope? AccessScope = null);
+    int TenantId);
+public record GetLeasesByTenantInput(int TenantId);
 public record GetLeasesBySpaceInput(int SpaceId);
 public record GetLeaseDepositsInput(
     IReadOnlyCollection<int> LeaseIds,
@@ -72,6 +66,14 @@ public record LeaseSpaceOptionDto(
 
 public record LeaseOwnerContextDto(int TenantId, IReadOnlyList<string> SpacePaths);
 
+public record LeasePricingIdentityDto(int SpaceId, int TenantId);
+
+// Taslak/revizyon aşamasındaki sözleşmenin belge yükleme bağlamı: sahibi (CreatedBy), kiracı ve alan yolları.
+public record LeaseDraftUploadContextDto(
+    string OwnerUserId,
+    int TenantId,
+    IReadOnlyList<string> SpacePaths);
+
 public record CreateLeaseInput(
     int SpaceId,
     int TenantId,
@@ -81,7 +83,6 @@ public record CreateLeaseInput(
     int DueDay,
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
-    SpaceAccessScope AccessScope,
     bool IsRentFree = false,
     decimal? RentedArea = null);
 
@@ -94,30 +95,26 @@ public record ExtendLeaseInput(
     string? Description,
     bool UpdateRate,
     bool CanOverrideRate,
-    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
-    SpaceAccessScope AccessScope);
+    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides);
 
 public record TerminateLeaseInput(
     int LeaseId,
     DateTime TerminationDate,
     string TerminationReason,
-    string? Description,
-    SpaceAccessScope AccessScope);
+    string? Description);
 
 public record UpdateLeaseDueDateInput(
     int LeaseId,
     DueDateRuleType RuleType,
     int DueDay,
-    string? Description,
-    SpaceAccessScope AccessScope);
+    string? Description);
 
 public record RegenerateLeaseInput(
     int LeaseId,
     DateTime StartDate,
     bool UpdateRate,
     bool CanOverrideRate,
-    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
-    SpaceAccessScope AccessScope);
+    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides);
 
 public record GenerateLeaseChargesInput(int LeaseId);
 public record RegenerateLeaseChargesInput(int LeaseId, DateTime StartDate);
@@ -127,8 +124,7 @@ public record ComposeLeaseLineItemsInput(
     int SpaceId,
     int TenantId,
     DateTime Period,
-    int? LeaseId = null,
-    SpaceAccessScope? AccessScope = null);
+    int? LeaseId = null);
 
 public record CalculateInflationAdjustedAmountInput(decimal CurrentAmount, decimal InflationRate);
 public record CalculateVatAmountInput(decimal AmountExcludingVat, decimal VatRate);

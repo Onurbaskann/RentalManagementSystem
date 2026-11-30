@@ -11,5 +11,4 @@ public interface IInvitationService
     Task CancelAsync(int invitationId, CancellationToken ct = default);
     Task ResendAsync(int invitationId, string invitedByUserId, CancellationToken ct = default);
     Task<List<Invitation>> GetPendingAsync(CancellationToken ct = default);
-    Task MarkExpiredAsync(CancellationToken ct = default);
 }

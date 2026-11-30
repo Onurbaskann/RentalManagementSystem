@@ -7,8 +7,11 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Identity;
+using KiraTakip.Repositories.Spaces;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Payments;
+using KiraTakip.Services.Spaces;
 using KiraTakip.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -40,13 +43,13 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var seed = await SeedAsync();
         var service = CreateService();
 
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.General, null, null, seed.StoreAId));
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.Property, seed.PropertyId, null, seed.StoreBId));
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.Unit, null, seed.UnitId, seed.StoreAId));
+        await service.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreAId));
+        await service.UpsertAsync(new(seed.ChargeTypeId, seed.ParentSpaceId, seed.StoreBId));
+        await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreAId));
 
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.General, null, null, seed.StoreBId));
+        await service.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreBId));
         var general = await _context.PaymentStoreRoutings.SingleAsync(routing =>
-            routing.ChargeTypeId == seed.ChargeTypeId && routing.PropertyId == null && routing.UnitId == null);
+            routing.ChargeTypeId == seed.ChargeTypeId && routing.SpaceId == null);
         Assert.Equal(seed.StoreBId, general.StoreId);
 
         var managementData = await service.GetManagementDataAsync(new());
@@ -54,12 +57,12 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         Assert.DoesNotContain(managementData.MissingDefaults, item => item.ChargeTypeId == seed.ChargeTypeId);
         Assert.Contains(managementData.Stores, item => item.Id == seed.StoreAId);
 
-        var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.UnitId == seed.UnitId);
+        var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.SpaceId == seed.SpaceId);
         await service.DeactivateOverrideAsync(unitOverride.Id);
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.Unit, null, seed.UnitId, seed.StoreBId));
+        await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreBId));
 
         var unitHistory = await _context.PaymentStoreRoutings.IgnoreQueryFilters()
-            .Where(routing => routing.UnitId == seed.UnitId)
+            .Where(routing => routing.SpaceId == seed.SpaceId)
             .OrderBy(routing => routing.Id)
             .ToListAsync();
         Assert.Equal(2, unitHistory.Count);
@@ -76,8 +79,8 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
     {
         var seed = await SeedAsync();
         var service = CreateService();
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.Unit, null, seed.UnitId, seed.StoreAId));
-        var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.UnitId == seed.UnitId);
+        await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreAId));
+        var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.SpaceId == seed.SpaceId);
         await service.DeactivateOverrideAsync(unitOverride.Id);
 
         var defaultView = await service.GetManagementDataAsync(new());
@@ -92,16 +95,6 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
     public async Task Database_ShouldEnforceScopeConstraintAndFilteredUniqueIndexes()
     {
         var seed = await SeedAsync();
-        _context.PaymentStoreRoutings.Add(new PaymentStoreRouting
-        {
-            ChargeTypeId = seed.ChargeTypeId,
-            PropertyId = seed.PropertyId,
-            UnitId = seed.UnitId,
-            StoreId = seed.StoreAId
-        });
-        await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
-        _context.ChangeTracker.Clear();
-
         _context.PaymentStoreRoutings.AddRange(
             new PaymentStoreRouting { ChargeTypeId = seed.ChargeTypeId, StoreId = seed.StoreAId },
             new PaymentStoreRouting { ChargeTypeId = seed.ChargeTypeId, StoreId = seed.StoreBId });
@@ -129,11 +122,11 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         await _context.SaveChangesAsync();
 
         var inactive = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.General, null, null, inactiveStore.Id)));
+            service.UpsertAsync(new(seed.ChargeTypeId, null, inactiveStore.Id)));
         Assert.Equal("PAYMENT_ROUTING_STORE_INACTIVE", inactive.Code);
 
         var accountless = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.General, null, null, accountlessStore.Id)));
+            service.UpsertAsync(new(seed.ChargeTypeId, null, accountlessStore.Id)));
         Assert.Equal("PAYMENT_ROUTING_ACTIVE_ACCOUNT_NOT_FOUND", accountless.Code);
     }
 
@@ -163,40 +156,46 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         Assert.False(missing.IsChargeTypeActive);
     }
 
-    [Fact]
-    public async Task RoutingHistory_ShouldBlockUnitAndPropertyStructureRemoval()
+    private sealed class NoOpScopeCacheInvalidator : IPermissionScopeCacheInvalidator
     {
-        var seed = await SeedAsync();
-        var service = CreateService();
-        await service.UpsertAsync(new(seed.ChargeTypeId, PaymentRoutingScope.Unit, null, seed.UnitId, seed.StoreAId));
-        var routing = await _context.PaymentStoreRoutings.SingleAsync(r => r.UnitId == seed.UnitId);
-        await service.DeactivateOverrideAsync(routing.Id);
+        public void InvalidateAfterCommit(string userId)
+        {
+        }
 
-        Assert.True(await new UnitRepository(_context).HasHistoricalDependencyAsync(seed.UnitId));
-        Assert.False(await new PropertyRepository(_context).CanChangeUnitStructureAsync(seed.PropertyId));
+        public void InvalidateManyAfterCommit(IEnumerable<string> userIds)
+        {
+        }
     }
 
     private PaymentStoreRoutingService CreateService()
     {
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var chargeTypeRepository = new ChargeTypeRepository(_context);
-        var propertyRepository = new PropertyRepository(_context);
-        var unitRepository = new UnitRepository(_context);
+        var spaceRepository = new SpaceRepository(_context);
         var storeRepository = new StoreRepository(_context);
+        var unitOfWork = new UnitOfWork(_context);
+        var spaceService = new SpaceService(
+            spaceRepository,
+            new SpaceTypeRepository(_context),
+            new SpaceLockRepository(_context),
+            new UserPermissionScopeRepository(_context),
+            new NoOpScopeCacheInvalidator(),
+            TestScopes.Global(),
+            unitOfWork,
+            new PaymentTestUserContext(),
+            TimeProvider.System);
         var rules = new PaymentStoreRoutingBusinessRules(
             chargeTypeRepository,
-            propertyRepository,
-            unitRepository,
+            spaceRepository,
             storeRepository,
             routingRepository);
         return new PaymentStoreRoutingService(
             routingRepository,
             chargeTypeRepository,
-            propertyRepository,
-            unitRepository,
+            spaceService,
             storeRepository,
             rules,
-            new UnitOfWork(_context),
+            unitOfWork,
             new SqlServerUniqueConstraintViolationDetector());
     }
 
@@ -209,28 +208,13 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             Behavior = ChargeTypeBehavior.UserManual,
             IsActive = true
         };
-        var unitType = new UnitType
-        {
-            Name = Unique("Ofis"),
-            Code = Unique("OFIS"),
-            Usage = UnitTypeUsage.Rentable,
-            IsActive = true
-        };
-        var property = new Property { Name = Unique("Taşınmaz"), IsActive = true };
         var storeA = CreateStore("A");
         var storeB = CreateStore("B");
-        _context.AddRange(chargeType, unitType, property, storeA, storeB);
+        _context.AddRange(chargeType, storeA, storeB);
         await _context.SaveChangesAsync();
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = Unique("Ofis 101"),
-            IsActive = true
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
-        return new Seed(chargeType.Id, property.Id, unit.Id, storeA.Id, storeB.Id);
+        var parent = await SpaceTestSeed.AddRootAsync(_context, Unique("Taşınmaz"));
+        var space = await SpaceTestSeed.AddChildAsync(_context, parent, Unique("Ofis 101"));
+        return new Seed(chargeType.Id, parent.Id, space.Id, storeA.Id, storeB.Id);
     }
 
     private Store CreateStore(string suffix)
@@ -250,5 +234,5 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
     }
 
     private static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
-    private sealed record Seed(int ChargeTypeId, int PropertyId, int UnitId, int StoreAId, int StoreBId);
+    private sealed record Seed(int ChargeTypeId, int ParentSpaceId, int SpaceId, int StoreAId, int StoreBId);
 }

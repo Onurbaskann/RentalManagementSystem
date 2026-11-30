@@ -20,7 +20,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     public ChargeRepository(ApplicationDbContext ctx) : base(ctx) { }
 
     // ── Listeleme (DTO) ───────────────────────────────────────────────────
-    public async Task<List<ChargeListItemDto>> GetListAsync(int? leaseId, SpaceAccessScope? scope)
+    public async Task<List<ChargeListItemDto>> GetListAsync(int? leaseId, SpaceAccessScope scope)
     {
         IQueryable<Charge> q = _dbSet.AsNoTracking();
 
@@ -74,7 +74,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     }
 
     // ── Sayfalı listeleme (DTO) ───────────────────────────────────────────
-    public async Task<PagedResult<ChargeListItemDto>> GetPagedListAsync(TableQuery q, int? leaseId, SpaceAccessScope? scope, int? spaceId = null)
+    public async Task<PagedResult<ChargeListItemDto>> GetPagedListAsync(TableQuery q, int? leaseId, SpaceAccessScope scope, int? spaceId = null)
     {
         IQueryable<Charge> query = _dbSet.AsNoTracking();
 
@@ -197,7 +197,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     }
 
     public async Task<PagedResult<ChargeListItemDto>> GetTenantPagedListAsync(
-        GetTenantChargeIndexInput input)
+        GetTenantChargeIndexInput input,
+        SpaceAccessScope scope)
     {
         var filter = input.Query;
         var query = _dbSet
@@ -205,7 +206,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             .Where(charge => charge.TenantId == input.TenantId
                 && charge.Status != ChargeStatus.Cancelled);
 
-        query = ApplyScope(query, input.Scope);
+        query = ApplyScope(query, scope);
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
@@ -322,7 +323,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     public Task<ChargeDetailDto?> GetTenantDetailsAsync(
         int chargeId,
         int tenantId,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var source = ApplyScope(
             _dbSet.AsNoTracking().Where(charge => charge.Id == chargeId && charge.TenantId == tenantId),
@@ -392,9 +393,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                            });
     }
 
-    public async Task<ChargeIndexOptionsDto> GetIndexOptionsAsync(GetChargeIndexOptionsInput input)
+    public async Task<ChargeIndexOptionsDto> GetIndexOptionsAsync(GetChargeIndexOptionsInput input, SpaceAccessScope scope)
     {
-        var scope = input.Scope;
         var spaces = await LoadSpaceOptionsAsync(scope, activeOnly: false);
 
         var optionCharges = ApplyScope(_dbSet.AsNoTracking(), scope);
@@ -429,7 +429,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     public async Task<TenantChargeOverviewDto> GetTenantChargeOverviewAsync(
         int tenantId,
         DateTime today,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(charge => charge.TenantId == tenantId),
@@ -460,13 +460,14 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     // Beklenen + gecikme tarafı — tahakkuk kalemi (ChargeLineItem) bazında, dönem (PeriodStart) eksenli.
     // Mağaza kavramı burada yok (yalnız gerçekleşen ödemeler mağazaya bağlanır, bkz. PaymentAllocationRepository).
     public async Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
-        GetMonthlyCollectionReportInput input)
+        GetMonthlyCollectionReportInput input,
+        SpaceAccessScope scope)
     {
         IQueryable<ChargeLineItem> query = _ctx.ChargeLineItems
             .AsNoTracking()
             .Where(lineItem => lineItem.Charge.Status != ChargeStatus.Cancelled);
 
-        query = ApplyLineItemScope(query, input.Scope);
+        query = ApplyLineItemScope(query, scope);
 
         if (input.ChargeTypeId.HasValue)
             query = query.Where(lineItem => lineItem.ChargeTypeId == input.ChargeTypeId.Value);
@@ -523,7 +524,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     // ödenmemiş tahakkuklar. GetMonthlyCollectionReportAsync'in dönem-yıl filtresi bunu dışarıda
     // bıraktığı için (Charge.PeriodStart.Year == input.Year), ayrı bir sorgu gerekir.
     public async Task<PriorYearsOverdueSummary> GetPriorYearsOverdueAsync(
-        GetMonthlyCollectionReportInput input)
+        GetMonthlyCollectionReportInput input,
+        SpaceAccessScope scope)
     {
         IQueryable<ChargeLineItem> query = _ctx.ChargeLineItems
             .AsNoTracking()
@@ -532,7 +534,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 && lineItem.Charge.DueDate < input.Today
                 && lineItem.TotalAmount > lineItem.PaidAmount);
 
-        query = ApplyLineItemScope(query, input.Scope);
+        query = ApplyLineItemScope(query, scope);
 
         if (input.ChargeTypeId.HasValue)
             query = query.Where(lineItem => lineItem.ChargeTypeId == input.ChargeTypeId.Value);
@@ -545,9 +547,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
 
     private static IQueryable<ChargeLineItem> ApplyLineItemScope(
         IQueryable<ChargeLineItem> query,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
-        if (scope == null || scope.HasGlobalAccess)
+        if (scope.HasGlobalAccess)
             return query;
 
         var roots = scope.RootPaths.ToList();
@@ -556,83 +558,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     }
 
     // ── Manuel Borç — DTO ─────────────────────────────────────────────────
-    public async Task<List<ManualChargeListItemDto>> GetManualChargeListAsync(
-        SpaceAccessScope? scope,
-        string? status = null,
-        string? relation = null,
-        int? leaseId = null)
-    {
-        IQueryable<Charge> q = _dbSet.AsNoTracking()
-            .Where(t => t.SourceType == ChargeSourceType.Manual);
-
-        q = ApplyScope(q, scope);
-
-        if (leaseId.HasValue)
-            q = q.Where(t => t.LeaseId == leaseId.Value);
-
-        if (!string.IsNullOrWhiteSpace(relation))
-        {
-            if (relation == "sozlesmeli") q = q.Where(t => t.LeaseId != null);
-            else if (relation == "sozlesmesiz") q = q.Where(t => t.LeaseId == null);
-        }
-
-        if (!string.IsNullOrWhiteSpace(status) && status != "tum")
-        {
-            if (status == "iptal")
-                q = q.Where(t => t.Status == ChargeStatus.Cancelled);
-            else
-            {
-                q = q.Where(t => t.Status != ChargeStatus.Cancelled);
-                ChargeStatus? filteredStatus = status switch
-                {
-                    "bekliyor"  => ChargeStatus.Pending,
-                    "kismi"     => ChargeStatus.PartiallyPaid,
-                    "tamodendi" => ChargeStatus.Paid,
-                    "gecikti"   => ChargeStatus.Overdue,
-                    _           => null
-                };
-                if (filteredStatus.HasValue)
-                    q = q.Where(t => t.Status == filteredStatus.Value);
-            }
-        }
-        else
-        {
-            q = q.Where(t => t.Status != ChargeStatus.Cancelled);
-        }
-
-        return await q.OrderByDescending(t => t.CreatedAt)
-                      .Select(t => new ManualChargeListItemDto
-                      {
-                          Id = t.Id,
-                          ChargeNo = t.ChargeNo,
-                          LeaseId = t.LeaseId,
-                          LeaseNo = t.Lease != null ? t.Lease.LeaseNo : null,
-                          TenantId = t.TenantId,
-                          TenantCategoryName = t.Tenant.TenantCategory != null ? t.Tenant.TenantCategory.Name : null,
-                          TenantDisplayName = t.Tenant.Name,
-                          SpaceId = t.SpaceId,
-                          SpaceName = t.Space!.Name,
-                          ChargeTypeCode = t.LineItems
-                              .OrderBy(k => k.ChargeType.SortOrder)
-                              .Select(k => k.ChargeType.Code)
-                              .FirstOrDefault(),
-                          FirstLineItemDescription = t.LineItems
-                              .OrderBy(k => k.ChargeType.SortOrder)
-                              .Select(k => k.Description)
-                              .FirstOrDefault(),
-                          ExpectedAmount = t.ExpectedAmount,
-                          VatAmount = t.KdvAmount,
-                          TotalAmount = t.TotalAmount,
-                          PaidAmount = t.PaidAmount,
-                          DueDate = t.DueDate,
-                          Status = t.Status,
-                          CancellationNote = t.CancellationNote
-                      })
-                      .ToListAsync();
-    }
-
     public async Task<int> GetCancelledManualChargeCountAsync(
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         IQueryable<Charge> q = _dbSet.AsNoTracking()
             .Where(t => t.SourceType == ChargeSourceType.Manual && t.Status == ChargeStatus.Cancelled);
@@ -644,7 +571,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
 
     public async Task<PagedResult<ManualChargeListItemDto>> GetManualChargePagedListAsync(
         TableQuery tableQuery,
-        SpaceAccessScope? scope,
+        SpaceAccessScope scope,
         string? relation = null,
         int? leaseId = null)
     {
@@ -762,10 +689,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         var charges = new List<ChargeListItemDto>();
         if (input.IncludeHistory)
         {
-            charges = await ApplyScope(
-                    _dbSet.AsNoTracking().Where(charge => charge.TenantId == input.TenantId
-                        && charge.LeaseId == input.LeaseId),
-                    input.Scope)
+            charges = await _dbSet.AsNoTracking()
+                .Where(charge => charge.TenantId == input.TenantId
+                    && charge.LeaseId == input.LeaseId)
                 .OrderByDescending(charge => charge.PeriodStart)
                 .Select(charge => new ChargeListItemDto
                 {
@@ -821,11 +747,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 .ToListAsync();
         }
 
-        var currentCharge = await ApplyScope(
-                _dbSet.AsNoTracking()
-                    .Include(charge => charge.LineItems)
-                        .ThenInclude(lineItem => lineItem.ChargeType),
-                input.Scope)
+        var currentCharge = await _dbSet.AsNoTracking()
+            .Include(charge => charge.LineItems)
+                .ThenInclude(lineItem => lineItem.ChargeType)
             .Where(charge => charge.TenantId == input.TenantId
                 && charge.LeaseId == input.LeaseId
                 && charge.SourceType == ChargeSourceType.Lease
@@ -861,14 +785,15 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     }
 
     public async Task<TenantPanelChargeDataDto> GetTenantPanelDataAsync(
-        GetTenantPanelChargeDataInput input)
+        GetTenantPanelChargeDataInput input,
+        SpaceAccessScope scope)
     {
         var openCharges = ApplyScope(
             _dbSet.AsNoTracking().Where(charge =>
                 charge.TenantId == input.TenantId
                 && charge.Status != ChargeStatus.Cancelled
                 && charge.TotalAmount > charge.PaidAmount),
-            input.Scope);
+            scope);
 
         var totalOutstandingDebt = 0m;
         var upcomingPaymentCount = 0;
@@ -930,7 +855,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     && charge.Status != ChargeStatus.Cancelled
                     && charge.DueDate >= sixMonthStart
                     && charge.DueDate < nextMonthStart),
-                input.Scope);
+                scope);
             monthlyExpected = await monthlyQuery
                 .GroupBy(charge => new { charge.DueDate.Year, charge.DueDate.Month })
                 .Select(group => new TenantPanelMonthlyTotalDto(
@@ -952,7 +877,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     }
     public async Task<Charge?> GetManualChargeByIdAsync(
         int id,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var query = _dbSet
             .Include(t => t.Allocations)
@@ -1022,9 +947,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
 
     // Kapsam: Charge.SpaceId'nin alan yolu kapsam köklerinden birinin altında olmalı (D13). SpaceId boşsa
     // (bugünkü UnitId boş davranışı gibi) global olmayan kullanıcıya görünmez.
-    private static IQueryable<Charge> ApplyScope(IQueryable<Charge> query, SpaceAccessScope? scope)
+    private static IQueryable<Charge> ApplyScope(IQueryable<Charge> query, SpaceAccessScope scope)
     {
-        if (scope == null || scope.HasGlobalAccess)
+        if (scope.HasGlobalAccess)
             return query;
 
         var roots = scope.RootPaths.ToList();
@@ -1032,16 +957,16 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             && roots.Any(root => charge.Space.Path.StartsWith(root)));
     }
 
-    public Task<List<ChargeSpaceOptionDto>> GetManualChargeSpaceOptionsAsync(SpaceAccessScope? scope)
+    public Task<List<ChargeSpaceOptionDto>> GetManualChargeSpaceOptionsAsync(SpaceAccessScope scope)
         => LoadSpaceOptionsAsync(scope, activeOnly: true);
 
-    private async Task<List<ChargeSpaceOptionDto>> LoadSpaceOptionsAsync(SpaceAccessScope? scope, bool activeOnly)
+    private async Task<List<ChargeSpaceOptionDto>> LoadSpaceOptionsAsync(SpaceAccessScope scope, bool activeOnly)
     {
         var query = _ctx.Spaces.AsNoTracking().Where(space => !space.IsDeleted);
         if (activeOnly)
             query = query.Where(space => space.IsActive);
 
-        if (scope is { HasGlobalAccess: false })
+        if (!scope.HasGlobalAccess)
         {
             var roots = scope.RootPaths.ToList();
             query = query.Where(space => roots.Any(root => space.Path.StartsWith(root)));

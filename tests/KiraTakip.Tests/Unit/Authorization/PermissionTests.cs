@@ -180,7 +180,6 @@ public class PermissionTests
             PermissionCatalog.AllModules,
             module => module.Path == PermissionCatalog.Lease.Module);
         Assert.All(expected, permission => Assert.Contains(permission, leaseModule.Actions));
-        Assert.All(expected, permission => Assert.Contains(permission, PermissionCatalog.ScopeAware));
         Assert.All(expected, permission => Assert.Contains(permission, PermissionCatalog.InternalAll));
         Assert.All(expected, permission => Assert.DoesNotContain(permission, PermissionCatalog.TenantAll));
 
@@ -208,7 +207,6 @@ public class PermissionTests
             PermissionCatalog.AllModules,
             module => module.Path == PermissionCatalog.Lease.Module);
         Assert.All(expected, item => Assert.Contains(item.Path, leaseModule.Actions));
-        Assert.All(expected, item => Assert.Contains(item.Path, PermissionCatalog.ScopeAware));
         Assert.All(expected, item => Assert.Contains(item.Path, PermissionCatalog.InternalAll));
         Assert.All(expected, item => Assert.DoesNotContain(item.Path, PermissionCatalog.TenantAll));
         Assert.All(expected, item => Assert.Equal(
@@ -231,7 +229,6 @@ public class PermissionTests
             PermissionCatalog.AllModules,
             module => module.Path == PermissionCatalog.Reservation.Module);
         Assert.All(expected, permission => Assert.Contains(permission, reservationModule.Actions));
-        Assert.All(expected, permission => Assert.Contains(permission, PermissionCatalog.ScopeAware));
         Assert.All(expected, permission => Assert.Contains(permission, PermissionCatalog.InternalAll));
         Assert.All(expected, permission => Assert.DoesNotContain(permission, PermissionCatalog.TenantAll));
 
@@ -805,10 +802,10 @@ public class PermissionTests
         var matchPolicy = Assert.Single(matchMethod!.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
         Assert.Equal(PermissionCatalog.Payment.MatchBankTransaction, matchPolicy.Policy);
 
-        // Unmatch (POST) -> Payment.MatchBankTransaction
+        // Unmatch (POST) -> Payment.UnmatchBankTransaction
         var unmatchMethod = typeof(BankTransactionController).GetMethod(nameof(BankTransactionController.Unmatch));
         var unmatchPolicy = Assert.Single(unmatchMethod!.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>());
-        Assert.Equal(PermissionCatalog.Payment.MatchBankTransaction, unmatchPolicy.Policy);
+        Assert.Equal(PermissionCatalog.Payment.UnmatchBankTransaction, unmatchPolicy.Policy);
 
         // 2. ReservationController:
         // Calculate (GET) -> Reservation.Module

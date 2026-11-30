@@ -14,6 +14,7 @@ using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
 
 namespace KiraTakip.Services.Leases;
@@ -26,7 +27,8 @@ public class LeaseApplicationRules(
     IChargeGenerationService chargeGenerationService,
     IDocumentRepository documentRepository,
     IDocumentTypeRepository documentTypeRepository,
-    ILeaseReviewHistoryRepository reviewHistoryRepository) : ILeaseApplicationRules
+    ILeaseReviewHistoryRepository reviewHistoryRepository,
+    IPermissionScopeReader scopeReader) : ILeaseApplicationRules
 {
     public async Task<ValidatedLeaseApplication> ValidateApplicationDataAsync(
         int spaceId,
@@ -35,7 +37,6 @@ public class LeaseApplicationRules(
         DateTime endDate,
         int dueDay,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
-        SpaceAccessScope accessScope,
         bool isRentFree,
         decimal? rentedArea,
         bool isGroupFlow = false,
@@ -57,7 +58,11 @@ public class LeaseApplicationRules(
             await leaseRepository.GetSpaceContextAsync(spaceId),
             "Seçilen alan bulunamadı.",
             "Lease.SpaceNotFound");
-        EnsureSpaceInScope(space.Path, accessScope);
+        var accessScope = scopeReader.SpaceScope;
+        Guard.Forbidden(
+            !accessScope.Includes(space.Path),
+            "Bu sözleşme yetki kapsamınızın dışındadır.",
+            "Lease.OutOfScope");
         Guard.InvalidField(
             !space.IsActive,
             nameof(spaceId),
@@ -205,8 +210,7 @@ public class LeaseApplicationRules(
     public async Task ActivateAsync(
         Lease lease,
         string actorUserId,
-        string? explanation,
-        SpaceAccessScope accessScope)
+        string? explanation)
     {
         var storedArea = Guard.NotFound(
             lease.Areas.OrderBy(item => item.Id).FirstOrDefault(),
@@ -225,7 +229,6 @@ public class LeaseApplicationRules(
                     rate.CalculationMethod,
                     rate.KdvRate))
                 .ToList(),
-            accessScope,
             lease.IsRentFree,
             storedArea.RentedArea,
             isGroupFlow: lease.LeaseGroupId != null,
@@ -244,7 +247,7 @@ public class LeaseApplicationRules(
             "Lease.DraftHasCreationActivity");
         await EnsureRequiredDocumentsAsync(lease.Id);
 
-        var previews = await chargeGenerationService.ComposeLineItemsAsync(
+        var previews = await chargeGenerationService.ComposeLineItemsCoreAsync(
             new ComposeLeaseLineItemsInput(
                 storedArea.SpaceId,
                 lease.TenantId,
@@ -354,17 +357,4 @@ public class LeaseApplicationRules(
             "Lease.InvalidExplanation");
         return normalized;
     }
-
-    public static void EnsureSpaceInScope(string spacePath, SpaceAccessScope accessScope)
-        => Guard.Forbidden(
-            !accessScope.Includes(spacePath),
-            "Bu sözleşme yetki kapsamınızın dışındadır.",
-            "Lease.OutOfScope");
-
-    /// <summary>Sözleşmenin alanı kapsamdaysa görünür (D13). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>
-    public static void EnsureLeaseInScope(Lease lease, SpaceAccessScope accessScope)
-        => Guard.Forbidden(
-            !lease.Areas.Any(area => accessScope.Includes(area.Space.Path)),
-            "Bu sözleşme yetki kapsamınızın dışındadır.",
-            "Lease.OutOfScope");
 }

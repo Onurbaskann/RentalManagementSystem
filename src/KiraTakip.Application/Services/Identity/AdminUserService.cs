@@ -1,9 +1,11 @@
 using KiraTakip.Data;
 using KiraTakip.Auditing;
+using KiraTakip.Domain.Identity;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Invitation;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Identity;
@@ -27,7 +29,9 @@ public class AdminUserService(
     IUserRoleService userRoleService,
     IInvitationService invitationService,
     IAuditService auditService,
-    IPermissionScopeCache scopeCache) : IAdminUserService
+    IPermissionScopeCacheInvalidator scopeCache,
+    IPermissionScopeReader scopeReader,
+    ISpaceScopeService spaceScopeService) : IAdminUserService
 {
     public async Task<AdminUserIndexDto> GetIndexAsync()
     {
@@ -95,9 +99,9 @@ public class AdminUserService(
     {
         var roles = await roleRepository.GetActiveInternalRoleOptionsAsync();
 
-        var spaces = await spaceService.GetActiveOptionsAsync();
+        var spaces = await GetAssignableSpacesAsync();
 
-        return new AdminUserFormOptionsDto(roles, spaces);
+        return new AdminUserFormOptionsDto(roles, spaces, scopeReader.GlobalAccess);
     }
 
     public async Task<AdminUserEditDataDto?> GetEditDataAsync(GetAdminUserEditDataInput input)
@@ -108,6 +112,7 @@ public class AdminUserService(
 
         var selectedSpaceIds = await userPermissionScopeRepository
             .GetScopeIdsAsync(managedUser.Id, ScopeType.Space);
+        await EnsureTargetWithinActorScopeAsync(managedUser, selectedSpaceIds);
         var roleId = await userRoleRepository.GetFirstRoleIdAsync(managedUser.Id) ?? 0;
 
         return new AdminUserEditDataDto(
@@ -141,9 +146,13 @@ public class AdminUserService(
             "Kendi rolünüzü değiştiremezsiniz.",
             nameof(input.RoleId));
 
+        var previousSpaceIds = await userPermissionScopeRepository
+            .GetScopeIdsAsync(user.Id, ScopeType.Space);
+        await EnsureTargetWithinActorScopeAsync(user, previousSpaceIds);
         var spaceScopeIds = await GetValidatedScopeIdsAsync(
             input.HasAccessToAllSpaces,
-            input.SpaceIds);
+            input.SpaceIds,
+            previousSpaceIds);
 
         await userRoleService.RemoveAllRolesAsync(user.Id);
         await userRoleService.AddRoleByRolIdAsync(user.Id, input.RoleId, input.CurrentUserId);
@@ -167,6 +176,9 @@ public class AdminUserService(
         Guard.Forbidden(
             user.Id == input.CurrentUserId,
             "Kendi hesabınızı pasif hale getiremezsiniz.");
+        await EnsureTargetWithinActorScopeAsync(
+            user,
+            await userPermissionScopeRepository.GetScopeIdsAsync(user.Id, ScopeType.Space));
 
         user.IsActive = !user.IsActive;
 
@@ -193,7 +205,8 @@ public class AdminUserService(
 
         var validatedSpaceIds = await GetValidatedScopeIdsAsync(
             input.HasAccessToAllSpaces,
-            input.SpaceIds);
+            input.SpaceIds,
+            []);
         var spaceIds = input.HasAccessToAllSpaces ? null : validatedSpaceIds;
 
         await invitationService.SendAsync(new SendInvitationInput(
@@ -207,38 +220,102 @@ public class AdminUserService(
 
     public async Task CancelInvitationAsync(CancelAdminUserInvitationInput input)
     {
-        Guard.NotFound(
+        var invitation = Guard.NotFound(
             await invitationRepository.GetInternalByIdAsync(input.InvitationId),
             "Davetiye bulunamadı.");
+        await EnsureInvitationWithinActorScopeAsync(invitation);
 
         await invitationService.CancelAsync(input.InvitationId);
     }
 
     public async Task ResendInvitationAsync(ResendAdminUserInvitationInput input)
     {
-        Guard.NotFound(
+        var invitation = Guard.NotFound(
             await invitationRepository.GetInternalByIdAsync(input.InvitationId),
             "Davetiye bulunamadı.");
+        await EnsureInvitationWithinActorScopeAsync(invitation);
 
         await invitationService.ResendAsync(input.InvitationId, input.ResentByUserId);
     }
 
+    private async Task<List<SpaceOptionDto>> GetAssignableSpacesAsync()
+        => (await spaceService.GetActiveOptionsAsync())
+            .Where(space => scopeReader.IsSpaceInScope(space.Path))
+            .ToList();
+
+    /// <summary>
+    /// S2: "tüm alanlar" ve boş seçim yalnız global yapana; kapsamlı yapan yalnız kendi kapsamındaki alanları
+    /// (kendisi ya da alt alanı) atar, kapsam dışı eski atamalar korunur (formdan gelmese de), kapsam dışı yeni
+    /// Id reddedilir.
+    /// </summary>
     private async Task<List<int>> GetValidatedScopeIdsAsync(
         bool hasAccessToAllSpaces,
-        IReadOnlyList<int> spaceIds)
+        IReadOnlyList<int> spaceIds,
+        IReadOnlyCollection<int> previousSpaceIds)
     {
-        if (hasAccessToAllSpaces) return [];
+        var actorScope = scopeReader.SpaceScope;
+        if (hasAccessToAllSpaces)
+        {
+            Guard.Forbidden(
+                !actorScope.HasGlobalAccess,
+                "Tüm alanlara erişim yalnızca tüm alanlara erişimi olan yöneticiler tarafından verilebilir.",
+                "ADMIN_USER_ALL_SPACES_FORBIDDEN");
+            return [];
+        }
 
-        var distinctSpaceIds = spaceIds.Distinct().ToList();
-        var validSpaceIds = (await spaceService.GetActiveOptionsAsync())
-            .Select(space => space.Id)
-            .ToHashSet();
+        var activeSpaces = await spaceService.GetActiveOptionsAsync();
+        var pathById = activeSpaces.ToDictionary(space => space.Id, space => space.Path);
+        var preservedIds = SpaceAssignmentPolicy.GetPreservedIds(actorScope, previousSpaceIds, pathById);
+        var requestedIds = spaceIds.Distinct().Where(id => !preservedIds.Contains(id)).ToList();
         Guard.InvalidField(
-            distinctSpaceIds.Any(spaceId => !validSpaceIds.Contains(spaceId)),
+            requestedIds.Any(id => !pathById.TryGetValue(id, out var path) || !actorScope.Includes(path)),
             "SelectedSpaceIds",
             "Geçersiz alan seçildi.");
 
-        return distinctSpaceIds;
+        var finalIds = requestedIds.Concat(preservedIds).Distinct().ToList();
+        Guard.InvalidField(
+            !actorScope.HasGlobalAccess && finalIds.Count == 0,
+            "SelectedSpaceIds",
+            "En az bir alan seçilmelidir.");
+        return finalIds;
+    }
+
+    /// <summary>D1: kapsamlı yönetici yalnız kapsamı kendi kapsamının içinde kalan kullanıcıya dokunabilir.</summary>
+    private async Task EnsureTargetWithinActorScopeAsync(
+        ApplicationUser target,
+        IReadOnlyCollection<int> targetSpaceIds)
+    {
+        var actorScope = scopeReader.SpaceScope;
+        if (actorScope.HasGlobalAccess)
+            return;
+
+        var account = await userRepository.GetScopeAccountAsync(target.Id);
+        var targetGlobal = account?.HasGlobalAccess ?? target.HasAccessToAllSpaces;
+        var targetScope = await spaceScopeService.BuildAsync(
+            targetGlobal,
+            targetGlobal ? [] : targetSpaceIds);
+        Guard.Forbidden(
+            !SpaceAssignmentPolicy.IsWithin(actorScope, targetScope),
+            "Bu kullanıcının erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
+            "ADMIN_USER_TARGET_OUT_OF_SCOPE");
+    }
+
+    private async Task EnsureInvitationWithinActorScopeAsync(Invitation invitation)
+    {
+        var actorScope = scopeReader.SpaceScope;
+        if (actorScope.HasGlobalAccess)
+            return;
+
+        var ids = string.IsNullOrWhiteSpace(invitation.SpaceIds)
+            ? []
+            : System.Text.Json.JsonSerializer.Deserialize<List<int>>(invitation.SpaceIds) ?? [];
+        var invitationScope = await spaceScopeService.BuildAsync(
+            invitation.HasAccessToAllSpaces,
+            invitation.HasAccessToAllSpaces ? [] : ids);
+        Guard.Forbidden(
+            !SpaceAssignmentPolicy.IsWithin(actorScope, invitationScope),
+            "Bu davetin erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
+            "ADMIN_USER_INVITATION_OUT_OF_SCOPE");
     }
 
     private static bool IsManagedInternalUser(ApplicationUser? user)
@@ -249,7 +326,7 @@ public class AdminUserService(
         await userPermissionScopeRepository.ReplaceAsync(userId, spaceIds);
         await unitOfWork.SaveChangesAsync();
 
-        scopeCache.Invalidate(userId);
+        scopeCache.InvalidateAfterCommit(userId);
 
         var details = AuditDetails.Serialize(new
         {

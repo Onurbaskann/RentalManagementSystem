@@ -9,6 +9,8 @@ using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Auditing;
 using KiraTakip.Services.Interfaces.Banking;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Home;
+using KiraTakip.Services.Home;
 using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
@@ -40,7 +42,9 @@ public static class ApplicationModule
         // Security & Identity
         services.AddScoped<IMaskingService, MaskingService>();
         services.AddScoped<IPermissionService, PermissionService>();
-        services.AddScoped<IPermissionScopeProvider, PermissionScopeProvider>();
+        services.AddScoped<PermissionScopeContext>();
+        services.AddScoped<IPermissionScopeReader>(sp => sp.GetRequiredService<PermissionScopeContext>());
+        services.AddScoped<IPermissionScopeInitializer>(sp => sp.GetRequiredService<PermissionScopeContext>());
         services.AddScoped<IUserRoleService, UserRoleService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
@@ -64,6 +68,8 @@ public static class ApplicationModule
         services.AddScoped<ISectorService, SectorService>();
         services.AddScoped<ITenantCategoryService, TenantCategoryService>();
         services.AddScoped<ITenantPanelService, TenantPanelService>();
+
+        services.AddScoped<IHomeDashboardService, HomeDashboardService>();
 
         // Leases
         services.AddScoped<ILeaseApplicationRules, LeaseApplicationRules>();

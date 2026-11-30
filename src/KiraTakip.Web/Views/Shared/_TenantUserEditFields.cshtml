@@ -32,13 +32,16 @@
     <span asp-validation-for="RoleId" class="form-error"></span>
 </div>
 
-<div class="form-group">
-    <label class="flex items-center gap-2 text-[13.5px] cursor-pointer">
-        <input asp-for="HasAccessToAllSpaces" class="w-4 h-4 accent-primary" />
-        <span class="font-semibold">Tüm Alanlara Erişim</span>
-    </label>
-    <div class="text-muted text-[12.5px] mt-1">Kapalıysa kullanıcının erişebileceği alanları aşağıdan seçin.</div>
-</div>
+@if (Model.CanGrantAllSpaces)
+{
+    <div class="form-group">
+        <label class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+            <input asp-for="HasAccessToAllSpaces" class="w-4 h-4 accent-primary" />
+            <span class="font-semibold">Tüm Alanlara Erişim</span>
+        </label>
+        <div class="text-muted text-[12.5px] mt-1">Kapalıysa kullanıcının erişebileceği alanları aşağıdan seçin.</div>
+    </div>
+}
 
 <div id="unitScopeOptions" class="form-group">
     <label class="form-label">Alan Erişimi</label>
@@ -84,6 +87,7 @@
     (() => {
         const allUnits = document.getElementById('@Html.IdFor(model => model.HasAccessToAllSpaces)');
         const options = document.getElementById('unitScopeOptions');
+        if (!allUnits) return;
         const updateState = () => {
             const disabled = allUnits.checked;
             options.classList.toggle('opacity-50', disabled);

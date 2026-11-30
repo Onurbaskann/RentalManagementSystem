@@ -10,10 +10,14 @@ using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Reservations;
+using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
+using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Auditing;
 using KiraTakip.Services.Interfaces.Identity;
+using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Tenants;
+using Microsoft.Extensions.Logging;
 using KiraTakip.Models.Dtos.TenantUser;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Reservation;
@@ -33,9 +37,14 @@ public class TenantUserService(
     IInvitationService invitationService,
     IAuditService auditService,
     IUserSecurityService userSecurityService,
-    IPermissionScopeCache permissionScopeCache,
+    IPermissionScopeCacheInvalidator permissionScopeCache,
     IUserPermissionCacheInvalidator permissionCacheInvalidator,
-    IUnitOfWork unitOfWork) : ITenantUserService, ITransactionalService
+    IUnitOfWork unitOfWork,
+    IPermissionScopeReader scopeReader,
+    ICurrentUserContext currentUserContext,
+    ISpaceRepository spaceRepository,
+    ISpaceScopeService spaceScopeService,
+    ILogger<TenantUserService> logger) : ITenantUserService, ITransactionalService
 {
     public async Task EnsureTenantManagerExistsAsync(
         EnsureTenantManagerExistsInput input,
@@ -51,23 +60,9 @@ public class TenantUserService(
             "TENANT_MANAGER_REQUIRED");
     }
 
-    public async Task<TenantUsersListDto> GetTenantUsersListAsync(GetTenantUsersListInput input)
-    {
-        var tenant = Guard.NotFound(
-            await tenantRepository.GetActiveByIdAsync(input.TenantId),
-            "Kiracı bulunamadı.",
-            "TENANT_USER_TENANT_NOT_FOUND");
-
-        var users = await userRepository.GetTenantUserListAsync(input.TenantId);
-        var invitations = await invitationRepository.GetPendingTenantListAsync(
-            input.TenantId,
-            DateTime.UtcNow);
-
-        return new TenantUsersListDto(tenant.DisplayName, users, invitations);
-    }
-
     public async Task<TenantUsersPageDto> GetTenantUsersPageAsync(GetTenantUsersPageInput input)
     {
+        await EnsureTenantAccessAsync(input.TenantId);
         var tenant = Guard.NotFound(
             await tenantRepository.GetActiveByIdAsync(input.TenantId),
             "Kiracı bulunamadı.",
@@ -87,10 +82,12 @@ public class TenantUserService(
             "Kendi hesabınızı pasif hale getiremezsiniz.",
             "TENANT_USER_SELF_DEACTIVATION");
 
+        await EnsureTenantAccessAsync(input.TenantId);
         var user = Guard.NotFound(
             await userRepository.GetUserByIdAndTenantIdAsync(input.UserId, input.TenantId),
             "Kullanıcı bulunamadı.",
             "TENANT_USER_NOT_FOUND");
+        await EnsureUserWithinActorScopeAsync(user.Id, user.HasAccessToAllSpaces);
 
         if (user.IsActive)
         {
@@ -106,7 +103,7 @@ public class TenantUserService(
             "TENANT_USER_STATUS_UPDATE_FAILED");
 
         await userSecurityService.UpdateStampAsync(user.Id);
-        permissionScopeCache.Invalidate(user.Id);
+        permissionScopeCache.InvalidateAfterCommit(user.Id);
         await auditService.LogAsync(
             user.IsActive ? AuditEventTypes.UserActivated : AuditEventTypes.UserDeactivated,
             AuditEntityTypes.ApplicationUser,
@@ -116,26 +113,31 @@ public class TenantUserService(
 
     public async Task CancelInvitationAsync(CancelTenantInvitationInput input)
     {
-        Guard.NotFound(
+        await EnsureTenantAccessAsync(input.TenantId);
+        var invitation = Guard.NotFound(
             await invitationRepository.GetByIdAndTenantIdAsync(input.InvitationId, input.TenantId),
             "Davetiye bulunamadı.",
             "TENANT_INVITATION_NOT_FOUND");
+        await EnsureInvitationWithinActorScopeAsync(invitation);
 
         await invitationService.CancelAsync(input.InvitationId);
     }
 
     public async Task ResendInvitationAsync(ResendTenantInvitationInput input)
     {
-        Guard.NotFound(
+        await EnsureTenantAccessAsync(input.TenantId);
+        var invitation = Guard.NotFound(
             await invitationRepository.GetByIdAndTenantIdAsync(input.InvitationId, input.TenantId),
             "Davetiye bulunamadı.",
             "TENANT_INVITATION_NOT_FOUND");
+        await EnsureInvitationWithinActorScopeAsync(invitation);
 
         await invitationService.ResendAsync(input.InvitationId, input.ResentByUserId);
     }
 
     public async Task<TenantInviteDataDto> GetInviteDataAsync(GetInviteDataInput input)
     {
+        await EnsureTenantAccessAsync(input.TenantId);
         var tenant = Guard.NotFound(
             await tenantRepository.GetActiveByIdAsync(input.TenantId),
             "Kiracı bulunamadı.",
@@ -147,16 +149,20 @@ public class TenantUserService(
                 || !role.IsSystemRole && role.Name != RoleNames.KiraciYoneticisi)
             .Select(role => new RoleLookupDto(role.Id, role.Name))
             .ToList();
-        var spaces = await leaseRepository.GetActiveLeaseSpacesByTenantIdAsync(input.TenantId);
+        var spaces = await leaseRepository.GetActiveLeaseSpacesInScopeAsync(
+            input.TenantId,
+            scopeReader.SpaceScope);
 
         return new TenantInviteDataDto(
             tenant.DisplayName,
             visibleRoles,
-            spaces);
+            spaces,
+            scopeReader.GlobalAccess);
     }
 
     public async Task SendInvitationAsync(SendTenantInvitationInput input)
     {
+        await EnsureTenantAccessAsync(input.TenantId);
         var tenant = Guard.NotFound(
             await tenantRepository.GetActiveByIdAsync(input.TenantId),
             "Kiracı bulunamadı.",
@@ -193,10 +199,20 @@ public class TenantUserService(
             "Bu e-posta adresi için bekleyen bir davet zaten bulunmaktadır.",
             "TENANT_INVITATION_ALREADY_PENDING");
 
-        var spaceIds = input.SpaceIds?.Distinct().ToList();
-        if (spaceIds is { Count: > 0 })
+        var actorScope = scopeReader.SpaceScope;
+        var spaceIds = input.SpaceIds?.Distinct().ToList() ?? [];
+        if (spaceIds.Count == 0)
         {
-            var validSpaces = await leaseRepository.GetActiveLeaseSpacesByTenantIdAsync(input.TenantId);
+            // Boş seçim = tüm alanlar (D4: kiracının tüm alanları); yalnız tüm alanlara erişimi olan verebilir.
+            Guard.InvalidField(
+                !actorScope.HasGlobalAccess,
+                nameof(input.SpaceIds),
+                "Tüm alanlara erişim yalnızca tüm alanlara erişimi olan kullanıcılar tarafından verilebilir; en az bir alan seçin.",
+                "TENANT_INVITATION_ALL_SPACES_FORBIDDEN");
+        }
+        else
+        {
+            var validSpaces = await leaseRepository.GetActiveLeaseSpacesInScopeAsync(input.TenantId, actorScope);
             var validSpaceIds = validSpaces.Select(space => space.Id).ToHashSet();
             Guard.InvalidField(
                 spaceIds.Any(spaceId => !validSpaceIds.Contains(spaceId)),
@@ -211,13 +227,20 @@ public class TenantUserService(
             input.RoleId,
             input.InvitedByUserId,
             input.TenantId,
-            HasAccessToAllSpaces: spaceIds is not { Count: > 0 },
-            SpaceIds: spaceIds));
+            HasAccessToAllSpaces: spaceIds.Count == 0,
+            SpaceIds: spaceIds.Count == 0 ? null : spaceIds));
     }
 
     public async Task<InitialTenantInvitationResultDto> TrySendInitialRepresentativeInvitationAsync(
         SendInitialTenantRepresentativeInput input)
     {
+        // Yalnız global yetkili kiracı oluşturma akışının iç adımı: sözleşmesiz kiracının ilk yetkilisini
+        // yalnız global kullanıcı davet eder (E2).
+        Guard.Forbidden(
+            !scopeReader.GlobalAccess,
+            "İlk yetkili davetini yalnızca tüm alanlara erişimi olan kullanıcılar gönderebilir.",
+            "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
+
         try
         {
             var tenantManagerRole = await roleRepository.GetAsync(role =>
@@ -240,8 +263,12 @@ public class TenantUserService(
 
             return new InitialTenantInvitationResultDto(true, null);
         }
-        catch
+        catch (Exception exception) when (IsExpectedInvitationFailure(exception))
         {
+            logger.LogWarning(
+                exception,
+                "İlk yetkili daveti gönderilemedi. TenantId={TenantId}",
+                input.TenantId);
             return new InitialTenantInvitationResultDto(false,
                 "İlk yetkili daveti gönderilemedi; Kiracı > Kullanıcılar ekranından tekrar deneyebilirsiniz.");
         }
@@ -255,14 +282,16 @@ public class TenantUserService(
             "Kendi hesabınızı bu ekrandan değiştiremezsiniz.",
             "TENANT_USER_SELF_EDIT");
 
+        await EnsureTenantAccessAsync(input.TenantId);
         var user = Guard.NotFound(
             await userRepository.GetTenantUserForEditAsync(input.UserId, input.TenantId),
             "Kullanıcı bulunamadı.",
             "TENANT_USER_NOT_FOUND");
+        await EnsureUserWithinActorScopeAsync(user.Id, user.HasAccessToAllSpaces);
         var roles = await GetEditRoleOptionsAsync(input.TenantId, user.RoleId, input.CurrentUserId);
         var (leaseSpaces, reservableSpaces) = await GetAssignableSpacesAsync(
             input.TenantId,
-            input.AccessScope);
+            scopeReader.SpaceScope);
         var selectedSpaceIds = await permissionScopeRepository.GetScopeIdsAsync(
             user.Id,
             ScopeType.Space);
@@ -277,7 +306,8 @@ public class TenantUserService(
             selectedSpaceIds,
             roles,
             leaseSpaces,
-            reservableSpaces);
+            reservableSpaces,
+            scopeReader.GlobalAccess);
     }
 
     public async Task EditTenantUserAsync(EditTenantUserInput input)
@@ -287,10 +317,13 @@ public class TenantUserService(
             "Kendi hesabınızı bu ekrandan değiştiremezsiniz.",
             "TENANT_USER_SELF_EDIT");
 
+        await EnsureTenantAccessAsync(input.TenantId);
+        var actorScope = scopeReader.SpaceScope;
         var user = Guard.NotFound(
             await userRepository.GetUserByIdAndTenantIdAsync(input.UserId, input.TenantId),
             "Kullanıcı bulunamadı.",
             "TENANT_USER_NOT_FOUND");
+        await EnsureUserWithinActorScopeAsync(user.Id, user.HasAccessToAllSpaces);
         var currentRole = await userRoleRepository.GetUserRoleInfoAsync(user.Id);
         var newRole = await roleRepository.GetTenantRoleByIdAsync(input.RoleId, input.TenantId);
         Guard.InvalidField(
@@ -315,20 +348,35 @@ public class TenantUserService(
                 "TENANT_USER_ROLE_ASSIGNMENT_FORBIDDEN");
         }
 
-        var selectedSpaceIds = input.HasAccessToAllSpaces
-            ? []
-            : input.SpaceIds.Distinct().ToList();
-        if (!input.HasAccessToAllSpaces)
+        var previousSpaceIds = await permissionScopeRepository.GetScopeIdsAsync(
+            user.Id,
+            ScopeType.Space);
+        List<int> selectedSpaceIds;
+        if (input.HasAccessToAllSpaces)
         {
-            var (leaseSpaces, reservableSpaces) = await GetAssignableSpacesAsync(
-                input.TenantId,
-                input.AccessScope);
+            Guard.Forbidden(
+                !actorScope.HasGlobalAccess,
+                "Tüm alanlara erişim yalnızca tüm alanlara erişimi olan kullanıcılar tarafından verilebilir.",
+                "TENANT_USER_ALL_SPACES_FORBIDDEN");
+            selectedSpaceIds = [];
+        }
+        else
+        {
+            // S2: kapsam dışı eski atamalar korunur; yeni/kalan seçimler yalnız yapanın kapsamından atanabilir.
+            var pathById = actorScope.HasGlobalAccess
+                ? new Dictionary<int, string>()
+                : (await spaceRepository.GetActiveOptionsAsync()).ToDictionary(space => space.Id, space => space.Path);
+            var preservedIds = SpaceAssignmentPolicy.GetPreservedIds(actorScope, previousSpaceIds, pathById);
+            var requestedIds = input.SpaceIds.Distinct().Where(id => !preservedIds.Contains(id)).ToList();
+
+            var (leaseSpaces, reservableSpaces) = await GetAssignableSpacesAsync(input.TenantId, actorScope);
             var assignableSpaceIds = leaseSpaces.Select(space => space.Id)
                 .Concat(reservableSpaces.Select(space => space.Id))
                 .ToHashSet();
+            selectedSpaceIds = requestedIds.Concat(preservedIds).Distinct().ToList();
             Guard.InvalidField(
                 selectedSpaceIds.Count == 0
-                    || selectedSpaceIds.Any(spaceId => !assignableSpaceIds.Contains(spaceId)),
+                    || requestedIds.Any(spaceId => !assignableSpaceIds.Contains(spaceId)),
                 nameof(input.SpaceIds),
                 "Seçilen alanlardan en az biri bu kullanıcıya atanamaz.",
                 "TENANT_USER_INVALID_SPACE_SCOPE");
@@ -356,9 +404,6 @@ public class TenantUserService(
 
         user.AdSoyad = input.FullName.Trim();
         var previousGlobalAccess = user.HasAccessToAllSpaces;
-        var previousSpaceIds = await permissionScopeRepository.GetScopeIdsAsync(
-            user.Id,
-            ScopeType.Space);
         user.HasAccessToAllSpaces = input.HasAccessToAllSpaces;
         var updateResult = await userManager.UpdateAsync(user);
         Guard.InvalidField(
@@ -380,7 +425,7 @@ public class TenantUserService(
         }
 
         await userSecurityService.UpdateStampAsync(user.Id);
-        permissionScopeCache.Invalidate(user.Id);
+        permissionScopeCache.InvalidateAfterCommit(user.Id);
 
         if (previousGlobalAccess != input.HasAccessToAllSpaces
             || !previousSpaceIds.Order().SequenceEqual(selectedSpaceIds.Order()))
@@ -403,6 +448,7 @@ public class TenantUserService(
         int currentRoleId,
         string? actorUserId = null)
     {
+        await EnsureTenantAccessAsync(tenantId);
         var roles = await roleRepository.GetActiveTenantRolesAsync(tenantId);
         var canAssignSystemRole = await CanAssignSystemRoleAsync(actorUserId, RoleAssignmentOperation.UserEdit);
         return roles
@@ -438,10 +484,80 @@ public class TenantUserService(
         return permissions.Contains(modulePermission) && permissions.Contains(actionPermission);
     }
 
+    /// <summary>
+    /// İç kullanıcı: kapsamındaki kiracı (D2/D3, sözleşmesiz kiracı yalnız global). Kiracı portalı: yalnız kendi
+    /// kiracısı. Kiracının varlığı/aktifliği çağıran metotta NotFound olarak ayrıca doğrulanır.
+    /// </summary>
+    private async Task EnsureTenantAccessAsync(int tenantId)
+    {
+        if (currentUserContext.IsKiraciUser)
+        {
+            Guard.Forbidden(
+                currentUserContext.TenantId != tenantId,
+                "Yalnızca kendi kiracınızın kullanıcılarını yönetebilirsiniz.",
+                "TENANT_USER_TENANT_FORBIDDEN");
+            return;
+        }
+
+        var scope = scopeReader.SpaceScope;
+        if (scope.HasGlobalAccess)
+            return;
+
+        Guard.Forbidden(
+            !await tenantRepository.IsInScopeAsync(tenantId, scope),
+            "Bu kiracı yetki kapsamınız dışındadır.",
+            "TENANT_USER_TENANT_OUT_OF_SCOPE");
+    }
+
+    /// <summary>D1 (kiracı kullanıcıları, Onur 2026-11-30): kapsamlı yapan yalnız kapsamı kendi kapsamının içinde kalan kullanıcıya dokunabilir.</summary>
+    private async Task EnsureUserWithinActorScopeAsync(string targetUserId, bool targetHasAccessToAllSpaces)
+    {
+        var actorScope = scopeReader.SpaceScope;
+        if (actorScope.HasGlobalAccess)
+            return;
+
+        var account = await userRepository.GetScopeAccountAsync(targetUserId);
+        var targetGlobal = account?.HasGlobalAccess ?? targetHasAccessToAllSpaces;
+        var targetScope = await spaceScopeService.BuildAsync(
+            targetGlobal,
+            targetGlobal ? [] : await permissionScopeRepository.GetScopeIdsAsync(targetUserId, ScopeType.Space));
+        Guard.Forbidden(
+            !SpaceAssignmentPolicy.IsWithin(actorScope, targetScope),
+            "Bu kullanıcının erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
+            "TENANT_USER_TARGET_OUT_OF_SCOPE");
+    }
+
+    private async Task EnsureInvitationWithinActorScopeAsync(Invitation invitation)
+    {
+        var actorScope = scopeReader.SpaceScope;
+        if (actorScope.HasGlobalAccess)
+            return;
+
+        var ids = string.IsNullOrWhiteSpace(invitation.SpaceIds)
+            ? []
+            : System.Text.Json.JsonSerializer.Deserialize<List<int>>(invitation.SpaceIds) ?? [];
+        var invitationScope = await spaceScopeService.BuildAsync(
+            invitation.HasAccessToAllSpaces,
+            invitation.HasAccessToAllSpaces ? [] : ids);
+        Guard.Forbidden(
+            !SpaceAssignmentPolicy.IsWithin(actorScope, invitationScope),
+            "Bu davetin erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
+            "TENANT_INVITATION_OUT_OF_SCOPE");
+    }
+
+    private static bool IsExpectedInvitationFailure(Exception exception)
+        => exception is BusinessException
+            or InvalidOperationException
+            or IOException
+            or System.Net.Sockets.SocketException
+            or TimeoutException
+            || exception.GetType().Namespace?.StartsWith("MailKit", StringComparison.Ordinal) == true
+            || exception.GetType().Namespace?.StartsWith("MimeKit", StringComparison.Ordinal) == true;
+
     private async Task<(List<LeaseSpaceOptionDto> LeaseSpaces, List<ReservationSpaceOptionDto> ReservableSpaces)>
         GetAssignableSpacesAsync(int tenantId, SpaceAccessScope accessScope)
     {
-        var leaseSpaces = await leaseRepository.GetActiveLeaseSpacesByTenantIdAsync(tenantId, accessScope);
+        var leaseSpaces = await leaseRepository.GetActiveLeaseSpacesInScopeAsync(tenantId, accessScope);
         var reservableSpaces = await reservationRepository.GetReservableSpacesAsync(accessScope);
 
         var leaseSpaceIds = leaseSpaces.Select(space => space.Id).ToHashSet();

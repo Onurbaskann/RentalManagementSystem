@@ -8,6 +8,7 @@ using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Models.Dtos.Charge;
 
 namespace KiraTakip.Services.Charges;
@@ -17,12 +18,13 @@ public class ChargeService(
     IPaymentAllocationRepository paymentAllocationRepository,
     ILeaseRepository leaseRepository,
     IChargeLineItemRepository chargeLineItemRepository,
+    IPermissionScopeReader scopeReader,
     IUnitOfWork unitOfWork) : IChargeService
 {
-    // ── Listeleme ────────────────────────────────────────────────────────
+    // ── Listeleme (K) ────────────────────────────────────────────────────
     public async Task<List<ChargeListItemDto>> GetListAsync(GetChargesInput input)
     {
-        return await chargeRepository.GetListAsync(input.LeaseId, input.Scope);
+        return await chargeRepository.GetListAsync(input.LeaseId, scopeReader.SpaceScope);
     }
 
     public async Task<PagedResult<ChargeListItemDto>> GetPagedAsync(GetChargesPageInput input)
@@ -30,24 +32,37 @@ public class ChargeService(
         return await chargeRepository.GetPagedListAsync(
             input.Query,
             input.LeaseId,
-            input.Scope,
+            scopeReader.SpaceScope,
             input.SpaceId);
     }
 
-    public Task<ChargeDetailDto?> GetDetailsAsync(GetChargeDetailsInput input)
-        => chargeRepository.GetDetailsAsync(input.Id);
+    // K: kayıt yoksa null (çağıran NotFound), kapsam dışıysa Forbidden.
+    public async Task<ChargeDetailDto?> GetDetailsAsync(GetChargeDetailsInput input)
+    {
+        var charge = await chargeRepository.GetDetailsAsync(input.Id);
+        if (charge == null) return null;
 
+        Guard.Forbidden(
+            !scopeReader.GlobalAccess
+                && (string.IsNullOrEmpty(charge.SpacePath) || !scopeReader.IsSpaceInScope(charge.SpacePath)),
+            "Bu tahakkuk için işlem yetkiniz bulunmuyor.",
+            "CHARGE_FORBIDDEN");
+
+        return charge;
+    }
+
+    // KT
     public async Task<ChargeDetailDto> GetTenantDetailsAsync(GetTenantChargeDetailsInput input)
         => Guard.NotFound(
             await chargeRepository.GetTenantDetailsAsync(
                 input.ChargeId,
                 input.TenantId,
-                input.Scope),
+                scopeReader.SpaceScope),
             "Tahakkuk bulunamadı.",
             "TENANT_CHARGE_NOT_FOUND");
 
     public Task<ChargeIndexOptionsDto> GetIndexOptionsAsync(GetChargeIndexOptionsInput input)
-        => chargeRepository.GetIndexOptionsAsync(input);
+        => chargeRepository.GetIndexOptionsAsync(input, scopeReader.SpaceScope);
 
     public Task<CurrentLeaseChargeDto> GetCurrentLeaseChargeAsync(GetCurrentLeaseChargeInput input)
         => chargeRepository.GetCurrentLeaseChargeAsync(input);
@@ -63,17 +78,18 @@ public class ChargeService(
     public async Task<TenantChargeIndexDataDto> GetTenantChargeIndexAsync(
         GetTenantChargeIndexInput input)
     {
-        var charges = await chargeRepository.GetTenantPagedListAsync(input);
+        var scope = scopeReader.SpaceScope;
+        var charges = await chargeRepository.GetTenantPagedListAsync(input, scope);
         var overview = await chargeRepository.GetTenantChargeOverviewAsync(
             input.TenantId,
             input.Today,
-            input.Scope);
+            scope);
         var collectedAmount = await paymentAllocationRepository.GetTenantApprovedTotalAsync(
             input.TenantId,
-            input.Scope);
+            scope);
         var units = await leaseRepository.GetActiveLeaseSpacesByTenantIdAsync(
             input.TenantId,
-            input.Scope);
+            scope);
 
         return new TenantChargeIndexDataDto(
             charges,
@@ -85,7 +101,7 @@ public class ChargeService(
             overview.AvailableYears);
     }
 
-    // ── Business: Gecikme Güncelleme ─────────────────────────────────────
+    // ── Business: Gecikme Güncelleme (S, E4: kullanıcı kapsamından bağımsız sistem bakımı; reader okumaz) ──
     public async Task UpdateDelaysAsync()
     {
         var chargesToMarkOverdue = await chargeRepository.GetChargesToMarkOverdueAsync(DateTime.Today);
@@ -101,7 +117,7 @@ public class ChargeService(
         await unitOfWork.SaveChangesAsync();
     }
 
-    // ── İş Kuralı: Ödenen Tutarı Güncelleme ──────────────────────────────
+    // ── İş Kuralı: Ödenen Tutarı Güncelleme (I/S: ödeme önceden yetkilendirildi; K yardımcılarına bağlanmaz) ──
     public async Task UpdatePaidAmountAsync(UpdateChargePaidAmountInput input)
     {
         var lineItem = Guard.NotFound(

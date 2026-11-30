@@ -1,5 +1,6 @@
 using KiraTakip.Common;
 using KiraTakip.Data;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Hashids;
 using KiraTakip.Infrastructure.Notifications;
 using KiraTakip.Web.Context;
@@ -74,7 +75,8 @@ public class ChargeReminderServiceTests : IDisposable
     private ChargeReminderService CreateService(
         FakeMailService mailService,
         FakeRazorViewToStringRenderer renderer,
-        IHttpContextAccessor httpContextAccessor)
+        IHttpContextAccessor httpContextAccessor,
+        string spacePath)
     {
         return new(new ChargeRepository(_context),
                    new UnitOfWork(_context),
@@ -84,19 +86,13 @@ public class ChargeReminderServiceTests : IDisposable
                    NullLogger<ChargeReminderService>.Instance,
                    new TestOperationalPolicyProvider(),
                    new SmtpConfigurationValidator(Options.Create(new SmtpSettings { Host = "smtp.test.local", From = "no-reply@test.local" })),
-                   new HashIdEncoder(new HashidsNet.Hashids()));
+                   new HashIdEncoder(new HashidsNet.Hashids()),
+                   TestScopes.For(spacePath));
     }
 
-    private async Task<(Property Property, Unit Unit, Tenant Tenant, Charge Charge)> SeedAsync()
+    private async Task<(Space Space, Tenant Tenant, Charge Charge)> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Hatırlatma Plaza {suffix}", City = "İstanbul", District = "Kadıköy" };
-        var unitType = new UnitType
-        {
-            Name = $"Hatırlatma Ofis {suffix}",
-            Code = $"REM_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -105,20 +101,16 @@ public class ChargeReminderServiceTests : IDisposable
             Email = $"reminder-{suffix}@test.local"
         };
 
-        _context.Properties.Add(property);
-        _context.UnitTypes.Add(unitType);
         _context.Tenants.Add(tenant);
         await _context.SaveChangesAsync();
 
-        var unit = new Unit { PropertyId = property.Id, UnitTypeId = unitType.Id, Name = $"Ofis {suffix}", Area = 50 };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Hatırlatma Ofis {suffix}", 50);
 
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenant.Id,
-            UnitId = unit.Id,
+            SpaceId = space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             DueDate = DateTime.Today.AddDays(3),
@@ -130,7 +122,7 @@ public class ChargeReminderServiceTests : IDisposable
         _context.Charges.Add(charge);
         await _context.SaveChangesAsync();
 
-        return (property, unit, tenant, charge);
+        return (space, tenant, charge);
     }
 
     [Fact]
@@ -142,12 +134,13 @@ public class ChargeReminderServiceTests : IDisposable
         var service = CreateService(
             mailService,
             renderer,
-            CreateHttpContextAccessor("https", "kiratakip.example.com"));
+            CreateHttpContextAccessor("https", "kiratakip.example.com"),
+            seed.Space.Path);
 
-        await service.SendDebtRemindersAsync(new ChargeReminderScopeInput(UnitIds: [seed.Unit.Id]));
+        await service.SendDebtRemindersAsync();
 
         Assert.NotNull(renderer.CapturedModel);
-        var debt = Assert.Single(renderer.CapturedModel!.Debts, d => d.PropertyName == seed.Property.Name);
+        var debt = Assert.Single(renderer.CapturedModel!.Debts, d => d.SpaceName == seed.Space.Name);
         Assert.StartsWith("https://kiratakip.example.com/Tenant/Charges/Details/", debt.ChargeDetailsUrl);
         Assert.DoesNotContain("/Payment/Portal", debt.ChargeDetailsUrl);
     }
@@ -161,9 +154,10 @@ public class ChargeReminderServiceTests : IDisposable
         var service = CreateService(
             mailService,
             renderer,
-            CreateHttpContextAccessor("https", "kiratakip.example.com"));
+            CreateHttpContextAccessor("https", "kiratakip.example.com"),
+            seed.Space.Path);
 
-        await service.SendDebtRemindersAsync(new ChargeReminderScopeInput(UnitIds: [seed.Unit.Id]));
+        await service.SendDebtRemindersAsync();
 
         Assert.Equal(seed.Tenant.Email, mailService.ToAddress);
     }
@@ -177,11 +171,12 @@ public class ChargeReminderServiceTests : IDisposable
         var service = CreateService(
             mailService,
             renderer,
-            new HttpContextAccessor());
+            new HttpContextAccessor(),
+            seed.Space.Path);
 
-        await service.SendDebtRemindersAsync(new ChargeReminderScopeInput(UnitIds: [seed.Unit.Id]));
+        await service.SendDebtRemindersAsync();
 
-        var debt = Assert.Single(renderer.CapturedModel!.Debts, d => d.PropertyName == seed.Property.Name);
+        var debt = Assert.Single(renderer.CapturedModel!.Debts, d => d.SpaceName == seed.Space.Name);
         Assert.StartsWith("http://localhost:5031/Tenant/Charges/Details/", debt.ChargeDetailsUrl);
     }
 }

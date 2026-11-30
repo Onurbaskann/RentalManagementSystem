@@ -14,7 +14,7 @@ public class TenantChargeValidationTests
         {
             Page = 0,
             Size = 201,
-            UnitId = 0,
+            SpaceId = 0,
             Year = 1999,
             Status = "bilinmeyen",
             Source = "bilinmeyen"
@@ -23,7 +23,7 @@ public class TenantChargeValidationTests
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.Page));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.Size));
-        Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.UnitId));
+        Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.SpaceId));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.Year));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.Status));
         Assert.Contains(result.Errors, error => error.Field == nameof(TenantChargeQueryViewModel.Source));

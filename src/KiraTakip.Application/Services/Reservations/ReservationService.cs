@@ -9,6 +9,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Reservations;
 using KiraTakip.Repositories.Interfaces.Tenants;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
 
 namespace KiraTakip.Services.Reservations;
@@ -20,26 +21,30 @@ public class ReservationService(
     IChargeTypeRepository chargeTypeRepository,
     ITenantRepository tenantRepository,
     IReservationBusinessRules reservationBusinessRules,
+    IPermissionScopeReader scopeReader,
+    ICurrentUserContext currentUserContext,
     IUnitOfWork uow,
     IConcurrencyViolationDetector concurrencyDetector) : IReservationService, ITransactionalService
 {
 
     // ── Listeleme ──────────────────────────────────────────────────────────────
 
-    public async Task<List<ReservationListItemDto>> GetAllAsync(GetReservationsInput input)
-    {
-        return await reservationRepository.GetListAsync(
-            input.Scope);
-    }
+    private SpaceAccessScope Scope => scopeReader.SpaceScope;
 
-    public Task<PagedResult<ReservationListItemDto>> GetPageAsync(GetReservationsPageInput input)
-        => reservationRepository.GetPagedListAsync(
-            input.Query,
-            input.Scope);
+    // Kiracı kullanıcısı yalnız kendi kiracısı adına; iç kullanıcı formdaki gibi yalnız kapsamındaki (D2) kiracıyı seçer.
+    private async Task<bool> IsTenantSelectableAsync(int tenantId)
+        => currentUserContext.TenantId.HasValue
+            ? currentUserContext.TenantId.Value == tenantId
+            : await tenantRepository.IsInScopeAsync(tenantId, Scope);
 
-    public Task<int> GetCancelledCountAsync(GetCancelledReservationCountInput input)
-        => reservationRepository.GetCancelledCountAsync(
-            input.Scope);
+    public Task<List<ReservationListItemDto>> GetAllAsync()
+        => reservationRepository.GetListAsync(Scope);
+
+    public Task<PagedResult<ReservationListItemDto>> GetPageAsync(TableQuery query)
+        => reservationRepository.GetPagedListAsync(query, Scope);
+
+    public Task<int> GetCancelledCountAsync()
+        => reservationRepository.GetCancelledCountAsync(Scope);
 
     public async Task<List<ReservationListItemDto>> GetTenantReservationsAsync(
         GetTenantReservationsInput input)
@@ -51,7 +56,7 @@ public class ReservationService(
 
         return await reservationRepository.GetTenantListAsync(
             input.TenantId,
-            input.AccessScope);
+            Scope);
     }
 
     public async Task<PagedResult<ReservationListItemDto>> GetTenantReservationsPageAsync(
@@ -65,7 +70,7 @@ public class ReservationService(
         return await reservationRepository.GetTenantPagedListAsync(
             input.TenantId,
             input.Query,
-            input.AccessScope);
+            Scope);
     }
 
     public async Task<ReservationListItemDto> GetByIdAsync(GetReservationByIdInput input)
@@ -75,9 +80,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
 
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.SpacePath,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.SpacePath);
         return reservation;
     }
 
@@ -89,24 +92,21 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, input.TenantId);
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.SpacePath,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.SpacePath);
         return reservation;
     }
 
-    public async Task<ReservationFormOptionsDto> GetFormOptionsAsync(
-        GetReservationFormOptionsInput input)
-        => new(await reservationRepository.GetReservableSpacesAsync(input.AccessScope),
-               await tenantRepository.GetReservationOptionsAsync());
+    public async Task<ReservationFormOptionsDto> GetFormOptionsAsync()
+        => new(await reservationRepository.GetReservableSpacesAsync(Scope),
+               await tenantRepository.GetReservationOptionsAsync(Scope));
 
     public async Task<ReservationCalendarResultDto> GetCalendarAsync(
         GetReservationCalendarInput input)
     {
         var (fromDate, toDate) = GetWeekRange(input.AnchorDate);
-        var spaces = await GetCalendarSpacesAsync(input.SpaceId, input.AccessScope);
+        var spaces = await GetCalendarSpacesAsync(input.SpaceId);
         var items = await reservationRepository.GetCalendarItemsAsync(
-            BuildCalendarQuery(fromDate, toDate, input.SpaceId, input.AccessScope));
+            BuildCalendarQuery(fromDate, toDate, input.SpaceId));
 
         return new ReservationCalendarResultDto(
             fromDate,
@@ -125,10 +125,10 @@ public class ReservationService(
             "TENANT_RESERVATION_TENANT_NOT_FOUND");
 
         var (fromDate, toDate) = GetWeekRange(input.AnchorDate);
-        var spaces = await GetCalendarSpacesAsync(input.SpaceId, input.AccessScope);
+        var spaces = await GetCalendarSpacesAsync(input.SpaceId);
         var items = await reservationRepository.GetTenantCalendarItemsAsync(
             input.TenantId,
-            BuildCalendarQuery(fromDate, toDate, input.SpaceId, input.AccessScope));
+            BuildCalendarQuery(fromDate, toDate, input.SpaceId));
 
         return new TenantReservationCalendarResultDto(
             fromDate,
@@ -157,7 +157,7 @@ public class ReservationService(
             await reservationRepository.GetSpaceContextAsync(input.SpaceId),
             "Alan bulunamadı.",
             "RESERVATION_SPACE_NOT_FOUND");
-        reservationBusinessRules.EnsureAccessScope(space.Path, input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(space.Path);
         reservationBusinessRules.EnsureSpaceIsReservable(space);
 
         var hasConflict = await reservationRepository.IsConflictAsync(
@@ -178,10 +178,9 @@ public class ReservationService(
     }
 
     private async Task<List<ReservationSpaceOptionDto>> GetCalendarSpacesAsync(
-        int? selectedSpaceId,
-        SpaceAccessScope accessScope)
+        int? selectedSpaceId)
     {
-        var spaces = await reservationRepository.GetReservableSpacesAsync(accessScope);
+        var spaces = await reservationRepository.GetReservableSpacesAsync(Scope);
 
         Guard.Forbidden(
             selectedSpaceId.HasValue && spaces.All(space => space.Id != selectedSpaceId.Value),
@@ -191,12 +190,11 @@ public class ReservationService(
         return spaces;
     }
 
-    private static ReservationCalendarRepositoryQuery BuildCalendarQuery(
+    private ReservationCalendarRepositoryQuery BuildCalendarQuery(
         DateTime fromDate,
         DateTime toDate,
-        int? spaceId,
-        SpaceAccessScope accessScope)
-        => new(fromDate, toDate, spaceId, accessScope);
+        int? spaceId)
+        => new(fromDate, toDate, spaceId, Scope);
 
     private (DateTime FromDate, DateTime ToDate) GetWeekRange(DateTime? anchorDate)
     {
@@ -217,7 +215,7 @@ public class ReservationService(
             "Alan bulunamadı.",
             "RESERVATION_SPACE_NOT_FOUND");
 
-        reservationBusinessRules.EnsureAccessScope(space.Path, input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(space.Path);
         reservationBusinessRules.EnsureSpaceIsReservable(space);
 
         return await CalculateCoreAsync(input, space);
@@ -273,72 +271,6 @@ public class ReservationService(
 
     // ── Rezervasyon Oluşturma ─────────────────────────────────────────────────
 
-    public async Task<int> CreateAsync(CreateReservationInput input)
-    {
-        reservationBusinessRules.EnsureScheduleIsValid(input.StartDate, input.EndDate);
-
-        var space = await reservationRepository.GetSpaceContextAsync(input.SpaceId);
-        Guard.InvalidField(
-            space == null,
-            nameof(input.SpaceId),
-            "Alan bulunamadı.",
-            "RESERVATION_SPACE_NOT_FOUND");
-
-        reservationBusinessRules.EnsureAccessScope(space!.Path, input.AccessScope);
-        reservationBusinessRules.EnsureSpaceIsReservable(space, fieldValidation: true);
-
-        var tenant = await tenantRepository.GetByIdAsync(input.TenantId);
-        Guard.InvalidField(
-            tenant == null || !tenant.IsActive,
-            nameof(input.TenantId),
-            "Kiracı bulunamadı veya aktif değildir.",
-            "RESERVATION_TENANT_NOT_ACTIVE");
-
-        Guard.InvalidField(
-            await reservationRepository.IsConflictAsync(input.SpaceId, input.StartDate, input.EndDate),
-            nameof(input.StartDate),
-            "Seçilen zaman aralığında bu alan için başka bir rezervasyon mevcut.",
-            "RESERVATION_TIME_CONFLICT");
-
-        var calculation = await CalculateCoreAsync(
-            new CalculateReservationInput(
-                input.SpaceId,
-                input.StartDate,
-                input.EndDate,
-                input.AccessScope),
-            space);
-        Guard.InvalidField(
-            !string.IsNullOrWhiteSpace(calculation.ErrorMessage),
-            nameof(input.SpaceId),
-            calculation.ErrorMessage ?? "Rezervasyon ücreti hesaplanamadı.",
-            "RESERVATION_RATE_NOT_FOUND");
-
-        var reservation = new Reservation
-        {
-            ReservationNo = await GenerateReservationNoAsync(),
-            SpaceId = input.SpaceId,
-            ChargeTypeId = calculation.ChargeTypeId!.Value,
-            TenantId = input.TenantId,
-            StartDate = input.StartDate,
-            EndDate = input.EndDate,
-            TotalDurationMinutes = calculation.TotalDurationMinutes,
-            FreeDurationMinutes = calculation.FreeDurationMinutes,
-            PaidDurationMinutes = calculation.PaidDurationMinutes,
-            UnitRate = calculation.UnitRate,
-            RateAmount = calculation.RateAmount,
-            KdvRate = calculation.VatRate > 0 ? calculation.VatRate : null,
-            KdvAmount = calculation.VatAmount > 0 ? calculation.VatAmount : null,
-            TotalAmount = calculation.TotalAmount,
-            Status = ReservationStatus.Confirmed,
-            Description = input.Description,
-        };
-
-        await reservationRepository.AddAsync(reservation);
-        await uow.SaveChangesAsync();
-
-        return reservation.Id;
-    }
-
     public async Task<int> CreateRequestAsync(CreateReservationRequestInput input)
     {
         reservationBusinessRules.EnsureScheduleIsValid(input.StartDate, input.EndDate);
@@ -367,12 +299,12 @@ public class ReservationService(
             await reservationRepository.GetSpaceContextAsync(input.SpaceId),
             "Alan bulunamadı.",
             "RESERVATION_SPACE_NOT_FOUND");
-        reservationBusinessRules.EnsureAccessScope(space.Path, input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(space.Path);
         reservationBusinessRules.EnsureSpaceIsReservable(space);
 
         var tenant = await tenantRepository.GetByIdAsync(input.TenantId);
         Guard.InvalidField(
-            tenant == null || !tenant.IsActive,
+            tenant == null || !tenant.IsActive || !await IsTenantSelectableAsync(input.TenantId),
             nameof(input.TenantId),
             "Kiracı bulunamadı veya aktif değildir.",
             "RESERVATION_TENANT_NOT_ACTIVE");
@@ -393,8 +325,7 @@ public class ReservationService(
             new CalculateReservationInput(
                 input.SpaceId,
                 input.StartDate,
-                input.EndDate,
-                input.AccessScope),
+                input.EndDate),
             space);
         Guard.InvalidField(
             !string.IsNullOrWhiteSpace(calculation.ErrorMessage),
@@ -459,9 +390,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
 
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
             reservation,
             input.CanOverrideTimeRestriction);
@@ -481,9 +410,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, input.TenantId);
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
             reservation,
             canOverrideTimeRestriction: false);
@@ -505,9 +432,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         EnsureExpectedRowVersion(reservation, input.ExpectedRowVersion);
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureTransitionAllowed(
             reservation.Status,
             ReservationStatus.Confirmed);
@@ -538,9 +463,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         EnsureExpectedRowVersion(reservation, input.ExpectedRowVersion);
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureTransitionAllowed(
             reservation.Status,
             ReservationStatus.Rejected);
@@ -574,9 +497,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         EnsureExpectedRowVersion(reservation, input.ExpectedRowVersion);
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureModificationAllowed(
             reservation,
             input.CanOverrideTimeRestriction,
@@ -586,12 +507,14 @@ public class ReservationService(
             await reservationRepository.GetSpaceContextAsync(input.SpaceId),
             "Alan bulunamadı.",
             "RESERVATION_SPACE_NOT_FOUND");
-        reservationBusinessRules.EnsureAccessScope(targetSpace.Path, input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(targetSpace.Path);
         reservationBusinessRules.EnsureSpaceIsReservable(targetSpace);
 
         var tenant = await tenantRepository.GetByIdAsync(input.TenantId);
         Guard.InvalidField(
-            tenant == null || !tenant.IsActive,
+            tenant == null
+                || !tenant.IsActive
+                || (input.TenantId != reservation.TenantId && !await IsTenantSelectableAsync(input.TenantId)),
             nameof(input.TenantId),
             "Kiracı bulunamadı veya aktif değildir.",
             "RESERVATION_TENANT_NOT_ACTIVE");
@@ -629,8 +552,7 @@ public class ReservationService(
             new CalculateReservationInput(
                 input.SpaceId,
                 input.StartDate,
-                input.EndDate,
-                input.AccessScope),
+                input.EndDate),
             targetSpace);
         Guard.InvalidField(
             !string.IsNullOrWhiteSpace(calculation.ErrorMessage),
@@ -761,9 +683,7 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
 
-        reservationBusinessRules.EnsureAccessScope(
-            reservation.Space.Path,
-            input.AccessScope);
+        reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         Guard.Conflict(
             !ReservationLifecycle.CanTransferToCharge(reservation.Status),
             "Yalnızca onaylanmış rezervasyonlar tahakkuka aktarılabilir.",
@@ -820,29 +740,26 @@ public class ReservationService(
 
     // ── Ücret Kuralı CRUD ─────────────────────────────────────────────────────
 
-    public async Task<List<ReservationSpaceOptionDto>> GetRateRuleSpaceOptionsAsync(SpaceAccessScope scope)
-    {
-        var options = await reservationRepository.GetActiveSpaceOptionsAsync();
-        return options.Where(option => scope.Includes(option.Path)).ToList();
-    }
+    public Task<List<ReservationSpaceOptionDto>> GetRateRuleSpaceOptionsAsync()
+        => reservationRepository.GetActiveSpaceOptionsAsync(Scope);
 
-    private static void EnsureRateRuleSpaceInScope(string spacePath, SpaceAccessScope scope)
+    private void EnsureRateRuleSpaceInScope(string spacePath)
         => Guard.Forbidden(
-            !scope.Includes(spacePath),
+            !scopeReader.IsSpaceInScope(spacePath),
             "Bu rezervasyon kuralının alanı yetki kapsamınızın dışındadır.",
             "RESERVATION_RATE_SPACE_FORBIDDEN");
 
     public Task<List<ChargeTypeLookupDto>> GetRateRuleChargeTypeOptionsAsync()
         => chargeTypeRepository.GetRezervasyonAdaylariAsync();
 
-    public Task<PagedResult<ReservationRateOverrideListItemDto>> GetRateRulesPagedAsync(TableQuery query, SpaceAccessScope scope)
-        => reservationRateOverrideRepository.GetRateRulesPagedAsync(query, scope);
+    public Task<PagedResult<ReservationRateOverrideListItemDto>> GetRateRulesPagedAsync(TableQuery query)
+        => reservationRateOverrideRepository.GetRateRulesPagedAsync(query, Scope);
 
     public async Task<ReservationRateOverride?> GetRateRuleByIdAsync(GetRateRuleByIdInput input)
     {
         var rateRule = await reservationRateOverrideRepository.GetWithSpaceAsync(input.Id);
         if (rateRule != null)
-            EnsureRateRuleSpaceInScope(rateRule.Space.Path, input.AccessScope);
+            EnsureRateRuleSpaceInScope(rateRule.Space.Path);
         return rateRule;
     }
 
@@ -854,14 +771,14 @@ public class ReservationService(
                 await reservationRateOverrideRepository.GetWithSpaceAsync(input.Id),
                 "Kural bulunamadı.");
         if (rateRule != null)
-            EnsureRateRuleSpaceInScope(rateRule.Space.Path, input.AccessScope);
+            EnsureRateRuleSpaceInScope(rateRule.Space.Path);
 
         var space = await reservationRepository.GetSpaceContextAsync(input.SpaceId);
         Guard.InvalidField(
             space == null || !space.IsSpaceActive,
             nameof(input.SpaceId),
             "Seçilen alan aktif değil veya bulunamadı.");
-        EnsureRateRuleSpaceInScope(space!.Path, input.AccessScope);
+        EnsureRateRuleSpaceInScope(space!.Path);
 
         var existingSpaceRule = await reservationRateOverrideRepository.GetForSpaceAsync(input.SpaceId);
         Guard.InvalidField(
@@ -907,7 +824,7 @@ public class ReservationService(
         var rateRule = Guard.NotFound(
             await reservationRateOverrideRepository.GetWithSpaceAsync(input.Id),
             "Kural bulunamadı.");
-        EnsureRateRuleSpaceInScope(rateRule.Space.Path, input.AccessScope);
+        EnsureRateRuleSpaceInScope(rateRule.Space.Path);
 
         if (!rateRule.IsActive)
         {

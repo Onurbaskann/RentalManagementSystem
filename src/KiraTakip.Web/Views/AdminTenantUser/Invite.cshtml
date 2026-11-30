@@ -47,7 +47,7 @@
         @if (Model.Spaces.Any())
         {
             <div class="form-group">
-                <label class="form-label">Alan Erişimi <span class="text-muted font-normal">(opsiyonel — boş bırakılırsa tüm alanlar)</span></label>
+                <label class="form-label">Alan Erişimi <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span></label>
                 <div class="border border-[var(--color-border)] rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto">
                     @foreach (var b in Model.Spaces)
                     {

@@ -58,8 +58,7 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId(),
-                BuildAccessScope()));
+                CurrentActorUserId()));
             return RedirectToAction(nameof(Group), new { id = group.Id });
         }
         catch (BusinessValidationException exception)
@@ -74,7 +73,7 @@ public partial class LeaseController
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> Group(int id)
     {
-        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id, BuildAccessScope()));
+        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id));
         if (group == null) return NotFound();
 
         var isOwner = string.Equals(group.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal);
@@ -101,7 +100,7 @@ public partial class LeaseController
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> EditGroup(int id)
     {
-        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id, BuildAccessScope()));
+        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id));
         if (group == null) return NotFound();
         if (!string.Equals(group.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal)
             || !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateGroup))
@@ -160,8 +159,7 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId(),
-                BuildAccessScope()));
+                CurrentActorUserId()));
             return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
         }
         catch (BusinessValidationException exception)
@@ -179,7 +177,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId(), BuildAccessScope()));
+            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
 
@@ -190,7 +188,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.DeleteGroupDraftAsync(new DeleteLeaseGroupDraftInput(
-            viewModel.GroupId, viewModel.Explanation.Trim(), CurrentActorUserId(), BuildAccessScope()));
+            viewModel.GroupId, viewModel.Explanation.Trim(), CurrentActorUserId()));
         return RedirectToAction(nameof(Index));
     }
 
@@ -201,7 +199,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.ApproveGroupAsync(new ApproveLeaseGroupInput(
-            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId(), BuildAccessScope()));
+            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
 
@@ -224,8 +222,7 @@ public partial class LeaseController
                 .Select(member => new ExtendLeaseGroupMemberInput(
                     member.LeaseId, BuildRateOverrideInputs(member.LeaseLineItems)))
                 .ToList(),
-            CurrentActorUserId(),
-            BuildAccessScope()));
+            CurrentActorUserId()));
         TempData["Success"] = "Grup uzatıldı.";
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
@@ -241,8 +238,7 @@ public partial class LeaseController
             viewModel.TerminationDate,
             viewModel.TerminationReason,
             viewModel.Description?.Trim(),
-            CurrentActorUserId(),
-            BuildAccessScope()));
+            CurrentActorUserId()));
         TempData["Success"] = "Grup feshedildi.";
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
@@ -251,7 +247,7 @@ public partial class LeaseController
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> RestructureGroup(int id)
     {
-        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id, BuildAccessScope()));
+        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id));
         if (group == null) return NotFound();
         if (!await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RestructureGroup))
             return Forbid();
@@ -314,8 +310,7 @@ public partial class LeaseController
                         member.Area,
                         BuildRateOverrideInputs(member.LeaseLineItems, viewModel.IsRentFree)))
                     .ToList(),
-                CurrentActorUserId(),
-                BuildAccessScope()));
+                CurrentActorUserId()));
             TempData["Success"] = "Grup yeniden yapılandırıldı. Yeni grup onay bekliyor.";
             return RedirectToAction(nameof(Group), new { id = newGroup.Id });
         }
@@ -329,16 +324,15 @@ public partial class LeaseController
 
     private async Task PopulateGroupRestructureOptionsAsync(LeaseGroupRestructureViewModel viewModel)
     {
-        var accessScope = BuildAccessScope();
         var group = await leaseGroupService.GetDetailAsync(
-            new GetLeaseGroupInput(viewModel.GroupId, accessScope));
+            new GetLeaseGroupInput(viewModel.GroupId));
         if (group != null)
         {
             viewModel.SpaceId = group.SpaceId;
             viewModel.SpacePath = group.SpacePath;
             viewModel.SpaceArea = group.SpaceArea;
         }
-        viewModel.Tenants = await tenantService.GetAllAsync(new GetTenantsInput(BuildAccessScope()));
+        viewModel.Tenants = await tenantService.GetAllAsync();
         ViewBag.SpaceAreas = System.Text.Json.JsonSerializer.Serialize(
             new Dictionary<int, double> { [viewModel.SpaceId ?? 0] = (double)viewModel.SpaceArea });
     }
@@ -355,17 +349,16 @@ public partial class LeaseController
 
     private async Task PopulateGroupCreateOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
-        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(true, BuildAccessScope());
-        viewModel.Tenants = await tenantService.GetAllAsync(new GetTenantsInput(BuildAccessScope()));
+        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(true);
+        viewModel.Tenants = await tenantService.GetAllAsync();
         ViewBag.SpaceAreas = SerializeSpaceAreas(viewModel.AvailableSpaces);
         await SetLeaseKindChoiceAsync(true, null);
     }
 
     private async Task PopulateGroupEditOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
-        var accessScope = BuildAccessScope();
         var group = await leaseGroupService.GetDetailAsync(
-            new GetLeaseGroupInput(viewModel.GroupId, accessScope));
+            new GetLeaseGroupInput(viewModel.GroupId));
         if (group != null)
         {
             viewModel.SpaceId = group.SpaceId;
@@ -373,7 +366,7 @@ public partial class LeaseController
             viewModel.SpaceArea = group.SpaceArea;
         }
         viewModel.AvailableSpaces = [];
-        viewModel.Tenants = await tenantService.GetAllAsync(new GetTenantsInput(BuildAccessScope()));
+        viewModel.Tenants = await tenantService.GetAllAsync();
         ViewBag.SpaceAreas = System.Text.Json.JsonSerializer.Serialize(
             new Dictionary<int, double> { [viewModel.SpaceId ?? 0] = (double)viewModel.SpaceArea });
     }

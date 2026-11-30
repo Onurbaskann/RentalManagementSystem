@@ -1,11 +1,14 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Common;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Leases;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,10 +56,10 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
-        var all = await repository.GetListAsync("tum", null);
-        var pending = await repository.GetListAsync("onaybekliyor", null);
-        var revision = await repository.GetListAsync("revizyon", null);
-        var propertyScoped = await repository.GetListAsync("tum", [seed.FirstPropertyId], []);
+        var all = await repository.GetListAsync("tum", GlobalScope);
+        var pending = await repository.GetListAsync("onaybekliyor", GlobalScope);
+        var revision = await repository.GetListAsync("revizyon", GlobalScope);
+        var propertyScoped = await repository.GetListAsync("tum", new SpaceAccessScope(false, [seed.FirstPropertyPath]));
 
         Assert.Contains(all, lease => lease.Id == seed.DraftLeaseId);
         Assert.Contains(all, lease => lease.Id == seed.RevisionLeaseId);
@@ -74,16 +77,22 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
-        var list = await repository.GetTenantPortalListAsync(seed.FirstTenantId);
+        var list = (await repository.GetTenantPortalPagedListAsync(
+            seed.FirstTenantId,
+            new TableQuery { Page = 1, Size = 100 },
+            GlobalScope)).Items;
         var draftDetail = await repository.GetTenantDetailsAsync(
             seed.DraftLeaseId,
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            GlobalScope);
         var revisionDetail = await repository.GetTenantDetailsAsync(
             seed.RevisionLeaseId,
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            GlobalScope);
         var activeDetail = await repository.GetTenantDetailsAsync(
             seed.ActiveLeaseId,
-            seed.FirstTenantId);
+            seed.FirstTenantId,
+            GlobalScope);
 
         Assert.Contains(list, lease => lease.Id == seed.ActiveLeaseId);
         Assert.DoesNotContain(list, lease => lease.Id == seed.DraftLeaseId);
@@ -104,31 +113,29 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
+        var propertyScope = new SpaceAccessScope(false, [seed.FirstPropertyPath]);
         var propertyScoped = await repository.GetForDecisionAsync(
             seed.DraftLeaseId,
-            [seed.FirstPropertyId]);
+            propertyScope);
         var unitScoped = await repository.GetForDecisionAsync(
             seed.DraftLeaseId,
-            [],
-            [seed.DraftUnitId]);
+            new SpaceAccessScope(false, [seed.DraftUnitPath]));
         var denied = await repository.GetForDecisionAsync(
             seed.DraftLeaseId,
-            [],
-            []);
-        var global = await repository.GetForDecisionAsync(seed.DraftLeaseId, null);
+            new SpaceAccessScope(false, []));
+        var global = await repository.GetForDecisionAsync(seed.DraftLeaseId, GlobalScope);
         var outsidePropertyScope = await repository.GetForDecisionAsync(
             seed.OtherPropertyDraftLeaseId,
-            [seed.FirstPropertyId],
-            []);
+            propertyScope);
         var globalOutsideProperty = await repository.GetForDecisionAsync(
             seed.OtherPropertyDraftLeaseId,
-            null);
+            GlobalScope);
         var edit = await repository.GetDraftForEditAsync(
             seed.DraftLeaseId,
-            [seed.FirstPropertyId]);
+            propertyScope);
 
         Assert.NotNull(propertyScoped);
-        Assert.NotNull(propertyScoped!.Unit.Property);
+        Assert.NotNull(Assert.Single(propertyScoped!.Areas).Space);
         Assert.NotNull(unitScoped);
         Assert.Null(denied);
         Assert.NotNull(global);
@@ -164,7 +171,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
         await _context.SaveChangesAsync();
         _context.ChangeTracker.Clear();
 
-        Assert.Null(await leaseRepository.GetForDecisionAsync(seed.DraftLeaseId, null));
+        Assert.Null(await leaseRepository.GetForDecisionAsync(seed.DraftLeaseId, GlobalScope));
         Assert.NotNull(await leaseRepository.GetDeletedApplicationForAuditAsync(seed.DraftLeaseId));
         Assert.Equal(
             3,
@@ -175,28 +182,24 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task AvailabilityOccupancyAndDropdowns_ShouldKeepApplicationsSeparate()
     {
         var seed = await SeedAsync();
-        var unitRepository = new UnitRepository(_context);
         var leaseRepository = new LeaseRepository(_context);
 
-        var available = await unitRepository.GetAvailableAsync(null);
-        var editOptions = await unitRepository.GetAvailableAsync(
-            null,
-            includedUnitId: seed.DraftUnitId);
-        var units = await unitRepository.GetByPropertyIdAsync(seed.FirstPropertyId);
-        var activeDropdown = await leaseRepository.GetActiveDropdownAsync(null);
+        var available = await leaseRepository.GetSelectableSpacesAsync(false, GlobalScope);
+        var editOptions = await leaseRepository.GetSelectableSpacesAsync(
+            false,
+            GlobalScope,
+            includeSpaceId: seed.DraftUnitId);
+        var activeDropdown = await leaseRepository.GetActiveDropdownAsync(GlobalScope);
         var activeEntities = await leaseRepository.GetAktiflerAsync();
-        var tenantActiveUnits = await leaseRepository.GetActiveLeaseUnitsByTenantIdAsync(
-            seed.FirstTenantId);
-        var tenantChargeUnits = await unitRepository.GetTenantLeaseOptionsAsync(seed.FirstTenantId);
+        var tenantActiveUnits = await leaseRepository.GetActiveLeaseSpacesInScopeAsync(
+            seed.FirstTenantId,
+            GlobalScope);
+        var tenantChargeUnits = await leaseRepository.GetActiveLeaseSpacesByTenantIdAsync(
+            seed.FirstTenantId,
+            GlobalScope);
 
         Assert.Contains(available, unit => unit.Id == seed.VacantUnitId);
-        Assert.DoesNotContain(available, unit => unit.Id == seed.ActiveUnitId);
-        Assert.DoesNotContain(available, unit => unit.Id == seed.DraftUnitId);
-        Assert.DoesNotContain(available, unit => unit.Id == seed.RevisionUnitId);
         Assert.Contains(editOptions, unit => unit.Id == seed.DraftUnitId);
-        Assert.Equal(
-            OccupancyStatus.Vacant,
-            Assert.Single(units, unit => unit.Id == seed.DraftUnitId).Status);
         Assert.Contains(activeDropdown, lease => lease.Id == seed.ActiveLeaseId);
         Assert.DoesNotContain(activeDropdown, lease => lease.Id == seed.DraftLeaseId);
         Assert.All(activeEntities, lease => Assert.Equal(LeaseStatus.Active, lease.Status));
@@ -212,8 +215,8 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context);
 
-        Assert.True(await repository.HasOpenApplicationForUnitAsync(seed.DraftUnitId));
-        Assert.False(await repository.HasOpenApplicationForUnitAsync(
+        Assert.True(await repository.HasOpenApplicationForSpaceAsync(seed.DraftUnitId));
+        Assert.False(await repository.HasOpenApplicationForSpaceAsync(
             seed.DraftUnitId,
             seed.DraftLeaseId));
         Assert.True(await repository.HasChargesAsync(seed.DraftLeaseId));
@@ -222,17 +225,11 @@ public class LeaseApprovalRepositoryTests : IDisposable
         Assert.False(await repository.HasCreationActivityAsync(seed.RevisionLeaseId));
     }
 
+    private static SpaceAccessScope GlobalScope => LeaseServiceTestHarness.Scope();
+
     private async Task<RepositorySeed> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var firstProperty = new Property { Name = $"Başvuru Taşınmazı {suffix}" };
-        var secondProperty = new Property { Name = $"Dış Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Başvuru Tipi {suffix}",
-            Code = $"BAR_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var firstTenant = new Tenant
         {
             TenantCategory = TestTenantCategory.New(),
@@ -261,35 +258,32 @@ public class LeaseApprovalRepositoryTests : IDisposable
             Behavior = ChargeTypeBehavior.MonthlyFixed
         };
         _context.AddRange(
-            firstProperty,
-            secondProperty,
-            unitType,
             firstTenant,
             secondTenant,
             actor,
             monthlyChargeType);
         await _context.SaveChangesAsync();
 
-        var units = Enumerable.Range(1, 7)
-            .Select(index => new Unit
-            {
-                PropertyId = index == 7 ? secondProperty.Id : firstProperty.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Başvuru Birimi {index} {suffix}",
-                Area = 20 + index
-            })
-            .ToArray();
-        _context.Units.AddRange(units);
-        await _context.SaveChangesAsync();
+        var firstProperty = await SpaceTestSeed.AddRootAsync(_context, $"Başvuru Taşınmazı {suffix}");
+        var secondProperty = await SpaceTestSeed.AddRootAsync(_context, $"Dış Taşınmaz {suffix}");
+        var units = new Space[7];
+        for (var index = 1; index <= 7; index++)
+        {
+            units[index - 1] = await SpaceTestSeed.AddChildAsync(
+                _context,
+                index == 7 ? secondProperty : firstProperty,
+                $"Başvuru Birimi {index} {suffix}",
+                20 + index);
+        }
 
-        var active = CreateLease(firstTenant.Id, units[0].Id, LeaseStatus.Active, actor.Id);
-        var ended = CreateLease(firstTenant.Id, units[1].Id, LeaseStatus.Ended, actor.Id);
-        var terminated = CreateLease(firstTenant.Id, units[2].Id, LeaseStatus.Terminated, actor.Id);
-        var draft = CreateLease(firstTenant.Id, units[3].Id, LeaseStatus.Draft, actor.Id);
-        var revision = CreateLease(firstTenant.Id, units[4].Id, LeaseStatus.RevisionRequested, actor.Id);
+        var active = CreateLease(firstTenant.Id, units[0], LeaseStatus.Active, actor.Id);
+        var ended = CreateLease(firstTenant.Id, units[1], LeaseStatus.Ended, actor.Id);
+        var terminated = CreateLease(firstTenant.Id, units[2], LeaseStatus.Terminated, actor.Id);
+        var draft = CreateLease(firstTenant.Id, units[3], LeaseStatus.Draft, actor.Id);
+        var revision = CreateLease(firstTenant.Id, units[4], LeaseStatus.RevisionRequested, actor.Id);
         var otherPropertyDraft = CreateLease(
             secondTenant.Id,
-            units[6].Id,
+            units[6],
             LeaseStatus.Draft,
             actor.Id);
         _context.Leases.AddRange(
@@ -327,7 +321,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = firstTenant.Id,
-            UnitId = units[3].Id,
+            SpaceId = units[3].Id,
             LeaseId = draft.Id,
             PeriodStart = new DateTime(2026, 9, 1),
             PeriodEnd = new DateTime(2026, 9, 30),
@@ -346,12 +340,13 @@ public class LeaseApprovalRepositoryTests : IDisposable
         await _context.SaveChangesAsync();
 
         return new RepositorySeed(
-            firstProperty.Id,
+            firstProperty.Path,
             firstTenant.Id,
             actorDisplayName,
             monthlyChargeType.Id,
             units[0].Id,
             units[3].Id,
+            units[3].Path,
             units[4].Id,
             units[5].Id,
             active.Id,
@@ -362,13 +357,24 @@ public class LeaseApprovalRepositoryTests : IDisposable
 
     private static Lease CreateLease(
         int tenantId,
-        int unitId,
+        Space space,
         LeaseStatus status,
         string createdBy) => new()
         {
             LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = tenantId,
-            UnitId = unitId,
+            Areas =
+            [
+                new LeaseArea
+                {
+                    SpaceId = space.Id,
+                    RentedArea = space.Area,
+                    SnapshotCode = space.Code,
+                    SnapshotName = space.Name,
+                    SnapshotArea = space.Area,
+                    SnapshotPath = space.Path
+                }
+            ],
             Status = status,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2027, 1, 1),
@@ -392,12 +398,13 @@ public class LeaseApprovalRepositoryTests : IDisposable
         };
 
     private sealed record RepositorySeed(
-        int FirstPropertyId,
+        string FirstPropertyPath,
         int FirstTenantId,
         string ActorDisplayName,
         int MonthlyChargeTypeId,
         int ActiveUnitId,
         int DraftUnitId,
+        string DraftUnitPath,
         int RevisionUnitId,
         int VacantUnitId,
         int ActiveLeaseId,

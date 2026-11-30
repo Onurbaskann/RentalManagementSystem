@@ -69,13 +69,13 @@ public class LeaseExpirationServiceTests : IDisposable
             new EfCoreConcurrencyViolationDetector());
 
     private async Task<Lease> AddLeaseAsync(
-        (int UnitId, int TenantId) seed,
+        (int SpaceId, int TenantId) seed,
         LeaseStatus status,
         DateTime endDate)
     {
         var lease = new Lease
         {
-            UnitId = seed.UnitId,
+            Areas = [new LeaseArea { SpaceId = seed.SpaceId, RentedArea = 50 }],
             TenantId = seed.TenantId,
             LeaseNo = $"LE-{Guid.NewGuid():N}"[..20],
             Status = status,
@@ -87,28 +87,13 @@ public class LeaseExpirationServiceTests : IDisposable
         return lease;
     }
 
-    private async Task<(int UnitId, int TenantId)> SeedAsync()
+    private async Task<(int SpaceId, int TenantId)> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var property = new Property { Name = $"Sona Erme {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Sona Erme Tipi {suffix}",
-            Code = $"SE_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"SE-{suffix}", Name = $"Sona Erme Kiracı {suffix}" };
-        _context.AddRange(property, unitType, tenant);
+        _context.Tenants.Add(tenant);
         await _context.SaveChangesAsync();
-        var unit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Sona Erme Birimi {suffix}",
-            Area = 50
-        };
-        _context.Units.Add(unit);
-        await _context.SaveChangesAsync();
-        return (unit.Id, tenant.Id);
+        var space = await SpaceTestSeed.AddRootAsync(_context, $"Sona Erme Birimi {suffix}", 50);
+        return (space.Id, tenant.Id);
     }
 }

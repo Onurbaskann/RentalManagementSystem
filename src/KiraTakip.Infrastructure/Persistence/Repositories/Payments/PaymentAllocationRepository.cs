@@ -19,7 +19,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
 
     public async Task<List<PaymentListItemDto>> GetListAsync(
         int? chargeId,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking();
 
@@ -61,7 +61,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
     public async Task<PagedResult<PaymentListItemDto>> GetPagedListAsync(
         TableQuery tableQuery,
         int? chargeId,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking();
 
@@ -136,7 +136,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
 
     public async Task<PaymentDetailDto?> GetDetailsAsync(
         int id,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(payment => payment.Id == id),
@@ -184,7 +184,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
 
     public async Task<PaymentAllocation?> GetForDecisionAsync(
         int id,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var query = _dbSet
             .Include(payment => payment.Charge)
@@ -209,7 +209,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
 
     public async Task<decimal> GetTenantApprovedTotalAsync(
         int tenantId,
-        SpaceAccessScope? scope = null)
+        SpaceAccessScope scope)
     {
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(payment =>
@@ -227,12 +227,13 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
             .SumAsync(payment => (decimal?)payment.Amount) ?? 0m;
 
     public async Task<TenantPanelPaymentDataDto> GetTenantPanelDataAsync(
-        GetTenantPanelPaymentDataInput input)
+        GetTenantPanelPaymentDataInput input,
+        SpaceAccessScope scope)
     {
         var sixMonthStart = new DateTime(input.Today.Year, input.Today.Month, 1).AddMonths(-5);
         var query = ApplyScope(
             _dbSet.AsNoTracking().Where(payment => payment.Charge.TenantId == input.TenantId),
-            input.Scope);
+            scope);
         var monthlyPaid = await query
             .Where(payment => payment.Status == PaymentStatus.Approved
                 && payment.PaymentDate >= sixMonthStart)
@@ -274,7 +275,7 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
     public async Task<List<PaymentCandidateDto>> GetCandidatesAsync(
         PaymentMatchingBasisDto basis,
         PaymentMatchingPolicyDto policy,
-        SpaceAccessScope? scope)
+        SpaceAccessScope scope)
     {
         var tolerance = basis.Amount * policy.AmountTolerancePercent / 100m;
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
@@ -340,28 +341,31 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
 
     private static IQueryable<PaymentAllocation> ApplyScope(
         IQueryable<PaymentAllocation> query,
-        SpaceAccessScope? scope)
-    {
-        if (scope == null || scope.HasGlobalAccess)
-            return query;
+        SpaceAccessScope scope)
+        => scope.HasGlobalAccess ? query : query.Where(InScope(scope));
 
+    // Ödeme kapsam predicate'i: tek kaynak (ödeme listesi ve banka hareketi görünürlüğü, S1/D7).
+    // Global kapsam çağıran tarafından ayrıca ele alınır; burada her zaman kök yoluna bakar.
+    internal static System.Linq.Expressions.Expression<Func<PaymentAllocation, bool>> InScope(SpaceAccessScope scope)
+    {
         var roots = scope.RootPaths.ToList();
-        return query.Where(payment => payment.Charge.LeaseId != null
+        return payment => payment.Charge.LeaseId != null
             ? payment.Charge.Lease!.Areas.Any(area => roots.Any(root => area.Space.Path.StartsWith(root)))
-            : payment.Charge.Space != null && roots.Any(root => payment.Charge.Space.Path.StartsWith(root)));
+            : payment.Charge.Space != null && roots.Any(root => payment.Charge.Space.Path.StartsWith(root));
     }
 
     // Dönem Bazlı blok — yalnız onaylanmış ödemeler, tahakkukun ait olduğu DÖNEM (Charge.PeriodStart)
     // eksenli (ödemenin ne zaman yapıldığına bakılmaz) — "bu yılın tahakkukundan ne kadarı ödendi".
     // Mağaza/kalem tipi filtresi burada uygulanır (Tahsilat Raporu mağaza öncelikli görünümü).
     public async Task<List<MonthlyCollectionReportRowDto>> GetCollectedByMonthAsync(
-        GetMonthlyCollectionReportInput input)
+        GetMonthlyCollectionReportInput input,
+        SpaceAccessScope scope)
     {
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
             .Where(payment => payment.Status == PaymentStatus.Approved
                 && payment.Charge.PeriodStart.Year == input.Year);
 
-        query = ApplyScope(query, input.Scope);
+        query = ApplyScope(query, scope);
 
         if (input.StoreId.HasValue)
             query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
@@ -384,13 +388,14 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
     // tahakkukuna yapılan tüm ödemeler, ödeme tarihi ne olursa olsun), ama ödeme tarihinin
     // YILINA göre gruplanır — "bu yılın borcu hangi yıllarda ödenmiş" sorusuna cevap verir.
     public async Task<List<ReportYearCountDto>> GetPaymentYearBreakdownForChargeYearAsync(
-        GetMonthlyCollectionReportInput input)
+        GetMonthlyCollectionReportInput input,
+        SpaceAccessScope scope)
     {
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
             .Where(payment => payment.Status == PaymentStatus.Approved
                 && payment.Charge.PeriodStart.Year == input.Year);
 
-        query = ApplyScope(query, input.Scope);
+        query = ApplyScope(query, scope);
 
         if (input.StoreId.HasValue)
             query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
@@ -413,13 +418,14 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
     // seçili yıla eşit olanlar ("bu yıl yapılan tüm tahsilat"), ait oldukları tahakkukun
     // YILINA göre gruplanır — "bu yıl yapılan ödeme hangi yılların borcuna gitti" sorusuna cevap verir.
     public async Task<List<ReportYearAmountDto>> GetCashBasisByChargeYearAsync(
-        GetMonthlyCollectionReportInput input)
+        GetMonthlyCollectionReportInput input,
+        SpaceAccessScope scope)
     {
         IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
             .Where(payment => payment.Status == PaymentStatus.Approved
                 && payment.PaymentDate.Year == input.Year);
 
-        query = ApplyScope(query, input.Scope);
+        query = ApplyScope(query, scope);
 
         if (input.StoreId.HasValue)
             query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);

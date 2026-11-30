@@ -3,30 +3,16 @@ using KiraTakip.Models.Enums;
 namespace KiraTakip.Models.Dtos.Reservation;
 
 public record GetReservationByIdInput(
-    int ReservationId,
-    SpaceAccessScope AccessScope);
+    int ReservationId);
 
 public record GetTenantReservationByIdInput(
     int ReservationId,
-    int TenantId,
-    SpaceAccessScope AccessScope);
-
-public record GetReservationFormOptionsInput(
-    SpaceAccessScope AccessScope);
+    int TenantId);
 
 public record CalculateReservationInput(
     int SpaceId,
     DateTime StartDate,
-    DateTime EndDate,
-    SpaceAccessScope AccessScope);
-
-public record CreateReservationInput(
-    int SpaceId,
-    int TenantId,
-    DateTime StartDate,
-    DateTime EndDate,
-    string? Description,
-    SpaceAccessScope AccessScope);
+    DateTime EndDate);
 
 public record CreateReservationRequestInput(
     int SpaceId,
@@ -41,13 +27,11 @@ public record CreateReservationRequestInput(
     bool CreateAndApprove,
     string RequestedByUserId,
     string RequestedByDisplayName,
-    string RequestedByEmailAddress,
-    SpaceAccessScope AccessScope);
+    string RequestedByEmailAddress);
 
 public record CancelReservationInput(
     int ReservationId,
     string Reason,
-    SpaceAccessScope AccessScope,
     bool CanOverrideTimeRestriction = false,
     string? ActorUserId = null);
 
@@ -55,21 +39,18 @@ public record CancelTenantReservationInput(
     int ReservationId,
     int TenantId,
     string Reason,
-    SpaceAccessScope AccessScope,
     string ActorUserId = "");
 
 public record ApproveReservationInput(
     int ReservationId,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public record RejectReservationInput(
     int ReservationId,
     string Reason,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    SpaceAccessScope AccessScope);
+    string ActorUserId);
 
 public record UpdateReservationInput(
     int ReservationId,
@@ -87,12 +68,10 @@ public record UpdateReservationInput(
     string ActorDisplayName,
     string ActorEmailAddress,
     bool CanOverrideTimeRestriction,
-    string? OverrideReason,
-    SpaceAccessScope AccessScope);
+    string? OverrideReason);
 
 public record TransferReservationToChargeInput(
-    int ReservationId,
-    SpaceAccessScope AccessScope);
+    int ReservationId);
 
 public record ReservationAttendeePolicyInput(
     string? DisplayName,

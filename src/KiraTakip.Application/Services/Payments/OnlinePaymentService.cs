@@ -37,8 +37,7 @@ public class OnlinePaymentService(
         var charge = await chargeService.GetTenantDetailsAsync(
             new GetTenantChargeDetailsInput(
                 input.ChargeId,
-                input.TenantId,
-                input.AccessScope));
+                input.TenantId));
         var eligibility = PaymentChargeEligibilityPolicy.CheckEligibility(
             charge.Status,
             charge.TotalAmount,

@@ -11,7 +11,7 @@ public interface IReservationBusinessRules : IBusinessRules
     void EnsureScheduleIsValid(DateTime startDate, DateTime endDate, bool validatePastDate = true);
     void EnsureContentIsValid(ReservationContentPolicyInput input);
     void EnsureSpaceIsReservable(ReservationSpaceContextDto space, bool fieldValidation = false);
-    void EnsureAccessScope(string spacePath, SpaceAccessScope accessScope);
+    void EnsureAccessScope(string spacePath);
     void EnsureTransitionAllowed(ReservationStatus currentStatus, ReservationStatus targetStatus);
     void EnsureCancellationAllowed(Reservation reservation, bool canOverrideTimeRestriction);
     void EnsureModificationAllowed(

@@ -1,6 +1,6 @@
-﻿namespace KiraTakip.Web.Models.ViewModels;
+﻿namespace KiraTakip.Models.Dtos.Home;
 
-public class DashboardViewModel
+public class HomeDashboardDto
 {
     public string UserName { get; set; } = string.Empty;
     public string UserRole { get; set; } = string.Empty;

@@ -8,6 +8,7 @@ using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Tenants;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Tenants;
 using System.Globalization;
 using KiraTakip.Models.Dtos.TenantPanel;
@@ -20,10 +21,13 @@ public class TenantPanelService(
     ILeaseRepository leaseRepository,
     IChargeRepository chargeRepository,
     IChargeLineItemRepository chargeLineItemRepository,
-    IPaymentAllocationRepository paymentAllocationRepository) : ITenantPanelService
+    IPaymentAllocationRepository paymentAllocationRepository,
+    IPermissionScopeReader scopeReader) : ITenantPanelService
 {
     public async Task<TenantPanelDashboardDto> GetDashboardAsync(GetTenantPanelDashboardInput input)
     {
+        var scope = scopeReader.SpaceScope;
+
         var tenant = Guard.NotFound(
             await tenantRepository.GetDetailsAsync(input.TenantId),
             "Kiracı bulunamadı.",
@@ -40,7 +44,7 @@ public class TenantPanelService(
             ? await leaseRepository.CountActiveByTenantAsync(
                 input.TenantId,
                 input.Today,
-                input.Scope)
+                scope)
             : 0;
 
         var chargeData = input.CanViewCharges || input.CanViewPayments
@@ -49,22 +53,22 @@ public class TenantPanelService(
                     input.TenantId,
                     input.Today,
                     IncludeDebtData: input.CanViewCharges,
-                    IncludeMonthlyExpected: input.CanViewPayments,
-                    Scope: input.Scope))
+                    IncludeMonthlyExpected: input.CanViewPayments),
+                scope)
             : new TenantPanelChargeDataDto(0m, 0, 0m, 0, 0m, [], [], []);
 
         var debtTypeDistribution = input.CanViewCharges
             ? await chargeLineItemRepository.GetTenantDebtDistributionAsync(
                 input.TenantId,
-                input.Scope)
+                scope)
             : [];
 
         var paymentData = input.CanViewPayments
             ? await paymentAllocationRepository.GetTenantPanelDataAsync(
                 new GetTenantPanelPaymentDataInput(
                     input.TenantId,
-                    input.Today,
-                    Scope: input.Scope))
+                    input.Today),
+                scope)
             : new TenantPanelPaymentDataDto([], []);
 
         var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");

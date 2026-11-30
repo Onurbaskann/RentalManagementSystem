@@ -81,8 +81,7 @@ public class LeaseAreaSnapshotTests : IDisposable
             lease.Description,
             _harness.Rates(seed),
             lease.RowVersion,
-            seed.ApplicantId,
-            LeaseServiceTestHarness.Scope()));
+            seed.ApplicantId));
 
         var after = await GetAreaAsync(lease.Id);
         Assert.Equal(newSpace.Id, after.SpaceId);
@@ -110,8 +109,7 @@ public class LeaseAreaSnapshotTests : IDisposable
             lease.Id,
             "Onaylandı",
             lease.RowVersion,
-            seed.ReviewerId,
-            LeaseServiceTestHarness.Scope()));
+            seed.ReviewerId));
 
         spaceType.Name = $"Değişti {seed.Suffix}";
         space.Name = $"Yeni Ad {seed.Suffix}";

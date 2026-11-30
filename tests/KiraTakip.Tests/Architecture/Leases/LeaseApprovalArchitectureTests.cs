@@ -45,8 +45,9 @@ public class LeaseApprovalModelTests
 
         Assert.DoesNotContain(leaseType.GetIndexes(), index =>
             index.GetDatabaseName() == "UX_Sozlesmeler_BirimId_AcikBasvuru");
-        Assert.Contains(leaseType.GetIndexes(), index =>
-            index.GetDatabaseName() == "IX_Sozlesmeler_BirimId");
+        var leaseAreaType = context.Model.FindEntityType(typeof(LeaseArea))!;
+        Assert.Contains(leaseAreaType.GetIndexes(), index =>
+            index.GetDatabaseName() == "UX_SozlesmeAlanlari_SozlesmeId_AlanId_Silinmemis");
 
         var historyType = context.Model.FindEntityType(typeof(LeaseReviewHistory))!;
         Assert.Equal(1000, historyType.FindProperty(nameof(LeaseReviewHistory.Explanation))!.GetMaxLength());
@@ -88,7 +89,7 @@ public class LeaseApprovalDatabaseTests : IDisposable
     public async Task HistoryAndRowVersion_ShouldBePersistedForSameLease()
     {
         var seed = await SeedAsync();
-        var lease = CreateDraft(seed.FirstUnitId, seed.TenantId);
+        var lease = CreateDraft(seed.FirstSpace, seed.TenantId);
         _context.Leases.Add(lease);
         await _context.SaveChangesAsync();
 
@@ -106,28 +107,21 @@ public class LeaseApprovalDatabaseTests : IDisposable
     }
 
     [Fact]
-    public async Task SecondDraftForSameUnit_ShouldBeAllowedAtDatabaseLevel()
+    public async Task SecondDraftForSameSpace_ShouldBeAllowedAtDatabaseLevel()
     {
         var seed = await SeedAsync();
-        _context.Leases.Add(CreateDraft(seed.FirstUnitId, seed.TenantId));
+        _context.Leases.Add(CreateDraft(seed.FirstSpace, seed.TenantId));
         await _context.SaveChangesAsync();
 
-        _context.Leases.Add(CreateDraft(seed.FirstUnitId, seed.TenantId));
+        _context.Leases.Add(CreateDraft(seed.FirstSpace, seed.TenantId));
         await _context.SaveChangesAsync();
 
-        Assert.Equal(2, await _context.Leases.CountAsync(x => x.UnitId == seed.FirstUnitId));
+        Assert.Equal(2, await _context.LeaseAreas.CountAsync(x => x.SpaceId == seed.FirstSpace.Id));
     }
 
     private async Task<LeaseApprovalSeed> SeedAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];
-        var property = new Property { Name = $"Onay Test {suffix}", City = "Ankara", District = "Çankaya" };
-        var unitType = new UnitType
-        {
-            Name = $"Onay Tip {suffix}",
-            Code = $"ONAY_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), Name = $"Onay Kiracı {suffix}", TenantNo = $"ON{suffix}" };
         var actor = new ApplicationUser
         {
@@ -137,38 +131,36 @@ public class LeaseApprovalDatabaseTests : IDisposable
             UserType = UserType.Internal
         };
 
-        _context.AddRange(property, unitType, tenant, actor);
+        _context.AddRange(tenant, actor);
         await _context.SaveChangesAsync();
 
-        var firstUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 1 {suffix}",
-            Area = 10
-        };
-        var secondUnit = new Unit
-        {
-            PropertyId = property.Id,
-            UnitTypeId = unitType.Id,
-            Name = $"Birim 2 {suffix}",
-            Area = 20
-        };
-        _context.Units.AddRange(firstUnit, secondUnit);
-        await _context.SaveChangesAsync();
+        var root = await SpaceTestSeed.AddRootAsync(_context, $"Onay Test {suffix}");
+        var firstSpace = await SpaceTestSeed.AddChildAsync(_context, root, $"Alan 1 {suffix}", 10);
+        var secondSpace = await SpaceTestSeed.AddChildAsync(_context, root, $"Alan 2 {suffix}", 20);
 
-        return new LeaseApprovalSeed(firstUnit.Id, secondUnit.Id, tenant.Id, actor.Id);
+        return new LeaseApprovalSeed(firstSpace, secondSpace, tenant.Id, actor.Id);
     }
 
-    private static Lease CreateDraft(int unitId, int tenantId) => new()
+    private static Lease CreateDraft(Space space, int tenantId) => new()
     {
         LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-        UnitId = unitId,
         TenantId = tenantId,
         Status = LeaseStatus.Draft,
         StartDate = new DateTime(2026, 9, 1),
         EndDate = new DateTime(2027, 9, 1),
-        DueDay = 1
+        DueDay = 1,
+        Areas =
+        [
+            new LeaseArea
+            {
+                SpaceId = space.Id,
+                RentedArea = space.Area,
+                SnapshotCode = space.Code,
+                SnapshotName = space.Name,
+                SnapshotPath = space.Path,
+                SnapshotArea = space.Area
+            }
+        ]
     };
 
     private static LeaseReviewHistory CreateHistory(
@@ -184,8 +176,8 @@ public class LeaseApprovalDatabaseTests : IDisposable
         };
 
     private sealed record LeaseApprovalSeed(
-        int FirstUnitId,
-        int SecondUnitId,
+        Space FirstSpace,
+        Space SecondSpace,
         int TenantId,
         string ActorUserId);
 }

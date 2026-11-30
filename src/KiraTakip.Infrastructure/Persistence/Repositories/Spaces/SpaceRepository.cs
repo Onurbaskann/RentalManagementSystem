@@ -67,7 +67,8 @@ public class SpaceRepository(ApplicationDbContext ctx) : RepositoryBase<Space>(c
                 string.Join(" / ", SpaceTreePolicy.GetAncestorIds(row.Path)
                     .Where(names.ContainsKey)
                     .Select(id => names[id])
-                    .Append(row.Name))))
+                    .Append(row.Name)),
+                row.Path))
             .OrderBy(option => option.NamePath, StringComparer.CurrentCulture)
             .ToList();
     }

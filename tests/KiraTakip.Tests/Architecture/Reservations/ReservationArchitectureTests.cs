@@ -10,9 +10,10 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Web.Controllers;
 using KiraTakip.Web.Models.ViewModels;
 using KiraTakip.Repositories.Charges;
-using KiraTakip.Repositories.Properties;
 using KiraTakip.Repositories.Reservations;
 using KiraTakip.Repositories.Tenants;
+using KiraTakip.Services.Identity;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Reservations;
 using KiraTakip.Web.Validators;
 using Microsoft.AspNetCore.Authorization;
@@ -36,7 +37,7 @@ public class ReservationValidationTests
         });
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Field == nameof(ReservationCreateViewModel.UnitId));
+        Assert.Contains(result.Errors, error => error.Field == nameof(ReservationCreateViewModel.SpaceId));
         Assert.Contains(result.Errors, error => error.Field == nameof(ReservationCreateViewModel.TenantId));
         Assert.Contains(result.Errors, error => error.Field == nameof(ReservationCreateViewModel.EndDate));
         Assert.Contains(result.Errors, error => error.Field == nameof(ReservationCreateViewModel.Description));
@@ -48,7 +49,7 @@ public class ReservationValidationTests
         var result = new TenantReservationCreateViewModelValidator().Validate(
             new TenantReservationCreateViewModel
             {
-                UnitId = 1,
+                SpaceId = 1,
                 Title = "Toplantı",
                 StartDate = new DateTime(2026, 9, 1, 9, 0, 0),
                 EndDate = new DateTime(2026, 9, 1, 10, 0, 0),
@@ -91,13 +92,13 @@ public class ReservationValidationTests
         var validator = new ReservationCalculationQueryViewModelValidator();
         var invalidText = validator.Validate(new ReservationCalculationQueryViewModel
         {
-            UnitId = 1,
+            SpaceId = 1,
             Start = "geçersiz",
             End = "2026-01-01T10:00"
         });
         var invalidOrder = validator.Validate(new ReservationCalculationQueryViewModel
         {
-            UnitId = 1,
+            SpaceId = 1,
             Start = "2026-01-01T11:00",
             End = "2026-01-01T10:00"
         });
@@ -234,68 +235,59 @@ public class ReservationArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task List_ShouldCombinePropertyAndDirectUnitScopes()
+    public async Task List_ShouldCombineRootAndDirectSpaceScopes()
     {
         var seed = await SeedAsync();
-        await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
-        await AddReservationAsync(seed.SecondUnitId, seed.ActiveTenantId);
-        await AddReservationAsync(seed.OutsideUnitId, seed.ActiveTenantId);
+        await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
+        await AddReservationAsync(seed, seed.SecondSpaceId, seed.ActiveTenantId);
+        await AddReservationAsync(seed, seed.OutsideSpaceId, seed.ActiveTenantId);
 
-        var result = await CreateService().GetAllAsync(
-            new GetReservationsInput([seed.FirstPropertyId], [seed.SecondUnitId]));
+        var result = await CreateService(TestScopes.For(seed.FirstRootPath, seed.SecondSpacePath)).GetAllAsync();
 
         Assert.Equal(2, result.Count);
-        Assert.Contains(result, reservation => reservation.UnitId == seed.FirstUnitId);
-        Assert.Contains(result, reservation => reservation.UnitId == seed.SecondUnitId);
-        Assert.DoesNotContain(result, reservation => reservation.UnitId == seed.OutsideUnitId);
+        Assert.Contains(result, reservation => reservation.SpaceId == seed.FirstSpaceId);
+        Assert.Contains(result, reservation => reservation.SpaceId == seed.SecondSpaceId);
+        Assert.DoesNotContain(result, reservation => reservation.SpaceId == seed.OutsideSpaceId);
     }
 
     [Fact]
-    public async Task Details_ShouldAcceptDirectUnitScopeAndRejectOutsideScope()
+    public async Task Details_ShouldAcceptDirectSpaceScopeAndRejectOutsideScope()
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.SecondUnitId, seed.ActiveTenantId);
-        var service = CreateService();
+        var reservation = await AddReservationAsync(seed, seed.SecondSpaceId, seed.ActiveTenantId);
 
-        var result = await service.GetByIdAsync(new GetReservationByIdInput(
-            reservation.Id,
-            new ReservationAccessScopeInput([], [seed.SecondUnitId])));
+        var result = await CreateService(TestScopes.For(seed.SecondSpacePath)).GetByIdAsync(
+            new GetReservationByIdInput(reservation.Id));
 
         Assert.Equal(reservation.Id, result.Id);
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.GetByIdAsync(
-            new GetReservationByIdInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([], []))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService(TestScopes.For()).GetByIdAsync(
+            new GetReservationByIdInput(reservation.Id)));
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
     }
 
     [Fact]
-    public async Task FormOptions_ShouldFilterUnitsByScopeAndExcludeInactiveTenants()
+    public async Task FormOptions_ShouldFilterSpacesByScopeAndExcludeInactiveTenants()
     {
         var seed = await SeedAsync();
 
-        var options = await CreateService().GetFormOptionsAsync(
-            new GetReservationFormOptionsInput(
-                new ReservationAccessScopeInput([], [seed.SecondUnitId])));
+        var options = await CreateService(TestScopes.For(seed.SecondSpacePath)).GetFormOptionsAsync();
 
-        var unit = Assert.Single(options.Units);
-        Assert.Equal(seed.SecondUnitId, unit.Id);
+        var space = Assert.Single(options.Spaces);
+        Assert.Equal(seed.SecondSpaceId, space.Id);
         Assert.Contains(options.Tenants, tenant => tenant.Id == seed.ActiveTenantId);
         Assert.DoesNotContain(options.Tenants, tenant => tenant.Id == seed.InactiveTenantId);
     }
 
     [Fact]
-    public async Task Create_ShouldRejectOutsideScopeBeforeMutation()
+    public async Task CreateRequest_ShouldRejectOutsideScopeBeforeMutation()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var user = await _context.Users.FirstAsync();
+        var service = CreateService(TestScopes.For(seed.SecondSpacePath));
         var reservationCount = await _context.Reservations.CountAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(
-            BuildCreateInput(
-                seed.FirstUnitId,
-                seed.ActiveTenantId,
-                new ReservationAccessScopeInput([], [seed.SecondUnitId]))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.CreateRequestAsync(
+            BuildRequestInput(seed.FirstSpaceId, seed.ActiveTenantId, user.Id, user.Email!)));
 
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
         Assert.Empty(_context.Reservations.Local);
@@ -303,35 +295,36 @@ public class ReservationArchitectureTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_ShouldRejectMissingRateAndOverlappingReservation()
+    public async Task CreateRequest_ShouldRejectMissingRateAndOverlappingReservation()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
-        var directNoRateScope = new ReservationAccessScopeInput([], [seed.NoRateUnitId]);
+        var user = await _context.Users.FirstAsync();
+        var service = CreateService(TestScopes.For(seed.NoRateSpacePath, seed.FirstRootPath));
 
-        var missingRate = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
-            BuildCreateInput(seed.NoRateUnitId, seed.ActiveTenantId, directNoRateScope)));
+        var missingRate = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateRequestAsync(
+            BuildRequestInput(seed.NoRateSpaceId, seed.ActiveTenantId, user.Id, user.Email!)));
         Assert.Equal("RESERVATION_RATE_NOT_FOUND", missingRate.Code);
 
-        await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
-        var overlap = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
-            BuildCreateInput(
-                seed.FirstUnitId,
+        await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
+        var overlap = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateRequestAsync(
+            BuildRequestInput(
+                seed.FirstSpaceId,
                 seed.ActiveTenantId,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+                user.Id,
+                user.Email!,
+                createAndApprove: true)));
         Assert.Equal("RESERVATION_TIME_CONFLICT", overlap.Code);
     }
 
     [Fact]
-    public async Task Create_ShouldRejectInactiveTenant()
+    public async Task CreateRequest_ShouldRejectInactiveTenant()
     {
         var seed = await SeedAsync();
+        var user = await _context.Users.FirstAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => CreateService().CreateAsync(
-            BuildCreateInput(
-                seed.FirstUnitId,
-                seed.InactiveTenantId,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
+            CreateService(TestScopes.For(seed.FirstRootPath)).CreateRequestAsync(
+                BuildRequestInput(seed.FirstSpaceId, seed.InactiveTenantId, user.Id, user.Email!)));
 
         Assert.Equal("RESERVATION_TENANT_NOT_ACTIVE", exception.Code);
     }
@@ -341,20 +334,17 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var user = await _context.Users.FirstAsync();
-        var service = CreateService();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
         var firstId = await service.CreateRequestAsync(BuildRequestInput(
-            seed.FirstUnitId,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             user.Id,
-            user.Email!,
-            scope));
+            user.Email!));
         var secondId = await service.CreateRequestAsync(BuildRequestInput(
-            seed.FirstUnitId,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             user.Id,
-            user.Email!,
-            scope));
+            user.Email!));
 
         var reservations = await _context.Reservations
             .Where(reservation => reservation.Id == firstId || reservation.Id == secondId)
@@ -376,14 +366,12 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var user = await _context.Users.FirstAsync();
-        var service = CreateService();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
         var input = BuildRequestInput(
-            seed.FirstUnitId,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             user.Id,
             user.Email!,
-            scope,
             createAndApprove: true);
 
         var id = await service.CreateRequestAsync(input);
@@ -401,25 +389,23 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var reservation = await AddReservationAsync(
-            seed.FirstUnitId,
+            seed,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             ReservationStatus.PendingApproval);
-        var service = CreateService();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
         var actor = await _context.Users.FirstAsync();
 
         var forbidden = await Assert.ThrowsAsync<BusinessException>(() =>
             service.GetTenantByIdAsync(new GetTenantReservationByIdInput(
                 reservation.Id,
-                seed.InactiveTenantId,
-                scope)));
+                seed.InactiveTenantId)));
         Assert.Equal("RESERVATION_TENANT_SCOPE_VIOLATION", forbidden.Code);
 
         await service.CancelTenantAsync(new CancelTenantReservationInput(
             reservation.Id,
             seed.ActiveTenantId,
             "Artık ihtiyaç bulunmuyor.",
-            scope,
             actor.Id));
 
         Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
@@ -432,31 +418,30 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var actor = await _context.Users.FirstAsync();
-        var first = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
-        var second = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
+        var first = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
+        var second = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
         var firstVersion = first.RowVersion.ToArray();
         var secondVersion = second.RowVersion.ToArray();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
-        var service = CreateService();
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
 
         await service.ApproveAsync(new ApproveReservationInput(
-            first.Id, firstVersion, actor.Id, scope));
+            first.Id, firstVersion, actor.Id));
         Assert.Equal(ReservationStatus.Confirmed, first.Status);
         Assert.Equal(actor.Id, first.ApprovedByUserId);
         Assert.NotNull(first.ApprovedAt);
 
         var conflict = await Assert.ThrowsAsync<BusinessException>(() =>
             service.ApproveAsync(new ApproveReservationInput(
-                second.Id, secondVersion, actor.Id, scope)));
+                second.Id, secondVersion, actor.Id)));
         Assert.Equal("RESERVATION_APPROVAL_TIME_CONFLICT", conflict.Code);
 
         var stale = await Assert.ThrowsAsync<BusinessException>(() =>
             service.RejectAsync(new RejectReservationInput(
-                first.Id, "Uygun değil.", firstVersion, actor.Id, scope)));
+                first.Id, "Uygun değil.", firstVersion, actor.Id)));
         Assert.Equal("RESERVATION_STALE_VERSION", stale.Code);
 
         await service.RejectAsync(new RejectReservationInput(
-            second.Id, "Başka bir rezervasyon onaylandı.", second.RowVersion, actor.Id, scope));
+            second.Id, "Başka bir rezervasyon onaylandı.", second.RowVersion, actor.Id));
         Assert.Equal(ReservationStatus.Rejected, second.Status);
         Assert.Equal(actor.Id, second.RejectedByUserId);
         Assert.NotNull(second.RejectedAt);
@@ -467,7 +452,7 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var actor = await _context.Users.FirstAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId, ReservationStatus.PendingApproval);
         reservation.RequestedByDisplayNameSnapshot = "Talep Sahibi";
         reservation.RequestedByEmailSnapshot = actor.Email;
         reservation.Attendees.Add(new ReservationAttendee
@@ -478,12 +463,11 @@ public class ReservationArchitectureTests : IDisposable
             IsReservationOwner = true
         });
         await _context.SaveChangesAsync();
-        var service = CreateService();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
 
         await service.UpdateAsync(new UpdateReservationInput(
             reservation.Id,
-            seed.FirstUnitId,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             new DateTime(2026, 1, 1, 9, 0, 0),
             new DateTime(2026, 1, 1, 10, 0, 0),
@@ -497,8 +481,7 @@ public class ReservationArchitectureTests : IDisposable
             actor.AdSoyad ?? actor.Email!,
             actor.Email!,
             false,
-            null,
-            scope));
+            null));
 
         Assert.Equal("Güncel başlık", reservation.Title);
         Assert.Equal(100m, reservation.RateAmount);
@@ -510,7 +493,7 @@ public class ReservationArchitectureTests : IDisposable
         var terminal = await Assert.ThrowsAsync<BusinessException>(() =>
             service.UpdateAsync(new UpdateReservationInput(
                 reservation.Id,
-                seed.FirstUnitId,
+                seed.FirstSpaceId,
                 seed.ActiveTenantId,
                 reservation.StartDate,
                 reservation.EndDate,
@@ -524,8 +507,7 @@ public class ReservationArchitectureTests : IDisposable
                 actor.AdSoyad ?? actor.Email!,
                 actor.Email!,
                 false,
-                null,
-                scope)));
+                null)));
         Assert.Equal("RESERVATION_CANNOT_BE_MODIFIED", terminal.Code);
     }
 
@@ -534,12 +516,11 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CalculateAsync(
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService(TestScopes.For(seed.SecondSpacePath)).CalculateAsync(
             new CalculateReservationInput(
-                seed.FirstUnitId,
+                seed.FirstSpaceId,
                 new DateTime(2026, 1, 1, 9, 0, 0),
-                new DateTime(2026, 1, 1, 11, 0, 0),
-                new ReservationAccessScopeInput([], [seed.SecondUnitId]))));
+                new DateTime(2026, 1, 1, 11, 0, 0))));
 
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
     }
@@ -549,15 +530,16 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var reservation = await AddReservationAsync(
-            seed.FirstUnitId,
+            seed,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             ReservationStatus.Completed);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CancelAsync(
-            new CancelReservationInput(
-                reservation.Id,
-                "Test iptal nedeni",
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            CreateService(TestScopes.For(seed.FirstRootPath)).CancelAsync(
+                new CancelReservationInput(
+                    reservation.Id,
+                    "Test iptal nedeni")));
 
         Assert.Equal("RESERVATION_CANNOT_BE_CANCELLED", exception.Code);
         Assert.Equal(ReservationStatus.Completed, reservation.Status);
@@ -568,14 +550,15 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var reservation = await AddReservationAsync(
-            seed.FirstUnitId,
+            seed,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             ReservationStatus.Confirmed);
         var charge = new Charge
         {
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = seed.ActiveTenantId,
-            UnitId = seed.FirstUnitId,
+            SpaceId = seed.FirstSpaceId,
             ReservationId = reservation.Id,
             PeriodStart = reservation.StartDate,
             PeriodEnd = reservation.EndDate,
@@ -608,11 +591,11 @@ public class ReservationArchitectureTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CancelAsync(
-            new CancelReservationInput(
-                reservation.Id,
-                "Test iptal nedeni",
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            CreateService(TestScopes.For(seed.FirstRootPath)).CancelAsync(
+                new CancelReservationInput(
+                    reservation.Id,
+                    "Test iptal nedeni")));
 
         Assert.Equal("RESERVATION_HAS_APPROVED_PAYMENT", exception.Code);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
@@ -624,18 +607,17 @@ public class ReservationArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
         var reservation = await AddReservationAsync(
-            seed.FirstUnitId,
+            seed,
+            seed.FirstSpaceId,
             seed.ActiveTenantId,
             ReservationStatus.Confirmed);
-        var service = CreateService();
-        var scope = new ReservationAccessScopeInput([seed.FirstPropertyId], []);
+        var service = CreateService(TestScopes.For(seed.FirstRootPath));
         var chargeId = await service.TransferToChargeAsync(
-            new TransferReservationToChargeInput(reservation.Id, scope));
+            new TransferReservationToChargeInput(reservation.Id));
 
         await service.CancelAsync(new CancelReservationInput(
             reservation.Id,
-            "Toplantı iptal edildi.",
-            scope));
+            "Toplantı iptal edildi."));
 
         var charge = await _context.Charges.SingleAsync(item => item.Id == chargeId);
         Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
@@ -647,12 +629,11 @@ public class ReservationArchitectureTests : IDisposable
     public async Task Transfer_ShouldRejectOutsideScopeBeforeCreatingCharge()
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().TransferToChargeAsync(
-            new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([], [seed.SecondUnitId]))));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            CreateService(TestScopes.For(seed.SecondSpacePath)).TransferToChargeAsync(
+                new TransferReservationToChargeInput(reservation.Id)));
 
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
         Assert.False(await _context.Charges.AnyAsync(charge => charge.ReservationId == reservation.Id));
@@ -662,12 +643,10 @@ public class ReservationArchitectureTests : IDisposable
     public async Task Transfer_ShouldCreateChargeWithoutChangingConfirmedStatus()
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
 
-        var chargeId = await CreateService().TransferToChargeAsync(
-            new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], [])));
+        var chargeId = await CreateService(TestScopes.For(seed.FirstRootPath)).TransferToChargeAsync(
+            new TransferReservationToChargeInput(reservation.Id));
 
         Assert.True(chargeId > 0);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
@@ -675,9 +654,8 @@ public class ReservationArchitectureTests : IDisposable
             charge.Id == chargeId && charge.ReservationId == reservation.Id));
 
         var duplicate = await Assert.ThrowsAsync<BusinessException>(() =>
-            CreateService().TransferToChargeAsync(new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+            CreateService(TestScopes.For(seed.FirstRootPath)).TransferToChargeAsync(
+                new TransferReservationToChargeInput(reservation.Id)));
         Assert.Equal("RESERVATION_ALREADY_TRANSFERRED", duplicate.Code);
         Assert.Equal(1, await _context.Charges.CountAsync(charge => charge.ReservationId == reservation.Id));
     }
@@ -690,12 +668,11 @@ public class ReservationArchitectureTests : IDisposable
     public async Task Transfer_ShouldRejectNonConfirmedStatuses(ReservationStatus status)
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId, status);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId, status);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            CreateService().TransferToChargeAsync(new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+            CreateService(TestScopes.For(seed.FirstRootPath)).TransferToChargeAsync(
+                new TransferReservationToChargeInput(reservation.Id)));
 
         Assert.Equal("RESERVATION_NOT_CONFIRMED", exception.Code);
         Assert.False(await _context.Charges.AnyAsync(charge => charge.ReservationId == reservation.Id));
@@ -705,15 +682,14 @@ public class ReservationArchitectureTests : IDisposable
     public async Task Transfer_ShouldRejectFreeReservation()
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
         reservation.TotalAmount = 0;
         reservation.RateAmount = 0;
         await _context.SaveChangesAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            CreateService().TransferToChargeAsync(new TransferReservationToChargeInput(
-                reservation.Id,
-                new ReservationAccessScopeInput([seed.FirstPropertyId], []))));
+            CreateService(TestScopes.For(seed.FirstRootPath)).TransferToChargeAsync(
+                new TransferReservationToChargeInput(reservation.Id)));
 
         Assert.Equal("RESERVATION_FREE_TRANSFER", exception.Code);
         Assert.False(await _context.Charges.AnyAsync(charge => charge.ReservationId == reservation.Id));
@@ -723,7 +699,7 @@ public class ReservationArchitectureTests : IDisposable
     public async Task Attendee_ShouldRejectDuplicateNormalizedEmailWithinReservation()
     {
         var seed = await SeedAsync();
-        var reservation = await AddReservationAsync(seed.FirstUnitId, seed.ActiveTenantId);
+        var reservation = await AddReservationAsync(seed, seed.FirstSpaceId, seed.ActiveTenantId);
         _context.ReservationAttendees.AddRange(
             new ReservationAttendee
             {
@@ -743,17 +719,36 @@ public class ReservationArchitectureTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
     }
 
-    private ReservationService CreateService()
+    private ReservationService CreateService(PermissionScopeContext? scopeContext = null)
     {
+        var scope = scopeContext ?? TestScopes.Global();
         return new(new ReservationRepository(_context),
                    new ReservationRateOverrideRepository(_context),
                    new ChargeRepository(_context),
                    new ChargeTypeRepository(_context),
-                   new UnitRepository(_context),
                    new TenantRepository(_context),
-                   ReservationBusinessRulesTestFactory.Create(),
+                   new ReservationBusinessRules(
+                       ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
+                       scope,
+                       new FixedTimeProvider(new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero))),
+                   scope,
+                   new TestUserContext(),
                    new UnitOfWork(_context),
                    new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class TestUserContext : ICurrentUserContext
+    {
+        public string? UserId => "test-user";
+        public UserType? UserType => KiraTakip.Models.Enums.UserType.Internal;
+        public int? TenantId => null;
+        public bool IsKiraciUser => false;
+        public bool IsSuperAdmin => false;
     }
 
     private async Task<ReservationSeedData> SeedAsync()
@@ -792,6 +787,29 @@ public class ReservationArchitectureTests : IDisposable
             space.Usage = SpaceUsage.Reservable;
         await _context.SaveChangesAsync();
 
+        _context.Leases.AddRange(new[] { activeTenant.Id, inactiveTenant.Id }.SelectMany(tenantId => new[] { firstUnit, secondUnit }.Select(space => new Lease
+        {
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = tenantId,
+            Status = LeaseStatus.Active,
+            StartDate = new DateTime(2025, 1, 1),
+            EndDate = new DateTime(2030, 1, 1),
+            DueDay = 1,
+            Areas =
+            [
+                new LeaseArea
+                {
+                    SpaceId = space.Id,
+                    RentedArea = space.Area,
+                    SnapshotCode = space.Code,
+                    SnapshotName = space.Name,
+                    SnapshotPath = space.Path,
+                    SnapshotArea = space.Area
+                }
+            ]
+        })));
+        await _context.SaveChangesAsync();
+
         _context.Set<ReservationRateOverride>().AddRange(
             new[] { firstUnit, secondUnit, outsideUnit }.Select(space => new ReservationRateOverride
             {
@@ -805,24 +823,29 @@ public class ReservationArchitectureTests : IDisposable
         await _context.SaveChangesAsync();
 
         return new ReservationSeedData(
-            firstRoot.Id,
+            chargeType.Id,
+            firstRoot.Path,
             firstUnit.Id,
             secondUnit.Id,
+            secondUnit.Path,
             outsideUnit.Id,
             noRateUnit.Id,
+            noRateUnit.Path,
             activeTenant.Id,
             inactiveTenant.Id);
     }
 
     private async Task<Reservation> AddReservationAsync(
-        int unitId,
+        ReservationSeedData seed,
+        int spaceId,
         int tenantId,
         ReservationStatus status = ReservationStatus.Confirmed)
     {
         var reservation = new Reservation
         {
             ReservationNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unitId,
+            SpaceId = spaceId,
+            ChargeTypeId = seed.ChargeTypeId,
             TenantId = tenantId,
             StartDate = new DateTime(2026, 1, 1, 9, 0, 0),
             EndDate = new DateTime(2026, 1, 1, 11, 0, 0),
@@ -838,27 +861,14 @@ public class ReservationArchitectureTests : IDisposable
         return reservation;
     }
 
-    private static CreateReservationInput BuildCreateInput(
-        int unitId,
-        int tenantId,
-        ReservationAccessScopeInput accessScope)
-        => new(
-            unitId,
-            tenantId,
-            new DateTime(2026, 1, 1, 9, 0, 0),
-            new DateTime(2026, 1, 1, 11, 0, 0),
-            "Test rezervasyonu",
-            accessScope);
-
     private static CreateReservationRequestInput BuildRequestInput(
-        int unitId,
+        int spaceId,
         int tenantId,
         string userId,
         string email,
-        ReservationAccessScopeInput accessScope,
         bool createAndApprove = false)
         => new(
-            unitId,
+            spaceId,
             tenantId,
             new DateTime(2026, 1, 1, 9, 0, 0),
             new DateTime(2026, 1, 1, 11, 0, 0),
@@ -870,15 +880,17 @@ public class ReservationArchitectureTests : IDisposable
             createAndApprove,
             userId,
             "Talep Sahibi",
-            email,
-            accessScope);
+            email);
 
     private sealed record ReservationSeedData(
-        int FirstPropertyId,
-        int FirstUnitId,
-        int SecondUnitId,
-        int OutsideUnitId,
-        int NoRateUnitId,
+        int ChargeTypeId,
+        string FirstRootPath,
+        int FirstSpaceId,
+        int SecondSpaceId,
+        string SecondSpacePath,
+        int OutsideSpaceId,
+        int NoRateSpaceId,
+        string NoRateSpacePath,
         int ActiveTenantId,
         int InactiveTenantId);
 }

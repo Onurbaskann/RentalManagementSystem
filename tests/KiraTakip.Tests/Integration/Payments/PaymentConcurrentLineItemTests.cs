@@ -9,7 +9,6 @@ using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Documents;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
-using KiraTakip.Repositories.Properties;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Documents;
@@ -33,9 +32,8 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
         int lineItemId = 0;
         int firstPaymentId = 0;
         int secondPaymentId = 0;
-        int propertyId = 0;
-        int unitTypeId = 0;
-        int unitId = 0;
+        int spaceTypeId = 0;
+        int spaceId = 0;
         int tenantId = 0;
         int chargeTypeId = 0;
         int storeId = 0;
@@ -45,13 +43,6 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
         {
         await using (var setup = fixture.CreateContext())
         {
-            var property = new Property { Name = $"Eşzamanlı Onay {suffix}" };
-            var unitType = new UnitType
-            {
-                Name = $"Eşzamanlı Onay Birimi {suffix}",
-                Code = $"CONC-A-{suffix}",
-                Usage = UnitTypeUsage.Rentable
-            };
             var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"CONC-A-{suffix}", Name = $"Eşzamanlı Onay Kiracı {suffix}" };
             var chargeType = new ChargeType
             {
@@ -71,24 +62,16 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
                 ValidFrom = DateTime.UtcNow,
                 IsActive = true
             });
-            setup.AddRange(property, unitType, tenant, chargeType, store);
+            setup.AddRange(tenant, chargeType, store);
             await setup.SaveChangesAsync();
 
-            var unit = new Unit
-            {
-                PropertyId = property.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Eşzamanlı Onay Ofis {suffix}",
-                Area = 40m
-            };
-            setup.Units.Add(unit);
-            await setup.SaveChangesAsync();
+            var space = await SpaceTestSeed.AddRootAsync(setup, $"Eşzamanlı Onay Ofis {suffix}", 40m);
 
             var charge = new Charge
             {
                 ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 TenantId = tenant.Id,
-                UnitId = unit.Id,
+                SpaceId = space.Id,
                 PeriodStart = new DateTime(2026, 1, 1),
                 PeriodEnd = new DateTime(2026, 1, 31),
                 DueDate = new DateTime(2026, 2, 5),
@@ -112,8 +95,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             setup.PaymentStoreRoutings.Add(new PaymentStoreRouting
             {
                 ChargeTypeId = chargeType.Id,
-                PropertyId = null,
-                UnitId = null,
+                SpaceId = null,
                 StoreId = store.Id,
                 IsActive = true
             });
@@ -152,9 +134,8 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             lineItemId = seedLineItem.Id;
             firstPaymentId = firstPayment.Id;
             secondPaymentId = secondPayment.Id;
-            propertyId = property.Id;
-            unitTypeId = unitType.Id;
-            unitId = unit.Id;
+            spaceTypeId = space.SpaceTypeId;
+            spaceId = space.Id;
             tenantId = tenant.Id;
             chargeTypeId = chargeType.Id;
             storeId = store.Id;
@@ -197,12 +178,11 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             await cleanup.SaveChangesAsync();
             cleanup.Stores.RemoveRange(cleanup.Stores.Where(s => s.Id == storeId));
             cleanup.ChargeTypes.RemoveRange(cleanup.ChargeTypes.Where(ct => ct.Id == chargeTypeId));
-            cleanup.Units.RemoveRange(cleanup.Units.Where(u => u.Id == unitId));
+            cleanup.Spaces.RemoveRange(cleanup.Spaces.Where(s => s.Id == spaceId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { tenantId });
             cleanup.Tenants.RemoveRange(cleanup.Tenants.Where(t => t.Id == tenantId));
-            cleanup.UnitTypes.RemoveRange(cleanup.UnitTypes.Where(ut => ut.Id == unitTypeId));
-            cleanup.Properties.RemoveRange(cleanup.Properties.Where(p => p.Id == propertyId));
+            cleanup.SpaceTypes.RemoveRange(cleanup.SpaceTypes.Where(st => st.Id == spaceTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }
@@ -217,8 +197,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             {
                 await service.ApproveAsync(new ApprovePaymentInput(
                     paymentId,
-                    actorId,
-                    new PaymentAccessScopeInput()));
+                    actorId));
                 await transaction.CommitAsync();
                 return "approved";
             }
@@ -237,9 +216,8 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
         // Seed try içinde — bkz. yukarıdaki ConcurrentApprovals_ShouldNotOverpaySingleLineItem notu.
         int chargeId = 0;
         int lineItemId = 0;
-        int propertyId = 0;
-        int unitTypeId = 0;
-        int unitId = 0;
+        int spaceTypeId = 0;
+        int spaceId = 0;
         int tenantId = 0;
         int chargeTypeId = 0;
         int storeId = 0;
@@ -249,13 +227,6 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
         {
         await using (var setup = fixture.CreateContext())
         {
-            var property = new Property { Name = $"Eşzamanlı Oluşturma {suffix}" };
-            var unitType = new UnitType
-            {
-                Name = $"Eşzamanlı Oluşturma Birimi {suffix}",
-                Code = $"CONC-B-{suffix}",
-                Usage = UnitTypeUsage.Rentable
-            };
             var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"CONC-B-{suffix}", Name = $"Eşzamanlı Oluşturma Kiracı {suffix}" };
             var chargeType = new ChargeType
             {
@@ -275,24 +246,16 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
                 ValidFrom = DateTime.UtcNow,
                 IsActive = true
             });
-            setup.AddRange(property, unitType, tenant, chargeType, store);
+            setup.AddRange(tenant, chargeType, store);
             await setup.SaveChangesAsync();
 
-            var unit = new Unit
-            {
-                PropertyId = property.Id,
-                UnitTypeId = unitType.Id,
-                Name = $"Eşzamanlı Oluşturma Ofis {suffix}",
-                Area = 40m
-            };
-            setup.Units.Add(unit);
-            await setup.SaveChangesAsync();
+            var space = await SpaceTestSeed.AddRootAsync(setup, $"Eşzamanlı Oluşturma Ofis {suffix}", 40m);
 
             var charge = new Charge
             {
                 ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 TenantId = tenant.Id,
-                UnitId = unit.Id,
+                SpaceId = space.Id,
                 PeriodStart = new DateTime(2026, 1, 1),
                 PeriodEnd = new DateTime(2026, 1, 31),
                 DueDate = new DateTime(2026, 2, 5),
@@ -316,8 +279,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             setup.PaymentStoreRoutings.Add(new PaymentStoreRouting
             {
                 ChargeTypeId = chargeType.Id,
-                PropertyId = null,
-                UnitId = null,
+                SpaceId = null,
                 StoreId = store.Id,
                 IsActive = true
             });
@@ -326,9 +288,8 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             actorId = await setup.Users.Select(user => user.Id).FirstAsync();
             chargeId = charge.Id;
             lineItemId = lineItem.Id;
-            propertyId = property.Id;
-            unitTypeId = unitType.Id;
-            unitId = unit.Id;
+            spaceTypeId = space.SpaceTypeId;
+            spaceId = space.Id;
             tenantId = tenant.Id;
             chargeTypeId = chargeType.Id;
             storeId = store.Id;
@@ -369,12 +330,11 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             await cleanup.SaveChangesAsync();
             cleanup.Stores.RemoveRange(cleanup.Stores.Where(s => s.Id == storeId));
             cleanup.ChargeTypes.RemoveRange(cleanup.ChargeTypes.Where(ct => ct.Id == chargeTypeId));
-            cleanup.Units.RemoveRange(cleanup.Units.Where(u => u.Id == unitId));
+            cleanup.Spaces.RemoveRange(cleanup.Spaces.Where(s => s.Id == spaceId));
             await cleanup.SaveChangesAsync();
             var tenantCategoryIds = await TestTenantCategory.IdsOfAsync(cleanup, new[] { tenantId });
             cleanup.Tenants.RemoveRange(cleanup.Tenants.Where(t => t.Id == tenantId));
-            cleanup.UnitTypes.RemoveRange(cleanup.UnitTypes.Where(ut => ut.Id == unitTypeId));
-            cleanup.Properties.RemoveRange(cleanup.Properties.Where(p => p.Id == propertyId));
+            cleanup.SpaceTypes.RemoveRange(cleanup.SpaceTypes.Where(st => st.Id == spaceTypeId));
             await cleanup.SaveChangesAsync();
             await TestTenantCategory.DeleteAsync(cleanup, tenantCategoryIds);
         }
@@ -395,8 +355,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
                     PaymentSourceType.Manual,
                     null,
                     actorId,
-                    new PaymentAccessScopeInput(),
-                    ChargeLineItemId: lineItemId));
+                    lineItemId));
                 await transaction.CommitAsync();
                 return "created";
             }
@@ -410,14 +369,16 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
 
     private static PaymentService CreatePaymentService(ApplicationDbContext context)
     {
+        var scopeReader = TestScopes.Global();
         var unitOfWork = new UnitOfWork(context);
         var paymentRepository = new PaymentAllocationRepository(context);
         var chargeLineItemRepository = new ChargeLineItemRepository(context);
         var chargeService = new ChargeService(
             new ChargeRepository(context),
             new PaymentAllocationRepository(context),
-            new UnitRepository(context),
+            new LeaseRepository(context),
             chargeLineItemRepository,
+            scopeReader,
             unitOfWork);
         var documentService = new DocumentService(
             new DocumentRepository(context),
@@ -426,6 +387,9 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             new TenantRepository(context),
             new LeaseRepository(context),
             paymentRepository,
+            new PaymentTestDocumentAccessPolicy(),
+            scopeReader,
+            new PaymentTestUserContext(),
             unitOfWork);
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(context));
 
@@ -436,6 +400,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             documentService,
             chargeLineItemRepository,
             storeResolver,
-            new PaymentBusinessRules());
+            new PaymentBusinessRules(),
+            scopeReader);
     }
 }

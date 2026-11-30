@@ -6,7 +6,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
 using KiraTakip.Services.Interfaces.Identity;
@@ -14,7 +14,6 @@ using KiraTakip.Services.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using KiraTakip.Models.Dtos.Lease;
-using KiraTakip.Models.Dtos.Property;
 
 namespace KiraTakip.Tests;
 
@@ -40,11 +39,11 @@ public class PricingArchitectureTests : IDisposable
     private RateResolverService CreateResolver()
     {
         return new RateResolverService(new LeaseRateOverrideRepository(_ctx),
-                                       new UnitRateRepository(_ctx),
-                                       new PropertyRateOverrideRepository(_ctx),
-                                       new RateScheduleRepository(_ctx),
+                                       new SpaceRateResolver(
+                                           new SpaceRepository(_ctx),
+                                           new SpaceRateRepository(_ctx),
+                                           new RateScheduleRepository(_ctx)),
                                        new LeaseRepository(_ctx),
-                                       new UnitRepository(_ctx),
                                        new TenantRepository(_ctx));
     }
 
@@ -55,14 +54,15 @@ public class PricingArchitectureTests : IDisposable
                                            new UnitOfWork(_ctx),
                                            CreateResolver(),
                                            new LeaseRepository(_ctx),
-                                           new UnitRepository(_ctx),
-                                           new TenantRepository(_ctx));
+                                           new SpaceRepository(_ctx),
+                                           new TenantRepository(_ctx),
+                                           TestScopes.Global());
     }
 
     private record SeedData(
         Category KategoriA,
-        Property Property,
-        Unit Unit,
+        Space Parent,
+        Space Space,
         Tenant Tenant,
         ChargeType OrtakGider);
 
@@ -76,23 +76,43 @@ public class PricingArchitectureTests : IDisposable
         var kategoriA = new Category { Type = CategoryType.Tenant, Name = "Kategori A", Code = $"KATA_{uid}" };
         _ctx.Kategoriler.Add(kategoriA);
 
-        var property = new Property { Name = "Test Plaza", City = "Ankara", District = "Çankaya" };
-        _ctx.Properties.Add(property);
-
-        var unitType = new UnitType { Name = $"Ofis_{uid}", Code = $"OF_{uid}", Usage = UnitTypeUsage.Rentable };
-        _ctx.UnitTypes.Add(unitType);
-
         await _ctx.SaveChangesAsync();
 
-        var unit = new Unit { PropertyId = property.Id, Name = "Ofis 101", Area = 100, UnitTypeId = unitType.Id };
-        _ctx.Units.Add(unit);
+        var parent = await SpaceTestSeed.AddRootAsync(_ctx, "Test Plaza", 1000);
+        var space = await SpaceTestSeed.AddChildAsync(_ctx, parent, "Ofis 101", 100);
 
         var tenant = new Tenant { Name = "Test Kiracı A.Ş.", TenantCategoryId = kategoriA.Id };
         _ctx.Tenants.Add(tenant);
 
         await _ctx.SaveChangesAsync();
 
-        return new SeedData(kategoriA, property, unit, tenant, ortakGider);
+        return new SeedData(kategoriA, parent, space, tenant, ortakGider);
+    }
+
+    private async Task<Lease> AddLeaseAsync(SeedData seed, DateTime start, DateTime end)
+    {
+        var lease = new Lease
+        {
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = seed.Tenant.Id,
+            StartDate = start,
+            EndDate = end
+        };
+        _ctx.Leases.Add(lease);
+        await _ctx.SaveChangesAsync();
+
+        _ctx.LeaseAreas.Add(new LeaseArea
+        {
+            LeaseId = lease.Id,
+            SpaceId = seed.Space.Id,
+            RentedArea = seed.Space.Area,
+            SnapshotCode = seed.Space.Code,
+            SnapshotName = seed.Space.Name,
+            SnapshotPath = seed.Space.Path,
+            SnapshotArea = seed.Space.Area
+        });
+        await _ctx.SaveChangesAsync();
+        return lease;
     }
 
     [Fact]
@@ -100,36 +120,10 @@ public class PricingArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = 1,
-            UnitValue = 5000,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = seed.OrtakGider.Id,
-            UnitValue = 5,
-            CalculationMethod = CalculationMethod.M2,
-            KdvRate = 20
-        });
-        await _ctx.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, 1, 5000, CalculationMethod.Fixed, 20);
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, seed.OrtakGider.Id, 5, CalculationMethod.M2, 20);
 
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 12, 31)
-        };
-        _ctx.Leases.Add(s);
-        await _ctx.SaveChangesAsync();
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -150,27 +144,9 @@ public class PricingArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = 1,
-            UnitValue = 0,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
-        await _ctx.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, 1, 0, CalculationMethod.Fixed, 20);
 
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 1, 31)
-        };
-        _ctx.Leases.Add(s);
-        await _ctx.SaveChangesAsync();
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -187,27 +163,9 @@ public class PricingArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = 1,
-            UnitValue = 5000,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
-        await _ctx.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, 1, 5000, CalculationMethod.Fixed, 20);
 
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 1, 31)
-        };
-        _ctx.Leases.Add(s);
-        await _ctx.SaveChangesAsync();
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
 
         _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
         {
@@ -233,16 +191,7 @@ public class PricingArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 2, 28)
-        };
-        _ctx.Leases.Add(s);
-        await _ctx.SaveChangesAsync();
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 2, 28));
 
         _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
         {
@@ -278,31 +227,11 @@ public class PricingArchitectureTests : IDisposable
             ChargeTypeId = 1,
             UnitValue = 1000
         });
-        _ctx.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = seed.Property.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = 1,
-            UnitValue = 2000
-        });
-        _ctx.UnitRates.Add(new UnitRate
-        {
-            UnitId = seed.Unit.Id,
-            TenantCategoryId = seed.KategoriA.Id,
-            ChargeTypeId = 1,
-            UnitValue = 3000
-        });
-
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 12, 31)
-        };
-        _ctx.Leases.Add(s);
         await _ctx.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, 1, 2000);
+        await SpaceTestSeed.AddRateAsync(_ctx, seed.Space, seed.KategoriA.Id, 1, 3000);
+
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
 
         _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
         {
@@ -316,25 +245,25 @@ public class PricingArchitectureTests : IDisposable
         var donem = new DateTime(2026, 1, 1);
 
         // 1. SozlesmeRate (4000)
-        var res1 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Unit.Id, 1, donem);
+        var res1 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
         Assert.Equal(4000, res1!.UnitValue);
 
-        // 2. BirimRate (3000)
+        // 2. Alan tarifesi (3000)
         _ctx.SozlesmeTarifeler.RemoveRange(_ctx.SozlesmeTarifeler.Where(t => t.LeaseId == s.Id));
         await _ctx.SaveChangesAsync();
-        var res2 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Unit.Id, 1, donem);
+        var res2 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
         Assert.Equal(3000, res2!.UnitValue);
 
-        // 3. Matris (2000)
-        _ctx.UnitRates.RemoveRange(_ctx.UnitRates.Where(t => t.UnitId == seed.Unit.Id));
+        // 3. Üst alan tarifesi (2000)
+        _ctx.SpaceRates.RemoveRange(_ctx.SpaceRates.Where(t => t.SpaceId == seed.Space.Id));
         await _ctx.SaveChangesAsync();
-        var res3 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Unit.Id, 1, donem);
+        var res3 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
         Assert.Equal(2000, res3!.UnitValue);
 
         // 4. GenelTarife (1000)
-        _ctx.TasinmazTarifeler.RemoveRange(_ctx.TasinmazTarifeler.Where(t => t.PropertyId == seed.Property.Id));
+        _ctx.SpaceRates.RemoveRange(_ctx.SpaceRates.Where(t => t.SpaceId == seed.Parent.Id));
         await _ctx.SaveChangesAsync();
-        var res4 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Unit.Id, 1, donem);
+        var res4 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
         Assert.Equal(1000, res4!.UnitValue);
     }
 
@@ -343,16 +272,7 @@ public class PricingArchitectureTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var s = new Lease
-        {
-            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = seed.Unit.Id,
-            TenantId = seed.Tenant.Id,
-            StartDate = new DateTime(2026, 1, 1),
-            EndDate = new DateTime(2026, 1, 31)
-        };
-        _ctx.Leases.Add(s);
-        await _ctx.SaveChangesAsync();
+        var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
 
         var production = CreateProduction();
         await production.GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
@@ -362,7 +282,7 @@ public class PricingArchitectureTests : IDisposable
             LeaseId = s.Id,
             ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
             TenantId = seed.Tenant.Id,
-            UnitId = seed.Unit.Id,
+            SpaceId = seed.Space.Id,
             PeriodStart = new DateTime(2026, 1, 1),
             PeriodEnd = new DateTime(2026, 1, 31),
             SourceType = ChargeSourceType.Manual,
@@ -378,141 +298,6 @@ public class PricingArchitectureTests : IDisposable
             .Where(t => t.LeaseId == s.Id).ToListAsync();
         Assert.Contains(allTahakkuklar, t => t.SourceType == ChargeSourceType.Manual);
         Assert.Contains(allTahakkuklar, t => t.SourceType == ChargeSourceType.Lease);
-    }
-
-    [Fact]
-    public async Task MatrixIntegration_InPropertyCreation_ShouldSavePricing()
-    {
-        var seed = await SeedAsync();
-
-        var pricingService = new PropertyPricingService(
-            new PropertyRateOverrideRepository(_ctx),
-            new UnitOfWork(_ctx));
-
-        var newTasinmaz = new Property { Name = "New Property" };
-        _ctx.Properties.Add(newTasinmaz);
-        await _ctx.SaveChangesAsync();
-
-        var input = new SavePropertyPricingMatrixInput
-        {
-            PropertyId = newTasinmaz.Id,
-            Rows = new List<PropertyPricingRowDto>
-            {
-                new PropertyPricingRowDto
-                {
-                    TenantCategoryId = seed.KategoriA.Id,
-                    Cells = new List<PropertyPricingCellDto>
-                    {
-                        new PropertyPricingCellDto
-                        {
-                            PropertyId = newTasinmaz.Id,
-                            TenantCategoryId = seed.KategoriA.Id,
-                            ChargeTypeId = 1,
-                            UnitValue = 7500,
-                            CalculationMethod = CalculationMethod.Fixed,
-                            VatRate = 20
-                        }
-                    }
-                }
-            }
-        };
-
-        await pricingService.SaveMatrixAsync(input);
-
-        var savedFiyat = await _ctx.TasinmazTarifeler
-            .FirstOrDefaultAsync(f => f.PropertyId == newTasinmaz.Id && f.TenantCategoryId == seed.KategoriA.Id && f.ChargeTypeId == 1);
-
-        Assert.NotNull(savedFiyat);
-        Assert.Equal(7500, savedFiyat.UnitValue);
-    }
-
-    [Fact]
-    public async Task PricingContextRepository_ShouldBuildMatrixContextFromMainEntityRepository()
-    {
-        var seed = await SeedAsync();
-        var repository = new PropertyRateOverrideRepository(_ctx);
-
-        var context = await repository.GetPricingContextAsync(seed.Property.Id);
-
-        Assert.True(context.PropertyExists);
-        Assert.Equal(seed.Property.Name, context.PropertyName);
-        Assert.Contains(context.Categories, category => category.Id == seed.KategoriA.Id);
-        Assert.Contains(context.ChargeTypes, type => type.Id == seed.OrtakGider.Id);
-    }
-
-    [Fact]
-    public async Task GetMatrixAsync_ShouldRejectPropertyOutsideScope()
-    {
-        var seed = await SeedAsync();
-        var service = new PropertyPricingService(
-            new PropertyRateOverrideRepository(_ctx),
-            new UnitOfWork(_ctx));
-
-        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.GetMatrixAsync(new GetPropertyPricingMatrixInput(
-                seed.Property.Id,
-                AccessiblePropertyIds: [])));
-
-        Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
-        Assert.Equal("PropertyPricing.OutOfScope", exception.Code);
-    }
-
-    [Fact]
-    public async Task SaveMatrixAsync_ShouldRejectForeignRateOverride()
-    {
-        var target = await SeedAsync();
-        var foreignProperty = new Property
-        {
-            Name = "Yabancı Taşınmaz",
-            City = "Ankara",
-            District = "Çankaya"
-        };
-        _ctx.Properties.Add(foreignProperty);
-        await _ctx.SaveChangesAsync();
-        var foreignRate = new PropertyRateOverride
-        {
-            PropertyId = foreignProperty.Id,
-            TenantCategoryId = target.KategoriA.Id,
-            ChargeTypeId = target.OrtakGider.Id,
-            UnitValue = 100,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        };
-        _ctx.TasinmazTarifeler.Add(foreignRate);
-        await _ctx.SaveChangesAsync();
-        var service = new PropertyPricingService(
-            new PropertyRateOverrideRepository(_ctx),
-            new UnitOfWork(_ctx));
-        var input = new SavePropertyPricingMatrixInput
-        {
-            PropertyId = target.Property.Id,
-            Rows =
-            [
-                new PropertyPricingRowDto
-                {
-                    TenantCategoryId = target.KategoriA.Id,
-                    Cells =
-                    [
-                        new PropertyPricingCellDto
-                        {
-                            PropertyRateOverrideId = foreignRate.Id,
-                            TenantCategoryId = target.KategoriA.Id,
-                            ChargeTypeId = target.OrtakGider.Id,
-                            UnitValue = 999,
-                            CalculationMethod = CalculationMethod.Fixed,
-                            VatRate = 20
-                        }
-                    ]
-                }
-            ]
-        };
-
-        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.SaveMatrixAsync(input));
-
-        Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
-        Assert.Equal("Property.ForeignPricingRate", exception.Code);
-        Assert.Equal(100, foreignRate.UnitValue);
     }
 }
 

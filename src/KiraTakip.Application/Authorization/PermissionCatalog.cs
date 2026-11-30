@@ -365,31 +365,6 @@ public static class PermissionCatalog
         new(TenantPortal.System.Role.Module,         "Kiracı Yönetimi — Rol",       TenantPortal.System.Role.ActionDefinitions),
     ];
 
-    // ─── Scope Awareness (row-level scope) ───────────────────────────────
-
-    public static readonly IReadOnlyList<string> ScopeAware =
-    [
-        Tenant.Module, Tenant.Create, Tenant.Edit, Tenant.Delete,
-        Lease.Module, Lease.Create, Lease.Edit, Lease.Extend, Lease.Terminate, Lease.OverrideRate,
-        Lease.Approve, Lease.RequestRevision, Lease.DeleteDraft,
-        Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate,
-        Lease.CreateGroup, Lease.UpdateGroup, Lease.ResubmitGroup, Lease.DeleteGroupDraft, Lease.ApproveGroup,
-        Lease.ExtendGroup, Lease.TerminateGroup, Lease.RestructureGroup,
-        Payment.Module, Payment.Create, Payment.UploadReceipt, Payment.Approve, Payment.Reject, Payment.MatchBankTransaction,
-        Payment.UnmatchBankTransaction, Payment.RemovePaymentMatch,
-        ManualCharge.Module, ManualCharge.Create, ManualCharge.Cancel,
-        Reservation.Module, Reservation.Create, Reservation.Edit, Reservation.Cancel,
-        Reservation.Approve, Reservation.Reject, Reservation.OverrideTimeRestriction,
-        Reservation.TransferToCharge,
-        Charge.Module, Charge.Regenerate,
-        ReservationRateRule.Module, ReservationRateRule.Create, ReservationRateRule.Edit, ReservationRateRule.ToggleStatus,
-        Space.Module, Space.Create, Space.Edit, Space.Deactivate, Space.Activate, Space.Delete,
-        Space.EditRate, Space.EditAddress, Space.EditAttributes,
-        Notification.Module, Notification.BorcHatirlatma,
-    ];
-
-    public static bool IsScopeAware(string permission) => ScopeAware.Contains(permission);
-
     public static readonly IReadOnlyList<string> TenantAll =
     [
         TenantPortal.Lease.Module,

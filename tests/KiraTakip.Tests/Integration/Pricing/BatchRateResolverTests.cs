@@ -1,9 +1,10 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
-using KiraTakip.Repositories.Properties;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Pricing;
@@ -39,13 +40,6 @@ public class BatchRateResolverTests : IDisposable
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var property = new Property { Name = $"Batch Rate Taşınmaz {suffix}" };
-        var unitType = new UnitType
-        {
-            Name = $"Batch Rate Birim Türü {suffix}",
-            Code = $"BR_{suffix}",
-            Usage = UnitTypeUsage.Rentable
-        };
         var category = new Category { Type = CategoryType.Tenant, Name = $"Batch Rate Kategori {suffix}", Code = $"BRC_{suffix}" };
         // Ayrı kategori: L4'ün taşınmaz/birim override'ı olan kategoriyle (L3'ün) paylaşılmaması için —
         // aksi halde L3 için eklenen PropertyRateOverride, aynı kategoriyi kullanan L4'ü de "gölgeler"
@@ -59,14 +53,13 @@ public class BatchRateResolverTests : IDisposable
             Behavior = ChargeTypeBehavior.MonthlyFixed
         };
 
-        _context.AddRange(property, unitType, category, scheduleOnlyCategory, chargeType);
+        _context.AddRange(category, scheduleOnlyCategory, chargeType);
         await _context.SaveChangesAsync();
 
-        var units = Enumerable.Range(1, 5)
-            .Select(i => new Unit { PropertyId = property.Id, UnitTypeId = unitType.Id, Name = $"Batch Rate Birim {i} {suffix}", Area = 10m })
-            .ToList();
-        _context.Units.AddRange(units);
-        await _context.SaveChangesAsync();
+        var property = await SpaceTestSeed.AddRootAsync(_context, $"Batch Rate Taşınmaz {suffix}");
+        var units = new List<Space>();
+        for (var i = 1; i <= 5; i++)
+            units.Add(await SpaceTestSeed.AddChildAsync(_context, property, $"Batch Rate Birim {i} {suffix}", 10m));
 
         var tenantsWithCategory = Enumerable.Range(1, 4)
             .Select(i => new Tenant
@@ -81,12 +74,26 @@ public class BatchRateResolverTests : IDisposable
 
         var leases = new List<Lease>
         {
-            CreateLease(units[0].Id, tenantsWithCategory[0].Id, suffix), // L1 — sözleşme override
-            CreateLease(units[1].Id, tenantsWithCategory[1].Id, suffix), // L2 — birim rate
-            CreateLease(units[2].Id, tenantsWithCategory[2].Id, suffix), // L3 — taşınmaz rate
-            CreateLease(units[3].Id, tenantsWithCategory[3].Id, suffix)  // L4 — genel tarife (yıl fallback)
+            CreateLease(tenantsWithCategory[0].Id, suffix), // L1 — sözleşme override
+            CreateLease(tenantsWithCategory[1].Id, suffix), // L2 — alanın kendi tarifesi
+            CreateLease(tenantsWithCategory[2].Id, suffix), // L3 — üst alan tarifesi
+            CreateLease(tenantsWithCategory[3].Id, suffix)  // L4 — genel tarife (yıl fallback)
         };
         _context.Leases.AddRange(leases);
+        await _context.SaveChangesAsync();
+
+        var leaseSpaceIds = new Dictionary<int, int>();
+        for (var i = 0; i < leases.Count; i++)
+        {
+            _context.LeaseAreas.Add(new LeaseArea
+            {
+                LeaseId = leases[i].Id,
+                SpaceId = units[i].Id,
+                RentedArea = units[i].Area,
+                SnapshotPath = units[i].Path
+            });
+            leaseSpaceIds[leases[i].Id] = units[i].Id;
+        }
         await _context.SaveChangesAsync();
 
         _context.SozlesmeTarifeler.Add(new LeaseRateOverride
@@ -94,16 +101,8 @@ public class BatchRateResolverTests : IDisposable
             LeaseId = leases[0].Id, ChargeTypeId = chargeType.Id,
             CalculationMethod = CalculationMethod.Fixed, UnitValue = 100m
         });
-        _context.UnitRates.Add(new UnitRate
-        {
-            UnitId = units[1].Id, TenantCategoryId = category.Id, ChargeTypeId = chargeType.Id,
-            CalculationMethod = CalculationMethod.Fixed, UnitValue = 200m
-        });
-        _context.TasinmazTarifeler.Add(new PropertyRateOverride
-        {
-            PropertyId = property.Id, TenantCategoryId = category.Id, ChargeTypeId = chargeType.Id,
-            CalculationMethod = CalculationMethod.Fixed, UnitValue = 300m
-        });
+        await SpaceTestSeed.AddRateAsync(_context, units[1], category.Id, chargeType.Id, 200m);
+        await SpaceTestSeed.AddRateAsync(_context, property, category.Id, chargeType.Id, 300m);
         _context.GenelTarifeler.Add(new RateSchedule
         {
             TenantCategoryId = scheduleOnlyCategory.Id, ChargeTypeId = chargeType.Id, Year = 2020,
@@ -112,27 +111,28 @@ public class BatchRateResolverTests : IDisposable
         await _context.SaveChangesAsync();
 
         var leaseRateRepo = new LeaseRateOverrideRepository(_context);
-        var unitRateRepo = new UnitRateRepository(_context);
-        var propertyRateRepo = new PropertyRateOverrideRepository(_context);
+        var spaceRepo = new SpaceRepository(_context);
+        var spaceRateRepo = new SpaceRateRepository(_context);
         var rateScheduleRepo = new RateScheduleRepository(_context);
         var leaseRepo = new LeaseRepository(_context);
 
         var singleResolver = new RateResolverService(
-            leaseRateRepo, unitRateRepo, propertyRateRepo, rateScheduleRepo,
-            leaseRepo, new UnitRepository(_context), new TenantRepository(_context));
+            leaseRateRepo,
+            new SpaceRateResolver(spaceRepo, spaceRateRepo, rateScheduleRepo),
+            leaseRepo, new TenantRepository(_context));
         IBatchRateResolver batchResolver = new BatchRateResolver(
-            leaseRateRepo, unitRateRepo, propertyRateRepo, rateScheduleRepo, leaseRepo);
+            leaseRateRepo, spaceRepo, spaceRateRepo, rateScheduleRepo, leaseRepo);
 
         var today = DateTime.Today;
         var requests = leases
-            .Select(lease => new RateResolutionRequest(lease.Id, lease.TenantId, lease.UnitId, chargeType.Id, today))
+            .Select(lease => new RateResolutionRequest(lease.Id, lease.TenantId, leaseSpaceIds[lease.Id], chargeType.Id, today))
             .ToList();
 
         var batchResults = await batchResolver.ResolveManyAsync(requests);
 
         foreach (var lease in leases)
         {
-            var expected = await singleResolver.ResolveAsync(lease.Id, lease.TenantId, lease.UnitId, chargeType.Id, today);
+            var expected = await singleResolver.ResolveAsync(lease.Id, lease.TenantId, leaseSpaceIds[lease.Id], chargeType.Id, today);
             var actualFound = batchResults.TryGetValue((lease.Id, chargeType.Id), out var actual);
 
             Assert.True(actualFound, $"Lease {lease.Id} için batch sonucu yok.");
@@ -155,21 +155,20 @@ public class BatchRateResolverTests : IDisposable
         Assert.Equal(LineItemSourceType.LeaseRateOverride, batchResults[(leases[0].Id, chargeType.Id)]!.SourceType);
 
         Assert.Equal(200m, batchResults[(leases[1].Id, chargeType.Id)]!.UnitValue);
-        Assert.Equal(LineItemSourceType.UnitRateOverride, batchResults[(leases[1].Id, chargeType.Id)]!.SourceType);
+        Assert.Equal(LineItemSourceType.SpaceRate, batchResults[(leases[1].Id, chargeType.Id)]!.SourceType);
 
         Assert.Equal(300m, batchResults[(leases[2].Id, chargeType.Id)]!.UnitValue);
-        Assert.Equal(LineItemSourceType.PropertyRateOverride, batchResults[(leases[2].Id, chargeType.Id)]!.SourceType);
+        Assert.Equal(LineItemSourceType.SpaceRate, batchResults[(leases[2].Id, chargeType.Id)]!.SourceType);
 
         Assert.Equal(400m, batchResults[(leases[3].Id, chargeType.Id)]!.UnitValue);
         Assert.Equal(LineItemSourceType.RateSchedule, batchResults[(leases[3].Id, chargeType.Id)]!.SourceType);
 
     }
 
-    private static Lease CreateLease(int unitId, int tenantId, string suffix)
+    private static Lease CreateLease(int tenantId, string suffix)
         => new()
         {
             LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
-            UnitId = unitId,
             TenantId = tenantId,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 12, 31),

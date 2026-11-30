@@ -112,5 +112,6 @@ CS derleme hatası yoksa bu normaldir, çıktıyı buna göre yorumla.
 - **Roller:** SistemYonetici · KiraciYoneticisi
 - **Yetki katmanları:** Rol → Permission (`Property.Create` vb.) → Kapsam (`KullaniciYetkiKapsami` / `AccessScope` row-level)
 - **Her write endpoint'in kendi yetkisi vardır (tüm projede zorunlu):** State değiştiren her POST endpoint için endpoint'in adıyla ayrı bir 3. seviye izin oluşturulur (örn. `POST Lease/Terminate` → `Internal.Lease.Terminate`). Yeni write endpoint = yeni izin. Mevcut izinler birleştirilerek yeni bir endpoint korunmaz. GET endpoint'leri modül seviyesindeki izinle korunur. Ayrıntı: `docs/refactor-permission-hiyerarsisi.md` §1.3.
+- **Kapsam (row-level) yalnız serviste:** Kapsam kontrolü servis içinde yapılır; kapsam `IPermissionScopeReader`'dan işlem anında okunur, parametre/DTO alanıyla taşınmaz. Reader doldurulmadan okunursa hata verir (fail-closed); `YetkiKapsamiActionFilter` oturum açmış her istekte başlatır. Repository kapsamı non-nullable parametreyle alır, reader almaz. Controller kapsam/cache okumaz. Arka plan, seed, anonim ve iç çözüm (S/B/I) yolları reader okumaz. Sınıflar: `docs/refactor-alan-p7f-kapsam-matrisi.md`.
 - **Connection string:** `appsettings.json` → `DefaultConnection` (SQL Server)
 - **Seed:** `Infrastructure/Seeding/SeedDataService.cs` (DummyDataService Phase 3'te kaldırıldı)

@@ -8,20 +8,17 @@ public record GetTenantPanelDashboardInput(
     DateTime Today,
     bool CanViewLeases,
     bool CanViewCharges,
-    bool CanViewPayments,
-    SpaceAccessScope? Scope = null);
+    bool CanViewPayments);
 
 public record GetTenantPanelChargeDataInput(
     int TenantId,
     DateTime Today,
     bool IncludeDebtData,
-    bool IncludeMonthlyExpected,
-    SpaceAccessScope? Scope = null);
+    bool IncludeMonthlyExpected);
 
 public record GetTenantPanelPaymentDataInput(
     int TenantId,
-    DateTime Today,
-    SpaceAccessScope? Scope = null);
+    DateTime Today);
 
 public record TenantPanelMonthlyTotalDto(int Year, int Month, decimal Total);
 

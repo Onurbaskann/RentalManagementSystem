@@ -7,6 +7,7 @@ namespace KiraTakip.Services.Identity;
 
 public class PermissionCacheTransactionInterceptor(
     IUserPermissionCache permissionCache,
+    IPermissionScopeCache scopeCache,
     IPermissionCacheTransactionState transactionState,
     ILogger<PermissionCacheTransactionInterceptor>? logger = null) : DbTransactionInterceptor
 {
@@ -18,7 +19,6 @@ public class PermissionCacheTransactionInterceptor(
         TransactionStartingEventData eventData,
         InterceptionResult<DbTransaction> result)
     {
-        transactionState.ClearAllPending();
         return base.TransactionStarting(connection, eventData, result);
     }
 
@@ -28,7 +28,6 @@ public class PermissionCacheTransactionInterceptor(
         InterceptionResult<DbTransaction> result,
         CancellationToken cancellationToken = default)
     {
-        transactionState.ClearAllPending();
         return base.TransactionStartingAsync(connection, eventData, result, cancellationToken);
     }
 
@@ -79,6 +78,8 @@ public class PermissionCacheTransactionInterceptor(
 
     private void OnCommitted(Guid transactionId)
     {
+        ApplyScopeInvalidation(transactionId);
+
         var userIds = transactionState.RemovePending(transactionId);
         if (userIds.Count == 0) return;
 
@@ -120,6 +121,25 @@ public class PermissionCacheTransactionInterceptor(
                 transactionId,
                 succeededUsers.Count,
                 string.Join(", ", succeededUsers));
+        }
+    }
+
+    private void ApplyScopeInvalidation(Guid transactionId)
+    {
+        var scopeUserIds = transactionState.RemovePendingScope(transactionId);
+        if (scopeUserIds.Count == 0) return;
+
+        try
+        {
+            scopeCache.InvalidateMany(scopeUserIds);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Post-commit scope cache invalidation failed in Transaction '{TransactionId}' for {Count} user(s). Cache entry will remain active until TTL expires.",
+                transactionId,
+                scopeUserIds.Count);
         }
     }
 

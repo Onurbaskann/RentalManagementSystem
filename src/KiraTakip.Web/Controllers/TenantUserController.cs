@@ -19,7 +19,6 @@ namespace KiraTakip.Web.Controllers;
 public class TenantUserController(
     ICurrentUserContext currentUser,
     ITenantUserService tenantUserService,
-    IPermissionScopeProvider permissionScopeProvider,
     ICurrentUserPermissionService permissionService) : Controller
 {
     [HttpGet("")]
@@ -137,8 +136,7 @@ public class TenantUserController(
             new GetTenantUserForEditInput(
                 currentUser.TenantId!.Value,
                 id,
-                currentUser.UserId!,
-                GetAccessScope()));
+                currentUser.UserId!));
 
         return View(ToEditViewModel(data));
     }
@@ -164,8 +162,7 @@ public class TenantUserController(
                 model.RoleId,
                 model.HasAccessToAllSpaces,
                 model.SpaceIds,
-                currentUser.UserId!,
-                GetAccessScope()));
+                currentUser.UserId!));
         }
         catch (BusinessValidationException exception)
         {
@@ -198,6 +195,7 @@ public class TenantUserController(
             .Select(role => new RoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();
         model.Spaces = data.Spaces;
+        model.CanGrantAllSpaces = data.CanGrantAllSpaces;
     }
 
     private async Task PopulateEditOptionsAsync(TenantUserEditViewModel model, string userId)
@@ -206,8 +204,7 @@ public class TenantUserController(
             new GetTenantUserForEditInput(
                 currentUser.TenantId!.Value,
                 userId,
-                currentUser.UserId!,
-                GetAccessScope()));
+                currentUser.UserId!));
         model.Email = data.Email;
         model.IsActive = data.IsActive;
         model.Roles = data.Roles
@@ -215,6 +212,7 @@ public class TenantUserController(
             .ToList();
         model.LeaseSpaces = data.LeaseSpaces;
         model.ReservableSpaces = data.ReservableSpaces;
+        model.CanGrantAllSpaces = data.CanGrantAllSpaces;
     }
 
     private static TenantUserEditViewModel ToEditViewModel(TenantUserEditDataDto data)
@@ -231,8 +229,7 @@ public class TenantUserController(
                 .Select(role => new RoleOptionViewModel { Id = role.Id, Name = role.Name })
                 .ToList(),
             LeaseSpaces = data.LeaseSpaces,
-            ReservableSpaces = data.ReservableSpaces
+            ReservableSpaces = data.ReservableSpaces,
+            CanGrantAllSpaces = data.CanGrantAllSpaces
         };
-
-    private SpaceAccessScope GetAccessScope() => permissionScopeProvider.SpaceScope;
 }
