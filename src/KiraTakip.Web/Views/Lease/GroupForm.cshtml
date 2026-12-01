@@ -22,7 +22,7 @@
               asp-form-write-permission="@writePermission"
               x-on:submit="submitting = true">
             <div asp-validation-summary="All" class="form-error mb-3"></div>
-            <input type="hidden" name="GroupId" value="@Model.GroupId" />
+            <input type="hidden" name="GroupId" value="@Model.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
 
             @if (Model.IsEdit)
             {

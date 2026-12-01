@@ -33,6 +33,7 @@ public sealed class LeaseGroupMemberFormModel
 public sealed class LeaseGroupFormViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public int? SpaceId { get; set; }
     public DateTime StartDate { get; set; } = DateTime.Today;
     public DateTime EndDate { get; set; } = DateTime.Today.AddYears(1).AddDays(-1);
@@ -76,18 +77,21 @@ public sealed class LeaseGroupDetailViewModel
 public sealed class ResubmitLeaseGroupViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public string? Explanation { get; set; }
 }
 
 public sealed class ApproveLeaseGroupViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public string? Explanation { get; set; }
 }
 
 public sealed class DeleteLeaseGroupDraftViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public string Explanation { get; set; } = string.Empty;
 }
 
@@ -100,6 +104,7 @@ public sealed class ExtendLeaseGroupMemberFormModel
 public sealed class ExtendLeaseGroupViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public DateTime NewEndDate { get; set; }
     public bool ApplyInflation { get; set; }
     public decimal? InflationRate { get; set; }
@@ -113,6 +118,7 @@ public sealed class ExtendLeaseGroupViewModel
 public sealed class TerminateLeaseGroupViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public DateTime TerminationDate { get; set; } = DateTime.Today;
     public string TerminationReason { get; set; } = string.Empty;
     public string? Description { get; set; }
@@ -121,6 +127,7 @@ public sealed class TerminateLeaseGroupViewModel
 public sealed class LeaseGroupRestructureViewModel
 {
     public int GroupId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public DateTime TerminationDate { get; set; } = DateTime.Today;
     public string TerminationReason { get; set; } = string.Empty;
     public string? TerminationDescription { get; set; }
@@ -143,6 +150,7 @@ public sealed class LeaseGroupRestructureViewModel
     public LeaseGroupFormViewModel ToFormModel() => new()
     {
         GroupId = GroupId,
+        RowVersion = RowVersion,
         SpaceId = SpaceId,
         SpacePath = SpacePath,
         SpaceArea = SpaceArea,

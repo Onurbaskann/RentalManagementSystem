@@ -1297,6 +1297,12 @@ namespace KiraTakip.Migrations
                         .HasColumnType("int")
                         .HasColumnName("OncekiGrupId");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("SpaceId")
                         .HasColumnType("int")
                         .HasColumnName("AlanId");

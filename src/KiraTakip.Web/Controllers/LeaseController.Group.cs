@@ -124,6 +124,7 @@ public partial class LeaseController
         var viewModel = new LeaseGroupFormViewModel
         {
             GroupId = group.GroupId,
+            RowVersion = group.RowVersion,
             SpaceId = group.SpaceId,
             SpacePath = group.SpacePath,
             SpaceArea = group.SpaceArea,
@@ -162,6 +163,7 @@ public partial class LeaseController
         {
             await leaseGroupService.UpdateGroupAsync(new UpdateLeaseGroupInput(
                 viewModel.GroupId,
+                viewModel.RowVersion,
                 viewModel.StartDate,
                 viewModel.EndDate,
                 viewModel.DueDateRuleType,
@@ -191,7 +193,7 @@ public partial class LeaseController
         try
         {
             await leaseGroupService.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-                viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId()));
         }
         catch (BusinessException exception) when (
             exception.Code is LeaseErrorCodes.PreAllocationListChanged or LeaseErrorCodes.PreAllocationRemovalNotConfirmed)
@@ -209,7 +211,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.DeleteGroupDraftAsync(new DeleteLeaseGroupDraftInput(
-            viewModel.GroupId, viewModel.Explanation.Trim(), CurrentActorUserId()));
+            viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation.Trim(), CurrentActorUserId()));
         return RedirectToAction(nameof(Index));
     }
 
@@ -220,7 +222,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.ApproveGroupAsync(new ApproveLeaseGroupInput(
-            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+            viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId()));
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
 
@@ -232,6 +234,7 @@ public partial class LeaseController
         ThrowIfModelStateInvalid();
         await leaseGroupService.ExtendGroupAsync(new ExtendLeaseGroupInput(
             viewModel.GroupId,
+            viewModel.RowVersion,
             viewModel.NewEndDate,
             viewModel.ApplyVat,
             viewModel.VatRate ?? 20,
@@ -256,6 +259,7 @@ public partial class LeaseController
         ThrowIfModelStateInvalid();
         await leaseGroupService.TerminateGroupAsync(new TerminateLeaseGroupInput(
             viewModel.GroupId,
+            viewModel.RowVersion,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
             viewModel.Description?.Trim(),
@@ -282,6 +286,7 @@ public partial class LeaseController
         var viewModel = new LeaseGroupRestructureViewModel
         {
             GroupId = group.GroupId,
+            RowVersion = group.RowVersion,
             TerminationDate = terminationDate,
             StartDate = terminationDate.AddDays(1),
             EndDate = group.EndDate,
@@ -315,6 +320,7 @@ public partial class LeaseController
         {
             var newGroup = await leaseGroupService.RestructureGroupAsync(new RestructureLeaseGroupInput(
                 viewModel.GroupId,
+                viewModel.RowVersion,
                 viewModel.TerminationDate,
                 viewModel.TerminationReason,
                 viewModel.TerminationDescription?.Trim(),

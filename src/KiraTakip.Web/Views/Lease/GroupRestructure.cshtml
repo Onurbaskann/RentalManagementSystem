@@ -28,7 +28,7 @@
               asp-form-write-permission="@PermissionCatalog.Lease.RestructureGroup"
               x-on:submit="if (!confirm('Mevcut grubun tüm sözleşmeleri feshedilecek. Bu işlem geri alınamaz. Devam edilsin mi?')) $event.preventDefault(); else submitting = true">
             <div asp-validation-summary="All" class="form-error mb-3"></div>
-            <input type="hidden" name="GroupId" value="@Model.GroupId" />
+            <input type="hidden" name="GroupId" value="@Model.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
 
             <div class="card">
                 <div class="text-[15px] font-bold mb-3 pb-3 border-b border-[var(--color-border)] flex items-center gap-2">

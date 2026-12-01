@@ -26,7 +26,7 @@
         <form asp-action="ExtendGroup" method="post" class="card w-full max-w-2xl max-h-[90vh] overflow-y-auto"
               x-data="leaseGroupExtend(@extendConfig)"
               x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" />
+            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
             <div class="text-lg font-bold">Grubu Uzat</div>
             <p class="text-sm text-muted my-3">Yeni bitiş tarihi gruptaki tüm sözleşmelere uygulanır. Mevcut bitiş: @group.EndDate.ToString("dd.MM.yyyy")</p>
 
@@ -119,7 +119,7 @@
         <form asp-action="TerminateGroup" method="post" class="card w-full max-w-lg"
               x-data="{ choice: '', other: '' }"
               x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" />
+            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
             <div class="text-lg font-bold text-red-700">Grubu Feshet</div>
             <div class="bg-red-50 border border-red-200 rounded-lg px-3.5 py-3 my-3 text-[12.5px] text-red-800 space-y-1">
                 <div class="font-semibold">Bu işlem geri alınamaz.</div>

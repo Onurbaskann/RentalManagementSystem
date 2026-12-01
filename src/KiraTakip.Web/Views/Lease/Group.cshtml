@@ -140,7 +140,7 @@
     {
         <div x-show="approveOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="approveOpen = false">
             <form asp-action="ApproveGroup" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" />
+                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold">Grubu Onayla</div><p class="text-sm text-muted my-3">Onayla birlikte gruptaki tüm sözleşmeler aktifleşir ve tahakkuklar oluşturulur.</p>
                 <textarea name="Explanation" maxlength="1000" class="form-control" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
                 <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Onayla</button></div>
@@ -152,7 +152,7 @@
     {
         <div x-show="resubmitOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="resubmitOpen = false">
             <form asp-action="ResubmitGroup" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" />
+                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold">Grubu Yeniden Gönder</div><p class="text-sm text-muted my-3">Revizyon istenen sözleşmeler onay bekleyen taslağa döner.</p>
                 <textarea name="Explanation" maxlength="1000" class="form-control" rows="3" placeholder="Açıklama (opsiyonel)"></textarea>
                 <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="resubmitOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Yeniden Gönder</button></div>
@@ -164,7 +164,7 @@
     {
         <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="deleteOpen = false">
             <form asp-action="DeleteGroupDraft" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" />
+                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold text-red-700">Grup Taslağını Sil</div><p class="text-sm text-muted my-3">Gruptaki tüm taslak sözleşmeler pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.</p>
                 <textarea name="Explanation" x-model="reason" required maxlength="1000" class="form-control" rows="5" placeholder="Silme açıklaması (zorunlu)"></textarea>
                 <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/1000`"></div>

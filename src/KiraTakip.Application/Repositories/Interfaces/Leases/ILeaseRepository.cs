@@ -81,6 +81,9 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     /// <summary>Grubun silinmemiş üye sözleşmeleri (Id, kiracı, durum); kilit sonrası doğrulama için, AsNoTracking.</summary>
     Task<IReadOnlyList<(int LeaseId, int TenantId, LeaseStatus Status)>> GetGroupMembersAsync(int groupId);
 
+    /// <summary>Grubun DB'deki güncel RowVersion'ı; kilit sonrası yeniden doğrulama için, AsNoTracking, kapsamsız. Silinmişse null.</summary>
+    Task<byte[]?> GetGroupRowVersionAsync(int groupId);
+
     /// <summary>Sözleşmenin DB'deki güncel durumu ve RowVersion'ı; kilit sonrası yeniden doğrulama için, AsNoTracking. Silinmişse null.</summary>
     Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId);
 

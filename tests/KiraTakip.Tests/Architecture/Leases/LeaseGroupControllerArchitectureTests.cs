@@ -85,7 +85,7 @@ public class LeaseGroupControllerArchitectureTests
     {
         var validator = new DeleteLeaseGroupDraftViewModelValidator();
         Assert.False(validator.Validate(new DeleteLeaseGroupDraftViewModel { GroupId = 1, Explanation = "  " }).IsValid);
-        Assert.True(validator.Validate(new DeleteLeaseGroupDraftViewModel { GroupId = 1, Explanation = "Hatalı giriş" }).IsValid);
+        Assert.True(validator.Validate(new DeleteLeaseGroupDraftViewModel { GroupId = 1, RowVersion = [1], Explanation = "Hatalı giriş" }).IsValid);
     }
 
     private static IEnumerable<MethodInfo> Actions(string actionName)

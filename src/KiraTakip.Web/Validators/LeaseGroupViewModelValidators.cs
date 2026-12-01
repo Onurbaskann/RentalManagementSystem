@@ -11,6 +11,8 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
     {
         var errors = new List<ValidationError>();
 
+        if (input.IsEdit)
+            LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.IsEdit is false && input.SpaceId is null or <= 0)
             errors.Add(new ValidationError("Lütfen bir alan seçin.", nameof(input.SpaceId)));
         if (input.EndDate <= input.StartDate)
@@ -45,28 +47,35 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
 public sealed class ApproveLeaseGroupViewModelValidator : IValidator<ApproveLeaseGroupViewModel>
 {
     public ValidationResult Validate(ApproveLeaseGroupViewModel input)
-        => LeaseGroupValidation.Validate(input.GroupId, input.Explanation, required: false, "Onay açıklaması");
+        => LeaseGroupValidation.Validate(input.GroupId, input.RowVersion, input.Explanation, required: false, "Onay açıklaması");
 }
 
 public sealed class ResubmitLeaseGroupViewModelValidator : IValidator<ResubmitLeaseGroupViewModel>
 {
     public ValidationResult Validate(ResubmitLeaseGroupViewModel input)
-        => LeaseGroupValidation.Validate(input.GroupId, input.Explanation, required: false, "Açıklama");
+        => LeaseGroupValidation.Validate(input.GroupId, input.RowVersion, input.Explanation, required: false, "Açıklama");
 }
 
 public sealed class DeleteLeaseGroupDraftViewModelValidator : IValidator<DeleteLeaseGroupDraftViewModel>
 {
     public ValidationResult Validate(DeleteLeaseGroupDraftViewModel input)
-        => LeaseGroupValidation.Validate(input.GroupId, input.Explanation, required: true, "Silme açıklaması");
+        => LeaseGroupValidation.Validate(input.GroupId, input.RowVersion, input.Explanation, required: true, "Silme açıklaması");
 }
 
 internal static class LeaseGroupValidation
 {
-    public static ValidationResult Validate(int groupId, string? explanation, bool required, string label)
+    public static void AddRowVersionError(byte[]? rowVersion, List<ValidationError> errors)
+    {
+        if (rowVersion is not { Length: > 0 })
+            errors.Add(new ValidationError("Grup sürüm bilgisi eksik. Sayfayı yenileyip tekrar deneyin.", nameof(LeaseGroupFormViewModel.RowVersion)));
+    }
+
+    public static ValidationResult Validate(int groupId, byte[]? rowVersion, string? explanation, bool required, string label)
     {
         var errors = new List<ValidationError>();
         if (groupId <= 0)
             errors.Add(new ValidationError("Sözleşme grubu bulunamadı.", "GroupId"));
+        AddRowVersionError(rowVersion, errors);
         var normalized = explanation?.Trim();
         if (required && string.IsNullOrEmpty(normalized))
             errors.Add(new ValidationError($"{label} zorunludur.", "Explanation"));
@@ -83,6 +92,7 @@ public sealed class ExtendLeaseGroupViewModelValidator : IValidator<ExtendLeaseG
         var errors = new List<ValidationError>();
         if (input.GroupId <= 0)
             errors.Add(new ValidationError("Sözleşme grubu bulunamadı.", nameof(input.GroupId)));
+        LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.NewEndDate == default)
             errors.Add(new ValidationError("Yeni bitiş tarihi zorunludur.", nameof(input.NewEndDate)));
         if (input.ApplyInflation && input.InflationRate is < 0)
@@ -109,6 +119,7 @@ public sealed class TerminateLeaseGroupViewModelValidator : IValidator<Terminate
         var errors = new List<ValidationError>();
         if (input.GroupId <= 0)
             errors.Add(new ValidationError("Sözleşme grubu bulunamadı.", nameof(input.GroupId)));
+        LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.TerminationDate == default)
             errors.Add(new ValidationError("Fesih tarihi zorunludur.", nameof(input.TerminationDate)));
         if (string.IsNullOrWhiteSpace(input.TerminationReason))
@@ -126,6 +137,7 @@ public sealed class LeaseGroupRestructureViewModelValidator : IValidator<LeaseGr
         var errors = new List<ValidationError>();
         if (input.GroupId <= 0)
             errors.Add(new ValidationError("Sözleşme grubu bulunamadı.", nameof(input.GroupId)));
+        LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.TerminationDate == default)
             errors.Add(new ValidationError("Fesih tarihi zorunludur.", nameof(input.TerminationDate)));
         if (string.IsNullOrWhiteSpace(input.TerminationReason))

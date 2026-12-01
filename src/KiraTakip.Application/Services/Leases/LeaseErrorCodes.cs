@@ -11,4 +11,5 @@ public static class LeaseErrorCodes
     public const string PreAllocationRemovalNotConfirmed = "Lease.PreAllocationRemovalNotConfirmed";
     public const string MultiSpaceApprovalDisabled = "Lease.MultiSpaceApprovalDisabled";
     public const string TerminationDateOutOfRange = "Lease.TerminationDateOutOfRange";
+    public const string GroupConcurrencyConflict = "LeaseGroup.ConcurrencyConflict";
 }

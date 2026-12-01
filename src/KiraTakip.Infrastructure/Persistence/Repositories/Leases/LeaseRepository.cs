@@ -599,6 +599,12 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         return rows.Select(row => (row.Id, row.TenantId, row.Status)).ToList();
     }
 
+    public Task<byte[]?> GetGroupRowVersionAsync(int groupId)
+        => ctx.LeaseGroups.AsNoTracking()
+            .Where(group => group.Id == groupId && !group.IsDeleted)
+            .Select(group => (byte[]?)group.RowVersion)
+            .FirstOrDefaultAsync();
+
     public async Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId)
     {
         var row = await _dbSet.AsNoTracking()

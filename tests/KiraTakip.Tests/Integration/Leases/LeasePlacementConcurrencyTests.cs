@@ -162,6 +162,10 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
         };
         setup.PreAllocations.Add(pre);
         await setup.SaveChangesAsync();
+        var groupVersion = await setup.LeaseGroups.AsNoTracking()
+            .Where(item => item.Id == group.Id)
+            .Select(item => item.RowVersion)
+            .SingleAsync();
 
         await using var blocker = _fixture.CreateContext();
         await using var blockerTx = await blocker.Database.BeginTransactionAsync();
@@ -173,7 +177,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
             var service = Proxy<ILeaseGroupService>(
                 ctx, new LeaseServiceTestHarness(ctx).CreateGroupService(seed.ApplicantId));
             var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => service.ResubmitGroupAsync(
-                new ResubmitLeaseGroupInput(group.Id, null, seed.ApplicantId, [pre.Id], true)));
+                new ResubmitLeaseGroupInput(group.Id, groupVersion, null, seed.ApplicantId, [pre.Id], true)));
             return ex.Code;
         });
         Assert.False(await Task.WhenAny(resubmit, Task.Delay(BlockedProbe)) == resubmit);

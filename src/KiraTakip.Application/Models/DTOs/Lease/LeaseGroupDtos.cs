@@ -27,6 +27,7 @@ public sealed record CreateLeaseGroupInput(
 
 public sealed record UpdateLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     DateTime StartDate,
     DateTime EndDate,
     DueDateRuleType DueDateRuleType,
@@ -40,6 +41,7 @@ public sealed record UpdateLeaseGroupInput(
 
 public sealed record ResubmitLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     string? Explanation,
     string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
@@ -47,11 +49,13 @@ public sealed record ResubmitLeaseGroupInput(
 
 public sealed record DeleteLeaseGroupDraftInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     string Explanation,
     string ActorUserId);
 
 public sealed record ApproveLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     string? Explanation,
     string ActorUserId);
 
@@ -62,6 +66,7 @@ public sealed record ExtendLeaseGroupMemberInput(
 
 public sealed record ExtendLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     DateTime NewEndDate,
     bool IsVatApplied,
     decimal VatRate,
@@ -74,6 +79,7 @@ public sealed record ExtendLeaseGroupInput(
 
 public sealed record TerminateLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     DateTime TerminationDate,
     string TerminationReason,
     string? Description,
@@ -82,6 +88,7 @@ public sealed record TerminateLeaseGroupInput(
 /// <summary>Eski grup feshedilir, yeni grup (PreviousGroupId = GroupId) Draft açılır. Members satırlarında LeaseId null olmalıdır.</summary>
 public sealed record RestructureLeaseGroupInput(
     int GroupId,
+    byte[] ExpectedRowVersion,
     DateTime TerminationDate,
     string TerminationReason,
     string? TerminationDescription,
@@ -115,6 +122,7 @@ public sealed class LeaseGroupMemberDto
 public sealed class LeaseGroupDetailDto
 {
     public int GroupId { get; init; }
+    public byte[] RowVersion { get; init; } = [];
     public int? PreviousGroupId { get; init; }
     public int SpaceId { get; init; }
     public string SpaceName { get; init; } = string.Empty;

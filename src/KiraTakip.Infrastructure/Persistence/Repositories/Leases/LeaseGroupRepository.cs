@@ -28,6 +28,7 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
             .Select(item => new
             {
                 item.Id,
+                item.RowVersion,
                 item.PreviousGroupId,
                 item.SpaceId,
                 SpaceName = item.Space.Name,
@@ -119,6 +120,7 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
         return new LeaseGroupDetailDto
         {
             GroupId = group.Id,
+            RowVersion = group.RowVersion,
             PreviousGroupId = group.PreviousGroupId,
             SpaceId = group.SpaceId,
             SpaceName = group.SpaceName,

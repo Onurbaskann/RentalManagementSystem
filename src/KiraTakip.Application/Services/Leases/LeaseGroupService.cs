@@ -100,6 +100,7 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
+            input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true);
         var existingIds = group.Leases.Select(lease => lease.Id).ToHashSet();
@@ -190,6 +191,7 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
+            input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true);
         var revisions = group.Leases
@@ -239,8 +241,10 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
+            input.ExpectedRowVersion,
             LeaseApplicationLifecycle.CanDeleteApplication,
             requireOwner: false);
+        await EnsureGroupUnchangedAsync(group);
         foreach (var lease in group.Leases)
             Guard.Conflict(
                 await leaseRepository.HasChargesAsync(lease.Id),
@@ -269,8 +273,10 @@ public class LeaseGroupService(
         var group = await GetGroupForMutationAsync(
             input.GroupId,
             input.ActorUserId,
+            input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: false);
+        await EnsureGroupUnchangedAsync(group);
         Guard.Conflict(
             group.Leases.Any(lease => lease.Status == LeaseStatus.RevisionRequested),
             "Revizyon istenen sözleşme bulunan grup onaylanamaz.",
@@ -294,7 +300,8 @@ public class LeaseGroupService(
     {
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
+        await EnsureGroupUnchangedAsync(group);
         EnsureGroupLeasesCan(
             group,
             LeaseLifecycle.CanExtend,
@@ -371,7 +378,8 @@ public class LeaseGroupService(
     {
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
+        await EnsureGroupUnchangedAsync(group);
         EnsureGroupLeasesCan(
             group,
             LeaseLifecycle.CanTerminate,
@@ -388,7 +396,7 @@ public class LeaseGroupService(
     public async Task<LeaseGroup> RestructureGroupAsync(RestructureLeaseGroupInput input)
     {
         var oldGroup = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, _ => true, requireOwner: false);
+            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             oldGroup,
             LeaseLifecycle.CanTerminate,
@@ -466,8 +474,22 @@ public class LeaseGroupService(
         return leases;
     }
 
+    private const string GroupConflictMessage = "Grup başka bir kullanıcı tarafından güncellenmiş. Sayfayı yenileyin.";
+
+    private async Task EnsureGroupUnchangedAsync(LeaseGroup group)
+    {
+        var current = await leaseRepository.GetGroupRowVersionAsync(group.Id);
+        Guard.Conflict(
+            current == null || !current.SequenceEqual(group.RowVersion),
+            GroupConflictMessage,
+            LeaseErrorCodes.GroupConcurrencyConflict);
+        // Yalnız tarife/alan değişse de grup satırı güncellensin; RowVersion eşzamanlı işlemi yakalar.
+        group.UpdatedAt = DateTime.UtcNow;
+    }
+
     private async Task EnsureMembersUnchangedAsync(LeaseGroup group)
     {
+        await EnsureGroupUnchangedAsync(group);
         var locked = group.Leases
             .Where(lease => !lease.IsDeleted)
             .Select(lease => (lease.Id, lease.TenantId, lease.Status))
@@ -672,6 +694,7 @@ public class LeaseGroupService(
     private async Task<LeaseGroup> GetGroupForMutationAsync(
         int groupId,
         string actorUserId,
+        byte[] expectedRowVersion,
         Func<LeaseStatus, bool> canProceed,
         bool requireOwner)
     {
@@ -680,6 +703,11 @@ public class LeaseGroupService(
             await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
             "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
             "LeaseGroup.NotFound");
+        Guard.Conflict(
+            expectedRowVersion.Length == 0
+                || !group.RowVersion.SequenceEqual(expectedRowVersion),
+            GroupConflictMessage,
+            LeaseErrorCodes.GroupConcurrencyConflict);
         Guard.Conflict(
             group.Leases.Count == 0 || group.Leases.Any(lease => !canProceed(lease.Status)),
             "İşlem grubun mevcut durumunda yapılamaz.",
