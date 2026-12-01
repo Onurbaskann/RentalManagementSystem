@@ -46,21 +46,21 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             chargeLineItemRepository,
             scopeReader,
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var documentService = new DocumentService(
             new DocumentRepository(_context),
             new DocumentContentRepository(_context),
             new DocumentTypeRepository(_context),
-            new TenantRepository(_context),
-            new LeaseRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             paymentRepository,
             new PaymentTestDocumentAccessPolicy(),
             scopeReader,
             new PaymentTestUserContext(),
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
         return new PaymentService(
@@ -71,7 +71,7 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scopeReader);
+            scopeReader, TestBusinessClock.Create());
     }
 
     private async Task<(
@@ -189,6 +189,7 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
         _context.PaymentAllocations.AddRange(
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = seed.Charge.Id,
                 ChargeLineItemId = seed.FirstLineItem.Id,
@@ -201,6 +202,7 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             },
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = seed.Charge.Id,
                 ChargeLineItemId = seed.FirstLineItem.Id,

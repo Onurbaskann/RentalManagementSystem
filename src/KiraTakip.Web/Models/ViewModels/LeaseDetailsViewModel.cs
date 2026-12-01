@@ -22,7 +22,7 @@ public class LeaseDetailsViewModel
     public DateTime? CurrentLineItemPeriod { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal EffectiveVatRate { get; set; }
-    public DateTime DefaultRegenerationStartDate { get; set; } = DateTime.Today;
+    public DateTime DefaultRegenerationStartDate { get; set; }
     public DateTime? LastPaidPeriod { get; set; }
     public int UnpaidChargeCount { get; set; }
     public List<Document> Documents { get; set; } = [];

@@ -7,8 +7,8 @@ public class ReservationCreateViewModel
 {
     public int? SpaceId { get; set; }
     public int? TenantId { get; set; }
-    public DateTime StartDate { get; set; } = DateTime.Today;
-    public DateTime EndDate { get; set; } = DateTime.Today.AddHours(2);
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
@@ -22,8 +22,8 @@ public class ReservationCreateViewModel
 public class TenantReservationCreateViewModel
 {
     public int? SpaceId { get; set; }
-    public DateTime StartDate { get; set; } = DateTime.Today;
-    public DateTime EndDate { get; set; } = DateTime.Today.AddHours(2);
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }

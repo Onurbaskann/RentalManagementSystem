@@ -11,6 +11,7 @@ using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Interfaces.Reporting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Document;
@@ -27,7 +28,8 @@ public class TenantLeaseController(
     IStatisticsService statisticsService,
     IChargeService chargeService,
     IDocumentService documentService,
-    ICurrentUserPermissionService permissionService) : Controller
+    ICurrentUserPermissionService permissionService,
+    IBusinessClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
@@ -44,7 +46,7 @@ public class TenantLeaseController(
     public async Task<IActionResult> Details(int id)
     {
         var tenantId = currentUserContext.TenantId!.Value;
-        var now = DateTime.Now;
+        var now = clock.Now;
         var leaseDetails = await leaseService.GetTenantDetailsAsync(
             new GetTenantLeaseDetailsInput(id, tenantId));
         var summary = await statisticsService.GetLeaseSummaryAsync(

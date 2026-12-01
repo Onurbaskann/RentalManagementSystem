@@ -4,10 +4,11 @@ using KiraTakip.Models.Constants;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Infrastructure.Seeding;
 
-public class SpaceSeedData(ApplicationDbContext ctx)
+public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
 {
     private const string SeedUserId = "system";
     private const string City = "İzmir";
@@ -241,7 +242,7 @@ public class SpaceSeedData(ApplicationDbContext ctx)
             SpaceId = space.Id,
             Field = SpaceHistoryField.Created,
             NewValue = space.Name,
-            ChangedAt = DateTime.UtcNow,
+            ChangedAt = clock.Now,
             UserId = SeedUserId
         });
         await ctx.SaveChangesAsync();

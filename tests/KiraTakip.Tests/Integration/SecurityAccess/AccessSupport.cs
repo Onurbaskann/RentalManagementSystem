@@ -118,13 +118,13 @@ internal static class AccessServices
             new DocumentRepository(ctx),
             new DocumentContentRepository(ctx),
             new DocumentTypeRepository(ctx),
-            new TenantRepository(ctx),
-            new LeaseRepository(ctx),
+            new TenantRepository(ctx, TestBusinessClock.Create()),
+            new LeaseRepository(ctx, TestBusinessClock.Create()),
             new PaymentAllocationRepository(ctx),
             new DocumentAccessPolicy(new AccessPermissionService(permissions), user),
             scope,
             user,
-            new UnitOfWork(ctx));
+            new UnitOfWork(ctx), TestBusinessClock.Create());
 
     public static AdminUserService Admin(
         ApplicationDbContext ctx,
@@ -155,10 +155,10 @@ internal static class AccessServices
         => new(
             new ApplicationUserRepository(ctx),
             new InvitationRepository(ctx),
-            new TenantRepository(ctx),
+            new TenantRepository(ctx, TestBusinessClock.Create()),
             new RoleRepository(ctx),
             new UserRoleRepository(ctx),
-            new LeaseRepository(ctx),
+            new LeaseRepository(ctx, TestBusinessClock.Create()),
             new ReservationRepository(ctx),
             new UserPermissionScopeRepository(ctx),
             new TestApplicationUserManager(ctx),
@@ -172,7 +172,7 @@ internal static class AccessServices
             user,
             new SpaceRepository(ctx, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 }
 
 internal static class AccessSeed

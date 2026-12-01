@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Home;
@@ -24,12 +25,13 @@ public class HomeDashboardService(
     IPaymentService paymentService,
     IBankTransactionService bankTransactionService,
     IReservationService reservationService,
-    IOperationalPolicyProvider operationalPolicyProvider) : IHomeDashboardService
+    IOperationalPolicyProvider operationalPolicyProvider,
+    IBusinessClock clock) : IHomeDashboardService
 {
     public async Task<HomeDashboardDto> GetDashboardAsync(bool includePayment)
     {
-        var now = DateTime.Now;
-        var today = DateTime.Today;
+        var now = clock.Now;
+        var today = clock.Today;
         var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");
 
         var roots = await spaceService.GetRootsAsync();

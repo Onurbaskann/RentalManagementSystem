@@ -20,10 +20,10 @@ public sealed class ChargeScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
         => new(
             new ChargeRepository(Ctx),
             new PaymentAllocationRepository(Ctx),
-            new LeaseRepository(Ctx),
+            new LeaseRepository(Ctx, TestBusinessClock.Create()),
             new ChargeLineItemRepository(Ctx),
             scope,
-            new UnitOfWork(Ctx));
+            new UnitOfWork(Ctx), TestBusinessClock.Create());
 
     private static TenantChargeQueryInput TenantQuery()
         => new(1, 100, null, null, null, null, null);

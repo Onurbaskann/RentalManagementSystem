@@ -205,6 +205,7 @@ public sealed class ScopeMatrix
         {
             payments[i] = new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = charges[i].Id,
                 ChargeLineItemId = charges[i].LineItems.Single().Id,

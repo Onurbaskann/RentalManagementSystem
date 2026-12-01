@@ -86,10 +86,10 @@ internal sealed class AcceptanceKit
 
     public PreAllocationService PreService(PermissionScopeContext? scope = null)
         => new(
-            new PreAllocationRepository(_ctx),
-            new LeaseRepository(_ctx),
+            new PreAllocationRepository(_ctx, TestBusinessClock.Create()),
+            new LeaseRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRepository(_ctx, Clock),
-            new TenantRepository(_ctx),
+            new TenantRepository(_ctx, TestBusinessClock.Create()),
             new SpaceLockRepository(_ctx),
             scope ?? TestScopes.Global(),
             new DummyCurrentUserContext(),

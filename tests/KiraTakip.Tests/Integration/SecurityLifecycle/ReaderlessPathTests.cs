@@ -219,10 +219,10 @@ public class ReaderlessPathTests : IDisposable
         var chargeService = new ChargeService(
             new ChargeRepository(_ctx),
             new PaymentAllocationRepository(_ctx),
-            new LeaseRepository(_ctx),
+            new LeaseRepository(_ctx, TestBusinessClock.Create()),
             chargeLineItemRepository,
             scope,
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         return new OnlinePaymentService(
             chargeService,
             chargeLineItemRepository,
@@ -233,9 +233,9 @@ public class ReaderlessPathTests : IDisposable
             new PaymentStoreResolver(new PaymentStoreRoutingRepository(_ctx)),
             new StoreAccountRepository(_ctx),
             _protector,
-            new TenantRepository(_ctx),
+            new TenantRepository(_ctx, TestBusinessClock.Create()),
             [provider],
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
     }
 
     private async Task<OnlineScenario> SeedOnlineScenarioAsync()

@@ -41,7 +41,7 @@ public class TenantPanelArchitectureTests : IDisposable
     public async Task ActiveLeaseCount_ShouldHonorTenantStatusAndDateRange()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var count = await repository.CountActiveByTenantAsync(seed.TenantId, Today, new SpaceAccessScope(true, []));
 
@@ -143,9 +143,9 @@ public class TenantPanelArchitectureTests : IDisposable
 
     private TenantPanelService CreateService()
     {
-        return new(new TenantRepository(_context),
+        return new(new TenantRepository(_context, TestBusinessClock.Create()),
                    new ApplicationUserRepository(_context),
-                   new LeaseRepository(_context),
+                   new LeaseRepository(_context, TestBusinessClock.Create()),
                    new ChargeRepository(_context),
                    new ChargeLineItemRepository(_context),
                    new PaymentAllocationRepository(_context),
@@ -158,11 +158,11 @@ public class TenantPanelArchitectureTests : IDisposable
         var seed = await SeedAsync();
         var emptyScope = new SpaceAccessScope(false, []);
 
-        Assert.Equal(1, await new LeaseRepository(_context).CountActiveByTenantAsync(
+        Assert.Equal(1, await new LeaseRepository(_context, TestBusinessClock.Create()).CountActiveByTenantAsync(
             seed.TenantId,
             Today,
             new SpaceAccessScope(false, [seed.SpacePath])));
-        Assert.Equal(0, await new LeaseRepository(_context).CountActiveByTenantAsync(
+        Assert.Equal(0, await new LeaseRepository(_context, TestBusinessClock.Create()).CountActiveByTenantAsync(
             seed.TenantId,
             Today,
             emptyScope));
@@ -307,6 +307,7 @@ public class TenantPanelArchitectureTests : IDisposable
         var storeAccountId = await PaymentLineItemTestHelper.CreateStoreAccountAsync(_context);
         _context.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = upcomingStaleStatusCharge.Id,
             ChargeLineItemId = upcomingLineItem.Id,

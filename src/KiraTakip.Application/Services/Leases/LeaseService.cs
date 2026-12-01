@@ -257,7 +257,7 @@ public class LeaseService(
             ActionType = LeaseReviewActionType.DraftCreated,
             ToStatus = LeaseStatus.Draft,
             ActorUserId = input.ActorUserId,
-            ActionDate = DateTime.UtcNow
+            ActionDate = clock.Now
         });
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
@@ -536,6 +536,7 @@ public class LeaseService(
             "Vade günü 1-31 arasında olmalıdır.",
             "Lease.InvalidDueDay");
 
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
             $"Sözleşme {input.LeaseId} bulunamadı.",
@@ -551,6 +552,7 @@ public class LeaseService(
         var oldDueDay = lease.DueDay;
         if (oldRuleType == input.RuleType && oldDueDay == input.DueDay) return;
 
+        await TouchGroupAsync(lease);
         lease.DueDateRuleType = input.RuleType;
         lease.DueDay = input.DueDay;
         lease.ActivityLog.Add(new LeaseActivityLog
@@ -569,6 +571,7 @@ public class LeaseService(
 
     public async Task RegenerateAsync(RegenerateLeaseInput input)
     {
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
             $"Sözleşme {input.LeaseId} bulunamadı.",
@@ -584,6 +587,7 @@ public class LeaseService(
             input.RateOverrides,
             lease.Areas.OrderBy(area => area.Id).Select(area => area.RentedArea).FirstOrDefault(),
             lease.IsRentFree);
+        await TouchGroupAsync(lease);
 
         if (input.UpdateRate && input.RateOverrides.Count > 0)
         {
@@ -695,7 +699,7 @@ public class LeaseService(
         await EnsureUnchangedSinceLoadAsync(lease, canProceed);
 
         // Yalnız alan/tarife değişse de sözleşme satırı güncellensin; RowVersion eşzamanlı onayı yakalar.
-        lease.UpdatedAt = DateTime.UtcNow;
+        lease.UpdatedAt = clock.Now;
         lease.TenantId = tenantId;
         lease.StartDate = startDate;
         lease.EndDate = endDate;
@@ -718,6 +722,13 @@ public class LeaseService(
             !lease.Areas.Any(area => scopeReader.IsSpaceInScope(area.Space.Path)),
             "Bu sözleşme yetki kapsamınızın dışındadır.",
             "Lease.OutOfScope");
+
+    /// <summary>Grup üyesi tek başına değişince grubun sürümü de değişir; eski grup formları reddedilir.</summary>
+    private async Task TouchGroupAsync(Lease lease)
+    {
+        if (lease.LeaseGroupId is int groupId)
+            await leaseRepository.TouchGroupAsync(groupId);
+    }
 
     private static void EnsureNotGrouped(Lease lease)
         => Guard.Conflict(
@@ -810,6 +821,8 @@ public class LeaseService(
     private async Task PopulateMonthlyAmountsAsync(IEnumerable<LeaseListItemDto> items)
     {
         var itemList = items.ToList();
+        var asOf = clock.Now;
+        foreach (var item in itemList) item.AsOf = asOf;
         var leases = itemList.Select(item => new Lease
         {
             Id = item.Id,

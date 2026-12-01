@@ -141,7 +141,7 @@ public class TenantRoleArchitectureTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), TestBusinessClock.Create());
 
     private async Task<TenantRoleSeed> SeedAsync()
     {
@@ -259,7 +259,7 @@ public class TenantRoleTransactionTests
                 new NoOpUserSecurityService(),
                 null!,
                 new NoOpUserPermissionCacheInvalidator(),
-                new UnitOfWork(context));
+                new UnitOfWork(context), TestBusinessClock.Create());
             var interceptor = new TransactionInterceptor(
                 context,
                 NullLogger<TransactionInterceptor>.Instance);

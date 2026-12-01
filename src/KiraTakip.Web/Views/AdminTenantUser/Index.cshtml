@@ -109,9 +109,9 @@
                                 <td>@d.Email</td>
                                 <td class="text-sm text-muted">@(d.FullName ?? "—")</td>
                                 <td><span class="badge badge-bos">@d.RoleName</span></td>
-                                <td class="text-sm text-muted">@d.SentAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                                <td class="text-sm @(d.ExpiresAt < DateTime.UtcNow.AddDays(1) ? "text-red-600" : "text-muted")">
-                                    @d.ExpiresAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                <td class="text-sm text-muted">@d.SentAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="text-sm @(d.ExpiresAt < Clock.Now.AddDays(1) ? "text-red-600" : "text-muted")">
+                                    @d.ExpiresAt.ToString("dd.MM.yyyy HH:mm")
                                 </td>
                                 <td class="flex gap-1.5 justify-end">
                                     <form asp-permission="@PermissionCatalog.Invitation.Resend" method="post" action="/Admin/Tenants/@tenantId.ToHashId()/Users/Invitation/Resend/@d.Id.ToHashId()" class="inline">

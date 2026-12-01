@@ -104,6 +104,7 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
 
         var payment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = firstLineItem.Id,
@@ -145,6 +146,7 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
 
         var payment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = lineItem.Id,
@@ -194,6 +196,7 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
         _context.PaymentAllocations.AddRange(
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = seed.Charge.Id,
                 ChargeLineItemId = lineItem.Id,
@@ -206,6 +209,7 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
             },
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = seed.Charge.Id,
                 ChargeLineItemId = lineItem.Id,

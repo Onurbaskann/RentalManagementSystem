@@ -43,8 +43,8 @@ public class PricingArchitectureTests : IDisposable
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new SpaceRateRepository(_ctx),
                                            new RateScheduleRepository(_ctx)),
-                                       new LeaseRepository(_ctx),
-                                       new TenantRepository(_ctx));
+                                       new LeaseRepository(_ctx, TestBusinessClock.Create()),
+                                       new TenantRepository(_ctx, TestBusinessClock.Create()));
     }
 
     private ChargeGenerationService CreateProduction()
@@ -53,10 +53,10 @@ public class PricingArchitectureTests : IDisposable
                                            new ChargeTypeRepository(_ctx),
                                            new UnitOfWork(_ctx),
                                            CreateResolver(),
-                                           new LeaseRepository(_ctx),
+                                           new LeaseRepository(_ctx, TestBusinessClock.Create()),
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                                           new TenantRepository(_ctx),
-                                           TestScopes.Global());
+                                           new TenantRepository(_ctx, TestBusinessClock.Create()),
+                                           TestScopes.Global(), TestBusinessClock.Create());
     }
 
     private record SeedData(

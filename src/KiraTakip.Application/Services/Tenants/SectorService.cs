@@ -5,12 +5,14 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Repositories.Interfaces.Catalog;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Models.Dtos.Sector;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Tenants;
 
 public class SectorService(
     ICategoryRepository categoryRepository,
-    IUnitOfWork uow) : ISectorService
+    IUnitOfWork uow,
+    IBusinessClock clock) : ISectorService
 {
     private const CategoryType Type = CategoryType.Sector;
 
@@ -54,7 +56,7 @@ public class SectorService(
             Code = kod,
             Order = input.Order,
             IsActive = input.IsActive,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = clock.Now
         };
 
         await categoryRepository.AddAsync(entity);

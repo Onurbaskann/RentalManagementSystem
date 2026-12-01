@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Spaces;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Spaces;
 
@@ -21,7 +22,7 @@ public class SpaceService(
     IPermissionScopeReader scopeReader,
     IUnitOfWork uow,
     ICurrentUserContext currentUser,
-    TimeProvider timeProvider) : ISpaceService
+    IBusinessClock clock) : ISpaceService
 {
     private SpaceAccessScope Scope => scopeReader.SpaceScope;
 
@@ -371,7 +372,7 @@ public class SpaceService(
             Field = field,
             OldValue = oldValue,
             NewValue = newValue,
-            ChangedAt = timeProvider.GetUtcNow().UtcDateTime,
+            ChangedAt = clock.Now,
             UserId = currentUser.UserId ?? SystemUserId
         });
 

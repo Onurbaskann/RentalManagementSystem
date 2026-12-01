@@ -36,7 +36,7 @@ public class LeaseApprovalModelTests
         using var context = new ApplicationDbContext(
             options,
             new DummyHttpContextAccessor(),
-            new DummyCurrentUserContext());
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
 
         var leaseType = context.Model.FindEntityType(typeof(Lease))!;
         var rowVersion = leaseType.FindProperty(nameof(Lease.RowVersion))!;

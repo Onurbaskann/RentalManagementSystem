@@ -513,8 +513,8 @@
                                         _ => "Bekleniyor"
                                     };
                                     decimal remainingAmount = t.TotalAmount - t.PaidAmount;
-                                    int overdueDays = (t.Status != ChargeStatus.Paid && t.DueDate.Date < DateTime.Today)
-                                        ? (DateTime.Today - t.DueDate.Date).Days : 0;
+                                    int overdueDays = (t.Status != ChargeStatus.Paid && t.DueDate.Date < Clock.Today)
+                                        ? (Clock.Today - t.DueDate.Date).Days : 0;
                                     string overdueClass = overdueDays > 7 ? "text-danger" : overdueDays > 0 ? "text-warning-strong" : "";
                                     <tr @@click="open[@t.Id] = !open[@t.Id]" class="cursor-pointer">
                                         <td>

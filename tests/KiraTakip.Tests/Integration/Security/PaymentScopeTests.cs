@@ -27,15 +27,15 @@ public sealed class PaymentScopeTests(DatabaseFixture fixture) : ScopeTestBase(f
         var paymentRepository = new PaymentAllocationRepository(Ctx);
         var lineItemRepository = new ChargeLineItemRepository(Ctx);
         var chargeService = new ChargeService(
-            new ChargeRepository(Ctx), new PaymentAllocationRepository(Ctx), new LeaseRepository(Ctx),
-            lineItemRepository, scope, unitOfWork);
+            new ChargeRepository(Ctx), new PaymentAllocationRepository(Ctx), new LeaseRepository(Ctx, TestBusinessClock.Create()),
+            lineItemRepository, scope, unitOfWork, TestBusinessClock.Create());
         var documentService = new DocumentService(
             new DocumentRepository(Ctx), new DocumentContentRepository(Ctx), new DocumentTypeRepository(Ctx),
-            new TenantRepository(Ctx), new LeaseRepository(Ctx), paymentRepository,
-            new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork);
+            new TenantRepository(Ctx, TestBusinessClock.Create()), new LeaseRepository(Ctx, TestBusinessClock.Create()), paymentRepository,
+            new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork, TestBusinessClock.Create());
         return new PaymentService(
             paymentRepository, unitOfWork, chargeService, documentService, lineItemRepository,
-            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope);
+            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
     }
 
     private Task<PaymentStatus> StoredStatusAsync(int paymentId)
@@ -178,6 +178,7 @@ public sealed class PaymentScopeTests(DatabaseFixture fixture) : ScopeTestBase(f
             new PaymentStoreRouting { ChargeTypeId = matrix.ChargeType.Id, SpaceId = null, StoreId = storeId, IsActive = true });
         Ctx.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = charge.Id,
             ChargeLineItemId = matrix.A1.LineItem.Id,

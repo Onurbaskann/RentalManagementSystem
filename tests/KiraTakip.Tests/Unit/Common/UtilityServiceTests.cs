@@ -12,13 +12,13 @@ namespace KiraTakip.Tests;
 public class UtilityServiceTests
 {
     [Fact]
-    public void FormatHelpers_ShouldConvertUtcValuesToTurkeyTime()
+    public void FormatHelpers_ShouldFormatBusinessTimeWithoutConversion()
     {
-        var utc = new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc);
-        var unspecifiedUtcFromSqlServer = DateTime.SpecifyKind(utc, DateTimeKind.Unspecified);
+        var businessTime = new DateTime(2026, 1, 15, 13, 30, 0, DateTimeKind.Unspecified);
+        var fromSqlServer = DateTime.SpecifyKind(businessTime, DateTimeKind.Unspecified);
 
-        Assert.Equal("15.01.2026 13:30", utc.TurkiyeTarihSaat());
-        Assert.Equal("15.01.2026 13:30", unspecifiedUtcFromSqlServer.TurkiyeTarihSaat());
+        Assert.Equal("15.01.2026 13:30", businessTime.TurkiyeTarihSaat());
+        Assert.Equal("15.01.2026 13:30", fromSqlServer.TurkiyeTarihSaat());
         Assert.Equal("—", ((DateTime?)null).TurkiyeTarihSaat());
     }
 

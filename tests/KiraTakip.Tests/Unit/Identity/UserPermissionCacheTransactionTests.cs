@@ -586,7 +586,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         _context = new ApplicationDbContext(
             options,
             new DummyHttpContextAccessor(),
-            new DummyCurrentUserContext());
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
 
         _invalidator = new UserPermissionCacheInvalidator(_cache, _context, _state);
     }
@@ -789,7 +789,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             .AddInterceptors(interceptor)
             .Options;
 
-        using var ctx = new ApplicationDbContext(options, new DummyHttpContextAccessor(), new DummyCurrentUserContext());
+        using var ctx = new ApplicationDbContext(options, new DummyHttpContextAccessor(), new DummyCurrentUserContext(), TestBusinessClock.Create());
         var invalidator = new UserPermissionCacheInvalidator(realCache, ctx, state);
         var uow = new UnitOfWork(ctx);
         var userRoleService = new UserRoleService(
@@ -887,7 +887,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             .AddInterceptors(interceptor)
             .Options;
 
-        using var ctx = new ApplicationDbContext(options, new DummyHttpContextAccessor(), new DummyCurrentUserContext());
+        using var ctx = new ApplicationDbContext(options, new DummyHttpContextAccessor(), new DummyCurrentUserContext(), TestBusinessClock.Create());
         var invalidator = new UserPermissionCacheInvalidator(realCache, ctx, state);
         var uow = new UnitOfWork(ctx);
         var userRoleService = new UserRoleService(
@@ -1052,7 +1052,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             _invalidator,
-            uow);
+            uow, TestBusinessClock.Create());
 
         try
         {
@@ -1248,10 +1248,10 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             new ReservationRepository(_context),
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -1265,7 +1265,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new PaymentTestUserContext(actor.Id),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         try
         {
@@ -1347,10 +1347,10 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             new ReservationRepository(_context),
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -1364,7 +1364,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new PaymentTestUserContext(actor.Id),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         try
         {

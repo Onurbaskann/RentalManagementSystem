@@ -87,8 +87,8 @@
                     <td>@invitation.Email</td>
                     <td class="text-sm text-muted">@(invitation.FullName ?? "—")</td>
                     <td><span class="badge badge-bos">@invitation.RoleName</span></td>
-                    <td class="text-sm text-muted">@invitation.SentAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                    <td class="text-sm @(invitation.ExpiresAt < DateTime.UtcNow.AddDays(1) ? "text-red-600" : "text-muted")">@invitation.ExpiresAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td class="text-sm text-muted">@invitation.SentAt.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td class="text-sm @(invitation.ExpiresAt < Clock.Now.AddDays(1) ? "text-red-600" : "text-muted")">@invitation.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</td>
                     <td class="flex gap-1.5 justify-end">
                     @if (Model.CanResendInvite)
                     {

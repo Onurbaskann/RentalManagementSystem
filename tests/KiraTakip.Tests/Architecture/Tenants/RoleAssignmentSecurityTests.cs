@@ -73,7 +73,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), TestBusinessClock.Create());
     }
 
     [Fact]
@@ -465,10 +465,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             null!,
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             null!,
             null!,
@@ -482,7 +482,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         // Act 1: Tenant Actor
         var inviteDataForTenant = await service.GetInviteDataAsync(new GetInviteDataInput(tenant.Id, tenantActor.Id));
@@ -551,10 +551,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             null!,
             new NoOpApplicationUserManager(),
@@ -568,7 +568,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.SendInvitationAsync(new SendTenantInvitationInput(
@@ -632,10 +632,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -649,7 +649,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         // Act: Update user fullName, keeping the same RoleId (KiraciYoneticisi)
         await service.EditTenantUserAsync(new EditTenantUserInput(
@@ -857,7 +857,7 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             null!,
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
             null!,
@@ -874,7 +874,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         // Authorized Internal Actor should see KiraciYoneticisi even if target user currently has customRole
         var authorizedOptions = await service.GetEditRoleOptionsAsync(tenant.Id, customRole.Id, authorizedActor.Id);
@@ -942,7 +942,7 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
             null!,
@@ -959,7 +959,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         var options = await service.GetEditRoleOptionsAsync(
             tenant.Id,
@@ -1053,10 +1053,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -1070,7 +1070,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         await service.EditTenantUserAsync(new EditTenantUserInput(
             tenant.Id,
@@ -1140,10 +1140,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -1157,7 +1157,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.EditTenantUserAsync(new EditTenantUserInput(
@@ -1218,10 +1218,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             new UserPermissionScopeRepository(_context),
             new NoOpApplicationUserManager(),
@@ -1235,7 +1235,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         try
         {
@@ -1315,10 +1315,10 @@ public class RoleAssignmentSecurityTests : IDisposable
         var service = new TenantUserService(
             new ApplicationUserRepository(_context),
             new InvitationRepository(_context),
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new RoleRepository(_context),
             new UserRoleRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             null!,
             null!,
             new NoOpApplicationUserManager(),
@@ -1332,7 +1332,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             new PaymentTestUserContext(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
-            NullLogger<TenantUserService>.Instance);
+            NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
             service.SendInvitationAsync(new SendTenantInvitationInput(
@@ -1405,7 +1405,7 @@ public class RoleAssignmentSecurityTests : IDisposable
             CreateUserRoleService(),
             new NoOpPermissionScopeCache(),
             null!,
-            NullLogger<InvitationService>.Instance);
+            NullLogger<InvitationService>.Instance, TestBusinessClock.Create());
 
         // Scenario 1: Inactive role
         var inviteInactive = new Invitation
@@ -1520,7 +1520,7 @@ public class InvitationTransactionTests
                 userRoleService,
                 new NoOpPermissionScopeCache(),
                 null!,
-                NullLogger<InvitationService>.Instance);
+                NullLogger<InvitationService>.Instance, TestBusinessClock.Create());
             var interceptor = new TransactionInterceptor(
                 context,
                 NullLogger<TransactionInterceptor>.Instance);

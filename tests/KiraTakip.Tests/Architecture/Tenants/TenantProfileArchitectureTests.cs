@@ -60,7 +60,7 @@ public class TenantProfileArchitectureTests : IDisposable
 
         Assert.Equal("Tenant.ProfileForbidden", exception.Code);
         Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
-        Assert.Null(await new TenantRepository(_context).GetDetailsAsync(seed.SecondTenantId));
+        Assert.Null(await new TenantRepository(_context, TestBusinessClock.Create()).GetDetailsAsync(seed.SecondTenantId));
     }
 
     [Fact]
@@ -79,13 +79,13 @@ public class TenantProfileArchitectureTests : IDisposable
 
     private TenantService CreateService(ApplicationDbContext context)
     {
-        return new(new TenantRepository(context),
+        return new(new TenantRepository(context, TestBusinessClock.Create()),
                    null!,
                    null!,
                    null!,
                    null!,
                    TestScopes.Global(),
-                   _currentUser);
+                   _currentUser, TestBusinessClock.Create());
     }
 
     private async Task<TenantProfileSeed> SeedAsync()

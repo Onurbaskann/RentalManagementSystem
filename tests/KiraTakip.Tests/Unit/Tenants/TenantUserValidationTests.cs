@@ -180,6 +180,6 @@ public class TenantUserValidationTests
     {
         return new(null!, null!, null!, null!, null!, null!, null!,
                    null!, null!, null!, null!, null!, null!, null!, null!,
-                   null!, null!, null!, null!, null!);
+                   null!, null!, null!, null!, null!, TestBusinessClock.Create());
     }
 }

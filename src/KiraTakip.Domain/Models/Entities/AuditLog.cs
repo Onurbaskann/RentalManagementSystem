@@ -29,5 +29,5 @@ public class AuditLog
     [Column("Detaylar")]
     public string? Details { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; }
 }

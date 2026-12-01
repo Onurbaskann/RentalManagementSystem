@@ -83,7 +83,7 @@ public class PermissionScopeContextTests
     public void ServiceEntry_WithUninitializedReader_FailsClosedBeforeTouchingRepository()
     {
         var service = new TenantService(
-            null!, null!, null!, null!, null!, TestScopes.Uninitialized(), null!);
+            null!, null!, null!, null!, null!, TestScopes.Uninitialized(), null!, TestBusinessClock.Create());
 
         Assert.Throws<InvalidOperationException>(() => service.CanCreate());
         Assert.Throws<InvalidOperationException>(() => { _ = service.GetAllAsync(); });

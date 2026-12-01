@@ -241,7 +241,7 @@
             <div class="text-sm font-bold">Bugün vade dolan @Model.ChargesDueTodayCount tahakkuk</div>
             <div class="text-xs mt-0.5">Toplam kalan: <strong>@Model.ChargesDueTodayAmount.ToString("N2") ₺</strong>. Bugün takip et.</div>
         </div>
-        <a href="/Charge?from=@DateTime.Today.ToString("yyyy-MM-dd")&to=@DateTime.Today.ToString("yyyy-MM-dd")" class="link-more shrink-0">İncele</a>
+        <a href="/Charge?from=@Clock.Today.ToString("yyyy-MM-dd")&to=@Clock.Today.ToString("yyyy-MM-dd")" class="link-more shrink-0">İncele</a>
     </div>
 }
 

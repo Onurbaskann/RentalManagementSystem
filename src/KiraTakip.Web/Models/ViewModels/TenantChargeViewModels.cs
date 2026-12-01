@@ -57,7 +57,7 @@ public class TenantChargePaymentFormViewModel
     public int ChargeId { get; set; }
     public int? ChargeLineItemId { get; set; }
     public decimal Amount { get; set; }
-    public DateTime PaymentDate { get; set; } = DateTime.Today;
+    public DateTime PaymentDate { get; set; }
     public PaymentChannel PaymentChannel { get; set; } = PaymentChannel.BankTransfer;
     public string? Description { get; set; }
     public IFormFile? Receipt { get; set; }

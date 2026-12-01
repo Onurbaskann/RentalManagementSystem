@@ -6,12 +6,13 @@ using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos.ManualCharge;
 
 namespace KiraTakip.Web.Controllers;
 
 [Authorize]
-public class ManualChargeController(IManualChargeService manualChargeService) : Controller
+public class ManualChargeController(IManualChargeService manualChargeService, IBusinessClock clock) : Controller
 {
     [Authorize(Policy = PermissionCatalog.ManualCharge.Module)]
     public async Task<IActionResult> Index(
@@ -38,7 +39,7 @@ public class ManualChargeController(IManualChargeService manualChargeService) : 
     [Authorize(Policy = PermissionCatalog.ManualCharge.Module)]
     public async Task<IActionResult> Create(int? leaseId)
     {
-        var viewModel = new CreateManualChargeViewModel { DueDate = DateTime.Today };
+        var viewModel = new CreateManualChargeViewModel { DueDate = clock.Today };
         await PopulateOptionsAsync(viewModel);
 
         if (leaseId.HasValue)

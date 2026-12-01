@@ -577,6 +577,7 @@ public class ReservationArchitectureTests : IDisposable
         var userId = await _context.Users.Select(user => user.Id).FirstAsync();
         _context.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = charge.Id,
             ChargeLineItemId = lineItem.Id,
@@ -726,7 +727,7 @@ public class ReservationArchitectureTests : IDisposable
                    new ReservationRateOverrideRepository(_context),
                    new ChargeRepository(_context),
                    new ChargeTypeRepository(_context),
-                   new TenantRepository(_context),
+                   new TenantRepository(_context, TestBusinessClock.Create()),
                    new ReservationBusinessRules(
                        ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                        scope,

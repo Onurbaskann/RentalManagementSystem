@@ -189,24 +189,24 @@ public class ServerSidePaginationRepositoryTests : IDisposable
 
         var globalScope = LeaseServiceTestHarness.Scope();
 
-        var leases = await new LeaseRepository(_context)
+        var leases = await new LeaseRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(pageQuery, "tum", globalScope);
-        var searchedLeases = await new LeaseRepository(_context)
+        var searchedLeases = await new LeaseRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(searchQuery, "tum", globalScope);
-        var tenants = await new TenantRepository(_context)
+        var tenants = await new TenantRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(pageQuery, globalScope);
-        var searchedTenants = await new TenantRepository(_context)
+        var searchedTenants = await new TenantRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(searchQuery, globalScope);
         var scopedPath = await _context.LeaseAreas
             .Select(area => area.Space.Path)
             .FirstAsync();
-        var scopedTenants = await new TenantRepository(_context)
+        var scopedTenants = await new TenantRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(pageQuery, new SpaceAccessScope(false, [scopedPath]));
 
         var tenantId = await _context.Tenants
             .Select(tenant => tenant.Id)
             .FirstAsync();
-        var tenantLeases = await new LeaseRepository(_context)
+        var tenantLeases = await new LeaseRepository(_context, TestBusinessClock.Create())
             .GetTenantPortalPagedListAsync(tenantId, searchQuery, globalScope);
         var tenantReservations = await new ReservationRepository(_context)
             .GetTenantPagedListAsync(tenantId, searchQuery, globalScope);

@@ -127,7 +127,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
 
     public LeaseService CreateService(string actorUserId)
     {
-        var leaseRepository = new LeaseRepository(context);
+        var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateOverrideRepository(context);
         var chargeTypeRepository = new ChargeTypeRepository(context);
         var rateResolver = new RateResolverService(
@@ -137,7 +137,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 new SpaceRateRepository(context),
                 new RateScheduleRepository(context)),
             leaseRepository,
-            new TenantRepository(context));
+            new TenantRepository(context, TestBusinessClock.Create()));
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
@@ -151,14 +151,14 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             rateResolver,
             leaseRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
-            new TenantRepository(context),
-            _scopeContext);
+            new TenantRepository(context, TestBusinessClock.Create()),
+            _scopeContext, TestBusinessClock.Create());
         return new LeaseService(
             leaseRepository,
             rateRepository,
             new ChargeLineItemRepository(context),
             chargeTypeRepository,
-            new TenantRepository(context),
+            new TenantRepository(context, TestBusinessClock.Create()),
             chargeGeneration,
             new UnitOfWork(context),
             new StatisticsService(
@@ -166,7 +166,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 leaseRepository,
                 rateResolver,
                 batchRateResolver,
-                new TestOperationalPolicyProvider()),
+                new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
             new LeaseReviewHistoryRepository(context),
             new DocumentRepository(context),
             new DocumentTypeRepository(context),
@@ -176,7 +176,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             CreateDocumentService(actorUserId),
             _scopeContext,
             TestBusinessClock.Create(),
-            new PreAllocationRepository(context));
+            new PreAllocationRepository(context, TestBusinessClock.Create()));
     }
 
     private DocumentService CreateDocumentService(string actorUserId)
@@ -184,13 +184,13 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new DocumentRepository(context),
             new DocumentContentRepository(context),
             new DocumentTypeRepository(context),
-            new TenantRepository(context),
-            new LeaseRepository(context),
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new LeaseRepository(context, TestBusinessClock.Create()),
             new PaymentAllocationRepository(context),
             new TestDocumentAccessPolicy(),
             _scopeContext,
             new TestUserContext(actorUserId),
-            new UnitOfWork(context));
+            new UnitOfWork(context), TestBusinessClock.Create());
 
     private LeaseApplicationRules CreateRules(
         LeaseRepository leaseRepository,
@@ -201,21 +201,21 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             leaseRepository,
             rateRepository,
             chargeTypeRepository,
-            new TenantRepository(context),
+            new TenantRepository(context, TestBusinessClock.Create()),
             chargeGeneration,
             new DocumentRepository(context),
             new DocumentTypeRepository(context),
             new LeaseReviewHistoryRepository(context),
             _scopeContext,
             new SpaceLockRepository(context),
-            new PreAllocationRepository(context),
+            new PreAllocationRepository(context, TestBusinessClock.Create()),
             TestBusinessClock.Create());
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,
         IDepositRefundStatusService? depositRefundStatusService = null)
     {
-        var leaseRepository = new LeaseRepository(context);
+        var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateOverrideRepository(context);
         var chargeTypeRepository = new ChargeTypeRepository(context);
         var rateResolver = new RateResolverService(
@@ -225,7 +225,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 new SpaceRateRepository(context),
                 new RateScheduleRepository(context)),
             leaseRepository,
-            new TenantRepository(context));
+            new TenantRepository(context, TestBusinessClock.Create()));
         var chargeGeneration = new ChargeGenerationService(
             new ChargeRepository(context),
             chargeTypeRepository,
@@ -233,8 +233,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             rateResolver,
             leaseRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
-            new TenantRepository(context),
-            _scopeContext);
+            new TenantRepository(context, TestBusinessClock.Create()),
+            _scopeContext, TestBusinessClock.Create());
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
@@ -254,7 +254,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 leaseRepository,
                 rateResolver,
                 batchRateResolver,
-                new TestOperationalPolicyProvider()),
+                new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
             depositRefundStatusService ?? new DummyDepositRefundStatusService(),
             new TestUserContext(actorUserId),
             _scopeContext,

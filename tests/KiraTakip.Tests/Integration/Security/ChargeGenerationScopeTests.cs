@@ -32,12 +32,12 @@ public sealed class ChargeGenerationScopeTests(DatabaseFixture fixture) : ScopeT
                     new SpaceRepository(Ctx, TestBusinessClock.Create()),
                     new SpaceRateRepository(Ctx),
                     new RateScheduleRepository(Ctx)),
-                new LeaseRepository(Ctx),
-                new TenantRepository(Ctx)),
-            new LeaseRepository(Ctx),
+                new LeaseRepository(Ctx, TestBusinessClock.Create()),
+                new TenantRepository(Ctx, TestBusinessClock.Create())),
+            new LeaseRepository(Ctx, TestBusinessClock.Create()),
             new SpaceRepository(Ctx, TestBusinessClock.Create()),
-            new TenantRepository(Ctx),
-            scope);
+            new TenantRepository(Ctx, TestBusinessClock.Create()),
+            scope, TestBusinessClock.Create());
 
     private async Task<(ScopeMatrix Matrix, ChargeType RateType)> SeedWithAncestorRateAsync()
     {

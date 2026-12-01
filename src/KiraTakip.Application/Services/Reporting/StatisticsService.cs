@@ -9,6 +9,7 @@ using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Reporting;
 
@@ -17,13 +18,14 @@ public class StatisticsService(
     ILeaseRepository leaseRepository,
     IRateResolverService rateResolver,
     IBatchRateResolver batchRateResolver,
-    IOperationalPolicyProvider operationalPolicyProvider) : IStatisticsService
+    IOperationalPolicyProvider operationalPolicyProvider,
+    IBusinessClock clock) : IStatisticsService
 {
     private static LeaseArea? GetPrimaryArea(Lease lease)
         => lease.Areas.OrderBy(area => area.Id).FirstOrDefault();
 
     public bool IsActive(Lease lease)
-        => LeaseSchedulePolicy.IsActive(lease.Status, lease.StartDate, lease.EndDate, DateTime.Now);
+        => LeaseSchedulePolicy.IsActive(lease.Status, lease.StartDate, lease.EndDate, clock.Now);
 
     public async Task<decimal> GetMonthlyAmountAsync(Lease lease)
         => await GetMonthlyAmountAsync(
@@ -31,7 +33,7 @@ public class StatisticsService(
             lease.TenantId,
             GetPrimaryArea(lease)?.SpaceId ?? 0,
             GetPrimaryArea(lease)?.Space?.Area ?? 0m,
-            DateTime.Today,
+            clock.Today,
             lease.IsRentFree);
 
     public async Task<Dictionary<int, decimal>> GetMonthlyAmountsAsync(IReadOnlyCollection<Lease> leases)
@@ -43,7 +45,7 @@ public class StatisticsService(
         var monthlyFixedTypes = allChargeTypes
             .Where(chargeType => chargeType.Behavior == ChargeTypeBehavior.MonthlyFixed)
             .ToList();
-        var period = DateTime.Today;
+        var period = clock.Today;
 
         var requests = new List<RateResolutionRequest>();
         foreach (var lease in leases)
@@ -146,10 +148,10 @@ public class StatisticsService(
         => await GetMonthlyAmountAsync(lease) * 12;
 
     public int GetRemainingDays(Lease lease)
-        => LeaseSchedulePolicy.GetRemainingDays(lease.EndDate, DateTime.Now);
+        => LeaseSchedulePolicy.GetRemainingDays(lease.EndDate, clock.Now);
 
     public double GetDurationPercentage(Lease lease)
-        => LeaseSchedulePolicy.GetDurationPercentage(lease.StartDate, lease.EndDate, DateTime.Now);
+        => LeaseSchedulePolicy.GetDurationPercentage(lease.StartDate, lease.EndDate, clock.Now);
 
     public decimal CalculateInflationAdjustedAmount(CalculateInflationAdjustedAmountInput input)
     {

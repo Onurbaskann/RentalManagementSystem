@@ -23,7 +23,11 @@ public partial class LeaseController
 
     private async Task<IActionResult> CreateGroupFormAsync(int? spaceId, int? tenantId)
     {
-        var viewModel = new LeaseGroupFormViewModel();
+        var viewModel = new LeaseGroupFormViewModel
+        {
+            StartDate = clock.Today,
+            EndDate = clock.Today.AddYears(1).AddDays(-1)
+        };
         await PopulateGroupCreateOptionsAsync(viewModel);
         if (spaceId.HasValue)
         {
@@ -282,7 +286,7 @@ public partial class LeaseController
             return RedirectToAction(nameof(Group), new { id });
         }
 
-        var terminationDate = DateTime.Today;
+        var terminationDate = clock.Today;
         var viewModel = new LeaseGroupRestructureViewModel
         {
             GroupId = group.GroupId,

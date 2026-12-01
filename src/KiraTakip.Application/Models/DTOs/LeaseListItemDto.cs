@@ -38,6 +38,7 @@ public class LeaseListItemDto
     public decimal SpaceArea => Area?.SpaceArea ?? 0m;
     public decimal RentedArea => Area?.RentedArea ?? 0m;
 
-    public int RemainingDays => (int)(EndDate - DateTime.Now).TotalDays;
-    public bool IsActive => Status == LeaseStatus.Active && StartDate <= DateTime.Now && EndDate >= DateTime.Now;
+    public DateTime AsOf { get; set; }
+    public int RemainingDays => (int)(EndDate - AsOf).TotalDays;
+    public bool IsActive => Status == LeaseStatus.Active && StartDate <= AsOf && EndDate >= AsOf;
 }

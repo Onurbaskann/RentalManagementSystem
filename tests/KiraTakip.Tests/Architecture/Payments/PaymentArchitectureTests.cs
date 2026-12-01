@@ -50,21 +50,21 @@ public class PaymentArchitectureTests : IDisposable
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             chargeLineItemRepository,
             scope,
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var documentService = new DocumentService(
             new DocumentRepository(_context),
             new DocumentContentRepository(_context),
             new DocumentTypeRepository(_context),
-            new TenantRepository(_context),
-            new LeaseRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             paymentRepository,
             new PaymentTestDocumentAccessPolicy(),
             scope,
             new PaymentTestUserContext(),
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
         return new PaymentService(
@@ -75,7 +75,7 @@ public class PaymentArchitectureTests : IDisposable
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scope);
+            scope, TestBusinessClock.Create());
     }
 
     private async Task<(
@@ -272,6 +272,7 @@ public class PaymentArchitectureTests : IDisposable
         var seed = await SeedAsync();
         _context.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = seed.LineItem.Id,
@@ -487,6 +488,7 @@ public class PaymentArchitectureTests : IDisposable
         var seed = await SeedAsync();
         var approvedPayment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = seed.LineItem.Id,
@@ -500,6 +502,7 @@ public class PaymentArchitectureTests : IDisposable
         };
         var pendingPayment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = seed.LineItem.Id,
@@ -589,6 +592,7 @@ public class PaymentArchitectureTests : IDisposable
         var seed = await SeedAsync();
         _context.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = seed.LineItem.Id,
@@ -690,6 +694,7 @@ public class PaymentArchitectureTests : IDisposable
         _context.PaymentAllocations.AddRange(
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = seed.Charge.Id,
                 ChargeLineItemId = seed.LineItem.Id,
@@ -703,6 +708,7 @@ public class PaymentArchitectureTests : IDisposable
             },
             new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = otherCharge.Id,
                 ChargeLineItemId = otherLineItem.Id,
@@ -733,6 +739,7 @@ public class PaymentArchitectureTests : IDisposable
         var seed = await SeedAsync();
         _context.PaymentAllocations.Add(new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = seed.Charge.Id,
             ChargeLineItemId = seed.LineItem.Id,

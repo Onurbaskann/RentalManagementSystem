@@ -49,7 +49,7 @@ public class PaymentAllocation : BaseEntity
     public PaymentStatus Status { get; set; } = PaymentStatus.PendingApproval;
 
     [Column("GirisTarihi")]
-    public DateTime EntryDate { get; set; } = DateTime.Now;
+    public DateTime EntryDate { get; set; }
 
     [Column("OnayTarihi")]
     public DateTime? ApprovalDate { get; set; }

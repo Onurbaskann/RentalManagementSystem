@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
+using KiraTakip.Services.Interfaces.Settings;
+using KiraTakip.Models.Settings;
 
 namespace KiraTakip.Data;
 
@@ -49,7 +51,17 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
         return new ApplicationDbContext(
             options,
             new HttpContextAccessor(),
-            new DesignTimeCurrentUserContext());
+            new DesignTimeCurrentUserContext(),
+            new DesignTimeBusinessClock());
+    }
+
+    private sealed class DesignTimeBusinessClock : IBusinessClock
+    {
+        public TimeZoneInfo TimeZone => BusinessTimeZone.Resolve(null);
+        public DateTime Now => ToBusinessTime(TimeProvider.System.GetUtcNow().UtcDateTime);
+        public DateTime Today => Now.Date;
+        public DateTime ToBusinessTime(DateTime utc)
+            => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone), DateTimeKind.Unspecified);
     }
 
     private sealed class DesignTimeCurrentUserContext : ICurrentUserContext

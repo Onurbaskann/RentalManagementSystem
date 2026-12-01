@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Payments;
 using KiraTakip.Infrastructure.Exceptions;
@@ -28,7 +29,8 @@ public class OnlinePaymentService(
     IStoreAccountCredentialProtector credentialProtector,
     ITenantRepository tenantRepository,
     IEnumerable<IOnlinePaymentProvider> providers,
-    IUnitOfWork unitOfWork) : IOnlinePaymentService, ITransactionalService
+    IUnitOfWork unitOfWork,
+    IBusinessClock clock) : IOnlinePaymentService, ITransactionalService
 {
     public async Task<InitiateOnlinePaymentResult> InitiateAsync(
         InitiateOnlinePaymentInput input,
@@ -132,12 +134,14 @@ public class OnlinePaymentService(
         {
             OnlinePaymentTransactionId = transaction.Id,
             EventType = OnlinePaymentEventType.SessionRequested,
+            CreatedAt = clock.Now,
             SafeSummary = $"Oturum isteği gönderildi. Tutar: {input.Amount:N2} {storeAccount.Currency}."
         }, cancellationToken);
         await eventRepository.AddAsync(new OnlinePaymentEvent
         {
             OnlinePaymentTransactionId = transaction.Id,
             EventType = OnlinePaymentEventType.SessionResult,
+            CreatedAt = clock.Now,
             ProviderResponseCode = sessionResult.ResponseCode,
             ProviderTransactionStatus = sessionResult.TransactionStatus,
             SafeSummary = sessionResult.SafeMessage
@@ -198,7 +202,7 @@ public class OnlinePaymentService(
             inquiryResult.ResponseCode,
             inquiryResult.TransactionStatus);
 
-        transaction.LastInquiryAt = DateTime.UtcNow;
+        transaction.LastInquiryAt = clock.Now;
         transaction.InquiryCount += 1;
         transaction.ResponseCode = inquiryResult.ResponseCode;
         transaction.TransactionStatus = inquiryResult.TransactionStatus;
@@ -209,6 +213,7 @@ public class OnlinePaymentService(
         {
             OnlinePaymentTransactionId = transaction.Id,
             EventType = OnlinePaymentEventType.InquiryPerformed,
+            CreatedAt = clock.Now,
             ProviderResponseCode = inquiryResult.ResponseCode,
             ProviderTransactionStatus = inquiryResult.TransactionStatus,
             SafeSummary = inquiryResult.SafeMessage
@@ -231,26 +236,27 @@ public class OnlinePaymentService(
                     StoreAccountId = transaction.StoreAccountId,
                     LeaseId = charge.LeaseId,
                     CreatedByUserId = transaction.InitiatedByUserId,
-                    PaymentDate = DateTime.Today,
+                    PaymentDate = clock.Today,
                     Amount = transaction.Amount,
                     PaymentChannel = PaymentChannel.Card,
                     PaymentSourceType = PaymentSourceType.VirtualPos,
                     PosReferenceNo = transaction.ProviderTransactionId,
                     Status = PaymentStatus.Approved,
-                    EntryDate = DateTime.Now,
-                    ApprovalDate = DateTime.Now
+                    EntryDate = clock.Now,
+                    ApprovalDate = clock.Now
                 };
 
                 await paymentAllocationRepository.AddAsync(payment);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 transaction.PaymentAllocationId = payment.Id;
-                transaction.CompletedAt = DateTime.UtcNow;
+                transaction.CompletedAt = clock.Now;
 
                 await eventRepository.AddAsync(new OnlinePaymentEvent
                 {
                     OnlinePaymentTransactionId = transaction.Id,
                     EventType = OnlinePaymentEventType.Succeeded,
+                    CreatedAt = clock.Now,
                     ProviderResponseCode = inquiryResult.ResponseCode,
                     ProviderTransactionStatus = inquiryResult.TransactionStatus,
                     SafeSummary = "Ödeme onaylandı."
@@ -262,12 +268,13 @@ public class OnlinePaymentService(
             }
             else if (newStatus is OnlinePaymentTransactionStatus.Failed or OnlinePaymentTransactionStatus.Cancelled)
             {
-                transaction.CompletedAt = DateTime.UtcNow;
+                transaction.CompletedAt = clock.Now;
 
                 await eventRepository.AddAsync(new OnlinePaymentEvent
                 {
                     OnlinePaymentTransactionId = transaction.Id,
                     EventType = OnlinePaymentEventType.Failed,
+                    CreatedAt = clock.Now,
                     ProviderResponseCode = inquiryResult.ResponseCode,
                     ProviderTransactionStatus = inquiryResult.TransactionStatus,
                     SafeSummary = inquiryResult.SafeMessage

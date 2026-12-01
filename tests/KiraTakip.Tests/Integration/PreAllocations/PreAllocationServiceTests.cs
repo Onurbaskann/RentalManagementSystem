@@ -42,10 +42,10 @@ public class PreAllocationServiceTests : IDisposable
 
     private PreAllocationService CreateService(PermissionScopeContext? scope = null)
         => new(
-            new PreAllocationRepository(_ctx),
-            new LeaseRepository(_ctx),
+            new PreAllocationRepository(_ctx, TestBusinessClock.Create()),
+            new LeaseRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRepository(_ctx, _clock),
-            new TenantRepository(_ctx),
+            new TenantRepository(_ctx, TestBusinessClock.Create()),
             new SpaceLockRepository(_ctx),
             scope ?? TestScopes.Global(),
             new DummyCurrentUserContext(),

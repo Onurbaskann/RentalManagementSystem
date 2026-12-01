@@ -54,7 +54,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task InternalFilters_ShouldReturnExpectedStatusesAndHonorPropertyScope()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var all = await repository.GetListAsync("tum", GlobalScope);
         var pending = await repository.GetListAsync("onaybekliyor", GlobalScope);
@@ -75,7 +75,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task TenantPortalQueriesAndDocuments_ShouldHideApplications()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var list = (await repository.GetTenantPortalPagedListAsync(
             seed.FirstTenantId,
@@ -111,7 +111,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task DraftAndDecisionQueries_ShouldApplyScopeAndProjectEditData()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var propertyScope = new SpaceAccessScope(false, [seed.FirstPropertyPath]);
         var propertyScoped = await repository.GetForDecisionAsync(
@@ -155,7 +155,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     {
         var seed = await SeedAsync();
         var historyRepository = new LeaseReviewHistoryRepository(_context);
-        var leaseRepository = new LeaseRepository(_context);
+        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var timeline = await historyRepository.GetByLeaseIdAsync(seed.DraftLeaseId);
         var latestRevision = await historyRepository.GetLatestRevisionAsync(seed.DraftLeaseId);
@@ -182,7 +182,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task AvailabilityOccupancyAndDropdowns_ShouldKeepApplicationsSeparate()
     {
         var seed = await SeedAsync();
-        var leaseRepository = new LeaseRepository(_context);
+        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var activeDropdown = await leaseRepository.GetActiveDropdownAsync(GlobalScope);
         var activeEntities = await leaseRepository.GetAktiflerAsync();
@@ -206,7 +206,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
     public async Task ApplicationInvariantQueries_ShouldDetectUnexpectedFinancialData()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         Assert.True(await repository.HasOpenApplicationForSpaceAsync(seed.DraftUnitId));
         Assert.False(await repository.HasOpenApplicationForSpaceAsync(

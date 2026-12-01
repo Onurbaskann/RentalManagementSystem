@@ -13,7 +13,7 @@ public class CreateManualChargeViewModel
     public decimal Amount { get; set; }
     public bool IsVatApplied { get; set; }
     public decimal VatRate { get; set; } = 20;
-    public DateTime DueDate { get; set; } = DateTime.Today;
+    public DateTime DueDate { get; set; }
     public string? Note { get; set; }
     public List<LeaseDropdownDto> ActiveLeases { get; set; } = [];
     public List<ChargeTypeLookupDto> ChargeTypes { get; set; } = [];

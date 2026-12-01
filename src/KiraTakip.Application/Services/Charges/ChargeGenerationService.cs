@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
@@ -25,7 +26,8 @@ public class ChargeGenerationService(
     ILeaseRepository leaseRepository,
     ISpaceRepository spaceRepository,
     ITenantRepository tenantRepository,
-    IPermissionScopeReader scopeReader) : IChargeGenerationService, ITransactionalService
+    IPermissionScopeReader scopeReader,
+    IBusinessClock clock) : IChargeGenerationService, ITransactionalService
 {
     public async Task GenerateForLeaseAsync(GenerateLeaseChargesInput input)
     {
@@ -164,7 +166,7 @@ public class ChargeGenerationService(
 
         if (pendingCharges.Count == 0) return;
 
-        var today = DateTime.Today;
+        var today = clock.Today;
         foreach (var t in pendingCharges)
         {
             t.DueDate = ChargeDueDatePolicy.Calculate(

@@ -7,10 +7,11 @@ using KiraTakip.Repositories.Interfaces.Tenants;
 using Microsoft.EntityFrameworkCore;
 using KiraTakip.Models.Dtos.Reservation;
 using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Repositories.Tenants;
 
-public class TenantRepository(ApplicationDbContext context)
+public class TenantRepository(ApplicationDbContext context, IBusinessClock clock)
     : RepositoryBase<Tenant>(context), ITenantRepository
 {
     public async Task<List<TenantListItemDto>> GetListAsync(
@@ -19,7 +20,7 @@ public class TenantRepository(ApplicationDbContext context)
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
         var roots = scope.HasGlobalAccess ? null : scope.RootPaths.ToList();
 
-        var now = DateTime.Now;
+        var now = clock.Now;
         return await query
             .OrderBy(tenant => tenant.TenantNo)
             .Select(tenant => new TenantListItemDto
@@ -61,7 +62,7 @@ public class TenantRepository(ApplicationDbContext context)
                 || EF.Functions.Like(tenant.Email, $"%{search}%"));
         }
 
-        var now = DateTime.Now;
+        var now = clock.Now;
         var itemsQuery = query
             .OrderBy(tenant => tenant.TenantNo)
             .ThenBy(tenant => tenant.Id)

@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -23,7 +24,8 @@ public class DocumentService(
     IDocumentAccessPolicy accessPolicy,
     IPermissionScopeReader scopeReader,
     ICurrentUserContext currentUserContext,
-    IUnitOfWork unitOfWork) : IDocumentService
+    IUnitOfWork unitOfWork,
+    IBusinessClock clock) : IDocumentService
 {
     // ── K / KT: kullanıcı kapsamlı girişler ──────────────────────────────
     public async Task<List<Document>> GetListAsync(GetDocumentsInput input)
@@ -241,7 +243,7 @@ public class DocumentService(
         if (oldDocument != null)
         {
             oldDocument.IsInvalid = true;
-            oldDocument.InvalidationDate = DateTime.UtcNow;
+            oldDocument.InvalidationDate = clock.Now;
             oldDocument.ReplacedByDocumentId = newDocument.Id;
 
             await unitOfWork.SaveChangesAsync();

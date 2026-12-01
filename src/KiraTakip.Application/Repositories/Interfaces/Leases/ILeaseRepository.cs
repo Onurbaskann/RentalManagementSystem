@@ -87,6 +87,9 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     /// <summary>Sözleşmenin DB'deki güncel durumu ve RowVersion'ı; kilit sonrası yeniden doğrulama için, AsNoTracking. Silinmişse null.</summary>
     Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId);
 
+    /// <summary>Grup satırını günceller (UpdatedAt); RowVersion değişir. Üye tek başına değiştiğinde çağrılır.</summary>
+    Task TouchGroupAsync(int groupId);
+
     /// <summary>Kapsamdaki grubun sözleşmelerinin alanlarının güncel yolları (kök kilidi için); AsNoTracking.</summary>
     Task<IReadOnlyList<string>> GetSpacePathsByGroupAsync(int groupId, SpaceAccessScope scope);
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope scope);

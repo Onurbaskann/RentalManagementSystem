@@ -7,10 +7,11 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using Microsoft.EntityFrameworkCore;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Repositories.Spaces;
 
-public class PreAllocationRepository(ApplicationDbContext ctx)
+public class PreAllocationRepository(ApplicationDbContext ctx, IBusinessClock clock)
     : RepositoryBase<PreAllocation>(ctx), IPreAllocationRepository
 {
     private const string SystemUserId = "system";
@@ -164,7 +165,7 @@ public class PreAllocationRepository(ApplicationDbContext ctx)
         DateTime changedAt,
         string? changedBy)
     {
-        var updatedAt = DateTime.UtcNow;
+        var updatedAt = clock.Now;
         var updatedBy = changedBy ?? SystemUserId;
         return _dbSet
             .Where(p => ids.Contains(p.Id) && p.Status == PreAllocationStatus.Active && !p.IsDeleted)

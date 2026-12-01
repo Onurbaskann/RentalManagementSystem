@@ -118,6 +118,7 @@ public class PermissionCachePhase4IntegrationTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(TestBusinessClock.Create());
 
         // 1. Shared MemoryCache (singleton representing the application instance)
         if (sharedMemoryCache != null)
@@ -171,7 +172,7 @@ public class PermissionCachePhase4IntegrationTests : IDisposable
                 sp.GetRequiredService<IUserSecurityService>(),
                 null!,
                 sp.GetRequiredService<IUserPermissionCacheInvalidator>(),
-                sp.GetRequiredService<IUnitOfWork>());
+                sp.GetRequiredService<IUnitOfWork>(), TestBusinessClock.Create());
             var txInterceptor = sp.GetRequiredService<TransactionInterceptor>();
             return new ProxyGenerator().CreateInterfaceProxyWithTarget<IRoleService>(target, txInterceptor.ToInterceptor());
         });

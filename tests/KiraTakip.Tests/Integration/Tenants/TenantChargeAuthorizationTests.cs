@@ -38,10 +38,10 @@ public class TenantChargeAuthorizationTests : IDisposable
     {
         return new(new ChargeRepository(_context),
                    new PaymentAllocationRepository(_context),
-                   new LeaseRepository(_context),
+                   new LeaseRepository(_context, TestBusinessClock.Create()),
                    new ChargeLineItemRepository(_context),
                    scope ?? TestScopes.Global(),
-                   new UnitOfWork(_context));
+                   new UnitOfWork(_context), TestBusinessClock.Create());
     }
 
     private async Task<(Space Space, Tenant Tenant, Tenant OtherTenant, Charge Charge)> SeedAsync()

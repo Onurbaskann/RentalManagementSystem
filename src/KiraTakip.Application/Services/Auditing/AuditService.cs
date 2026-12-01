@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Auditing;
 using KiraTakip.Data;
 using KiraTakip.Models.Dtos.AuditLog;
@@ -13,7 +14,8 @@ public class AuditService(
     IAuditLogRepository auditLogRepository,
     IApplicationUserRepository applicationUserRepository,
     IUnitOfWork unitOfWork,
-    IApplicationUserManager userManager) : IAuditService
+    IApplicationUserManager userManager,
+    IBusinessClock clock) : IAuditService
 {
     public async Task LogAsync(string eventType, string? entityType = null, string? entityId = null, string? details = null)
     {
@@ -38,7 +40,7 @@ public class AuditService(
                 ? ua[..Math.Min(ua.Length, 500)]
                 : null,
             Details = details,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = clock.Now
         });
         await unitOfWork.SaveChangesAsync();
     }

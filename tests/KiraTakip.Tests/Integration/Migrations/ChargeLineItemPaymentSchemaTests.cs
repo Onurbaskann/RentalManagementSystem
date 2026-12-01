@@ -82,6 +82,7 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
         var (lineItem, storeAccountId) = await SeedLineItemWithStoreAsync();
         var payment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = lineItem.ChargeId,
             ChargeLineItemId = lineItem.Id,

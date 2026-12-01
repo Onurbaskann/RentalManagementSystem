@@ -345,10 +345,10 @@ public class OnlinePaymentServiceTests : IDisposable
         var chargeService = new ChargeService(
             new ChargeRepository(_context),
             new PaymentAllocationRepository(_context),
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             chargeLineItemRepository,
             TestScopes.Global(),
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
         return new OnlinePaymentService(
@@ -361,9 +361,9 @@ public class OnlinePaymentServiceTests : IDisposable
             storeResolver,
             new StoreAccountRepository(_context),
             _protector,
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             providers,
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
     }
 
     private sealed record Scenario(
@@ -576,10 +576,10 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
             var chargeService = new ChargeService(
                 new ChargeRepository(context),
                 new PaymentAllocationRepository(context),
-                new LeaseRepository(context),
+                new LeaseRepository(context, TestBusinessClock.Create()),
                 chargeLineItemRepository,
                 TestScopes.Global(),
-                unitOfWork);
+                unitOfWork, TestBusinessClock.Create());
             var service = new OnlinePaymentService(
                 chargeService,
                 chargeLineItemRepository,
@@ -590,9 +590,9 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
                 new PaymentStoreResolver(new PaymentStoreRoutingRepository(context)),
                 new StoreAccountRepository(context),
                 protector,
-                new TenantRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
                 [new FakeOnlinePaymentProvider()],
-                unitOfWork);
+                unitOfWork, TestBusinessClock.Create());
             try
             {
                 await service.InitiateAsync(new InitiateOnlinePaymentInput(

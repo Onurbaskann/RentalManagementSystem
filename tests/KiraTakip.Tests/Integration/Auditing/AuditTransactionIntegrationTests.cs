@@ -18,7 +18,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     public async Task AuditInterceptor_ShouldSkipExcludedEntityAndKeepBusinessEntity()
     {
         var auditContext = new TestAuditContext();
-        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext);
+        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext, TestBusinessClock.Create());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptor)
@@ -26,7 +26,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
         await using var context = new ApplicationDbContext(
             options,
             new DummyHttpContextAccessor(),
-            new DummyCurrentUserContext());
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
         await using var transaction = await context.Database.BeginTransactionAsync();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
@@ -59,7 +59,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     public async Task AuditInterceptor_WithoutOuterTransaction_ShouldPersistGeneratedEntityId()
     {
         var auditContext = new TestAuditContext();
-        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext);
+        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext, TestBusinessClock.Create());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptor)
@@ -67,7 +67,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
         await using var context = new ApplicationDbContext(
             options,
             new DummyHttpContextAccessor(),
-            new DummyCurrentUserContext());
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var category = new Category
         {

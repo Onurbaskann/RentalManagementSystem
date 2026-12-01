@@ -26,7 +26,7 @@
                     <span class="absolute -left-[6px] top-1 h-2.5 w-2.5 rounded-full bg-primary"></span>
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <strong class="text-sm text-slate-800">@label</strong>
-                        <time class="text-xs text-muted">@item.ActionDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                        <time class="text-xs text-muted">@item.ActionDate.ToString("dd.MM.yyyy HH:mm")</time>
                     </div>
                     <div class="text-xs text-muted mt-1">@item.ActorDisplayName</div>
                     @if (!string.IsNullOrWhiteSpace(item.Explanation))

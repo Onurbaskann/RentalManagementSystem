@@ -89,7 +89,7 @@ public class TenantReservationArchitectureTests : IDisposable
             null!,
             null!,
             null!,
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new ReservationBusinessRules(
                 ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                 TestScopes.Global(),

@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Payments;
 using KiraTakip.Infrastructure.Exceptions;
@@ -25,7 +26,8 @@ public class PaymentService(
     IChargeLineItemRepository chargeLineItemRepository,
     IPaymentStoreResolver storeResolver,
     IPaymentBusinessRules paymentBusinessRules,
-    IPermissionScopeReader scopeReader) : IPaymentService, ITransactionalService
+    IPermissionScopeReader scopeReader,
+    IBusinessClock clock) : IPaymentService, ITransactionalService
 {
     // K: kapsam işlem anında reader'dan okunur.
     public Task<List<PaymentListItemDto>> GetAllAsync(GetPaymentsInput input)
@@ -100,7 +102,7 @@ public class PaymentService(
             PosReferenceNo = input.PosReferenceNo,
             Description = input.Description,
             CreatedByUserId = input.CreatedByUserId,
-            EntryDate = DateTime.Now,
+            EntryDate = clock.Now,
             Status = PaymentStatus.PendingApproval
         };
 
@@ -163,7 +165,7 @@ public class PaymentService(
             PaymentSourceType = PaymentSourceType.Manual,
             Description = input.Description,
             CreatedByUserId = input.CreatedByUserId,
-            EntryDate = DateTime.Now,
+            EntryDate = clock.Now,
             Status = PaymentStatus.PendingApproval
         };
 
@@ -205,7 +207,7 @@ public class PaymentService(
 
         payment.Status = PaymentStatus.Approved;
         payment.ApprovedByUserId = input.ApprovedByUserId;
-        payment.ApprovalDate = DateTime.Now;
+        payment.ApprovalDate = clock.Now;
         await paymentRepository.UpdateAsync(payment);
         await unitOfWork.SaveChangesAsync();
 

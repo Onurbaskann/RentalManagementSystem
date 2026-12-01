@@ -21,7 +21,7 @@ public class PreAllocationRepositoryTests : IDisposable
         _ctx = fixture.CreateContext();
         _tx = _ctx.Database.BeginTransaction();
         _t = new PreAllocationTestContext(_ctx);
-        _repo = new PreAllocationRepository(_ctx);
+        _repo = new PreAllocationRepository(_ctx, TestBusinessClock.Create());
     }
 
     public void Dispose()

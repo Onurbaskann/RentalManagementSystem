@@ -114,12 +114,12 @@ public class BatchRateResolverTests : IDisposable
         var spaceRepo = new SpaceRepository(_context, TestBusinessClock.Create());
         var spaceRateRepo = new SpaceRateRepository(_context);
         var rateScheduleRepo = new RateScheduleRepository(_context);
-        var leaseRepo = new LeaseRepository(_context);
+        var leaseRepo = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var singleResolver = new RateResolverService(
             leaseRateRepo,
             new SpaceRateResolver(spaceRepo, spaceRateRepo, rateScheduleRepo),
-            leaseRepo, new TenantRepository(_context));
+            leaseRepo, new TenantRepository(_context, TestBusinessClock.Create()));
         IBatchRateResolver batchResolver = new BatchRateResolver(
             leaseRateRepo, spaceRepo, spaceRateRepo, rateScheduleRepo, leaseRepo);
 

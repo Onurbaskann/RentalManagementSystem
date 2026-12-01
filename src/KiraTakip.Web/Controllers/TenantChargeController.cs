@@ -11,6 +11,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Document;
 using KiraTakip.Models.Dtos.Payment;
@@ -29,7 +30,8 @@ public class TenantChargeController(
     IOnlinePaymentService onlinePaymentService,
     IDocumentService documentService,
     ICurrentUserContext currentUserContext,
-    ICurrentUserPermissionService permissionService) : Controller
+    ICurrentUserPermissionService permissionService,
+    IBusinessClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TenantChargeQueryViewModel query)
@@ -40,7 +42,7 @@ public class TenantChargeController(
         var indexData = await chargeService.GetTenantChargeIndexAsync(
             new GetTenantChargeIndexInput(
                 tenantId,
-                DateTime.Today,
+                clock.Today,
                 new TenantChargeQueryInput(
                     query.Page,
                     query.Size,

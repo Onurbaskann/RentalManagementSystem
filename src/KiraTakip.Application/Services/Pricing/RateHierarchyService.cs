@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Pricing;
@@ -11,12 +12,13 @@ namespace KiraTakip.Services.Pricing;
 public class RateHierarchyService(
     ISpaceRepository spaceRepository,
     ISpaceRateRepository spaceRateRepository,
-    IRateScheduleRepository rateScheduleRepository) : IRateHierarchyService
+    IRateScheduleRepository rateScheduleRepository,
+    IBusinessClock clock) : IRateHierarchyService
 {
 
     public async Task<ParentRateCardDto?> GetParentForAsync(GetParentRateInput input)
     {
-        int targetYear = input.Year ?? DateTime.Now.Year;
+        int targetYear = input.Year ?? clock.Now.Year;
 
         // Alan zinciri: Lease katmanında alanın kendisi + ataları, Space katmanında yalnız ataları (yakından uzağa).
         if (input.SpaceId.HasValue)

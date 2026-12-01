@@ -7,7 +7,7 @@ public class CreatePaymentViewModel
 {
     public int ChargeId { get; set; }
     public int? ChargeLineItemId { get; set; }
-    public DateTime PaymentDate { get; set; } = DateTime.Today;
+    public DateTime PaymentDate { get; set; }
 
     public decimal Amount { get; set; }
     public PaymentChannel PaymentChannel { get; set; } = PaymentChannel.Eft;

@@ -81,7 +81,7 @@ public class DatabaseFixture : IDisposable
         return new ApplicationDbContext(
             options,
             new DummyHttpContextAccessor(),
-            currentUser ?? new DummyCurrentUserContext());
+            currentUser ?? new DummyCurrentUserContext(), TestBusinessClock.Create());
     }
 
     public void Dispose() { }

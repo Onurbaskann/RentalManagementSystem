@@ -25,6 +25,7 @@ using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Services.Interfaces.Tenants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Web.Controllers;
 
@@ -40,7 +41,8 @@ public partial class LeaseController(
     IDocumentService documentService,
     ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService,
-    IOperationalPolicyProvider operationalPolicyProvider) : Controller
+    IOperationalPolicyProvider operationalPolicyProvider,
+    IBusinessClock clock) : Controller
 {
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> Index(string? filter, [FromQuery] TableQuery query)
@@ -103,7 +105,7 @@ public partial class LeaseController(
         PopulateRegenerationDefaults(viewModel);
 
         var currentCharge = await chargeService.GetCurrentLeaseChargeAsync(
-            new GetCurrentLeaseChargeInput(id, DateTime.Today));
+            new GetCurrentLeaseChargeInput(id, clock.Today));
         viewModel.CurrentLineItems = currentCharge.LineItems;
         viewModel.CurrentLineItemPeriod = currentCharge.Period;
 
@@ -149,7 +151,9 @@ public partial class LeaseController(
         {
             SpaceIds = spaceId.HasValue ? [spaceId.Value] : [],
             TenantId = tenantId ?? 0,
-            SourceTenantId = tenantId
+            SourceTenantId = tenantId,
+            StartDate = clock.Today,
+            EndDate = clock.Today.AddYears(1).AddDays(-1)
         };
         await PopulateCreateOptionsAsync(viewModel);
 
@@ -702,7 +706,7 @@ public partial class LeaseController(
         => currentUserContext.UserId
             ?? throw new BusinessException("Oturum kullanıcısı bulunamadı.", ErrorType.Forbidden, "Lease.ActorNotFound");
 
-    private static void PopulateRegenerationDefaults(LeaseDetailsViewModel viewModel)
+    private void PopulateRegenerationDefaults(LeaseDetailsViewModel viewModel)
     {
         if (viewModel.Charges.Any())
         {
@@ -713,7 +717,7 @@ public partial class LeaseController(
                 .OrderBy(charge => charge.PeriodStart)
                 .FirstOrDefault();
             viewModel.DefaultRegenerationStartDate =
-                firstUnpaidCharge?.PeriodStart ?? DateTime.Today;
+                firstUnpaidCharge?.PeriodStart ?? clock.Today;
 
             var lastPaidCharge = viewModel.Charges
                 .Where(charge => charge.SourceType == ChargeSourceType.Lease
@@ -728,7 +732,7 @@ public partial class LeaseController(
         }
         else
         {
-            viewModel.DefaultRegenerationStartDate = DateTime.Today;
+            viewModel.DefaultRegenerationStartDate = clock.Today;
         }
     }
 

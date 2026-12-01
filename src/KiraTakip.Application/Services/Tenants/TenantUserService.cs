@@ -21,6 +21,7 @@ using Microsoft.Extensions.Logging;
 using KiraTakip.Models.Dtos.TenantUser;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Reservation;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Tenants;
 
@@ -44,7 +45,8 @@ public class TenantUserService(
     ICurrentUserContext currentUserContext,
     ISpaceRepository spaceRepository,
     ISpaceScopeService spaceScopeService,
-    ILogger<TenantUserService> logger) : ITenantUserService, ITransactionalService
+    ILogger<TenantUserService> logger,
+    IBusinessClock clock) : ITenantUserService, ITransactionalService
 {
     public async Task EnsureTenantManagerExistsAsync(
         EnsureTenantManagerExistsInput input,
@@ -70,7 +72,7 @@ public class TenantUserService(
         var users = await userRepository.GetTenantUserPageAsync(input.TenantId, input.Query);
         var invitations = await invitationRepository.GetPendingTenantListAsync(
             input.TenantId,
-            DateTime.UtcNow);
+            clock.Now);
 
         return new TenantUsersPageDto(tenant.DisplayName, users, invitations);
     }
@@ -194,7 +196,7 @@ public class TenantUserService(
             await invitationRepository.HasPendingForTenantEmailAsync(
                 input.TenantId,
                 input.Email.Trim(),
-                DateTime.UtcNow),
+                clock.Now),
             nameof(input.Email),
             "Bu e-posta adresi için bekleyen bir davet zaten bulunmaktadır.",
             "TENANT_INVITATION_ALREADY_PENDING");

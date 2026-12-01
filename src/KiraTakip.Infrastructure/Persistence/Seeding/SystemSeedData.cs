@@ -15,7 +15,7 @@ internal static class SystemSeedData
             SortOrder = 1,
             Behavior = ChargeTypeBehavior.MonthlyFixed,
             IsSystem = true,
-            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified),
             CreatedBy = "System",
             IsDeleted = false
         },
@@ -28,7 +28,7 @@ internal static class SystemSeedData
             SortOrder = 99,
             Behavior = ChargeTypeBehavior.FirstMonthOneTime,
             IsSystem = true,
-            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified),
             CreatedBy = "System",
             IsDeleted = false
         },
@@ -41,7 +41,7 @@ internal static class SystemSeedData
             SortOrder = 100,
             Behavior = ChargeTypeBehavior.UserManual,
             IsSystem = true,
-            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified),
             CreatedBy = "System",
             IsDeleted = false
         }
@@ -59,7 +59,7 @@ internal static class SystemSeedData
             MaxSizeMb = 5,
             SortOrder = 1,
             IsSystem = true,
-            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified),
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false

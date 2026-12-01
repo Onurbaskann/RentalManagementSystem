@@ -31,7 +31,7 @@ public class OnlinePaymentEvent
     [Column("SaglayiciZamani")]
     public DateTime? ProviderTimestamp { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; }
 
     public OnlinePaymentTransaction OnlinePaymentTransaction { get; set; } = null!;
 }

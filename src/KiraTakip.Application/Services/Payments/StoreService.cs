@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
@@ -15,7 +16,7 @@ public class StoreService(
     IStoreBusinessRules businessRules,
     IStoreAccountCredentialProtector credentialProtector,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider,
+    IBusinessClock clock,
     IUniqueConstraintViolationDetector uniqueConstraintDetector) : IStoreService, ITransactionalService
 {
     public Task<PagedResult<StoreListItemDto>> GetPagedListAsync(TableQuery query)
@@ -71,7 +72,7 @@ public class StoreService(
         await businessRules.GetStoreAsync(input.StoreId);
         businessRules.EnsureProviderAndCurrencySupported(input.ProviderCode, input.Currency);
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = clock.Now;
         var activeAccount = await storeAccountRepository.GetActiveByStoreIdAsync(input.StoreId);
         if (activeAccount != null)
         {
@@ -107,7 +108,7 @@ public class StoreService(
     {
         var account = await businessRules.GetActiveAccountAsync(storeId, accountId);
         account.IsActive = false;
-        account.ValidUntil = timeProvider.GetUtcNow().UtcDateTime;
+        account.ValidUntil = clock.Now;
         await unitOfWork.SaveChangesAsync();
     }
 

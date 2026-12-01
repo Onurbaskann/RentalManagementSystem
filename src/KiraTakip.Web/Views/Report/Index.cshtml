@@ -197,7 +197,7 @@ else
                 <tbody>
                     @foreach (var row in Model.Rows)
                     {
-                        bool isCurrentMonth = row.Month == DateTime.Today.Month && Model.Year == DateTime.Today.Year;
+                        bool isCurrentMonth = row.Month == Clock.Today.Month && Model.Year == Clock.Today.Year;
                         var monthStart = new DateTime(Model.Year, row.Month, 1).ToString("yyyy-MM-dd");
                         var monthEnd = new DateTime(Model.Year, row.Month, DateTime.DaysInMonth(Model.Year, row.Month)).ToString("yyyy-MM-dd");
                         var paymentDrillDownUrl = Url.Action(
@@ -252,7 +252,7 @@ else
                 <tbody>
                     @foreach (var row in Model.Rows)
                     {
-                        bool isCurrentMonth = row.Month == DateTime.Today.Month && Model.Year == DateTime.Today.Year;
+                        bool isCurrentMonth = row.Month == Clock.Today.Month && Model.Year == Clock.Today.Year;
                         decimal remainingAmount = row.ExpectedAmount - row.CollectedAmount;
                         var monthStart = new DateTime(Model.Year, row.Month, 1).ToString("yyyy-MM-dd");
                         var monthEnd = new DateTime(Model.Year, row.Month, DateTime.DaysInMonth(Model.Year, row.Month)).ToString("yyyy-MM-dd");

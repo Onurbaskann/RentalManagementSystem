@@ -7,6 +7,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Tenants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using System.Globalization;
 using KiraTakip.Models.Dtos.TenantPanel;
 
@@ -18,13 +19,14 @@ namespace KiraTakip.Web.Controllers;
 public class TenantPanelController(
     ICurrentUserContext currentUserContext,
     ITenantPanelService tenantPanelService,
-    ICurrentUserPermissionService permissionService) : Controller
+    ICurrentUserPermissionService permissionService,
+    IBusinessClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
         var tenantId = currentUserContext.TenantId!.Value;
-        var today = DateTime.Today;
+        var today = clock.Today;
         var canViewLeases = await permissionService.HasModuleAccessAsync(PermissionCatalog.TenantPortal.Lease.Module);
         var canViewCharges = await permissionService.HasModuleAccessAsync(PermissionCatalog.TenantPortal.Charge.Module);
         var canViewPayments = await permissionService.HasModuleAccessAsync(PermissionCatalog.TenantPortal.Payment.Module);

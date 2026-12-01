@@ -17,6 +17,7 @@ using KiraTakip.Domain.Payments;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos.Role;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Infrastructure.Seeding;
 
@@ -27,7 +28,8 @@ public class SeedDataService(
     UserManager<ApplicationUser> userManager,
     IUserRoleService userRoleService,
     IStoreAccountCredentialProtector credentialProtector,
-    IRoleService roleService)
+    IRoleService roleService,
+    IBusinessClock clock)
 {
     public async Task SeedEnumDegerleriAsync()
     {
@@ -103,12 +105,12 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "PRT-KIRA-01",
             primaryMerchantUser: "teknokent-kira-user",
-            primaryValidFrom: DateTime.UtcNow.AddMonths(-3),
+            primaryValidFrom: clock.Now.AddMonths(-3),
             hasPreviousInactiveAccount: true,
             previousMerchantId: "PRT-KIRA-ESKI",
             previousMerchantUser: "kira-old-user",
-            previousValidFrom: DateTime.UtcNow.AddYears(-2),
-            previousValidUntil: DateTime.UtcNow.AddMonths(-3));
+            previousValidFrom: clock.Now.AddYears(-2),
+            previousValidUntil: clock.Now.AddMonths(-3));
 
         // 2. Tesis ve Ortak Alan İşletme Mağazası (STR-TESIS)
         var storeTesis = await GetOrCreateStoreWithAccountsAsync(
@@ -118,7 +120,7 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "PRT-TESIS-01",
             primaryMerchantUser: "teknokent-tesis-user",
-            primaryValidFrom: DateTime.UtcNow.AddYears(-1));
+            primaryValidFrom: clock.Now.AddYears(-1));
 
         // 3. Ticari Alanlar ve Kafeterya Mağazası (STR-TICARI)
         var storeTicari = await GetOrCreateStoreWithAccountsAsync(
@@ -128,7 +130,7 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "PRT-TICARI-01",
             primaryMerchantUser: "teknokent-ticari-user",
-            primaryValidFrom: DateTime.UtcNow.AddYears(-1));
+            primaryValidFrom: clock.Now.AddYears(-1));
 
         // 4. Etkinlik ve Rezervasyon Mağazası (STR-REZERVASYON)
         var storeRezervasyon = await GetOrCreateStoreWithAccountsAsync(
@@ -138,7 +140,7 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "PRT-REZ-01",
             primaryMerchantUser: "teknokent-rez-user",
-            primaryValidFrom: DateTime.UtcNow.AddMonths(-6));
+            primaryValidFrom: clock.Now.AddMonths(-6));
 
         // 5. Ofis 101 Özel Tahsilat Mağazası (STR-UNIT101)
         var storeUnit101 = await GetOrCreateStoreWithAccountsAsync(
@@ -148,7 +150,7 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "PRT-U101-01",
             primaryMerchantUser: "u101-user",
-            primaryValidFrom: DateTime.UtcNow.AddMonths(-8));
+            primaryValidFrom: clock.Now.AddMonths(-8));
 
         // 6. Eski Kampüs Hizmetleri Mağazası (STR-ESKI - Pasif Mağaza Örneği)
         var storeEski = await GetOrCreateStoreWithAccountsAsync(
@@ -158,8 +160,8 @@ public class SeedDataService(
             isStoreActive: false,
             primaryMerchantId: "PRT-ESKI-00",
             primaryMerchantUser: "eski-user",
-            primaryValidFrom: DateTime.UtcNow.AddYears(-3),
-            primaryValidUntil: DateTime.UtcNow.AddMonths(-6),
+            primaryValidFrom: clock.Now.AddYears(-3),
+            primaryValidUntil: clock.Now.AddMonths(-6),
             isPrimaryAccountActive: false);
 
         // Geriye dönük uyumluluk için varsayılan SEED mağazası
@@ -170,7 +172,7 @@ public class SeedDataService(
             isStoreActive: true,
             primaryMerchantId: "SEED-MERCHANT",
             primaryMerchantUser: "seed-user",
-            primaryValidFrom: DateTime.UtcNow.AddYears(-1));
+            primaryValidFrom: clock.Now.AddYears(-1));
 
         // =========================================================================
         // Seviye 1: Genel / Varsayılan Yönlendirmeler (General - Tüm Alanlar, AlanId = null)
@@ -388,8 +390,8 @@ public class SeedDataService(
                     MerchantId = previousMerchantId,
                     MerchantUser = previousMerchantUser ?? previousMerchantId,
                     ProtectedMerchantPassword = credentialProtector.Protect("seed-dummy-password"),
-                    ValidFrom = previousValidFrom ?? DateTime.UtcNow.AddYears(-2),
-                    ValidUntil = previousValidUntil ?? DateTime.UtcNow.AddMonths(-3),
+                    ValidFrom = previousValidFrom ?? clock.Now.AddYears(-2),
+                    ValidUntil = previousValidUntil ?? clock.Now.AddMonths(-3),
                     IsActive = false
                 });
             }
@@ -416,7 +418,7 @@ public class SeedDataService(
     private async Task<Store> GetOrCreateSeedStoreAsync(
         string code, string name, string merchantId, string merchantUser)
         => await GetOrCreateStoreWithAccountsAsync(
-            code, name, "Seed Mağaza", true, merchantId, merchantUser, DateTime.UtcNow);
+            code, name, "Seed Mağaza", true, merchantId, merchantUser, clock.Now);
 
 
     /// <summary>
@@ -463,8 +465,8 @@ public class SeedDataService(
         var existingCodes = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Tenant).Select(k => k.Code).ToListAsync();
         var toAdd = new List<Category>();
 
-        if (!existingCodes.Contains("AKADEMIK")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik", Code = "AKADEMIK", IsActive = true, Order = 1, CreatedAt = DateTime.UtcNow });
-        if (!existingCodes.Contains("AKADEMIK_OLMAYAN")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik Olmayan", Code = "AKADEMIK_OLMAYAN", IsActive = true, Order = 2, CreatedAt = DateTime.UtcNow });
+        if (!existingCodes.Contains("AKADEMIK")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik", Code = "AKADEMIK", IsActive = true, Order = 1, CreatedAt = clock.Now });
+        if (!existingCodes.Contains("AKADEMIK_OLMAYAN")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik Olmayan", Code = "AKADEMIK_OLMAYAN", IsActive = true, Order = 2, CreatedAt = clock.Now });
 
         if (toAdd.Any())
         {
@@ -478,11 +480,11 @@ public class SeedDataService(
         var existingCodes = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Sector).Select(k => k.Code).ToListAsync();
         var toAdd = new List<Category>();
 
-        if (!existingCodes.Contains("YAZILIM")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Yazılım", Code = "YAZILIM", IsActive = true, Order = 1, CreatedAt = DateTime.UtcNow });
-        if (!existingCodes.Contains("LOJISTIK")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Lojistik", Code = "LOJISTIK", IsActive = true, Order = 2, CreatedAt = DateTime.UtcNow });
-        if (!existingCodes.Contains("GIDA")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Gıda", Code = "GIDA", IsActive = true, Order = 3, CreatedAt = DateTime.UtcNow });
-        if (!existingCodes.Contains("TARIM")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Tarım", Code = "TARIM", IsActive = true, Order = 4, CreatedAt = DateTime.UtcNow });
-        if (!existingCodes.Contains("FINANS")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Finans", Code = "FINANS", IsActive = true, Order = 5, CreatedAt = DateTime.UtcNow });
+        if (!existingCodes.Contains("YAZILIM")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Yazılım", Code = "YAZILIM", IsActive = true, Order = 1, CreatedAt = clock.Now });
+        if (!existingCodes.Contains("LOJISTIK")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Lojistik", Code = "LOJISTIK", IsActive = true, Order = 2, CreatedAt = clock.Now });
+        if (!existingCodes.Contains("GIDA")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Gıda", Code = "GIDA", IsActive = true, Order = 3, CreatedAt = clock.Now });
+        if (!existingCodes.Contains("TARIM")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Tarım", Code = "TARIM", IsActive = true, Order = 4, CreatedAt = clock.Now });
+        if (!existingCodes.Contains("FINANS")) toAdd.Add(new Category { Type = CategoryType.Sector, Name = "Finans", Code = "FINANS", IsActive = true, Order = 5, CreatedAt = clock.Now });
 
         if (toAdd.Any())
         {
@@ -493,7 +495,7 @@ public class SeedDataService(
 
     public async Task SeedTarifelerAsync()
     {
-        var cariYil = DateTime.Now.Year;
+        var cariYil = clock.Now.Year;
         if (await ctx.GenelTarifeler.AnyAsync(k => k.Year == cariYil)) return;
 
         var kategoriler = await ctx.Kategoriler
@@ -539,7 +541,7 @@ public class SeedDataService(
     {
         if (await ctx.Tenants.AnyAsync()) return;
 
-        var now = DateTime.Now;
+        var now = clock.Now;
         var katMap = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Tenant).ToDictionaryAsync(k => k.Code, k => k.Id);
         var sekMap = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Sector).ToDictionaryAsync(k => k.Code, k => k.Id);
 
@@ -600,7 +602,7 @@ public class SeedDataService(
             MaxSizeMb = 5,
             SortOrder = 1,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -616,7 +618,7 @@ public class SeedDataService(
             MaxSizeMb = 5,
             SortOrder = 2,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -632,7 +634,7 @@ public class SeedDataService(
             MaxSizeMb = 10,
             SortOrder = 3,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -648,7 +650,7 @@ public class SeedDataService(
             MaxSizeMb = 5,
             SortOrder = 4,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -664,7 +666,7 @@ public class SeedDataService(
             MaxSizeMb = 5,
             SortOrder = 5,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -680,7 +682,7 @@ public class SeedDataService(
             MaxSizeMb = 5,
             SortOrder = 6,
             IsSystem = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = clock.Now,
             CreatedBy = "System",
             IsActive = true,
             IsDeleted = false
@@ -1139,8 +1141,8 @@ public class SeedDataService(
 
         // SZL-000012: Ofis 105 - biotech (Aktif, Süresi Dolmak Üzere / Expiring Soon)
         // Kural: Kalan gün sayısı <= 30 gün olan aktif sözleşmeler "Süresi Dolmak Üzere" kabul edilir.
-        // getdate (DateTime.Today) referans alınarak bitiş tarihi dinamik hesaplanır.
-        var yakindaBitisTarihi = DateTime.Today.AddDays(18); // getdate üzerinden dinamik 18 gün kalmış
+        // getdate (clock.Today) referans alınarak bitiş tarihi dinamik hesaplanır.
+        var yakindaBitisTarihi = clock.Today.AddDays(18); // getdate üzerinden dinamik 18 gün kalmış
         var yakindaBaslangicTarihi = yakindaBitisTarihi.AddYears(-1).AddDays(1); // 1 yıllık sözleşme
 
         var sozlesme12 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(12), birim105, biotech,
@@ -1505,7 +1507,7 @@ public class SeedDataService(
             if (seedStoreAccountId == 0)
                 seedStoreAccountId = await ctx.StoreAccounts.Select(a => a.Id).FirstOrDefaultAsync();
 
-            var today = DateTime.Today;
+            var today = clock.Today;
             var currentYear = today.Year;
             var currentMonth = today.Month;
 
@@ -1979,7 +1981,7 @@ public class SeedDataService(
         var unpaidGecmisAylar = tahakkuklar.Except(secilenler).ToList();
         foreach (var t in unpaidGecmisAylar)
         {
-            if (t.DueDate < DateTime.Today)
+            if (t.DueDate < clock.Today)
             {
                 t.Status = ChargeStatus.Overdue;
             }
@@ -2059,6 +2061,7 @@ public class SeedDataService(
                 PaymentSourceType = PaymentSourceType.Manual,
                 Status = status,
                 Description = description,
+                EntryDate = clock.Now,
                 CreatedByUserId = adminId,
                 ApprovedByUserId = status == PaymentStatus.Approved ? (approvedByUserId ?? adminId) : null,
                 ApprovalDate = status == PaymentStatus.Approved ? (approvalDate ?? paymentDate) : null,
@@ -2115,7 +2118,7 @@ public class SeedDataService(
         if (seedStoreAccountId == 0)
             seedStoreAccountId = await ctx.StoreAccounts.Select(a => a.Id).FirstOrDefaultAsync();
 
-        var today = DateTime.Today;
+        var today = clock.Today;
 
         // Local helper to create and add a reservation with an owner attendee
         Reservation CreateReservation(
@@ -2632,7 +2635,7 @@ public class SeedDataService(
         ctx.BankTransactions.Add(new BankTransaction
         {
             StoreAccountId = storeAccountId,
-            TransactionDate = DateTime.Today.AddDays(-1),
+            TransactionDate = clock.Today.AddDays(-1),
             TransactionAmount = 1500,
             Description = "KİRA ÖDEMESİ - TEKNOKENT",
             SenderInfo = "Yapay Zeka Çözümleri A.Ş.",
@@ -2644,7 +2647,7 @@ public class SeedDataService(
         ctx.BankTransactions.Add(new BankTransaction
         {
             StoreAccountId = storeAccountId,
-            TransactionDate = DateTime.Today.AddDays(-2),
+            TransactionDate = clock.Today.AddDays(-2),
             TransactionAmount = 5000,
             Description = "HAVALE - BİLİNMEYEN",
             SenderIban = "TR123456789...",
@@ -2656,7 +2659,7 @@ public class SeedDataService(
     }
 
 
-    private static Tenant Tenant(string kiraciNo, int kategoriId, int sektorId, string ad,
+    private Tenant Tenant(string kiraciNo, int kategoriId, int sektorId, string ad,
         string? vergiNo = null, string? vergiDairesi = null,
         string? ticaretSicilNo = null, string? mersisNo = null,
         string telefon = "", string email = "", string? adres = null) => new()
@@ -2672,7 +2675,7 @@ public class SeedDataService(
             Phone = telefon,
             Email = email,
             Address = adres,
-            RegistrationDate = DateTime.Now.AddMonths(-Random.Shared.Next(6, 36))
+            RegistrationDate = clock.Now.AddMonths(-Random.Shared.Next(6, 36))
         };
 
     private Dictionary<int, Space> _spacesById = [];
@@ -2963,7 +2966,7 @@ public class SeedDataService(
                 IsSystemRole = false,
                 IsActive = true,
                 CreatedBy = adminUserId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = clock.Now
             };
             ctx.Roller.Add(rol);
             await ctx.SaveChangesAsync();

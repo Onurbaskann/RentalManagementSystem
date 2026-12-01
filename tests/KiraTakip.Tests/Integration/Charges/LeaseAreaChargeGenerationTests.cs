@@ -41,30 +41,30 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
             new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx)),
-        new LeaseRepository(_ctx),
-        new TenantRepository(_ctx));
+        new LeaseRepository(_ctx, TestBusinessClock.Create()),
+        new TenantRepository(_ctx, TestBusinessClock.Create()));
 
     private ChargeGenerationService CreateGeneration() => new(
         new ChargeRepository(_ctx),
         new ChargeTypeRepository(_ctx),
         new UnitOfWork(_ctx),
         CreateResolver(),
-        new LeaseRepository(_ctx),
+        new LeaseRepository(_ctx, TestBusinessClock.Create()),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx),
-        TestScopes.Global());
+        new TenantRepository(_ctx, TestBusinessClock.Create()),
+        TestScopes.Global(), TestBusinessClock.Create());
 
     private StatisticsService CreateStatistics() => new(
         new ChargeTypeRepository(_ctx),
-        new LeaseRepository(_ctx),
+        new LeaseRepository(_ctx, TestBusinessClock.Create()),
         CreateResolver(),
         new BatchRateResolver(
             new LeaseRateOverrideRepository(_ctx),
             new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx),
-            new LeaseRepository(_ctx)),
-        new TestOperationalPolicyProvider());
+            new LeaseRepository(_ctx, TestBusinessClock.Create())),
+        new TestOperationalPolicyProvider(), TestBusinessClock.Create());
 
     private record Seed(Space Parent, Space Space, Category Category, ChargeType Fee);
 

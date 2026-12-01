@@ -177,7 +177,7 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
             new ReservationRateOverrideRepository(ctx),
             new ChargeRepository(ctx),
             new ChargeTypeRepository(ctx),
-            new TenantRepository(ctx),
+            new TenantRepository(ctx, TestBusinessClock.Create()),
             ReservationBusinessRulesTestFactory.Create(DateTimeOffset.UtcNow, null, scope),
             scope,
             new InternalUserContext(),

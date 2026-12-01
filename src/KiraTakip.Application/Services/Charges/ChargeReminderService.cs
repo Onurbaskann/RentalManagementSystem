@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Infrastructure.Exceptions;
@@ -27,13 +28,14 @@ public class ChargeReminderService(
     IOperationalPolicyProvider operationalPolicyProvider,
     ISmtpConfigurationValidator smtpValidator,
     IHashIdEncoder hashIdEncoder,
-    IPermissionScopeReader scopeReader) : IChargeReminderService
+    IPermissionScopeReader scopeReader,
+    IBusinessClock clock) : IChargeReminderService
 {
 
     public async Task<int> GetDebtorCountAsync(CancellationToken cancellationToken = default)
     {
         var dueDateLimit = ChargeReminderSchedulePolicy.CalculateDueDateLimit(
-            DateTime.Today,
+            clock.Today,
             operationalPolicyProvider.Current.PaymentReminderDaysBefore);
         var debts = await chargeRepository.GetPendingReminderChargesAsync(
             new GetPendingChargeRemindersInput(
@@ -54,7 +56,7 @@ public class ChargeReminderService(
             !smtpValidator.IsConfigured,
             "SMTP sunucu ayarları (Smtp:Host veya Smtp:From) yapılandırılmamış.");
 
-        var today = DateTime.Today;
+        var today = clock.Today;
         var policy = operationalPolicyProvider.Current;
         var dueDateLimit = ChargeReminderSchedulePolicy.CalculateDueDateLimit(today, policy.PaymentReminderDaysBefore);
         var cooldownThreshold = ChargeReminderSchedulePolicy.CalculateCooldownThreshold(today, policy.PaymentReminderCooldownDays);
@@ -139,7 +141,7 @@ public class ChargeReminderService(
                     cancellationToken);
 
                 foreach (var debt in debtsOutsideCooldown)
-                    debt.LastReminderDate = DateTime.Today;
+                    debt.LastReminderDate = clock.Today;
 
                 successfulSends++;
             }

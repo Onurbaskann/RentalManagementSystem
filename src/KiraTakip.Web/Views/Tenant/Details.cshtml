@@ -139,7 +139,7 @@
         <div class="card">
             <div class="card-title">Sözleşme Özeti</div>
             @{
-                var now = DateTime.Now;
+                var now = Clock.Now;
                 var activeLeases = Model.Leases.Where(lease => lease.Status == LeaseStatus.Active && lease.StartDate <= now && lease.EndDate >= now).ToList();
                 decimal totalMonthlyAmount = 0m;
                 foreach (var activeLease in activeLeases)
@@ -196,8 +196,8 @@
                         @foreach (var lease in Model.Leases)
                         {
                             var leaseDetailsUrl = Url.Action(nameof(KiraTakip.Web.Controllers.LeaseController.Details), leaseControllerName, new { id = lease.Id.ToHashId() })!;
-                            bool isActive = lease.Status == LeaseStatus.Active && lease.StartDate <= DateTime.Now && lease.EndDate >= DateTime.Now;
-                            int remainingDays = (int)(lease.EndDate - DateTime.Now).TotalDays;
+                            bool isActive = lease.Status == LeaseStatus.Active && lease.StartDate <= Clock.Now && lease.EndDate >= Clock.Now;
+                            int remainingDays = (int)(lease.EndDate - Clock.Now).TotalDays;
                             bool expiresSoon = isActive && remainingDays <= 30;
                             bool isTerminated = lease.Status == LeaseStatus.Terminated;
                             <tr data-href="@leaseDetailsUrl"

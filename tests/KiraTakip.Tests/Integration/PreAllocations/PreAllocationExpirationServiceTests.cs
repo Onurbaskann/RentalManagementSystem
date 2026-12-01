@@ -35,7 +35,7 @@ public class PreAllocationExpirationServiceTests : IDisposable
     }
 
     private PreAllocationExpirationService CreateService()
-        => new(new PreAllocationRepository(_ctx), new SpaceLockRepository(_ctx), _clock);
+        => new(new PreAllocationRepository(_ctx, TestBusinessClock.Create()), new SpaceLockRepository(_ctx), _clock);
 
     private async Task<(int SpaceId, int TenantId)> NewSpaceAndTenantAsync()
     {
@@ -115,7 +115,7 @@ public class PreAllocationExpirationServiceTests : IDisposable
         var candidates = await service.FindCandidatesAsync(1000);
         Assert.Contains(item.Id, candidates);
 
-        await new PreAllocationRepository(_ctx).TryChangeStatusAsync(
+        await new PreAllocationRepository(_ctx, TestBusinessClock.Create()).TryChangeStatusAsync(
             [item.Id], PreAllocationStatus.Cancelled, null, "Elle iptal", _clock.Now, "user");
 
         Assert.False(await service.ExpireAsync(item.Id));

@@ -149,7 +149,8 @@ internal sealed class GuidRepositoryTestDbContext(
     : ApplicationDbContext(
         options,
         new DummyHttpContextAccessor(),
-        new DummyCurrentUserContext())
+        new DummyCurrentUserContext(),
+        TestBusinessClock.Create())
 {
     protected override void OnModelCreating(ModelBuilder builder)
     {

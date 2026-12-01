@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Auditing;
@@ -22,7 +23,8 @@ public class RoleService(
     IUserSecurityService securityService,
     ITenantUserService tenantUserService,
     IUserPermissionCacheInvalidator permissionCacheInvalidator,
-    IUnitOfWork uow
+    IUnitOfWork uow,
+    IBusinessClock clock
 ) : IRoleService, ITransactionalService
 {
     public Task<List<Role>> GetInternalRolesAsync()
@@ -81,7 +83,7 @@ public class RoleService(
             IsSystemRole = false,
             IsActive = true,
             CreatedBy = input.CreatedBy,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = clock.Now
         };
         await roleRepository.AddAsync(rol);
         await uow.SaveChangesAsync();
@@ -217,7 +219,7 @@ public class RoleService(
             IsSystemRole = false,
             IsActive = true,
             CreatedBy = input.ActorUserId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = clock.Now
         };
         await roleRepository.AddAsync(role);
         await uow.SaveChangesAsync();
@@ -256,7 +258,7 @@ public class RoleService(
         role.Name = input.Name;
         role.Description = input.Description;
         role.UpdatedBy = input.ActorUserId;
-        role.UpdatedAt = DateTime.UtcNow;
+        role.UpdatedAt = clock.Now;
 
         await ReplaceRolePermissionsAsync(role.Id, input.SelectedPermissions);
 
@@ -330,7 +332,7 @@ public class RoleService(
 
     public async Task EnsureGlobalTenantRolesAsync(EnsureGlobalTenantRolesInput input)
     {
-        var now = DateTime.UtcNow;
+        var now = clock.Now;
 
         var kiraciYonetici = await roleRepository.GetAsync(r => r.TenantId == null && r.Name == RoleNames.KiraciYoneticisi);
         if (kiraciYonetici == null)

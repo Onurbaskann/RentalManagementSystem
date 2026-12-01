@@ -73,7 +73,7 @@
         <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Süre</span><strong>@group.StartDate.ToString("dd.MM.yyyy") – @group.EndDate.ToString("dd.MM.yyyy")</strong></div>
         <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Vade</span><strong>@(group.DueDateRuleType == DueDateRuleType.FixedDayOfMonth ? $"Ayın {group.DueDay}. günü" : $"Dönem başı + {group.DueDay} gün")</strong></div>
         <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Alan yüzölçümü / Σ m²</span><strong class="@(areaMatches ? "" : "text-amber-700")">@group.SpaceArea.M2() / @Model.TotalArea.M2()</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Oluşturma</span><strong>@group.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</strong></div>
+        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Oluşturma</span><strong>@group.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
     </div>
 
     @if (group.IsRentFree)
@@ -126,7 +126,7 @@
                     {
                         <div class="mt-2 rounded-md bg-rose-50 border border-rose-200 p-2 text-xs text-rose-900">
                             <div class="whitespace-pre-wrap">@member.LatestRevision.Explanation</div>
-                            <div class="mt-1 text-rose-700">@member.LatestRevision.ActorDisplayName · @member.LatestRevision.ActionDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                            <div class="mt-1 text-rose-700">@member.LatestRevision.ActorDisplayName · @member.LatestRevision.ActionDate.ToString("dd.MM.yyyy HH:mm")</div>
                         </div>
                     }
                 </div>

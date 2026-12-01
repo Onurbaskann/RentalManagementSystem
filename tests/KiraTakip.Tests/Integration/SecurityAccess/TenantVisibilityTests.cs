@@ -19,13 +19,13 @@ public sealed class TenantVisibilityTests(DatabaseFixture fixture) : ScopeTestBa
     private readonly RecordingInvitationService _invitations = new();
 
     private TenantService Tenants(PermissionScopeContext scope)
-        => new(new TenantRepository(Ctx), null!, null!, null!, null!, scope, null!);
+        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, TestBusinessClock.Create());
 
     private TenantUserService TenantUsers(PermissionScopeContext scope)
         => AccessServices.TenantUsers(Ctx, scope, new AccessUserContext(), _invitations);
 
     private Task<bool> InScopeAsync(int tenantId, PermissionScopeContext scope)
-        => new TenantRepository(Ctx).IsInScopeAsync(tenantId, scope.SpaceScope);
+        => new TenantRepository(Ctx, TestBusinessClock.Create()).IsInScopeAsync(tenantId, scope.SpaceScope);
 
     [Theory]
     [InlineData(LeaseStatus.Terminated)]

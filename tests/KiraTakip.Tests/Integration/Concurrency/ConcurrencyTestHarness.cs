@@ -202,10 +202,10 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
         await using var ctx = Fixture.CreateContext();
         var clock = TestBusinessClock.Create();
         var service = Proxy<IPreAllocationService>(ctx, new PreAllocationService(
-            new PreAllocationRepository(ctx),
-            new LeaseRepository(ctx),
+            new PreAllocationRepository(ctx, TestBusinessClock.Create()),
+            new LeaseRepository(ctx, TestBusinessClock.Create()),
             new SpaceRepository(ctx, clock),
-            new TenantRepository(ctx),
+            new TenantRepository(ctx, TestBusinessClock.Create()),
             new SpaceLockRepository(ctx),
             TestScopes.Global(),
             new DummyCurrentUserContext(),
@@ -220,7 +220,7 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
     {
         await using var ctx = Fixture.CreateContext();
         var service = Proxy<IPreAllocationExpirationService>(ctx, new PreAllocationExpirationService(
-            new PreAllocationRepository(ctx), new SpaceLockRepository(ctx), TestBusinessClock.At(at)));
+            new PreAllocationRepository(ctx, TestBusinessClock.Create()), new SpaceLockRepository(ctx), TestBusinessClock.At(at)));
         return await service.ExpireAsync(preAllocationId);
     }
 

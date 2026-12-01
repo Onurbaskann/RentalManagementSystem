@@ -38,7 +38,7 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
             new ReservationRateOverrideRepository(Ctx),
             new ChargeRepository(Ctx),
             new ChargeTypeRepository(Ctx),
-            new TenantRepository(Ctx),
+            new TenantRepository(Ctx, TestBusinessClock.Create()),
             ReservationBusinessRulesTestFactory.Create(scopeReader: scope),
             scope,
             new FakeUser(portalTenantId),

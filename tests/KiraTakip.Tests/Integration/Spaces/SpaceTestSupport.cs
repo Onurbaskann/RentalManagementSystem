@@ -38,7 +38,7 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
         _scope,
         new UnitOfWork(ctx),
         new DummyCurrentUserContext(),
-        TimeProvider.System);
+        TestBusinessClock.Create());
 
     public SpaceTypeService Types { get; } = new(
         new SpaceTypeRepository(ctx),

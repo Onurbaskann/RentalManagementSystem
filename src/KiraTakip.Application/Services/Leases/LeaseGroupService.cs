@@ -484,7 +484,7 @@ public class LeaseGroupService(
             GroupConflictMessage,
             LeaseErrorCodes.GroupConcurrencyConflict);
         // Yalnız tarife/alan değişse de grup satırı güncellensin; RowVersion eşzamanlı işlemi yakalar.
-        group.UpdatedAt = DateTime.UtcNow;
+        group.UpdatedAt = clock.Now;
     }
 
     private async Task EnsureMembersUnchangedAsync(LeaseGroup group)

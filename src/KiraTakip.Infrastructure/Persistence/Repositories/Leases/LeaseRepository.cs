@@ -8,10 +8,11 @@ using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces.Leases;
 using Microsoft.EntityFrameworkCore;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Repositories.Leases;
 
-public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(ctx), ILeaseRepository
+public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : RepositoryBase<Lease>(ctx), ILeaseRepository
 {
     private const string NamePathSeparator = " / ";
 
@@ -51,7 +52,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
 
     public async Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope)
     {
-        var now = DateTime.Now;
+        var now = clock.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
 
         query = filter switch
@@ -94,7 +95,7 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         string? filter,
         SpaceAccessScope scope)
     {
-        var now = DateTime.Now;
+        var now = clock.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
 
         query = filter switch
@@ -604,6 +605,11 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             .Where(group => group.Id == groupId && !group.IsDeleted)
             .Select(group => (byte[]?)group.RowVersion)
             .FirstOrDefaultAsync();
+
+    public Task TouchGroupAsync(int groupId)
+        => _ctx.Set<LeaseGroup>()
+            .Where(group => group.Id == groupId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(group => group.UpdatedAt, clock.Now));
 
     public async Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId)
     {

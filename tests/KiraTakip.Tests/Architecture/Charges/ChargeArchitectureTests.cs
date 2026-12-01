@@ -46,17 +46,17 @@ public class ChargeArchitectureTests : IDisposable
     private ManualChargeService CreateManuelBorcService(PermissionScopeContext? scopeContext = null)
     {
         return new ManualChargeService(new ChargeRepository(_ctx),
-                                       new LeaseRepository(_ctx),
+                                       new LeaseRepository(_ctx, TestBusinessClock.Create()),
                                        new ChargeTypeRepository(_ctx),
                                        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                                       new TenantRepository(_ctx),
+                                       new TenantRepository(_ctx, TestBusinessClock.Create()),
                                        scopeContext ?? TestScopes.Global(),
                                        new UnitOfWork(_ctx));
     }
 
     private ChargeGenerationService CreateUretimService()
     {
-        var leaseRepository = new LeaseRepository(_ctx);
+        var leaseRepository = new LeaseRepository(_ctx, TestBusinessClock.Create());
         return new ChargeGenerationService(new ChargeRepository(_ctx),
                                            new ChargeTypeRepository(_ctx),
                                            new UnitOfWork(_ctx),
@@ -67,11 +67,11 @@ public class ChargeArchitectureTests : IDisposable
                                                    new SpaceRateRepository(_ctx),
                                                    new RateScheduleRepository(_ctx)),
                                                leaseRepository,
-                                               new TenantRepository(_ctx)),
+                                               new TenantRepository(_ctx, TestBusinessClock.Create())),
                                            leaseRepository,
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                                           new TenantRepository(_ctx),
-                                           TestScopes.Global());
+                                           new TenantRepository(_ctx, TestBusinessClock.Create()),
+                                           TestScopes.Global(), TestBusinessClock.Create());
     }
 
     private ReservationService CreateReservationService()
@@ -80,7 +80,7 @@ public class ChargeArchitectureTests : IDisposable
                                       new ReservationRateOverrideRepository(_ctx),
                                       new ChargeRepository(_ctx),
                                       new ChargeTypeRepository(_ctx),
-                                      new TenantRepository(_ctx),
+                                      new TenantRepository(_ctx, TestBusinessClock.Create()),
                                       ReservationBusinessRulesTestFactory.Create(),
                                       TestScopes.Global(),
                                       new TestUserContext(),

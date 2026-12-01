@@ -162,6 +162,46 @@ public class LeaseApprovalServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Approval_ShouldWriteHistoryDatesInBusinessTime()
+    {
+        var seed = await SeedAsync();
+        var lease = await CreateDraftAsync(seed);
+        var requiredTypes = await _context.DocumentTypes
+            .Where(type => type.TargetEntity == DocumentOwnerType.Lease
+                && type.Required
+                && type.IsActive)
+            .ToListAsync();
+        _context.Belgeler.AddRange(requiredTypes.Select(type => new Document
+        {
+            DocumentTypeId = type.Id,
+            OwnerType = DocumentOwnerType.Lease,
+            OwnerId = lease.Id,
+            FileName = $"sozlesme-{type.Id}.pdf",
+            MimeType = "application/pdf",
+            FileSize = 10
+        }));
+        await _context.SaveChangesAsync();
+        await _context.Entry(lease).ReloadAsync();
+
+        await CreateService(seed.ReviewerId).ApproveAsync(Approval(lease, seed.ReviewerId));
+
+        var businessNow = TestBusinessClock.Create().Now;
+        var activityDate = await _context.SozlesmeIslemGecmisleri
+            .Where(activity => activity.LeaseId == lease.Id && activity.ActivityType == LeaseActivityType.Creation)
+            .Select(activity => activity.TransactionDate)
+            .SingleAsync();
+        var reviewDates = await _context.SozlesmeIncelemeGecmisleri
+            .Where(history => history.LeaseId == lease.Id)
+            .Select(history => history.ActionDate)
+            .ToListAsync();
+
+        Assert.NotEmpty(reviewDates);
+        Assert.All(reviewDates.Append(activityDate), date =>
+            Assert.True((businessNow - date).Duration() < TimeSpan.FromMinutes(5),
+                $"{date:O} iş saatinde değil (iş saati {businessNow:O})."));
+    }
+
+    [Fact]
     public async Task Approval_ShouldRequireDocumentsAndCreateActiveFinancialRecords()
     {
         var seed = await SeedAsync();
@@ -812,7 +852,7 @@ public class LeaseApprovalServiceTests : IDisposable
         PermissionScopeContext? scopeContext = null)
     {
         scopeContext ??= TestScopes.Global();
-        var leaseRepository = new LeaseRepository(_context);
+        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateOverrideRepository(_context);
         var chargeTypeRepository = new ChargeTypeRepository(_context);
         var rateResolver = new RateResolverService(
@@ -822,7 +862,7 @@ public class LeaseApprovalServiceTests : IDisposable
                 new SpaceRateRepository(_context),
                 new RateScheduleRepository(_context)),
             leaseRepository,
-            new TenantRepository(_context));
+            new TenantRepository(_context, TestBusinessClock.Create()));
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(_context, TestBusinessClock.Create()),
@@ -836,15 +876,15 @@ public class LeaseApprovalServiceTests : IDisposable
             rateResolver,
             leaseRepository,
             new SpaceRepository(_context, TestBusinessClock.Create()),
-            new TenantRepository(_context),
-            scopeContext);
+            new TenantRepository(_context, TestBusinessClock.Create()),
+            scopeContext, TestBusinessClock.Create());
         var currentUser = new TestCurrentUserContext(actorUserId, isSuperAdmin);
         return new LeaseService(
             leaseRepository,
             rateRepository,
             new ChargeLineItemRepository(_context),
             chargeTypeRepository,
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             chargeGenerationOverride ?? chargeGeneration,
             new UnitOfWork(_context),
             new StatisticsService(
@@ -852,7 +892,7 @@ public class LeaseApprovalServiceTests : IDisposable
                 leaseRepository,
                 rateResolver,
                 batchRateResolver,
-                new TestOperationalPolicyProvider()),
+                new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
             new LeaseReviewHistoryRepository(_context),
             new DocumentRepository(_context),
             new DocumentTypeRepository(_context),
@@ -862,34 +902,34 @@ public class LeaseApprovalServiceTests : IDisposable
                 leaseRepository,
                 rateRepository,
                 chargeTypeRepository,
-                new TenantRepository(_context),
+                new TenantRepository(_context, TestBusinessClock.Create()),
                 chargeGenerationOverride ?? chargeGeneration,
                 new DocumentRepository(_context),
                 new DocumentTypeRepository(_context),
                 new LeaseReviewHistoryRepository(_context),
                 scopeContext,
                 new SpaceLockRepository(_context),
-                new PreAllocationRepository(_context),
+                new PreAllocationRepository(_context, TestBusinessClock.Create()),
                 TestBusinessClock.Create()),
             new DocumentService(
                 new DocumentRepository(_context),
                 new DocumentContentRepository(_context),
                 new DocumentTypeRepository(_context),
-                new TenantRepository(_context),
+                new TenantRepository(_context, TestBusinessClock.Create()),
                 leaseRepository,
                 new PaymentAllocationRepository(_context),
                 new PaymentTestDocumentAccessPolicy(),
                 scopeContext,
                 currentUser,
-                new UnitOfWork(_context)),
+                new UnitOfWork(_context), TestBusinessClock.Create()),
             scopeContext,
             TestBusinessClock.Create(),
-            new PreAllocationRepository(_context));
+            new PreAllocationRepository(_context, TestBusinessClock.Create()));
     }
 
     private IChargeGenerationService CreateChargeGenerationService()
     {
-        var leaseRepository = new LeaseRepository(_context);
+        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateOverrideRepository(_context);
         var rateResolver = new RateResolverService(
             rateRepository,
@@ -898,7 +938,7 @@ public class LeaseApprovalServiceTests : IDisposable
                 new SpaceRateRepository(_context),
                 new RateScheduleRepository(_context)),
             leaseRepository,
-            new TenantRepository(_context));
+            new TenantRepository(_context, TestBusinessClock.Create()));
         return new ChargeGenerationService(
             new ChargeRepository(_context),
             new ChargeTypeRepository(_context),
@@ -906,8 +946,8 @@ public class LeaseApprovalServiceTests : IDisposable
             rateResolver,
             leaseRepository,
             new SpaceRepository(_context, TestBusinessClock.Create()),
-            new TenantRepository(_context),
-            TestScopes.Global());
+            new TenantRepository(_context, TestBusinessClock.Create()),
+            TestScopes.Global(), TestBusinessClock.Create());
     }
 
     private async Task AddAllRequiredDocumentsAsync(int leaseId)

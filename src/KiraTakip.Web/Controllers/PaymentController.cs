@@ -9,6 +9,7 @@ using KiraTakip.Services.Interfaces.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos.Payment;
 using KiraTakip.Models.Dtos.Document;
 
@@ -18,7 +19,8 @@ namespace KiraTakip.Web.Controllers;
 public class PaymentController(
     IPaymentService paymentService,
     IDocumentService documentService,
-    UserManager<ApplicationUser> userManager) : Controller
+    UserManager<ApplicationUser> userManager,
+    IBusinessClock clock) : Controller
 {
     [Authorize(Policy = PermissionCatalog.Payment.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query, int? chargeId = null)
@@ -60,6 +62,7 @@ public class PaymentController(
         return View(new CreatePaymentViewModel
         {
             ChargeId = chargeId,
+            PaymentDate = clock.Today,
             ChargeLineItemId = payable.Count == 1 ? payable[0].Id : null,
             Amount = payable.Count == 1 ? payable[0].AvailableAmount : 0m,
             Charge = charge

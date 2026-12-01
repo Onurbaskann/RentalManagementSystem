@@ -539,7 +539,7 @@ public class LeaseApplicationRules(
         {
             LeaseId = lease.Id,
             ActivityType = LeaseActivityType.Creation,
-            TransactionDate = DateTime.UtcNow,
+            TransactionDate = clock.Now,
             Description = "Sözleşme başvurusu onaylandı.",
             NewRentAmount = monthlyAmount
         });
@@ -560,7 +560,7 @@ public class LeaseApplicationRules(
             ToStatus = toStatus,
             Explanation = explanation,
             ActorUserId = actorUserId,
-            ActionDate = DateTime.UtcNow
+            ActionDate = clock.Now
         });
 
     private async Task EnsureRequiredDocumentsAsync(int leaseId)

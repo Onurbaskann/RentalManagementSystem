@@ -93,7 +93,7 @@
                     {
                         var payload = new
                         {
-                            date = k.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+                            date = k.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss"),
                             @event = AuditDisplayNames.EventDisplay(k.EventType),
                             eventRaw = k.EventType,
                             entity = AuditDisplayNames.EntityDisplay(k.EntityType),
@@ -108,7 +108,7 @@
                         };
                         var payloadJson = JsonSerializer.Serialize(payload);
                         <tr>
-                            <td class="text-sm whitespace-nowrap">@k.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                            <td class="text-sm whitespace-nowrap">@k.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")</td>
                             <td>
                                 <span class="badge @(k.EventType.StartsWith("Entity.") ? "badge-bos" : "badge-kirali") text-xs">
                                     @AuditDisplayNames.EventDisplay(k.EventType)

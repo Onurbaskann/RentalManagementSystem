@@ -35,8 +35,8 @@ public sealed class LeaseGroupFormViewModel
     public int GroupId { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public int? SpaceId { get; set; }
-    public DateTime StartDate { get; set; } = DateTime.Today;
-    public DateTime EndDate { get; set; } = DateTime.Today.AddYears(1).AddDays(-1);
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
     public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
     public int DueDay { get; set; } = 1;
     public string? Description { get; set; }
@@ -119,7 +119,7 @@ public sealed class TerminateLeaseGroupViewModel
 {
     public int GroupId { get; set; }
     public byte[] RowVersion { get; set; } = [];
-    public DateTime TerminationDate { get; set; } = DateTime.Today;
+    public DateTime TerminationDate { get; set; }
     public string TerminationReason { get; set; } = string.Empty;
     public string? Description { get; set; }
 }
@@ -128,11 +128,11 @@ public sealed class LeaseGroupRestructureViewModel
 {
     public int GroupId { get; set; }
     public byte[] RowVersion { get; set; } = [];
-    public DateTime TerminationDate { get; set; } = DateTime.Today;
+    public DateTime TerminationDate { get; set; }
     public string TerminationReason { get; set; } = string.Empty;
     public string? TerminationDescription { get; set; }
-    public DateTime StartDate { get; set; } = DateTime.Today.AddDays(1);
-    public DateTime EndDate { get; set; } = DateTime.Today.AddYears(1);
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
     public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
     public int DueDay { get; set; } = 1;
     public string? Description { get; set; }

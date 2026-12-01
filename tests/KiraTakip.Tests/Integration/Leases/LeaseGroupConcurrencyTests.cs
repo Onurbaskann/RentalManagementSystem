@@ -240,6 +240,55 @@ public class LeaseGroupConcurrencyTests : IDisposable
         Assert.NotEqual(before, await VersionAsync(group.Id));
     }
 
+    [Fact]
+    public async Task MemberRegenerate_ShouldChangeGroupVersion_SoStaleGroupExtendIsRejected()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, tenantB);
+        var stale = await VersionAsync(group.Id);
+        var member = (await LoadLeasesAsync(group.Id)).First();
+
+        await _harness.CreateService(seed.ReviewerId).RegenerateAsync(new RegenerateLeaseInput(
+            member.Id,
+            Start,
+            UpdateRate: true,
+            CanOverrideRate: true,
+            [new LeaseRateOverrideInput(seed.RentChargeTypeId, 150, CalculationMethod.Fixed, 20)]));
+        _context.ChangeTracker.Clear();
+        Assert.NotEqual(stale, await VersionAsync(group.Id));
+
+        var oldRates = new[] { new LeaseRateOverrideInput(seed.RentChargeTypeId, 100, CalculationMethod.Fixed, 20) };
+        var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+                new ExtendLeaseGroupInput(
+                    group.Id, stale, End.AddYears(1), false, 0, null, null, true, true,
+                    [new ExtendLeaseGroupMemberInput(member.Id, oldRates)],
+                    seed.ReviewerId)));
+        _context.ChangeTracker.Clear();
+
+        Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
+        Assert.Equal(150, await _context.SozlesmeTarifeler.AsNoTracking()
+            .Where(rate => rate.LeaseId == member.Id && rate.ChargeTypeId == seed.RentChargeTypeId)
+            .Select(rate => rate.UnitValue)
+            .SingleAsync());
+        Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(End, lease.EndDate));
+    }
+
+    [Fact]
+    public async Task MemberDueDateUpdate_ShouldChangeGroupVersion()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, tenantB);
+        var before = await VersionAsync(group.Id);
+        var member = (await LoadLeasesAsync(group.Id)).First();
+
+        await _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(new UpdateLeaseDueDateInput(
+            member.Id, DueDateRuleType.FixedDayOfMonth, 15, null));
+        _context.ChangeTracker.Clear();
+
+        Assert.NotEqual(before, await VersionAsync(group.Id));
+    }
+
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SeedAsync()
     {
         var seed = await _harness.SeedAsync(area: 60, isShared: true);

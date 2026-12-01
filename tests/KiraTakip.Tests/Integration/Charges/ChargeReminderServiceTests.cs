@@ -87,7 +87,7 @@ public class ChargeReminderServiceTests : IDisposable
                    new TestOperationalPolicyProvider(),
                    new SmtpConfigurationValidator(Options.Create(new SmtpSettings { Host = "smtp.test.local", From = "no-reply@test.local" })),
                    new HashIdEncoder(new HashidsNet.Hashids()),
-                   TestScopes.For(spacePath));
+                   TestScopes.For(spacePath), TestBusinessClock.Create());
     }
 
     private async Task<(Space Space, Tenant Tenant, Charge Charge)> SeedAsync()

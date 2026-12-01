@@ -108,7 +108,7 @@ public class TenantArchitectureTests : IDisposable
     public async Task Repository_AppliesDirectSpaceScopeToListAndDetails()
     {
         var seed = await SeedAsync();
-        var repository = new TenantRepository(_context);
+        var repository = new TenantRepository(_context, TestBusinessClock.Create());
         var scope = new SpaceAccessScope(false, [seed.FirstSpacePath]);
 
         var list = await repository.GetListAsync(scope);
@@ -245,7 +245,7 @@ public class TenantArchitectureTests : IDisposable
         var tenant = new Tenant { TenantNo = tenantNo, Name = $"Yanlış Kiracı {suffix}", TenantCategory = category };
         _context.AddRange(category, tenant);
         await _context.SaveChangesAsync();
-        var repository = new TenantRepository(_context);
+        var repository = new TenantRepository(_context, TestBusinessClock.Create());
         var service = CreateService();
 
         await service.DeleteAsync(tenant.Id);
@@ -258,13 +258,13 @@ public class TenantArchitectureTests : IDisposable
         var scope = scopeContext ?? TestScopes.Global();
         var unitOfWork = new UnitOfWork(_context);
         return new TenantService(
-            new TenantRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
             new CategoryRepository(_context),
             unitOfWork,
             CreateDocumentService(unitOfWork, scope),
             new SqlServerUniqueConstraintViolationDetector(),
             scope,
-            new PaymentTestUserContext());
+            new PaymentTestUserContext(), TestBusinessClock.Create());
     }
 
     private DocumentService CreateDocumentService(IUnitOfWork unitOfWork, PermissionScopeContext scope)
@@ -272,13 +272,13 @@ public class TenantArchitectureTests : IDisposable
             new DocumentRepository(_context),
             new DocumentContentRepository(_context),
             new DocumentTypeRepository(_context),
-            new TenantRepository(_context),
-            new LeaseRepository(_context),
+            new TenantRepository(_context, TestBusinessClock.Create()),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             new PaymentAllocationRepository(_context),
             new PaymentTestDocumentAccessPolicy(),
             scope,
             new PaymentTestUserContext(),
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
 
     private async Task<TenantSeed> SeedAsync()
     {
@@ -434,23 +434,23 @@ public class TenantTransactionTests
 
         var unitOfWork = new UnitOfWork(context);
         var target = new TenantService(
-            new TenantRepository(context),
+            new TenantRepository(context, TestBusinessClock.Create()),
             new CategoryRepository(context),
             unitOfWork,
             new DocumentService(
                 new DocumentRepository(context),
                 new DocumentContentRepository(context),
                 new DocumentTypeRepository(context),
-                new TenantRepository(context),
-                new LeaseRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
+                new LeaseRepository(context, TestBusinessClock.Create()),
                 new PaymentAllocationRepository(context),
                 new PaymentTestDocumentAccessPolicy(),
                 TestScopes.Global(),
                 new PaymentTestUserContext(),
-                unitOfWork),
+                unitOfWork, TestBusinessClock.Create()),
             new SqlServerUniqueConstraintViolationDetector(),
             TestScopes.Global(),
-            new PaymentTestUserContext());
+            new PaymentTestUserContext(), TestBusinessClock.Create());
         var interceptor = new TransactionInterceptor(
             context,
             NullLogger<TransactionInterceptor>.Instance);

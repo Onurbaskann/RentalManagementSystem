@@ -30,10 +30,10 @@ public class AuditLogRepository(ApplicationDbContext ctx)
             query = query.Where(a => a.EntityType == entityType);
 
         if (startDate.HasValue)
-            query = query.Where(a => a.CreatedAt >= startDate.Value.ToUniversalTime());
+            query = query.Where(a => a.CreatedAt >= startDate.Value);
 
         if (endDate.HasValue)
-            query = query.Where(a => a.CreatedAt < endDate.Value.AddDays(1).ToUniversalTime());
+            query = query.Where(a => a.CreatedAt < endDate.Value.AddDays(1));
 
         if (userId != null)
             query = query.Where(a => a.UserId == userId);

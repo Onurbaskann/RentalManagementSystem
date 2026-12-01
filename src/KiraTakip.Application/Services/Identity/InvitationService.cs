@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Auditing;
 using KiraTakip.Domain.Identity;
@@ -30,7 +31,8 @@ public class InvitationService(
     IUserRoleService userRoleService,
     IPermissionScopeCacheInvalidator permissionScopeCache,
     IOperationalPolicyProvider operationalPolicyProvider,
-    ILogger<InvitationService> logger) : IInvitationService
+    ILogger<InvitationService> logger,
+    IBusinessClock clock) : IInvitationService
 {
     private const string Purpose = "invite";
 
@@ -50,7 +52,7 @@ public class InvitationService(
             SpaceIds = (input.SpaceIds != null && input.SpaceIds.Any())
                 ? System.Text.Json.JsonSerializer.Serialize(input.SpaceIds)
                 : null,
-            ExpiresAt = DateTime.UtcNow.Add(ttl),
+            ExpiresAt = clock.Now.Add(ttl),
             Status = InvitationStatus.Pending,
         };
 
@@ -61,7 +63,7 @@ public class InvitationService(
 
             var generatedToken = tokenService.Generate(invitation.Id.ToString(), Purpose, ttl);
             invitation.TokenHash = generatedToken.TokenHash;
-            invitation.ExpiresAt = generatedToken.ExpiresAt;
+            invitation.ExpiresAt = clock.ToBusinessTime(generatedToken.ExpiresAt);
             await unitOfWork.SaveChangesAsync(transactionCt);
             return generatedToken;
         }, ct);
@@ -81,7 +83,7 @@ public class InvitationService(
         if (invitation is null)
             return (false, "Davet linki geçersiz.", null);
 
-        var validationResult = InvitationLifecyclePolicy.Validate(invitation.Status, invitation.ExpiresAt, DateTime.UtcNow);
+        var validationResult = InvitationLifecyclePolicy.Validate(invitation.Status, invitation.ExpiresAt, clock.Now);
         if (validationResult == InvitationValidationResult.Cancelled)
             return (false, "Bu davet iptal edilmiş.", null);
 
@@ -174,7 +176,7 @@ public class InvitationService(
         }
 
         invitation.Status = InvitationStatus.Accepted;
-        invitation.AcceptedAt = DateTime.UtcNow;
+        invitation.AcceptedAt = clock.Now;
         invitation.CreatedUserId = user.Id;
         await unitOfWork.SaveChangesAsync(ct);
         permissionScopeCache.InvalidateAfterCommit(user.Id);
@@ -220,15 +222,15 @@ public class InvitationService(
         var cooldownResult = InvitationLifecyclePolicy.CheckResendCooldown(
             lastSentAt,
             operationalPolicyProvider.Current.InvitationResendCooldownMinutes,
-            DateTime.UtcNow);
+            clock.Now);
         Guard.Conflict(
             cooldownResult.IsOnCooldown,
-            $"Bu davet en son {lastSentAt.ToLocalTime():HH:mm} itibarıyla gönderildi. Yeniden göndermek için {cooldownResult.RemainingMinutes} dakika beklemeniz gerekiyor.");
+            $"Bu davet en son {lastSentAt:HH:mm} itibarıyla gönderildi. Yeniden göndermek için {cooldownResult.RemainingMinutes} dakika beklemeniz gerekiyor.");
 
         var tokenResult = tokenService.Generate(invitation.Id.ToString(), Purpose, GetTtl());
 
         invitation.TokenHash = tokenResult.TokenHash;
-        invitation.ExpiresAt = tokenResult.ExpiresAt;
+        invitation.ExpiresAt = clock.ToBusinessTime(tokenResult.ExpiresAt);
         invitation.Status = InvitationStatus.Pending;
         invitation.InvitedByUserId = invitedByUserId;
 
@@ -254,7 +256,7 @@ public class InvitationService(
         {
             FullName = invitation.FullName ?? invitation.Email,
             InvitationLink = link,
-            ExpiresAt = invitation.ExpiresAt.ToLocalTime()
+            ExpiresAt = invitation.ExpiresAt
         };
 
         string html;

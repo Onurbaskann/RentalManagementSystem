@@ -79,7 +79,7 @@
                             }
                             @if (entries.Count == 0)
                             {
-                                <span class="text-[11px] text-slate-300">@(day.Date < DateTime.Today ? "Geçmiş" : "Uygun")</span>
+                                <span class="text-[11px] text-slate-300">@(day.Date < Clock.Today ? "Geçmiş" : "Uygun")</span>
                             }
                         </td>
                     }

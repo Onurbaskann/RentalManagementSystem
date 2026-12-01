@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 using KiraTakip.Domain.Auditing;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Infrastructure.Auditing;
 
@@ -13,6 +14,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
     private readonly IMaskingService _maskingService;
     private readonly IAuditContext _auditContext;
+    private readonly IBusinessClock _clock;
     private readonly List<PendingAuditEntry> _pendingAuditEntries = [];
     private bool _isFinalizingAuditIds;
 
@@ -32,8 +34,9 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
         ["PhoneNumber"] = MaskType.Telefon,
     };
 
-    public AuditSaveChangesInterceptor(IMaskingService maskingService, IAuditContext auditContext)
+    public AuditSaveChangesInterceptor(IMaskingService maskingService, IAuditContext auditContext, IBusinessClock clock)
     {
+        _clock = clock;
         _maskingService = maskingService;
         _auditContext = auditContext;
     }
@@ -91,7 +94,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
     private void AddAuditEntries(ApplicationDbContext ctx)
     {
         _pendingAuditEntries.Clear();
-        var now = DateTime.UtcNow;
+        var now = _clock.Now;
 
         // Tracks IAuditable entities only; AuditLog itself does not implement IAuditable → no recursion
         var entries = ctx.ChangeTracker.Entries<Models.Entities.Interfaces.IAuditable>()

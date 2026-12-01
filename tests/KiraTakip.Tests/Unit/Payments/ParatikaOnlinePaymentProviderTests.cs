@@ -50,7 +50,7 @@ public class ParatikaOnlinePaymentProviderTests
             SessionExpiryMinutes = sessionExpiryMinutes,
             HttpTimeoutSeconds = 30
         });
-        return new ParatikaOnlinePaymentProvider(httpClient, options);
+        return new ParatikaOnlinePaymentProvider(httpClient, options, TestBusinessClock.Create());
     }
 
     private static PaymentProviderAccount CreateAccount()

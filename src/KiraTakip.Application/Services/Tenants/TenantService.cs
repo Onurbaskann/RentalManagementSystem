@@ -11,6 +11,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Models.Dtos.Tenant;
 using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Tenants;
 
@@ -21,7 +22,8 @@ public class TenantService(
     IDocumentService documentService,
     IUniqueConstraintViolationDetector uniqueConstraintDetector,
     IPermissionScopeReader scopeReader,
-    ICurrentUserContext currentUserContext) : ITenantService, ITransactionalService
+    ICurrentUserContext currentUserContext,
+    IBusinessClock clock) : ITenantService, ITransactionalService
 {
     public Task<List<TenantListItemDto>> GetAllAsync()
         => tenantRepository.GetListAsync(scopeReader.SpaceScope);
@@ -97,7 +99,7 @@ public class TenantService(
             Address = input.Address,
             TenantCategoryId = input.TenantCategoryId,
             SectorId = input.SectorId,
-            RegistrationDate = DateTime.Now
+            RegistrationDate = clock.Now
         };
 
         await tenantRepository.AddAsync(tenant);

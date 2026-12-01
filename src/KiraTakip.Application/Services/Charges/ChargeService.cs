@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Infrastructure.Exceptions;
@@ -19,7 +20,8 @@ public class ChargeService(
     ILeaseRepository leaseRepository,
     IChargeLineItemRepository chargeLineItemRepository,
     IPermissionScopeReader scopeReader,
-    IUnitOfWork unitOfWork) : IChargeService
+    IUnitOfWork unitOfWork,
+    IBusinessClock clock) : IChargeService
 {
     // ── Listeleme (K) ────────────────────────────────────────────────────
     public async Task<List<ChargeListItemDto>> GetListAsync(GetChargesInput input)
@@ -104,7 +106,7 @@ public class ChargeService(
     // ── Business: Gecikme Güncelleme (S, E4: kullanıcı kapsamından bağımsız sistem bakımı; reader okumaz) ──
     public async Task UpdateDelaysAsync()
     {
-        var chargesToMarkOverdue = await chargeRepository.GetChargesToMarkOverdueAsync(DateTime.Today);
+        var chargesToMarkOverdue = await chargeRepository.GetChargesToMarkOverdueAsync(clock.Today);
         if (chargesToMarkOverdue.Count == 0) return;
 
         foreach (var charge in chargesToMarkOverdue)
@@ -142,7 +144,7 @@ public class ChargeService(
             paidAmount,
             charge.TotalAmount,
             charge.DueDate,
-            DateTime.Today);
+            clock.Today);
 
         await chargeRepository.UpdateAsync(charge);
         await unitOfWork.SaveChangesAsync();

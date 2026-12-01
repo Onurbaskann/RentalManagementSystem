@@ -86,7 +86,7 @@ public class LeaseExpirationServiceTests : IDisposable
 
     private LeaseExpirationService CreateService()
         => new(
-            new LeaseRepository(_context),
+            new LeaseRepository(_context, TestBusinessClock.Create()),
             new UnitOfWork(_context),
             new EfCoreConcurrencyViolationDetector(),
             TestBusinessClock.Create(_timeProvider));

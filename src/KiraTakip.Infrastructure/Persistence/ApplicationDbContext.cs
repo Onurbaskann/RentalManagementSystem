@@ -5,13 +5,15 @@ using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using KiraTakip.Domain.Auditing;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Data;
 
 public class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options,
     IHttpContextAccessor httpContextAccessor,
-    ICurrentUserContext currentUser) : IdentityUserContext<ApplicationUser>(options)
+    ICurrentUserContext currentUser,
+    IBusinessClock clock) : IdentityUserContext<ApplicationUser>(options)
 {
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -60,7 +62,7 @@ public class ApplicationDbContext(
     private void PrepareTrackedEntities()
     {
         var userId = httpContextAccessor.HttpContext?.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? "system";
-        var now = DateTime.UtcNow;
+        var now = clock.Now;
 
         foreach (var entry in ChangeTracker.Entries<IAuditable>())
         {

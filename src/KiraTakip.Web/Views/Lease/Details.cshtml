@@ -160,7 +160,7 @@
     const yuklendi = hedef === 'yenidenUret' ? 'yenidenUretKalemlerYuklendi' : 'uzatKalemlerYuklendi';
     const kalemler = hedef === 'yenidenUret' ? 'yenidenUretKalemler' : 'uzatKalemler';
     if (this[yuklendi]) return;
-    const dateParam = hedef === 'yenidenUret' ? this.yenidenUretBaslangicTarihi : '@DateTime.Today.ToString("yyyy-MM-dd")';
+    const dateParam = hedef === 'yenidenUret' ? this.yenidenUretBaslangicTarihi : '@Clock.Today.ToString("yyyy-MM-dd")';
     const res = await fetch(`/Lease/GetDefaultLineItems?spaceId=${this.sozlesmeSpaceId}&tenantId=${this.sozlesmeKiraciId}&startDate=${dateParam}&leaseId=${this.leaseId}`);
     const data = await res.json();
     this[kalemler] = data.map(k => ({
@@ -924,8 +924,8 @@
                                             _ => "Bekleniyor"
                                         };
                                         decimal tKalan = t.TotalAmount - t.PaidAmount;
-                                        int tGecikmeGun = (t.Status != ChargeStatus.Paid && t.DueDate.Date < DateTime.Today)
-                                            ? (DateTime.Today - t.DueDate.Date).Days : 0;
+                                        int tGecikmeGun = (t.Status != ChargeStatus.Paid && t.DueDate.Date < Clock.Today)
+                                            ? (Clock.Today - t.DueDate.Date).Days : 0;
                                         string tGecikmeSinif = tGecikmeGun > 7 ? "text-danger" : tGecikmeGun > 0 ? "text-warning-strong" : "";
                                         <tr @@click="open[@t.Id] = !open[@t.Id]" class="cursor-pointer">
                                             <td>
@@ -1263,7 +1263,7 @@
                         <label class="form-label">Fesih Tarihi *</label>
                         @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
                         { "Name",  "TerminationDate" },
-                        { "Value", DateTime.Today.ToString("yyyy-MM-dd") },
+                        { "Value", Clock.Today.ToString("yyyy-MM-dd") },
                         { "Mode",  "date" },
                         { "Field", "fesihTarihi" }
                     })

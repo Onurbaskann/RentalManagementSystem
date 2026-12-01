@@ -1,3 +1,4 @@
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Auditing;
 using KiraTakip.Infrastructure.Transactions;
@@ -23,7 +24,8 @@ public class PasswordResetService(
     IRequestContext requestContext,
     IAuditService auditService,
     IApplicationUserManager userManager,
-    ILogger<PasswordResetService> logger) : IPasswordResetService
+    ILogger<PasswordResetService> logger,
+    IBusinessClock clock) : IPasswordResetService
 {
     private const string Purpose = "password-reset";
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(1);
@@ -37,7 +39,7 @@ public class PasswordResetService(
         if (user is null || !user.IsActive)
             return true;
 
-        var rateLimitCutoff = DateTime.UtcNow.Subtract(RateLimitWindow);
+        var rateLimitCutoff = clock.Now.Subtract(RateLimitWindow);
         var recentCount = await passwordResetRequestRepository.CountRecentPendingAsync(user.Id, rateLimitCutoff, ct);
 
         if (PasswordResetLifecyclePolicy.IsRateLimitExceeded(recentCount, RateLimitMaxRequests))
@@ -50,7 +52,7 @@ public class PasswordResetService(
         {
             UserId = user.Id,
             RequestIp = input.IpAddress,
-            ExpiresAt = DateTime.UtcNow.Add(Ttl),
+            ExpiresAt = clock.Now.Add(Ttl),
             Status = PasswordResetStatus.Pending,
         };
 
@@ -61,7 +63,7 @@ public class PasswordResetService(
 
             var generatedToken = tokenService.Generate(talep.Id.ToString(), Purpose, Ttl);
             talep.TokenHash = generatedToken.TokenHash;
-            talep.ExpiresAt = generatedToken.ExpiresAt;
+            talep.ExpiresAt = clock.ToBusinessTime(generatedToken.ExpiresAt);
             await unitOfWork.SaveChangesAsync(transactionCt);
             return generatedToken;
         }, ct);
@@ -80,7 +82,7 @@ public class PasswordResetService(
         if (talep is null)
             return (false, "Şifre sıfırlama linki geçersiz.", null);
 
-        var validationResult = PasswordResetLifecyclePolicy.Validate(talep.Status, talep.ExpiresAt, DateTime.UtcNow);
+        var validationResult = PasswordResetLifecyclePolicy.Validate(talep.Status, talep.ExpiresAt, clock.Now);
         if (validationResult == PasswordResetValidationResult.Used)
             return (false, "Bu link daha önce kullanılmış.", null);
 
@@ -112,7 +114,7 @@ public class PasswordResetService(
         if (!result.Succeeded) return false;
 
         talep.Status = PasswordResetStatus.Used;
-        talep.UsedAt = DateTime.UtcNow;
+        talep.UsedAt = clock.Now;
         await unitOfWork.SaveChangesAsync(ct);
 
         await userManager.UpdateSecurityStampAsync(user);
@@ -133,7 +135,7 @@ public class PasswordResetService(
         {
             AdSoyad = user.AdSoyad ?? user.Email ?? user.Id,
             SifirlaLink = link,
-            SonTarih = DateTime.UtcNow.Add(Ttl).ToLocalTime()
+            SonTarih = clock.Now.Add(Ttl)
         };
 
         string html;

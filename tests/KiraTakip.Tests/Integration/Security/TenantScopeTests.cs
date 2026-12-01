@@ -14,7 +14,7 @@ namespace KiraTakip.Tests.Integration.Security;
 public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fixture)
 {
     private TenantService Service(PermissionScopeContext scope)
-        => new(new TenantRepository(Ctx), null!, null!, null!, null!, scope, null!);
+        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, TestBusinessClock.Create());
 
     private Task<bool> IsDeletedAsync(int tenantId)
         => Ctx.Tenants.IgnoreQueryFilters().Where(tenant => tenant.Id == tenantId)
@@ -190,7 +190,7 @@ public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
     public async Task IsInScope_GlobalAnyTenant_NarrowOnlyTenantWithLeaseInScope()
     {
         var matrix = await SeedAsync();
-        var repository = new TenantRepository(Ctx);
+        var repository = new TenantRepository(Ctx, TestBusinessClock.Create());
         var leaseless = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"IS-{Guid.NewGuid():N}"[..12], Name = "Sözleşmesiz" };
         Ctx.Tenants.Add(leaseless);
         await Ctx.SaveChangesAsync();
@@ -218,6 +218,6 @@ public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
         await ScopeAssert.RejectsAsync(
             () => service.DeleteAsync(hidden), ErrorType.NotFound, "Tenant.NotFound");
         Assert.False(await IsDeletedAsync(hidden));
-        Assert.False(await new TenantRepository(Ctx).IsInScopeAsync(hidden, matrix.ScopeNumericPrefix().SpaceScope));
+        Assert.False(await new TenantRepository(Ctx, TestBusinessClock.Create()).IsInScopeAsync(hidden, matrix.ScopeNumericPrefix().SpaceScope));
     }
 }

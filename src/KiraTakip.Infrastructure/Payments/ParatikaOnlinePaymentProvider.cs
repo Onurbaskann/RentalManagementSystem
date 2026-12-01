@@ -5,6 +5,7 @@ using KiraTakip.Models.Dtos.OnlinePayment;
 using KiraTakip.Models.Settings;
 using KiraTakip.Services.Interfaces.Payments;
 using Microsoft.Extensions.Options;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Infrastructure.Payments;
 
@@ -20,7 +21,7 @@ namespace KiraTakip.Infrastructure.Payments;
 /// SORGU ANAHTARI olarak okunur, asıl karar OnlinePaymentService.CompleteAsync'in yaptığı
 /// authenticated QUERYTRANSACTION çağrısının sonucuna dayanır.
 /// </summary>
-public class ParatikaOnlinePaymentProvider(HttpClient httpClient, IOptions<ParatikaOptions> options)
+public class ParatikaOnlinePaymentProvider(HttpClient httpClient, IOptions<ParatikaOptions> options, IBusinessClock clock)
     : IOnlinePaymentProvider
 {
     private readonly ParatikaOptions _options = options.Value;
@@ -62,7 +63,7 @@ public class ParatikaOnlinePaymentProvider(HttpClient httpClient, IOptions<Parat
             // {sessionToken, responseCode, responseMsg}; işlem no'su ilk kez QUERYTRANSACTION'da gelir.
             ProviderTransactionId: null,
             SessionToken: GetString(json, "sessionToken"),
-            SessionExpiresAt: isSuccessful ? DateTime.UtcNow.AddMinutes(_options.SessionExpiryMinutes) : null,
+            SessionExpiresAt: isSuccessful ? clock.Now.AddMinutes(_options.SessionExpiryMinutes) : null,
             ResponseCode: responseCode,
             TransactionStatus: null,
             ErrorCode: GetString(json, "errorCode"),

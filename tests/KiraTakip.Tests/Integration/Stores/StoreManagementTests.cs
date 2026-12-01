@@ -104,7 +104,7 @@ public sealed class StoreManagementTests : IDisposable
         var stored = await _context.StoreAccounts.SingleAsync(item => item.Id == account.Id);
         Assert.False(stored.IsActive);
         Assert.False(stored.IsDeleted);
-        Assert.Equal(_timeProvider.GetUtcNow().UtcDateTime, stored.ValidUntil);
+        Assert.Equal(TestBusinessClock.Create(_timeProvider).Now, stored.ValidUntil);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class StoreManagementTests : IDisposable
             rules,
             _protector,
             new UnitOfWork(_context),
-            _timeProvider,
+            TestBusinessClock.Create(_timeProvider),
             new SqlServerUniqueConstraintViolationDetector());
     }
 
@@ -168,7 +168,7 @@ public sealed class StoreManagementTests : IDisposable
             MerchantId = merchantId,
             MerchantUser = "merchant-user",
             ProtectedMerchantPassword = _protector.Protect("secret"),
-            ValidFrom = _timeProvider.GetUtcNow().UtcDateTime,
+            ValidFrom = TestBusinessClock.Create(_timeProvider).Now,
             IsActive = isActive
         };
 

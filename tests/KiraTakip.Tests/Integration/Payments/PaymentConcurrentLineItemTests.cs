@@ -105,6 +105,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             var storeAccountId = store.Accounts.Single().Id;
             var firstPayment = new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = charge.Id,
                 ChargeLineItemId = seedLineItem.Id,
@@ -117,6 +118,7 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             };
             var secondPayment = new PaymentAllocation
             {
+                EntryDate = TestBusinessClock.Create().Now,
                 PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
                 ChargeId = charge.Id,
                 ChargeLineItemId = seedLineItem.Id,
@@ -376,21 +378,21 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
         var chargeService = new ChargeService(
             new ChargeRepository(context),
             new PaymentAllocationRepository(context),
-            new LeaseRepository(context),
+            new LeaseRepository(context, TestBusinessClock.Create()),
             chargeLineItemRepository,
             scopeReader,
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var documentService = new DocumentService(
             new DocumentRepository(context),
             new DocumentContentRepository(context),
             new DocumentTypeRepository(context),
-            new TenantRepository(context),
-            new LeaseRepository(context),
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new LeaseRepository(context, TestBusinessClock.Create()),
             paymentRepository,
             new PaymentTestDocumentAccessPolicy(),
             scopeReader,
             new PaymentTestUserContext(),
-            unitOfWork);
+            unitOfWork, TestBusinessClock.Create());
         var storeResolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(context));
 
         return new PaymentService(
@@ -401,6 +403,6 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scopeReader);
+            scopeReader, TestBusinessClock.Create());
     }
 }

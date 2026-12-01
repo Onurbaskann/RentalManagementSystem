@@ -45,7 +45,7 @@ public class LeaseSpaceTreeControllerTests
         var service = StubLeaseService.Create(
             new LeaseSpaceTreeNodeDto(1, null, "Bina", "Bina", 100m, false, 0, LeaseSpaceNodeState.Occupied),
             new LeaseSpaceTreeNodeDto(2, 1, "Ofis", "Bina / Ofis", 40m, false, 1, LeaseSpaceNodeState.OwnPreAllocation));
-        var controller = new LeaseController(service, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var controller = new LeaseController(service, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, TestBusinessClock.Create());
 
         var result = await controller.SpaceTree(new GetLeaseSpaceTreeViewModel
         {

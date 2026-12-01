@@ -121,6 +121,7 @@ public class BankTransactionMatchingTests : IDisposable
 
         var payment = new PaymentAllocation
         {
+            EntryDate = TestBusinessClock.Create().Now,
             PaymentNo = $"TEST-{Guid.NewGuid():N}"[..20],
             ChargeId = charge.Id,
             ChargeLineItemId = lineItem.Id,

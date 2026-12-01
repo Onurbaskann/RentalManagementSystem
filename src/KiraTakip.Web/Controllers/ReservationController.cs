@@ -9,6 +9,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Models.Dtos.Reservation;
 
 namespace KiraTakip.Web.Controllers;
@@ -18,7 +19,8 @@ namespace KiraTakip.Web.Controllers;
 public class ReservationController(
     IReservationService reservationService,
     ICurrentUserContext currentUserContext,
-    ICurrentUserPermissionService permissionService) : Controller
+    ICurrentUserPermissionService permissionService,
+    IBusinessClock clock) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Reservation.Module)]
@@ -100,8 +102,8 @@ public class ReservationController(
         var viewModel = new ReservationCreateViewModel
         {
             SpaceId = query.SpaceId,
-            StartDate = DateTime.Today.AddDays(1).AddHours(9),
-            EndDate = DateTime.Today.AddDays(1).AddHours(11)
+            StartDate = clock.Today.AddDays(1).AddHours(9),
+            EndDate = clock.Today.AddDays(1).AddHours(11)
         };
         await PopulateFormOptionsAsync(viewModel);
 

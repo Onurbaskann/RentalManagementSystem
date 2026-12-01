@@ -183,7 +183,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             TestScopes.Global(),
             unitOfWork,
             new PaymentTestUserContext(),
-            TimeProvider.System);
+            TestBusinessClock.Create());
         var rules = new PaymentStoreRoutingBusinessRules(
             chargeTypeRepository,
             spaceRepository,

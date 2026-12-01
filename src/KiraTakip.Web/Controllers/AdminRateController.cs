@@ -5,11 +5,12 @@ using KiraTakip.Web.Models.ViewModels;
 using KiraTakip.Services.Interfaces.Pricing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Web.Controllers;
 
 [Route("Admin/Rate")]
-public class AdminRateController(IRateScheduleService rateScheduleService) : Controller
+public class AdminRateController(IRateScheduleService rateScheduleService, IBusinessClock clock) : Controller
 {
     [Authorize(Policy = PermissionCatalog.RateSchedule.Module)]
     [HttpGet("")]
@@ -69,7 +70,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService) : Con
     {
         var existingYears = await rateScheduleService.GetExistingYearsAsync();
         ViewBag.ExistingYears = existingYears;
-        return View(new RateYearAddViewModel { Year = DateTime.Now.Year });
+        return View(new RateYearAddViewModel { Year = clock.Now.Year });
     }
 
     [Authorize(Policy = PermissionCatalog.RateSchedule.AddYear)]

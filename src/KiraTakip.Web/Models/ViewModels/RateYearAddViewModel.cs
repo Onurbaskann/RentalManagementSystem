@@ -2,6 +2,6 @@
 
 public class RateYearAddViewModel
 {
-    public int Year { get; set; } = DateTime.Now.Year;
+    public int Year { get; set; }
     public int? CopyFromYear { get; set; }
 }

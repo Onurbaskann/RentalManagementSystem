@@ -37,7 +37,7 @@ public class TenantLeaseArchitectureTests : IDisposable
     public async Task LeaseDetails_ShouldHideAnotherTenantsLease()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var visible = await repository.GetTenantDetailsAsync(
             seed.FirstLeaseId,
@@ -100,7 +100,7 @@ public class TenantLeaseArchitectureTests : IDisposable
     public async Task LeaseAndChargeDetails_ShouldHonorSpaceScope()
     {
         var seed = await SeedAsync();
-        var leaseRepository = new LeaseRepository(_context);
+        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
         var chargeRepository = new ChargeRepository(_context);
         var emptyScope = new SpaceAccessScope(false, []);
 
@@ -139,7 +139,7 @@ public class TenantLeaseArchitectureTests : IDisposable
     public async Task LeaseDetails_ShouldProjectRentedAreaFromLeaseArea()
     {
         var seed = await SeedAsync();
-        var repository = new LeaseRepository(_context);
+        var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
         var before = await repository.GetTenantDetailsAsync(seed.FirstLeaseId, seed.FirstTenantId, GlobalScope);
         Assert.NotNull(before);

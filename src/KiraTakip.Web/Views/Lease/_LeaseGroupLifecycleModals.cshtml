@@ -130,7 +130,7 @@
                 @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData)
                 {
                     ["Name"] = "TerminationDate",
-                    ["Value"] = DateTime.Today.ToString("yyyy-MM-dd"),
+                    ["Value"] = Clock.Today.ToString("yyyy-MM-dd"),
                     ["Mode"] = "date",
                     ["Field"] = "grupFesihTarihi"
                 })
