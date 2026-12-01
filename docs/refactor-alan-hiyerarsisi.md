@@ -559,7 +559,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 - **Ara durum (Codex B01):** çok alanlı **taslak** açılır, kaydedilir, revizyona gider; çok alanlı sözleşmenin **onayı kapalıdır** (servis hatası: "çok alanlı onay F3'te"). Tek alanlı akış S-15 ile sürer.
 - **Migration:** `AddPreAllocations`.
 - **Kabul:** analiz §3.1 Kat 1 senaryosu; §4.1 kuralları 1–9; ata/torun çakışmaları; Sona erdi ve feshedilmiş sözleşmenin tuttuğu aralıklar; eşzamanlılık testleri (aynı anda Kat 1 + Ofis 101; alt alan ekleme ↔ üstü pasifleştirme; rezervasyon ↔ pasifleştirme; taslak ↔ başka kökteki ön tahsisin süre dolumu).
-- **✅ TAMAM (2026-11-30, commit bekliyor):** Q1a–Q7b uygulandı (kart `refactor-alan-f2b-parcalar.md`); migration'lar `AddBusinessTimeZoneSetting` + `AddPreAllocations` (yalnız yeni tablo + koşullu ayar INSERT); tam paket 1684/1684; her parça ve birleşik son denetim opus ONAY; Codex denetimi (2026-12-01) iki bulgusu düzeltildi. F3'e notlar ve açık düşük notlar kartta ("Son denetim").
+- **✅ TAMAM (2026-11-30, commit `86c6b2c`):** Q1a–Q7b uygulandı (kart `refactor-alan-f2b-parcalar.md`); migration'lar `AddBusinessTimeZoneSetting` + `AddPreAllocations` (yalnız yeni tablo + koşullu ayar INSERT); tam paket 1684/1684; her parça ve birleşik son denetim opus ONAY; Codex denetimi (2026-12-01) iki bulgusu düzeltildi. F3'e notlar ve açık düşük notlar kartta ("Son denetim").
 
 ### F3 — Tarife dondurma ve tahakkuk
 

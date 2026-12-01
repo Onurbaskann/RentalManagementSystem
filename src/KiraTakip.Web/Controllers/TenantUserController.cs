@@ -60,7 +60,7 @@ public class TenantUserController(
             Query = query,
             CanInvite = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Invite),
             CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Edit),
-            CanDeactivate = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Deactivate),
+            CanToggleStatus = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.ToggleStatus),
             CanResendInvite = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.ResendInvite),
             CanCancelInvite = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.CancelInvite)
         });
@@ -175,7 +175,7 @@ public class TenantUserController(
     }
 
     [HttpPost("ToggleStatus/{id}")]
-    [Authorize(Policy = PermissionCatalog.TenantPortal.System.User.Deactivate)]
+    [Authorize(Policy = PermissionCatalog.TenantPortal.System.User.ToggleStatus)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(string id)
     {

@@ -72,7 +72,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService) : Con
         return View(new RateYearAddViewModel { Year = DateTime.Now.Year });
     }
 
-    [Authorize(Policy = PermissionCatalog.RateSchedule.Create)]
+    [Authorize(Policy = PermissionCatalog.RateSchedule.AddYear)]
     [HttpPost("AddYear")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddYear(RateYearAddViewModel vm)

@@ -12,7 +12,7 @@ public class TenantUserListViewModel
     public TableQuery Query { get; set; } = new();
     public bool CanInvite { get; set; }
     public bool CanEdit { get; set; }
-    public bool CanDeactivate { get; set; }
+    public bool CanToggleStatus { get; set; }
     public bool CanResendInvite { get; set; }
     public bool CanCancelInvite { get; set; }
 }

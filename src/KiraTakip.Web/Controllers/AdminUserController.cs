@@ -103,7 +103,7 @@ public class AdminUserController(
     }
 
     [HttpPost("ToggleActive/{id}")]
-    [Authorize(Policy = PermissionCatalog.User.Edit)]
+    [Authorize(Policy = PermissionCatalog.User.ToggleActive)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleActive(string id)
     {

@@ -144,6 +144,38 @@ public class TenantUserValidationTests
         Assert.True(PermissionEvaluator.EvaluatePermission(null, PermissionCatalog.User.Edit, PermissionEvaluator.IsSuperAdmin(user)));
     }
 
+    [Theory]
+    [InlineData(typeof(AdminUserController))]
+    [InlineData(typeof(AdminTenantUserController))]
+    public void ToggleActive_ShouldRequireOwnPermission_UserEditAloneIsRejected(Type controllerType)
+    {
+        var action = Assert.Single(controllerType.GetMethods(), method => method.Name == "ToggleActive");
+        Assert.NotNull(action.GetCustomAttributes(typeof(HttpPostAttribute), true).SingleOrDefault());
+        var policy = Assert.Single(action.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Policy!;
+
+        Assert.Equal(PermissionCatalog.User.ToggleActive, policy);
+
+        var editOnly = new HashSet<string>(StringComparer.Ordinal) { PermissionCatalog.User.Module, PermissionCatalog.User.Edit };
+        Assert.False(PermissionEvaluator.EvaluatePermission(editOnly, policy, false));
+
+        var withToggle = new HashSet<string>(StringComparer.Ordinal) { PermissionCatalog.User.Module, PermissionCatalog.User.ToggleActive };
+        Assert.True(PermissionEvaluator.EvaluatePermission(withToggle, policy, false));
+    }
+
+    [Theory]
+    [InlineData(typeof(AdminRateController), "AddYear", PermissionCatalog.RateSchedule.AddYear)]
+    [InlineData(typeof(TenantUserController), "ToggleStatus", PermissionCatalog.TenantPortal.System.User.ToggleStatus)]
+    public void EndpointPermissions_ShouldBeBoundToEndpointNamedPermission(Type controllerType, string actionName, string expectedPermission)
+    {
+        var action = Assert.Single(controllerType.GetMethods(), method =>
+            method.Name == actionName && method.GetCustomAttributes(typeof(HttpPostAttribute), true).Any());
+        var policy = Assert.Single(action.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>()).Policy;
+
+        Assert.Equal(expectedPermission, policy);
+        Assert.EndsWith(actionName, policy);
+        Assert.Contains(policy, controllerType == typeof(TenantUserController) ? PermissionCatalog.TenantAll : PermissionCatalog.InternalAll);
+    }
+
     private static TenantUserService CreateService()
     {
         return new(null!, null!, null!, null!, null!, null!, null!,

@@ -28,7 +28,7 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
 
     [HttpPost("Save")]
     [ValidateAntiForgeryToken]
-    [Authorize(Policy = PermissionCatalog.PaymentRouting.Create)]
+    [Authorize(Policy = PermissionCatalog.PaymentRouting.Save)]
     public async Task<IActionResult> Save(PaymentStoreRoutingFormViewModel model)
     {
         if (!ModelState.IsValid)
@@ -53,7 +53,7 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
 
     [HttpPost("Deactivate/{id}")]
     [ValidateAntiForgeryToken]
-    [Authorize(Policy = PermissionCatalog.PaymentRouting.Edit)]
+    [Authorize(Policy = PermissionCatalog.PaymentRouting.Deactivate)]
     public async Task<IActionResult> Deactivate(int id)
     {
         await routingService.DeactivateOverrideAsync(id);

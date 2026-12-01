@@ -72,7 +72,7 @@ public class AdminTenantUserController(
                 Query = query,
                 CanInvite = true,
                 CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.User.Edit),
-                CanDeactivate = true
+                CanToggleStatus = true
             });
         }
         catch (BusinessException exception) when (exception.ErrorType == ErrorType.NotFound)
@@ -133,7 +133,7 @@ public class AdminTenantUserController(
     }
 
     [HttpPost("ToggleActive/{id}")]
-    [Authorize(Policy = PermissionCatalog.User.Edit)]
+    [Authorize(Policy = PermissionCatalog.User.ToggleActive)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleActive(int tenantId, string id)
     {

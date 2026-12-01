@@ -132,10 +132,10 @@ public static class PermissionCatalog
     public static class PaymentRouting
     {
         public const string Module = "Internal.PaymentRouting";
-        public const string Create = "Internal.PaymentRouting.Create";
-        public const string Edit   = "Internal.PaymentRouting.Edit";
+        public const string Save = "Internal.PaymentRouting.Save";
+        public const string Deactivate = "Internal.PaymentRouting.Deactivate";
         public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions =
-            [new(Create, "Ekle"), new(Edit, "Düzenle")];
+            [new(Save, "Kaydet"), new(Deactivate, "Pasif Yap")];
     }
 
     public static class Parameter
@@ -176,10 +176,10 @@ public static class PermissionCatalog
     public static class RateSchedule
     {
         public const string Module = "Internal.RateSchedule";
-        public const string Create = "Internal.RateSchedule.Create";
+        public const string AddYear = "Internal.RateSchedule.AddYear";
         public const string ToggleStatus = "Internal.RateSchedule.ToggleStatus";
         public const string UpdateLine = "Internal.RateSchedule.UpdateLine";
-        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(ToggleStatus, "Aktif/Pasif"), new(UpdateLine, "Satır Güncelle")];
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(AddYear, "Yıl Ekle"), new(ToggleStatus, "Aktif/Pasif"), new(UpdateLine, "Satır Güncelle")];
     }
 
     public static class Charge
@@ -241,7 +241,8 @@ public static class PermissionCatalog
     {
         public const string Module           = "System.User";
         public const string Edit             = "System.User.Edit";
-        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Edit, "Düzenle")];
+        public const string ToggleActive     = "System.User.ToggleActive";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Edit, "Düzenle"), new(ToggleActive, "Aktif/Pasif Yap")];
     }
 
     public static class Role
@@ -319,10 +320,10 @@ public static class PermissionCatalog
                 public const string Module     = "Tenant.System.User";
                 public const string Invite     = "Tenant.System.User.Invite";
                 public const string Edit       = "Tenant.System.User.Edit";
-                public const string Deactivate = "Tenant.System.User.Deactivate";
+                public const string ToggleStatus = "Tenant.System.User.ToggleStatus";
                 public const string CancelInvite = "Tenant.System.User.CancelInvite";
                 public const string ResendInvite = "Tenant.System.User.ResendInvite";
-                public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Invite, "Davet Et"), new(Edit, "Düzenle"), new(Deactivate, "Pasifleştir"), new(CancelInvite, "Daveti İptal Et"), new(ResendInvite, "Daveti Yeniden Gönder")];
+                public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Invite, "Davet Et"), new(Edit, "Düzenle"), new(ToggleStatus, "Aktif/Pasif Yap"), new(CancelInvite, "Daveti İptal Et"), new(ResendInvite, "Daveti Yeniden Gönder")];
             }
 
             public static class Role
@@ -382,7 +383,7 @@ public static class PermissionCatalog
         TenantPortal.Payment.Module, TenantPortal.Payment.Report, TenantPortal.Payment.StartOnline,
         TenantPortal.Reservation.Module, TenantPortal.Reservation.Create, TenantPortal.Reservation.Cancel,
         TenantPortal.System.User.Module, TenantPortal.System.User.Invite,
-        TenantPortal.System.User.Edit, TenantPortal.System.User.Deactivate,
+        TenantPortal.System.User.Edit, TenantPortal.System.User.ToggleStatus,
         TenantPortal.System.User.CancelInvite, TenantPortal.System.User.ResendInvite,
         TenantPortal.System.Role.Module, TenantPortal.System.Role.Create,
         TenantPortal.System.Role.Edit, TenantPortal.System.Role.Delete,
@@ -407,14 +408,14 @@ public static class PermissionCatalog
         ChargeType.ToggleStatus, ChargeType.ChangeSortOrder,
         Store.Module, Store.Create, Store.Edit,
         Store.ToggleStatus, Store.DeactivateAccount, Store.ReplaceAccount,
-        PaymentRouting.Module, PaymentRouting.Create, PaymentRouting.Edit,
+        PaymentRouting.Module, PaymentRouting.Save, PaymentRouting.Deactivate,
         Parameter.Module, Parameter.Edit,
         SpaceType.Module, SpaceType.Create, SpaceType.Edit, SpaceType.ToggleStatus,
         SpaceAttribute.Module, SpaceAttribute.Create, SpaceAttribute.Edit, SpaceAttribute.ToggleStatus,
         TenantCategory.Module, TenantCategory.Create, TenantCategory.Edit, TenantCategory.ToggleStatus,
         Sector.Module, Sector.Create, Sector.Edit, Sector.ToggleStatus,
         DocumentType.Module, DocumentType.Create, DocumentType.Edit, DocumentType.Delete, DocumentType.ToggleStatus,
-        RateSchedule.Module, RateSchedule.Create, RateSchedule.ToggleStatus, RateSchedule.UpdateLine,
+        RateSchedule.Module, RateSchedule.AddYear, RateSchedule.ToggleStatus, RateSchedule.UpdateLine,
         Charge.Module, Charge.Regenerate,
         ManualCharge.Module, ManualCharge.Create, ManualCharge.Cancel,
         Reservation.Module, Reservation.Create, Reservation.Edit, Reservation.Cancel,
@@ -423,7 +424,7 @@ public static class PermissionCatalog
         ReservationRateRule.Module, ReservationRateRule.Create, ReservationRateRule.Edit, ReservationRateRule.ToggleStatus,
         Notification.Module, Notification.BorcHatirlatma,
         // System.*
-        User.Module, User.Edit,
+        User.Module, User.Edit, User.ToggleActive,
         Role.Module, Role.Create, Role.Edit, Role.Delete,
         Invitation.Module, Invitation.Create, Invitation.Cancel, Invitation.Resend,
         Audit.Module,

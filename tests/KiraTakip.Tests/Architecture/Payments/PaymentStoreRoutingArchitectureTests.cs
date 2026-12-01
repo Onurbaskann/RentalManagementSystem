@@ -23,7 +23,7 @@ public class PaymentStoreRoutingArchitectureTests
     {
         var module = Assert.Single(PermissionCatalog.AllModules,
             item => item.Path == PermissionCatalog.PaymentRouting.Module);
-        var expected = new[] { PermissionCatalog.PaymentRouting.Create, PermissionCatalog.PaymentRouting.Edit };
+        var expected = new[] { PermissionCatalog.PaymentRouting.Save, PermissionCatalog.PaymentRouting.Deactivate };
 
         Assert.All(expected, permission => Assert.Contains(permission, module.Actions));
         Assert.Contains(PermissionCatalog.PaymentRouting.Module, PermissionCatalog.InternalAll);
@@ -37,11 +37,11 @@ public class PaymentStoreRoutingArchitectureTests
     {
         AssertPostAction(
             nameof(AdminPaymentStoreRoutingController.Save),
-            PermissionCatalog.PaymentRouting.Create,
+            PermissionCatalog.PaymentRouting.Save,
             typeof(PaymentStoreRoutingFormViewModel));
         AssertPostAction(
             nameof(AdminPaymentStoreRoutingController.Deactivate),
-            PermissionCatalog.PaymentRouting.Edit,
+            PermissionCatalog.PaymentRouting.Deactivate,
             typeof(int));
     }
 

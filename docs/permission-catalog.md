@@ -82,6 +82,11 @@ Rol seed'i: "Tesis ve Operasyon Sorumlusu" dört izni de alır; Finans rolü alm
 | `Internal.Store.ReplaceAccount` | `POST Admin/Store/ReplaceAccount/{id} — hesap değiştir` (eski: `Store.Account`); `Store.Account` sahiplerine |
 | `Internal.RateSchedule.ToggleStatus` | `POST Admin/Rate/ToggleStatus/{year} — aktif/pasif` (eski: `RateSchedule.Edit`); `RateSchedule.Edit` sahiplerine |
 | `Internal.RateSchedule.UpdateLine` | `POST Admin/Rate/Year/{year}/UpdateLine — tarife satırı güncelle` (eski: `RateSchedule.Edit`); `RateSchedule.Edit` sahiplerine |
+| `System.User.ToggleActive` | `POST Admin/Users/ToggleActive/{id}`, `POST Admin/Tenants/{tenantId}/Users/ToggleActive/{id}` — kullanıcı aktif/pasif (eski: `User.Edit`); `User.Edit` sahiplerine |
+| `Internal.PaymentRouting.Save` | `POST Admin/PaymentStoreRouting/Save` — yönlendirme kaydet (eski: `PaymentRouting.Create`) |
+| `Internal.PaymentRouting.Deactivate` | `POST Admin/PaymentStoreRouting/Deactivate/{id}` — yönlendirmeyi pasif yap (eski: `PaymentRouting.Edit`) |
+| `Internal.RateSchedule.AddYear` | `POST Admin/Rate/AddYear` — tarife yılı ekle (eski: `RateSchedule.Create`) |
+| `Tenant.System.User.ToggleStatus` | `POST Tenant/Users/ToggleStatus/{id}` — kullanıcı aktif/pasif (eski: `Tenant.System.User.Deactivate`) |
 | `Internal.Payment.UnmatchBankTransaction` | `POST BankTransaction/Unmatch — banka eşleşmesini kaldır; ScopeAware` (eski: `Payment.MatchBankTransaction`); `Payment.MatchBankTransaction` sahiplerine |
 | `Internal.Payment.RemovePaymentMatch` | `POST BankTransaction/RemovePaymentMatch — ödeme eşleşmesini kaldır; ScopeAware` (eski: `Payment.MatchBankTransaction`); `Payment.MatchBankTransaction` sahiplerine |
 | `Tenant.System.User.CancelInvite` | `POST Tenant/Users/Invite/Cancel/{id} — daveti iptal et` (eski: `Tenant.System.User.Invite`); `Tenant.System.User.Invite` sahiplerine |

@@ -63,7 +63,7 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
         </div>
         <div class="text-xs text-muted mb-4">Aynı kapsam yeniden kaydedilirse aktif tanımın mağazası güncellenir.</div>
 
-        <form method="post" action="/Admin/PaymentStoreRouting/Save" asp-form-write-permission="@PermissionCatalog.PaymentRouting.Create">
+        <form method="post" action="/Admin/PaymentStoreRouting/Save" asp-form-write-permission="@PermissionCatalog.PaymentRouting.Save">
             @Html.AntiForgeryToken()
             <div asp-validation-summary="ModelOnly" class="text-red-500 text-sm mb-3"></div>
 
@@ -108,7 +108,7 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
                 }
             </div>
 
-            <button type="submit" class="btn btn-primary w-full" asp-permission="@PermissionCatalog.PaymentRouting.Create">
+            <button type="submit" class="btn btn-primary w-full" asp-permission="@PermissionCatalog.PaymentRouting.Save">
                 Yönlendirmeyi Kaydet
             </button>
         </form>
@@ -202,7 +202,7 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
                                         <form method="post" action="/Admin/PaymentStoreRouting/Deactivate/@routing.Id.ToHashId()" class="inline"
                                               data-confirm="«@routing.ScopeName» için tanımlı yönlendirme kaldırılsın mı? Bu kapsamdaki yeni ödemeler bir üst kapsamın mağazasına (Alan → üst alanlar → Genel) yönlendirilir. Kayıt silinmez, listede «Geçmiş» olarak kalır.">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-sm btn-danger" asp-permission="@PermissionCatalog.PaymentRouting.Edit">Yönlendirmeyi Kaldır</button>
+                                            <button type="submit" class="btn btn-sm btn-danger" asp-permission="@PermissionCatalog.PaymentRouting.Deactivate">Yönlendirmeyi Kaldır</button>
                                         </form>
                                     }
                                 </td>
