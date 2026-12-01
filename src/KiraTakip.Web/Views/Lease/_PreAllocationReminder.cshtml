@@ -1,0 +1,45 @@
+@* Ön tahsis hatırlatması. Alpine kapsamı leasePreAllocationReminder karışımını içermelidir (_LeaseSpaceSelectScripts).
+   Taslak açılınca dönüşecek / kaldırılacak aktif ön tahsisler listelenir; kaldırma varsa onay kutusu zorunludur.
+   Gönderilen ShownPreAllocationIds = kaldırılacak ön tahsis kimlikleri (sunucu listeyi birebir karşılaştırır). *@
+@{
+    bool hasServerError = ViewData.ModelState.TryGetValue("ConfirmPreAllocationRemoval", out var confirmState)
+        && confirmState.Errors.Count > 0;
+}
+<div class="card mt-4" x-show="preHasItems() || @(hasServerError ? "true" : "false")" x-cloak>
+    <div class="text-[15px] font-bold mb-3">Ön tahsis hatırlatması</div>
+
+    <template x-for="id in preShownIds" :key="id">
+        <input type="hidden" name="ShownPreAllocationIds" :value="id" />
+    </template>
+
+    <div class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[13px] text-emerald-900" x-show="preview.toConvert.length > 0">
+        <div class="font-semibold">Bu taslakla sözleşmeye dönüşecek ön tahsisler</div>
+        <ul class="mt-1 list-disc pl-5">
+            <template x-for="item in preview.toConvert" :key="item.id">
+                <li><span x-text="item.spaceNamePath"></span> · <span x-text="formatIsoDate(item.startDate)"></span> – <span x-text="formatIsoDate(item.endDate)"></span></li>
+            </template>
+        </ul>
+    </div>
+
+    <div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900" x-show="preview.toRemove.length > 0">
+        <div class="font-semibold">Kiracının bu alanlardaki aktif ön tahsisleri taslakla birlikte kaldırılacak</div>
+        <ul class="mt-1 list-disc pl-5">
+            <template x-for="item in preview.toRemove" :key="item.id">
+                <li><span x-text="item.spaceNamePath"></span> · <span x-text="formatIsoDate(item.startDate)"></span> – <span x-text="formatIsoDate(item.endDate)"></span></li>
+            </template>
+        </ul>
+        <label class="mt-2 flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" name="ConfirmPreAllocationRemoval" value="true" class="mt-1" x-model="preConfirm" />
+            <span>Bu ön tahsislerin kaldırılacağını biliyorum, kaldırmayı onaylıyorum.</span>
+        </label>
+    </div>
+
+    <div class="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[13px] text-rose-900" x-show="preview.hasOutOfScopeRemoval">
+        Bu taslak, yetki kapsamınız dışındaki bir ön tahsisi kaldıracağı için kaydedilemez. Farklı alan seçin ya da yetkili bir kullanıcıya başvurun.
+    </div>
+
+    <div class="text-[12.5px] text-muted" x-show="previewLoading">Ön tahsis durumu yükleniyor…</div>
+    <div class="text-[12.5px] text-amber-800" x-show="previewError" x-text="previewError"></div>
+    @Html.ValidationMessage("ConfirmPreAllocationRemoval", new { @class = "form-error" })
+</div>
+<div x-show="!preHasItems() && previewError" x-cloak class="mt-2 text-[12.5px] text-amber-800" x-text="previewError"></div>

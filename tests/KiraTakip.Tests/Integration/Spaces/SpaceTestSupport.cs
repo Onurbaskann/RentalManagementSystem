@@ -30,7 +30,7 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
     private readonly PermissionScopeContext _scope = scope ?? TestScopes.Global();
 
     public SpaceService Spaces => new(
-        new SpaceRepository(ctx),
+        new SpaceRepository(ctx, TestBusinessClock.Create()),
         new SpaceTypeRepository(ctx),
         new SpaceLockRepository(ctx),
         new UserPermissionScopeRepository(ctx),
@@ -43,18 +43,18 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
     public SpaceTypeService Types { get; } = new(
         new SpaceTypeRepository(ctx),
         new SpaceAttributeRepository(ctx),
-        new SpaceRepository(ctx),
+        new SpaceRepository(ctx, TestBusinessClock.Create()),
         new UnitOfWork(ctx));
 
     public SpaceAttributeService Attributes => new(
         new SpaceAttributeRepository(ctx),
-        new SpaceRepository(ctx),
+        new SpaceRepository(ctx, TestBusinessClock.Create()),
         _scope,
         new UnitOfWork(ctx));
 
     public SpaceRateService Rates => new(
         new SpaceRateRepository(ctx),
-        new SpaceRepository(ctx),
+        new SpaceRepository(ctx, TestBusinessClock.Create()),
         new CategoryRepository(ctx),
         new ChargeTypeRepository(ctx),
         _scope,

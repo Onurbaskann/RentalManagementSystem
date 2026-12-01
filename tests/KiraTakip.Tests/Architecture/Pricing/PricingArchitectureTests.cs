@@ -40,7 +40,7 @@ public class PricingArchitectureTests : IDisposable
     {
         return new RateResolverService(new LeaseRateOverrideRepository(_ctx),
                                        new SpaceRateResolver(
-                                           new SpaceRepository(_ctx),
+                                           new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new SpaceRateRepository(_ctx),
                                            new RateScheduleRepository(_ctx)),
                                        new LeaseRepository(_ctx),
@@ -54,7 +54,7 @@ public class PricingArchitectureTests : IDisposable
                                            new UnitOfWork(_ctx),
                                            CreateResolver(),
                                            new LeaseRepository(_ctx),
-                                           new SpaceRepository(_ctx),
+                                           new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new TenantRepository(_ctx),
                                            TestScopes.Global());
     }

@@ -6,6 +6,7 @@ using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Leases;
 using KiraTakip.Services.Reservations;
+using KiraTakip.Services.Spaces;
 using KiraTakip.Web.Authorization;
 using KiraTakip.Web.Controllers;
 using Microsoft.AspNetCore.Mvc;
@@ -187,7 +188,7 @@ public class PermissionScopeArchitectureTests
         var seed = InfrastructureAssembly.GetTypes()
             .Where(t => t.Namespace == "KiraTakip.Infrastructure.Seeding")
             .ToList();
-        var internalOperations = new[] { typeof(LeaseExpirationService), typeof(ReservationCompletionService) };
+        var internalOperations = new[] { typeof(LeaseExpirationService), typeof(ReservationCompletionService), typeof(PreAllocationExpirationService) };
 
         Assert.NotEmpty(hosted);
         Assert.NotEmpty(seed);

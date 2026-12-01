@@ -20,6 +20,17 @@
 | `Internal.Space.EditAddress` | `POST Space/EditAddress` — kök alan adresi |
 | `Internal.Space.EditAttributes` | `POST Space/EditAttributes` — alan özellik değerleri |
 
+## Ön Tahsis (Alan Hiyerarşisi, F2b)
+
+| Permission | Açıklama |
+|------------|----------|
+| `Internal.PreAllocation` | Ön tahsis modülü; GET `PreAllocation` (liste + filtre), GET `PreAllocation/Create` |
+| `Internal.PreAllocation.Create` | `POST PreAllocation/Create` — alana kiracı için ön tahsis ekle; ScopeAware (kapsam serviste) |
+| `Internal.PreAllocation.Extend` | `POST PreAllocation/Extend` — tutma süresini uzat; ScopeAware |
+| `Internal.PreAllocation.Cancel` | `POST PreAllocation/Cancel` — aktif ön tahsisi iptal et; ScopeAware |
+
+Rol seed'i: "Tesis ve Operasyon Sorumlusu" dört izni de alır; Finans rolü almaz. Sistem yöneticisi `InternalAll` ile tümüne sahiptir.
+
 ## Alan Türü (Parametre)
 
 | Permission | Açıklama |

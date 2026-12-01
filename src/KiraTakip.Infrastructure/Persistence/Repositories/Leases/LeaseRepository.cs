@@ -416,34 +416,94 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
             row.IsActive);
     }
 
-    public async Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
-        bool sharedOnly,
-        SpaceAccessScope scope,
-        int? includeSpaceId = null)
+    public async Task<IReadOnlyList<LeaseSpaceRootDto>> GetSpaceTreeRootsAsync(SpaceAccessScope scope)
     {
-        var query = ctx.Spaces.AsNoTracking().Where(space =>
-            (space.IsActive && space.Usage == SpaceUsage.Rentable && space.IsShared == sharedOnly)
-            || (includeSpaceId.HasValue && space.Id == includeSpaceId.Value));
-
-        if (!scope.HasGlobalAccess)
+        var query = ctx.Spaces.AsNoTracking().Where(space => space.IsActive);
+        if (scope.HasGlobalAccess)
         {
-            var roots = scope.RootPaths.ToList();
-            query = query.Where(space =>
-                space.Id == includeSpaceId || roots.Any(root => space.Path.StartsWith(root)));
+            var globalRoots = await query
+                .Where(space => space.ParentId == null)
+                .OrderBy(space => space.SortOrder).ThenBy(space => space.Name)
+                .Select(space => new LeaseSpaceRootDto(space.Id, space.Name))
+                .ToListAsync();
+            return globalRoots;
         }
 
+        var scopePaths = scope.RootPaths
+            .Where(path => !string.IsNullOrEmpty(path))
+            .Select(path => path.EndsWith('/') ? path : path + "/")
+            .Distinct()
+            .ToList();
+        if (scopePaths.Count == 0) return [];
+
         var rows = await query
-            .Select(space => new { space.Id, space.Name, space.Path, space.Area, space.IsShared })
+            .Where(space => scopePaths.Contains(space.Path))
+            .OrderBy(space => space.Path)
+            .Select(space => new { space.Id, space.Name, space.Path })
+            .ToListAsync();
+        return rows
+            .Where(row => !rows.Any(other =>
+                other.Id != row.Id && SpaceTreePolicy.IsAncestorOrSelf(other.Path, row.Path)))
+            .OrderBy(row => row.Name, StringComparer.CurrentCulture)
+            .Select(row => new LeaseSpaceRootDto(row.Id, row.Name))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<LeaseSpaceTreeRow>> GetSpaceTreeRowsAsync(int rootId, SpaceAccessScope scope)
+    {
+        var rootPath = await ctx.Spaces.AsNoTracking()
+            .Where(space => space.Id == rootId && space.IsActive)
+            .Select(space => space.Path)
+            .FirstOrDefaultAsync();
+        if (rootPath == null || !scope.Includes(rootPath)) return [];
+
+        var rows = await ctx.Spaces.AsNoTracking()
+            .Where(space => space.IsActive && space.Path.StartsWith(rootPath))
+            .Select(space => new
+            {
+                space.Id,
+                space.ParentId,
+                space.Name,
+                space.Path,
+                space.Area,
+                space.IsShared,
+                space.Usage,
+                space.SortOrder
+            })
             .ToListAsync();
         var names = await LoadAncestorNamesAsync(rows.Select(row => row.Path));
 
         return rows
-            .Select(row => new LeaseSpaceOptionDto(
+            .Select(row => new LeaseSpaceTreeRow(
                 row.Id,
+                row.ParentId,
                 row.Name,
                 BuildNamePath(row.Path, row.Name, names),
+                row.Path,
                 row.Area,
-                row.IsShared))
+                row.IsShared,
+                row.Usage,
+                row.SortOrder))
+            .ToList();
+    }
+
+    public async Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsByIdsAsync(
+        IReadOnlyCollection<int> ids,
+        SpaceAccessScope scope)
+    {
+        if (ids.Count == 0) return [];
+
+        var rows = (await ctx.Spaces.AsNoTracking()
+                .Where(space => ids.Contains(space.Id))
+                .Select(space => new { space.Id, space.Name, space.Path, space.Area, space.IsShared })
+                .ToListAsync())
+            .Where(row => scope.Includes(row.Path))
+            .ToList();
+        var names = await LoadAncestorNamesAsync(rows.Select(row => row.Path));
+
+        return rows
+            .Select(row => new LeaseSpaceOptionDto(
+                row.Id, row.Name, BuildNamePath(row.Path, row.Name, names), row.Area, row.IsShared))
             .OrderBy(option => option.NamePath, StringComparer.CurrentCulture)
             .ToList();
     }
@@ -469,26 +529,90 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
                 .Select(id => ancestorNames[id])
                 .Append(ownName));
 
-    public Task<bool> HasOverlappingActiveLeaseAsync(
-        int spaceId,
-        DateTime startDate,
-        DateTime endDate,
-        int? excludeLeaseId,
-        int? excludeLeaseGroupId = null)
+    public async Task<IReadOnlyList<OccupancyRecord>> GetLeaseOccupancyAsync(
+        IReadOnlyCollection<string> paths,
+        DateTime from,
+        DateTime to)
     {
-        var start = startDate.Date;
-        var end = endDate.Date;
-        return _dbSet.AsNoTracking().AnyAsync(lease =>
-            lease.Areas.Any(area => area.SpaceId == spaceId)
-            && !lease.IsDeleted
-            && (lease.Status == LeaseStatus.Active
-                || lease.Status == LeaseStatus.Draft
-                || lease.Status == LeaseStatus.RevisionRequested)
-            && (!excludeLeaseId.HasValue || lease.Id != excludeLeaseId.Value)
-            && (!excludeLeaseGroupId.HasValue || lease.LeaseGroupId != excludeLeaseGroupId.Value)
-            && lease.StartDate.Date <= end
-            && lease.EndDate.Date >= start);
+        var ancestorIds = paths.SelectMany(SpaceTreePolicy.GetAncestorIds).Distinct().ToList();
+        var fromDate = from.Date;
+        var toDate = to.Date;
+
+        var rows = await ctx.LeaseAreas.AsNoTracking()
+            .Where(area => !area.IsDeleted
+                && !area.Lease.IsDeleted
+                && (ancestorIds.Contains(area.SpaceId) || paths.Any(path => area.Space.Path.StartsWith(path)))
+                && (area.Lease.Status == LeaseStatus.Active
+                    || area.Lease.Status == LeaseStatus.Draft
+                    || area.Lease.Status == LeaseStatus.RevisionRequested
+                    || area.Lease.Status == LeaseStatus.Ended
+                    || area.Lease.Status == LeaseStatus.Terminated)
+                && area.Lease.StartDate.Date <= toDate)
+            .Select(area => new
+            {
+                area.LeaseId,
+                area.SpaceId,
+                area.Space.Path,
+                area.Lease.TenantId,
+                area.Lease.LeaseGroupId,
+                area.Lease.Status,
+                area.Lease.StartDate,
+                area.Lease.EndDate,
+                area.Lease.TerminationDate
+            })
+            .OrderBy(row => row.LeaseId)
+            .ToListAsync();
+
+        var records = new List<OccupancyRecord>();
+        foreach (var row in rows)
+        {
+            var range = SpaceOccupancyPolicy.LeaseHoldRange(
+                row.Status, row.StartDate, row.EndDate, row.TerminationDate);
+            if (range is not { } hold || hold.From > toDate || hold.To < fromDate) continue;
+
+            records.Add(new OccupancyRecord(
+                OccupancyKind.Lease,
+                row.LeaseId,
+                row.SpaceId,
+                row.Path,
+                row.TenantId,
+                row.LeaseGroupId,
+                hold.From,
+                hold.To));
+        }
+
+        return records;
     }
+
+    public async Task<IReadOnlyList<string>> GetSpacePathsByLeaseAsync(int leaseId, SpaceAccessScope scope)
+        => await ApplyScope(_dbSet.AsNoTracking().Where(lease => lease.Id == leaseId), scope)
+            .SelectMany(lease => lease.Areas.Select(area => area.Space.Path))
+            .Distinct()
+            .ToListAsync();
+
+    public async Task<IReadOnlyList<(int LeaseId, int TenantId, LeaseStatus Status)>> GetGroupMembersAsync(int groupId)
+    {
+        var rows = await _dbSet.AsNoTracking()
+            .Where(lease => lease.LeaseGroupId == groupId && !lease.IsDeleted)
+            .Select(lease => new { lease.Id, lease.TenantId, lease.Status })
+            .ToListAsync();
+        return rows.Select(row => (row.Id, row.TenantId, row.Status)).ToList();
+    }
+
+    public async Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId)
+    {
+        var row = await _dbSet.AsNoTracking()
+            .Where(lease => lease.Id == leaseId && !lease.IsDeleted)
+            .Select(lease => new { lease.Status, lease.RowVersion })
+            .FirstOrDefaultAsync();
+        return row == null ? null : (row.Status, row.RowVersion);
+    }
+
+    public async Task<IReadOnlyList<string>> GetSpacePathsByGroupAsync(int groupId, SpaceAccessScope scope)
+        => await ApplyScope(_dbSet.AsNoTracking().Where(lease => lease.LeaseGroupId == groupId), scope)
+            .SelectMany(lease => lease.Areas.Select(area => area.Space.Path))
+            .Distinct()
+            .ToListAsync();
 
     public async Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope scope)
     {
@@ -503,19 +627,23 @@ public class LeaseRepository(ApplicationDbContext ctx) : RepositoryBase<Lease>(c
         {
             LeaseId = lease.Id,
             LeaseNo = lease.LeaseNo,
-            SpaceId = lease.Areas.OrderBy(area => area.Id).Select(area => area.SpaceId).FirstOrDefault(),
             TenantId = lease.TenantId,
-            SpacePath = lease.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty,
-            SpaceTypeNameSnapshot = lease.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotTypeName).FirstOrDefault() ?? string.Empty,
-            SpaceUsageSnapshot = lease.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotUsage).FirstOrDefault(),
-            SpaceAreaSnapshot = lease.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotArea).FirstOrDefault(),
+            Areas = lease.Areas
+                .OrderBy(area => area.Id)
+                .Select(area => new LeaseDraftAreaDto(
+                    area.SpaceId,
+                    area.SnapshotPath,
+                    area.SnapshotTypeName,
+                    area.SnapshotUsage,
+                    area.SnapshotArea,
+                    area.RentedArea))
+                .ToList(),
             StartDate = lease.StartDate,
             EndDate = lease.EndDate,
             DueDateRuleType = lease.DueDateRuleType,
             DueDay = lease.DueDay,
             Description = lease.Description,
             IsRentFree = lease.IsRentFree,
-            RentedArea = lease.Areas.OrderBy(area => area.Id).Select(area => (decimal?)area.RentedArea).FirstOrDefault(),
             Status = lease.Status,
             RowVersion = lease.RowVersion,
             OwnerUserId = lease.CreatedBy,

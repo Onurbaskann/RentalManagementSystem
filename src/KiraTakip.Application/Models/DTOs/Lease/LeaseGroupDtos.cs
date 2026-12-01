@@ -21,7 +21,9 @@ public sealed record CreateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record UpdateLeaseGroupInput(
     int GroupId,
@@ -32,12 +34,16 @@ public sealed record UpdateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record ResubmitLeaseGroupInput(
     int GroupId,
     string? Explanation,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record DeleteLeaseGroupDraftInput(
     int GroupId,
@@ -86,7 +92,9 @@ public sealed record RestructureLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record GetLeaseGroupInput(int GroupId);
 

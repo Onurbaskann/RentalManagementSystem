@@ -13,6 +13,8 @@ using KiraTakip.Models.Dtos.Tenant;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Enums;
 using KiraTakip.Web.Models.ViewModels;
+using KiraTakip.Web.Validators;
+using KiraTakip.Services.Leases;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
@@ -140,12 +142,12 @@ public partial class LeaseController(
         if (canCreateGroup && (!canCreate || tur == LeaseCreateRoutes.SharedType))
             return await CreateGroupFormAsync(spaceId, tenantId);
         if (canCreateGroup && spaceId.HasValue
-            && (await leaseService.GetSelectableSpacesAsync(true)).Any(space => space.Id == spaceId.Value))
+            && (await leaseService.GetSpaceOptionsAsync([spaceId.Value])).Any(space => space.IsShared))
             return RedirectToAction(nameof(Create), new { spaceId, tenantId, tur = LeaseCreateRoutes.SharedType });
 
         var viewModel = new CreateLeaseViewModel
         {
-            SpaceId = spaceId,
+            SpaceIds = spaceId.HasValue ? [spaceId.Value] : [],
             TenantId = tenantId ?? 0,
             SourceTenantId = tenantId
         };
@@ -179,7 +181,7 @@ public partial class LeaseController(
         try
         {
             lease = await leaseService.CreateDraftAsync(new CreateLeaseDraftInput(
-                viewModel.SpaceId!.Value,
+                viewModel.SpaceIds,
                 viewModel.TenantId,
                 viewModel.StartDate,
                 viewModel.EndDate,
@@ -189,12 +191,13 @@ public partial class LeaseController(
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree),
                 CurrentActorUserId(),
                 viewModel.IsRentFree,
-                viewModel.RentedArea,
+                viewModel.ShownPreAllocationIds,
+                viewModel.ConfirmPreAllocationRemoval,
                 await ReadDraftDocumentsAsync(viewModel.DocumentTypes)));
         }
-        catch (BusinessValidationException exception)
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
-            ModelState.AddModelError(exception.Field, exception.Message);
+            ModelState.AddModelError(field, exception.Message);
             await PopulateCreateOptionsAsync(viewModel);
             return View(viewModel);
         }
@@ -204,7 +207,10 @@ public partial class LeaseController(
 
     [HttpGet]
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
-    public async Task<IActionResult> Draft(int id)
+    public Task<IActionResult> Draft(int id) => BuildDraftViewAsync(id, null);
+
+    /// <summary>posted doluysa (form hatası sonrası) kullanıcının girdiği düzenlenebilir alanlar yeniden gösterilir.</summary>
+    private async Task<IActionResult> BuildDraftViewAsync(int id, LeaseDraftViewModel? posted)
     {
         var draft = await leaseService.GetDraftForEditAsync(new GetLeaseDraftInput(id));
         if (draft == null) return NotFound();
@@ -218,19 +224,15 @@ public partial class LeaseController(
             GroupMemberCount = groupLink?.MemberCount ?? 0,
             LeaseId = draft.LeaseId,
             LeaseNo = draft.LeaseNo,
-            SpaceId = draft.SpaceId,
+            SpaceIds = draft.Areas.Select(area => area.SpaceId).ToList(),
+            Areas = draft.Areas,
             TenantId = draft.TenantId,
-            SpacePath = draft.SpacePath,
-            SpaceTypeNameSnapshot = draft.SpaceTypeNameSnapshot,
-            SpaceUsageSnapshot = draft.SpaceUsageSnapshot,
-            SpaceAreaSnapshot = draft.SpaceAreaSnapshot,
             StartDate = draft.StartDate,
             EndDate = draft.EndDate,
             DueDateRuleType = draft.DueDateRuleType,
             DueDay = draft.DueDay,
             Description = draft.Description,
             IsRentFree = draft.IsRentFree,
-            RentedArea = draft.RentedArea,
             Status = draft.Status,
             RowVersion = draft.RowVersion,
             OwnerDisplayName = draft.OwnerDisplayName,
@@ -248,7 +250,8 @@ public partial class LeaseController(
             CanDelete = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.DeleteDraft),
             LeaseLineItems = draft.RateOverrides.Select(ToLeaseLineItemInput).ToList()
         };
-        await PopulateDraftOptionsAsync(model);
+        if (posted != null) ApplyPostedDraftFields(model, posted);
+        await PopulateDraftOptionsAsync(model, posted != null);
         var documents = await documentService.GetListAsync(
             new GetDocumentsInput(DocumentOwnerType.Lease, id));
         model.Documents = documents.Select(document => new LeaseDraftDocumentViewModel(
@@ -275,14 +278,22 @@ public partial class LeaseController(
     [Authorize(Policy = PermissionCatalog.Lease.UpdateDraft)]
     public async Task<IActionResult> UpdateDraft(LeaseDraftViewModel viewModel)
     {
-        if (!ModelState.IsValid) return await Draft(viewModel.LeaseId);
-        await leaseService.UpdateDraftAsync(new UpdateLeaseDraftInput(
-            viewModel.LeaseId, viewModel.SpaceId!.Value, viewModel.TenantId,
-            viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
-            viewModel.DueDay, viewModel.Description,
-            BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
-            CurrentActorUserId(), viewModel.IsRentFree,
-            viewModel.RentedArea));
+        if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        try
+        {
+            await leaseService.UpdateDraftAsync(new UpdateLeaseDraftInput(
+                viewModel.LeaseId, viewModel.SpaceIds, viewModel.TenantId,
+                viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
+                viewModel.DueDay, viewModel.Description,
+                BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
+                CurrentActorUserId(), viewModel.IsRentFree,
+                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval));
+        }
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
+        {
+            ModelState.AddModelError(field, exception.Message);
+            return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        }
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
 
@@ -291,14 +302,22 @@ public partial class LeaseController(
     [Authorize(Policy = PermissionCatalog.Lease.ResubmitRevision)]
     public async Task<IActionResult> ResubmitRevision(LeaseDraftViewModel viewModel)
     {
-        if (!ModelState.IsValid) return await Draft(viewModel.LeaseId);
-        await leaseService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
-            viewModel.LeaseId, viewModel.SpaceId!.Value, viewModel.TenantId,
-            viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
-            viewModel.DueDay, viewModel.Description,
-            BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
-            CurrentActorUserId(), viewModel.IsRentFree,
-            viewModel.RentedArea));
+        if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        try
+        {
+            await leaseService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
+                viewModel.LeaseId, viewModel.SpaceIds, viewModel.TenantId,
+                viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
+                viewModel.DueDay, viewModel.Description,
+                BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
+                CurrentActorUserId(), viewModel.IsRentFree,
+                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval));
+        }
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
+        {
+            ModelState.AddModelError(field, exception.Message);
+            return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        }
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
 
@@ -555,18 +574,106 @@ public partial class LeaseController(
 
     private async Task PopulateCreateOptionsAsync(CreateLeaseViewModel viewModel)
     {
-        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(false);
+        viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(viewModel.SpaceIds);
+        viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Lease));
 
-        ViewBag.SpaceAreas = SerializeSpaceAreas(viewModel.AvailableSpaces);
         await SetLeaseKindChoiceAsync(false, viewModel.SourceTenantId);
     }
 
-    private static string SerializeSpaceAreas(IEnumerable<LeaseSpaceOptionDto> spaces)
-        => System.Text.Json.JsonSerializer.Serialize(
-            spaces.ToDictionary(space => space.Id, space => (double)space.Area));
+    /// <summary>
+    /// Servisin form alanı olarak gösterilebilecek iş kuralı hataları: doğrulama hataları kendi alanına,
+    /// ön tahsis liste/onay çakışmaları onay kutusunun altına, kapsam dışı ön tahsis alan seçicinin altına yazılır.
+    /// </summary>
+    private static bool TryGetFormError(BusinessException exception, out string field)
+    {
+        switch (exception)
+        {
+            case BusinessValidationException validation:
+                field = validation.Field;
+                return true;
+            case { Code: LeaseErrorCodes.PreAllocationListChanged or LeaseErrorCodes.PreAllocationRemovalNotConfirmed }:
+                field = nameof(ILeaseFormViewModel.ConfirmPreAllocationRemoval);
+                return true;
+            case { Code: LeaseErrorCodes.PreAllocationOutOfScope }:
+                field = LeaseSpaceSelectionValidation.Field;
+                return true;
+            default:
+                field = string.Empty;
+                return false;
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCatalog.Lease.Module)]
+    public async Task<IActionResult> SpaceTree(GetLeaseSpaceTreeViewModel query)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var nodes = await leaseService.GetSpaceTreeAsync(new GetLeaseSpaceTreeInput(
+            query.RootId, query.StartDate, query.EndDate, query.TenantId, query.LeaseId, query.Shared));
+
+        return Json(new
+        {
+            rootId = query.RootId,
+            nodes = nodes.Select(node => new
+            {
+                id = node.Id,
+                parentId = node.ParentId,
+                name = node.Name,
+                namePath = node.NamePath,
+                area = node.Area,
+                isShared = node.IsShared,
+                depth = node.Depth,
+                state = node.State.ToString(),
+                selectable = node.IsSelectable
+            })
+        });
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCatalog.Lease.Module)]
+    public async Task<IActionResult> PreAllocationPreview(GetLeasePreAllocationPreviewViewModel query)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var preview = await leaseService.GetPreAllocationPreviewAsync(new GetLeasePreAllocationPreviewInput(
+            query.SpaceIds, query.TenantIds, query.StartDate, query.EndDate));
+
+        return Json(new
+        {
+            toConvert = preview.ToConvert.Select(ToReminderJson),
+            toRemove = preview.ToRemove.Select(ToReminderJson),
+            hasOutOfScopeRemoval = preview.HasOutOfScopeRemoval
+        });
+    }
+
+    private static object ToReminderJson(PreAllocationReminderDto item) => new
+    {
+        id = item.Id,
+        spaceId = item.SpaceId,
+        spaceNamePath = item.SpaceNamePath,
+        startDate = item.StartDate.ToString("yyyy-MM-dd"),
+        endDate = item.EndDate.ToString("yyyy-MM-dd"),
+        holdUntil = item.HoldUntil
+    };
+
+    private static void ApplyPostedDraftFields(LeaseDraftViewModel model, LeaseDraftViewModel posted)
+    {
+        model.SpaceIds = posted.SpaceIds;
+        model.TenantId = posted.TenantId;
+        model.StartDate = posted.StartDate;
+        model.EndDate = posted.EndDate;
+        model.DueDateRuleType = posted.DueDateRuleType;
+        model.DueDay = posted.DueDay;
+        model.Description = posted.Description;
+        model.IsRentFree = posted.IsRentFree;
+        model.LeaseLineItems = posted.LeaseLineItems;
+        model.ShownPreAllocationIds = posted.ShownPreAllocationIds;
+        model.ConfirmPreAllocationRemoval = posted.ConfirmPreAllocationRemoval;
+    }
 
     private async Task SetLeaseKindChoiceAsync(bool isShared, int? tenantId)
     {
@@ -579,12 +686,16 @@ public partial class LeaseController(
             Url.Action(nameof(Create), "Lease", new { tenantId, tur = LeaseCreateRoutes.SharedType })!);
     }
 
-    private async Task PopulateDraftOptionsAsync(LeaseDraftViewModel viewModel)
+    private async Task PopulateDraftOptionsAsync(LeaseDraftViewModel viewModel, bool fromPostedSpaces)
     {
-        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(
-            false, viewModel.LeaseId > 0 ? viewModel.SpaceId : null);
+        viewModel.SelectedSpaces = fromPostedSpaces
+            ? await leaseService.GetSpaceOptionsAsync(viewModel.SpaceIds)
+            : viewModel.Areas
+                .Select(area => new LeaseSpaceOptionDto(
+                    area.SpaceId, area.NamePath, area.NamePath, area.Area, false))
+                .ToList();
+        viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
-        ViewBag.SpaceAreas = SerializeSpaceAreas(viewModel.AvailableSpaces);
     }
 
     private string CurrentActorUserId()

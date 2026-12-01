@@ -77,6 +77,7 @@ namespace KiraTakip.Web.DependencyInjection
             services.AddScoped<YetkiKapsamiActionFilter>();
             services.AddHostedService<ReservationCompletionBackgroundService>();
             services.AddHostedService<LeaseExpirationBackgroundService>();
+            services.AddHostedService<PreAllocationExpirationBackgroundService>();
 
             return services;
         }

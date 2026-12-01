@@ -44,7 +44,10 @@ public sealed class LeaseGroupFormViewModel
 
     public string SpacePath { get; set; } = string.Empty;
     public decimal SpaceArea { get; set; }
-    public List<LeaseSpaceOptionDto> AvailableSpaces { get; set; } = [];
+    public List<LeaseSpaceOptionDto> SelectedSpaces { get; set; } = [];
+    public List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; } = [];
+    public List<int> ShownPreAllocationIds { get; set; } = [];
+    public bool ConfirmPreAllocationRemoval { get; set; }
     public List<TenantListItemDto> Tenants { get; set; } = [];
 
     public bool IsEdit => GroupId > 0;
@@ -132,6 +135,8 @@ public sealed class LeaseGroupRestructureViewModel
     public int? SpaceId { get; set; }
     public string SpacePath { get; set; } = string.Empty;
     public decimal SpaceArea { get; set; }
+    public List<int> ShownPreAllocationIds { get; set; } = [];
+    public bool ConfirmPreAllocationRemoval { get; set; }
     public List<TenantListItemDto> Tenants { get; set; } = [];
 
     /// <summary>Üye/m² toplamı betiği (_LeaseGroupFormScripts) için ortak form modeline çevirir.</summary>
@@ -141,6 +146,9 @@ public sealed class LeaseGroupRestructureViewModel
         SpaceId = SpaceId,
         SpacePath = SpacePath,
         SpaceArea = SpaceArea,
+        SelectedSpaces = SpaceId.HasValue
+            ? [new LeaseSpaceOptionDto(SpaceId.Value, SpacePath, SpacePath, SpaceArea, true)]
+            : [],
         StartDate = StartDate,
         EndDate = EndDate,
         DueDateRuleType = DueDateRuleType,
@@ -148,6 +156,8 @@ public sealed class LeaseGroupRestructureViewModel
         Description = Description,
         IsRentFree = IsRentFree,
         Members = Members,
+        ShownPreAllocationIds = ShownPreAllocationIds,
+        ConfirmPreAllocationRemoval = ConfirmPreAllocationRemoval,
         Tenants = Tenants
     };
 }

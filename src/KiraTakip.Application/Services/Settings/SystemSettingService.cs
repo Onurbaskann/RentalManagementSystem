@@ -73,6 +73,12 @@ public class SystemSettingService(
             out var normalizedValue,
             out var error);
         Guard.InvalidField(!isValid, nameof(input.Value), error ?? "Geçersiz değer.");
+        Guard.InvalidField(
+            string.Equals(setting.Key, SystemSettingDefinitions.General.BusinessTimeZoneId, StringComparison.OrdinalIgnoreCase)
+                && BusinessTimeZone.TryResolve(normalizedValue) == null,
+            nameof(input.Value),
+            "Geçerli bir saat dilimi kimliği girilmelidir.",
+            "SYSTEM_SETTING_INVALID_VALUE");
 
         var activeSettings = await systemSettingRepository.GetActiveListAsync(cancellationToken);
         var candidateValues = activeSettings.ToDictionary(

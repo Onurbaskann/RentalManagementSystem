@@ -5,11 +5,12 @@ using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces.Spaces;
+using KiraTakip.Services.Interfaces.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace KiraTakip.Repositories.Spaces;
 
-public class SpaceRepository(ApplicationDbContext ctx) : RepositoryBase<Space>(ctx), ISpaceRepository
+public class SpaceRepository(ApplicationDbContext ctx, IBusinessClock clock) : RepositoryBase<Space>(ctx), ISpaceRepository
 {
     public Task<Space?> GetNoTrackingAsync(int id)
         => _dbSet.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
@@ -87,25 +88,46 @@ public class SpaceRepository(ApplicationDbContext ctx) : RepositoryBase<Space>(c
 
     public async Task<SpaceOpenRecords> GetOpenRecordsAsync(int spaceId)
     {
-        var today = DateTime.Today;
-        var openLease = await ctx.LeaseAreas.AsNoTracking().AnyAsync(a =>
-            !a.IsDeleted && a.SpaceId == spaceId && !a.Lease.IsDeleted
-            && (a.Lease.Status == LeaseStatus.Active
-                || a.Lease.Status == LeaseStatus.Draft
-                || a.Lease.Status == LeaseStatus.RevisionRequested
-                || (a.Lease.Status == LeaseStatus.Terminated && a.Lease.TerminationDate > today)));
+        var path = await _dbSet.AsNoTracking().Where(s => s.Id == spaceId).Select(s => s.Path).FirstOrDefaultAsync();
+        if (path == null)
+            return SpaceOpenRecords.None;
 
-        var now = DateTime.Now;
-        var openReservation = await ctx.Reservations.AsNoTracking().AnyAsync(r =>
-            !r.IsDeleted && r.SpaceId == spaceId && r.EndDate > now
-            && (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.PendingApproval));
+        var ancestorIds = SpaceTreePolicy.GetAncestorIds(path);
+        var today = clock.Today;
+        var now = clock.Now;
 
-        // ActivePreAllocation: ön tahsis tablosu henüz yok (F2b); bayrak false kalır.
-        return new SpaceOpenRecords(new OpenRecordFlags(openLease, false, openReservation), OpenRecordFlags.None, OpenRecordFlags.None);
+        var leaseSpaces = await ctx.LeaseAreas.AsNoTracking()
+            .Where(a => !a.IsDeleted && !a.Lease.IsDeleted
+                        && (a.SpaceId == spaceId || ancestorIds.Contains(a.SpaceId) || a.Space.Path.StartsWith(path))
+                        && (a.Lease.Status == LeaseStatus.Active
+                            || a.Lease.Status == LeaseStatus.Draft
+                            || a.Lease.Status == LeaseStatus.RevisionRequested
+                            || (a.Lease.Status == LeaseStatus.Terminated && a.Lease.TerminationDate > today)))
+            .Select(a => a.SpaceId).Distinct().ToListAsync();
+
+        var preAllocationSpaces = await ctx.PreAllocations.AsNoTracking()
+            .Where(p => !p.IsDeleted && p.Status == PreAllocationStatus.Active && now < p.HoldUntil
+                        && (p.SpaceId == spaceId || ancestorIds.Contains(p.SpaceId) || p.Space.Path.StartsWith(path)))
+            .Select(p => p.SpaceId).Distinct().ToListAsync();
+
+        var reservationSpaces = await ctx.Reservations.AsNoTracking()
+            .Where(r => !r.IsDeleted && r.EndDate > now
+                        && (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.PendingApproval)
+                        && (r.SpaceId == spaceId || ancestorIds.Contains(r.SpaceId) || r.Space.Path.StartsWith(path)))
+            .Select(r => r.SpaceId).Distinct().ToListAsync();
+
+        OpenRecordFlags FlagsFor(Func<int, bool> inScope) => new(
+            leaseSpaces.Any(inScope), preAllocationSpaces.Any(inScope), reservationSpaces.Any(inScope));
+
+        return new SpaceOpenRecords(
+            FlagsFor(id => id == spaceId),
+            FlagsFor(id => ancestorIds.Contains(id)),
+            FlagsFor(id => id != spaceId && !ancestorIds.Contains(id)));
     }
 
     public async Task<bool> HasHistoryAsync(int spaceId)
         => await ctx.LeaseAreas.AsNoTracking().AnyAsync(a => !a.IsDeleted && a.SpaceId == spaceId)
+           || await ctx.PreAllocations.AsNoTracking().AnyAsync(p => !p.IsDeleted && p.SpaceId == spaceId)
            || await ctx.Reservations.AsNoTracking().AnyAsync(r => !r.IsDeleted && r.SpaceId == spaceId)
            || await ctx.Charges.AsNoTracking().AnyAsync(c => !c.IsDeleted && c.SpaceId == spaceId);
 

@@ -65,6 +65,7 @@ public static class AuditDisplayNames
         ["SpaceAttributeValue"] = "Alan özellik değeri",
         ["SpaceTypeDefaultAttribute"] = "Alan türü varsayılan özelliği",
         ["SpaceRate"] = "Alan tarifesi",
+        ["PreAllocation"] = "Ön tahsis",
         ["BankTransaction"] = "Banka hareketi",
         ["Reservation"] = "Rezervasyon",
         ["ReservationAttendee"] = "Rezervasyon katılımcısı",

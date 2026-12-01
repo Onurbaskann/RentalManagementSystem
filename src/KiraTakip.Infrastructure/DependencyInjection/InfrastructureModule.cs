@@ -68,6 +68,7 @@ namespace KiraTakip.Infrastructure.DependencyInjection
             services.Configure<SecureTokenSettings>(configuration.GetSection("SecureToken"));
             services.Configure<ReservationCompletionSettings>(configuration.GetSection("ReservationCompletion"));
             services.Configure<LeaseExpirationSettings>(configuration.GetSection("LeaseExpiration"));
+            services.Configure<PreAllocationExpirationSettings>(configuration.GetSection("PreAllocationExpiration"));
             services.Configure<DataProtectionSettings>(configuration.GetSection("DataProtection"));
             services.Configure<ParatikaOptions>(configuration.GetSection("Paratika"));
             services.AddHttpClient<IOnlinePaymentProvider, ParatikaOnlinePaymentProvider>((sp, client) =>
@@ -80,6 +81,7 @@ namespace KiraTakip.Infrastructure.DependencyInjection
             if (!string.IsNullOrWhiteSpace(keyRingPath))
                 dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.GetFullPath(keyRingPath)));
             services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<KiraTakip.Services.Interfaces.Settings.IBusinessClock, KiraTakip.Services.Settings.BusinessClock>();
 
             // Hashids Configuration
             var hashidsSection = configuration.GetSection("Hashids");

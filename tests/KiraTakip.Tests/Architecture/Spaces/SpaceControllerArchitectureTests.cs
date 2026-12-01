@@ -12,7 +12,8 @@ public class SpaceControllerArchitectureTests
     {
         { typeof(SpaceController), PermissionCatalog.Space.Module },
         { typeof(AdminSpaceTypeController), PermissionCatalog.SpaceType.Module },
-        { typeof(AdminSpaceAttributeController), PermissionCatalog.SpaceAttribute.Module }
+        { typeof(AdminSpaceAttributeController), PermissionCatalog.SpaceAttribute.Module },
+        { typeof(PreAllocationController), PermissionCatalog.PreAllocation.Module }
     };
 
     private static IEnumerable<MethodInfo> Endpoints(Type controller)

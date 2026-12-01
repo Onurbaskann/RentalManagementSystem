@@ -14,11 +14,17 @@ public interface ILeaseService
     /// <summary>Kapsamlı detay; yoksa NotFound, kapsam dışıysa Forbidden.</summary>
     Task<LeaseDetailDto> GetDetailsAsync(GetLeaseDetailsInput input);
     Task<LeaseDetailDto> GetTenantDetailsAsync(GetTenantLeaseDetailsInput input);
-    /// <summary>Aktif ve kiralanabilir alanların düz listesi (kapsamdakiler); sharedOnly true = paylaşımlı alanlar (grup akışı).</summary>
-    Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
-        bool sharedOnly,
-        int? includeSpaceId = null);
-    Task<Lease> CreateAsync(CreateLeaseInput input);
+    /// <summary>Ağaç seçicinin başlangıç düğümleri (kapsamdaki aktif alan kökleri).</summary>
+    Task<IReadOnlyList<LeaseSpaceRootDto>> GetSpaceTreeRootsAsync();
+    /// <summary>
+    /// Kök başına ağaç: kök ve aktif torunları, her düğümde verilen tarih aralığına göre durum (seçilebilir / dolu /
+    /// ön tahsisli / kiracının kendi ön tahsisi). Kök kapsam dışıysa ya da yoksa boş liste. Ön sıralı (kök önce).
+    /// </summary>
+    Task<IReadOnlyList<LeaseSpaceTreeNodeDto>> GetSpaceTreeAsync(GetLeaseSpaceTreeInput input);
+    /// <summary>Verilen alanların seçici gösterimi (yalnız kapsamdakiler).</summary>
+    Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(IReadOnlyCollection<int> spaceIds);
+    /// <summary>Taslak açılınca dönüşecek / kaldırılacak aktif ön tahsisler (yazma yok, kilit yok; kaldırılacak liste ShownPreAllocationIds ile karşılaştırılır).</summary>
+    Task<LeasePreAllocationPreviewDto> GetPreAllocationPreviewAsync(GetLeasePreAllocationPreviewInput input);
     Task<Lease> CreateDraftAsync(CreateLeaseDraftInput input);
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input);
     Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(int leaseId);

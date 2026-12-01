@@ -127,6 +127,7 @@ public class ApplicationDbContext(
     public DbSet<SpaceAttributeValue> SpaceAttributeValues { get; set; }
     public DbSet<SpaceTypeDefaultAttribute> SpaceTypeDefaultAttributes { get; set; }
     public DbSet<SpaceRate> SpaceRates { get; set; }
+    public DbSet<PreAllocation> PreAllocations { get; set; }
     public DbSet<LeaseRateOverride> SozlesmeTarifeler { get; set; }
 
     public DbSet<Charge> Charges { get; set; }

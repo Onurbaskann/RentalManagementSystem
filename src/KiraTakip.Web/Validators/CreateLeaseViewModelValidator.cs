@@ -11,8 +11,7 @@ public class CreateLeaseViewModelValidator : IValidator<CreateLeaseViewModel>
     {
         var errors = new List<ValidationError>();
 
-        if (input.SpaceId == null || input.SpaceId == 0)
-            errors.Add(new ValidationError("Lütfen bir alan seçin.", nameof(input.SpaceId)));
+        LeaseSpaceSelectionValidation.AddErrors(input.SpaceIds, errors);
 
         if (input.TenantId <= 0)
             errors.Add(new ValidationError("Lütfen bir kiracı seçin.", nameof(input.TenantId)));
@@ -25,9 +24,6 @@ public class CreateLeaseViewModelValidator : IValidator<CreateLeaseViewModel>
 
         if (input.DueDay < 1 || input.DueDay > 31)
             errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", nameof(input.DueDay)));
-
-        if (input.RentedArea < 0)
-            errors.Add(new ValidationError("Kiralanan m² negatif olamaz.", nameof(input.RentedArea)));
 
         LeaseLineItemValidationRules.AddErrors(
             input.LeaseLineItems

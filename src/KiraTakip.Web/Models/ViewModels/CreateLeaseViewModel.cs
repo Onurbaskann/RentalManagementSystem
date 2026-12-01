@@ -6,7 +6,7 @@ namespace KiraTakip.Web.Models.ViewModels;
 
 public class CreateLeaseViewModel : ILeaseFormViewModel
 {
-    public int? SpaceId { get; set; }
+    public List<int> SpaceIds { get; set; } = [];
     public int TenantId { get; set; }
     public int? SourceTenantId { get; set; }
     public DateTime StartDate { get; set; } = DateTime.Today;
@@ -15,8 +15,10 @@ public class CreateLeaseViewModel : ILeaseFormViewModel
     public int DueDay { get; set; } = 1;
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
-    public decimal? RentedArea { get; set; }
-    public List<LeaseSpaceOptionDto> AvailableSpaces { get; set; } = [];
+    public List<int> ShownPreAllocationIds { get; set; } = [];
+    public bool ConfirmPreAllocationRemoval { get; set; }
+    public List<LeaseSpaceOptionDto> SelectedSpaces { get; set; } = [];
+    public List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; } = [];
     public List<TenantListItemDto> Tenants { get; set; } = [];
     public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
     public List<DocumentType> DocumentTypes { get; set; } = [];

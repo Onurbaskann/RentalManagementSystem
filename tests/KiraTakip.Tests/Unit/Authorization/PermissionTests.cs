@@ -216,6 +216,33 @@ public class PermissionTests
     }
 
     [Fact]
+    public void PermissionCatalog_PreAllocationPermissions_AreConsistentAndInternalOnly()
+    {
+        var expected = new (string Path, string Label)[]
+        {
+            (PermissionCatalog.PreAllocation.Create, "Ekle"),
+            (PermissionCatalog.PreAllocation.Extend, "Süre Uzat"),
+            (PermissionCatalog.PreAllocation.Cancel, "İptal Et")
+        };
+
+        var module = Assert.Single(
+            PermissionCatalog.AllModules,
+            m => m.Path == PermissionCatalog.PreAllocation.Module);
+        Assert.Equal("Internal.PreAllocation", module.Path);
+        Assert.Equal(expected.Length, module.Actions.Count);
+        Assert.All(expected, item => Assert.Contains(item.Path, module.Actions));
+        Assert.All(expected, item => Assert.StartsWith(PermissionCatalog.PreAllocation.Module + ".", item.Path));
+        Assert.All(expected, item => Assert.Equal(
+            item.Label,
+            Assert.Single(module.ActionDefinitions, x => x.Path == item.Path).DisplayName));
+
+        Assert.Contains(PermissionCatalog.PreAllocation.Module, PermissionCatalog.InternalAll);
+        Assert.All(expected, item => Assert.Contains(item.Path, PermissionCatalog.InternalAll));
+        Assert.DoesNotContain(PermissionCatalog.PreAllocation.Module, PermissionCatalog.TenantAll);
+        Assert.All(expected, item => Assert.DoesNotContain(item.Path, PermissionCatalog.TenantAll));
+    }
+
+    [Fact]
     public void PermissionCatalog_ReservationDecisionPermissions_AreConsistentAndInternalOnly()
     {
         var expected = new[]

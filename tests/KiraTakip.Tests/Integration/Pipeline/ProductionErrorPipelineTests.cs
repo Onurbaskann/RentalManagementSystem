@@ -213,6 +213,13 @@ public sealed class PipelineWebApplicationFactory : WebApplicationFactory<Progra
     private sealed class FakeOperationalPolicyProvider : IOperationalPolicyProvider
     {
         public OperationalPolicySettings Current { get; } = new();
+
+        public bool TryGetCurrent(out OperationalPolicySettings settings)
+        {
+            settings = Current;
+            return true;
+        }
+
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

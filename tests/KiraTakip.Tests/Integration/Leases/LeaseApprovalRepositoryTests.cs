@@ -184,11 +184,6 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var leaseRepository = new LeaseRepository(_context);
 
-        var available = await leaseRepository.GetSelectableSpacesAsync(false, GlobalScope);
-        var editOptions = await leaseRepository.GetSelectableSpacesAsync(
-            false,
-            GlobalScope,
-            includeSpaceId: seed.DraftUnitId);
         var activeDropdown = await leaseRepository.GetActiveDropdownAsync(GlobalScope);
         var activeEntities = await leaseRepository.GetAktiflerAsync();
         var tenantActiveUnits = await leaseRepository.GetActiveLeaseSpacesInScopeAsync(
@@ -198,8 +193,6 @@ public class LeaseApprovalRepositoryTests : IDisposable
             seed.FirstTenantId,
             GlobalScope);
 
-        Assert.Contains(available, unit => unit.Id == seed.VacantUnitId);
-        Assert.Contains(editOptions, unit => unit.Id == seed.DraftUnitId);
         Assert.Contains(activeDropdown, lease => lease.Id == seed.ActiveLeaseId);
         Assert.DoesNotContain(activeDropdown, lease => lease.Id == seed.DraftLeaseId);
         Assert.All(activeEntities, lease => Assert.Equal(LeaseStatus.Active, lease.Status));

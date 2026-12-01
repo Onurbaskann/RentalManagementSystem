@@ -2,6 +2,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Enums;
+using KiraTakip.Services.Leases;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -35,7 +36,7 @@ public class LeaseDraftOverlapTests : IDisposable
 
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => ExtendAsync(seed, active));
 
-        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
+        Assert.Equal(LeaseErrorCodes.SpaceOccupied, ex.Code);
         Assert.Equal(LeaseStatus.Draft, draft.Status);
     }
 
@@ -48,7 +49,7 @@ public class LeaseDraftOverlapTests : IDisposable
 
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => ExtendAsync(seed, active));
 
-        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
+        Assert.Equal(LeaseErrorCodes.SpaceOccupied, ex.Code);
     }
 
     [Fact]

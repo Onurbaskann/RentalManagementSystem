@@ -31,6 +31,15 @@ public static class PermissionCatalog
         public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Deactivate, "Pasifleştir"), new(Activate, "Etkinleştir"), new(Delete, "Sil"), new(EditRate, "Tarife Düzenle"), new(EditAddress, "Adres Düzenle"), new(EditAttributes, "Özellik Düzenle")];
     }
 
+    public static class PreAllocation
+    {
+        public const string Module = "Internal.PreAllocation";
+        public const string Create = "Internal.PreAllocation.Create";
+        public const string Extend = "Internal.PreAllocation.Extend";
+        public const string Cancel = "Internal.PreAllocation.Cancel";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Extend, "Süre Uzat"), new(Cancel, "İptal Et")];
+    }
+
     public static class SpaceType
     {
         public const string Module       = "Internal.SpaceType";
@@ -333,6 +342,7 @@ public static class PermissionCatalog
     [
         // Internal
         new(Space.Module,                  "Alan",                       Space.ActionDefinitions),
+        new(PreAllocation.Module,          "Ön Tahsis",                  PreAllocation.ActionDefinitions),
         new(Tenant.Module,                 "Kiracı",                     Tenant.ActionDefinitions),
         new(Lease.Module,               "Sözleşme",                   Lease.ActionDefinitions),
         new(Payment.Module,                  "Ödeme",                      Payment.ActionDefinitions),
@@ -383,6 +393,7 @@ public static class PermissionCatalog
         // Internal.*
         Space.Module, Space.Create, Space.Edit, Space.Deactivate, Space.Activate, Space.Delete,
         Space.EditRate, Space.EditAddress, Space.EditAttributes,
+        PreAllocation.Module, PreAllocation.Create, PreAllocation.Extend, PreAllocation.Cancel,
         Tenant.Module, Tenant.Create, Tenant.Edit, Tenant.Delete,
         Lease.Module, Lease.Create, Lease.Edit, Lease.Extend, Lease.Terminate, Lease.OverrideRate,
         Lease.Approve, Lease.RequestRevision, Lease.DeleteDraft,

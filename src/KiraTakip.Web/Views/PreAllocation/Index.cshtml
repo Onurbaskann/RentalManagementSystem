@@ -1,0 +1,195 @@
+@model KiraTakip.Web.Models.ViewModels.PreAllocationIndexViewModel
+@using KiraTakip.Models.Common
+@using KiraTakip.Models.Dtos.Space
+@{
+    ViewData["Title"] = "Ön Tahsisler";
+    ViewData["UseCentralFeedback"] = true;
+    bool canCreate = await PermissionService.HasPermissionAsync(PermissionCatalog.PreAllocation.Create);
+    bool canExtend = await PermissionService.HasPermissionAsync(PermissionCatalog.PreAllocation.Extend);
+    bool canCancel = await PermissionService.HasPermissionAsync(PermissionCatalog.PreAllocation.Cancel);
+    var query = Model.Query;
+    var result = Model.Page;
+    var paginationExtra = query.ToQueryDict();
+    paginationExtra["status"] = Model.Status?.ToString();
+    paginationExtra["tenantId"] = query.TenantId?.ToHashId();
+    paginationExtra["spaceRootId"] = Model.SpaceRootId?.ToHashId();
+    var pagination = PaginationModel.FromPaged(result,"/PreAllocation", paginationExtra);
+    bool hasFilter = Model.Status.HasValue || query.TenantId.HasValue || Model.SpaceRootId.HasValue;
+
+    string StatusLabel(PreAllocationDisplayStatus status) => status switch
+    {
+        PreAllocationDisplayStatus.Active => "Aktif",
+        PreAllocationDisplayStatus.HoldElapsed => "Tutma Süresi Doldu",
+        PreAllocationDisplayStatus.Converted => "Sözleşmeye Dönüştü",
+        PreAllocationDisplayStatus.Removed => "Kaldırıldı",
+        PreAllocationDisplayStatus.Expired => "Süresi Doldu",
+        _ => "İptal Edildi"
+    };
+    string StatusClass(PreAllocationDisplayStatus status) => status switch
+    {
+        PreAllocationDisplayStatus.Active => "badge-kirali",
+        PreAllocationDisplayStatus.HoldElapsed => "badge-surek",
+        PreAllocationDisplayStatus.Converted => "badge-bireysel",
+        _ => "badge-bos"
+    };
+}
+
+<div x-data="{ extendOpen: false, extendAction: '', openExtend(hash, iso) { this.extendAction = '/PreAllocation/Extend/' + hash; this.extendOpen = true; this.$nextTick(() => this.$dispatch('set-date-value', { field: 'uzatTutmaSuresi', value: iso })); } }">
+
+    <div class="page-header flex items-center justify-between">
+        <div>
+            <div class="page-title">Ön Tahsisler</div>
+            <div class="page-subtitle">@result.Total kayıt</div>
+        </div>
+        @if (canCreate)
+        {
+            <a href="/PreAllocation/Create" class="btn btn-primary flex items-center gap-2">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                Ön Tahsis Ekle
+            </a>
+        }
+    </div>
+
+    <form method="get" action="/PreAllocation" class="card p-3 mb-3 flex flex-wrap items-center gap-3">
+        <input type="hidden" name="size" value="@query.Size" />
+        <select name="status" class="form-control w-48 text-sm">
+            <option value="" selected="@(!Model.Status.HasValue)">Durum: Hepsi</option>
+            @foreach (var status in Enum.GetValues<PreAllocationDisplayStatus>())
+            {
+                <option value="@status" selected="@(Model.Status == status)">@StatusLabel(status)</option>
+            }
+        </select>
+        <select name="tenantId" class="form-control w-56 text-sm">
+            <option value="" selected="@(!query.TenantId.HasValue)">Kiracı: Hepsi</option>
+            @foreach (var tenant in Model.Tenants)
+            {
+                <option value="@tenant.Id.ToHashId()" selected="@(query.TenantId == tenant.Id)">@tenant.DisplayName</option>
+            }
+        </select>
+        <select name="spaceRootId" class="form-control w-56 text-sm">
+            <option value="" selected="@(!Model.SpaceRootId.HasValue)">Alan: Hepsi</option>
+            @foreach (var root in Model.Roots)
+            {
+                <option value="@root.Id.ToHashId()" selected="@(Model.SpaceRootId == root.Id)">@root.Name</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Filtrele</button>
+        @if (hasFilter)
+        {
+            <a href="/PreAllocation" class="btn btn-secondary btn-sm text-slate-500">Temizle</a>
+        }
+    </form>
+
+    <div class="card p-0 overflow-hidden">
+        <div class="table-wrapper">
+            <table class="w-full">
+                <thead>
+                    <tr>
+                        <th>Alan</th>
+                        <th>Kiracı</th>
+                        <th class="w-28 cell-center">Başlangıç</th>
+                        <th class="w-28 cell-center">Bitiş</th>
+                        <th class="w-40 cell-center">Tutma Süresi</th>
+                        <th class="w-40">Durum</th>
+                        <th class="w-40 text-right"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in result.Items)
+                    {
+                        var isActive = item.DisplayStatus == PreAllocationDisplayStatus.Active;
+                        var holdIso = item.HoldUntil.ToString("yyyy-MM-dd'T'HH:mm");
+                        <tr>
+                            <td>
+                                <div class="font-semibold">@item.SpaceName</div>
+                                <div class="cell-sub">@item.SpaceCode</div>
+                            </td>
+                            <td>
+                                <a href="/Tenant/Details/@item.TenantId.ToHashId()" class="font-semibold text-primary hover:underline">@item.TenantName</a>
+                            </td>
+                            <td class="cell-center">@item.StartDate.ToString("dd.MM.yyyy")</td>
+                            <td class="cell-center">@item.EndDate.ToString("dd.MM.yyyy")</td>
+                            <td class="cell-center">@item.HoldUntil.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <span class="badge @StatusClass(item.DisplayStatus)">@StatusLabel(item.DisplayStatus)</span>
+                                @if (!string.IsNullOrEmpty(item.StatusReason))
+                                {
+                                    <div class="text-[10px] text-muted mt-1 italic truncate max-w-[140px]" title="@item.StatusReason">@item.StatusReason</div>
+                                }
+                            </td>
+                            <td class="text-right">
+                                <div class="flex gap-1.5 justify-end items-center">
+                                    @if (isActive && canExtend)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-secondary"
+                                                @@click="openExtend('@item.Id.ToHashId()', '@holdIso')">
+                                            Uzat
+                                        </button>
+                                    }
+                                    @if (isActive && canCancel)
+                                    {
+                                        <button type="button" class="btn btn-sm bg-red-50 text-red-600 border-red-200 hover:bg-red-600 hover:text-white"
+                                                data-confirm="Bu ön tahsisi iptal etmek istediğinize emin misiniz?"
+                                                data-confirm-title="Ön Tahsis İptali"
+                                                data-confirm-action="/PreAllocation/Cancel/@item.Id.ToHashId()"
+                                                data-confirm-method="POST"
+                                                data-confirm-needs-reason="true"
+                                                data-confirm-reason-label="İptal nedeni">
+                                            İptal
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (!result.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="py-16 text-center">
+                                <div class="text-slate-500 font-bold">Ön tahsis kaydı bulunamadı</div>
+                                @if (canCreate)
+                                {
+                                    <div class="text-xs text-muted mt-1">
+                                        <a href="/PreAllocation/Create" class="text-primary font-semibold hover:underline">Ön Tahsis Ekle</a> bağlantısıyla ilk kaydı oluşturun.
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @await Html.PartialAsync("_Pagination", pagination)
+    </div>
+
+    @if (canExtend)
+    {
+        <div x-show="extendOpen" x-cloak
+             class="fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-5"
+             @@click.self="extendOpen = false"
+             @@keydown.escape.window="extendOpen = false">
+            <div class="bg-white rounded-2xl w-full max-w-[420px] p-7">
+                <div class="flex justify-between items-center mb-5">
+                    <div class="text-lg font-bold">Tutma Süresini Uzat</div>
+                    <button type="button" @@click="extendOpen = false" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
+                </div>
+                <form method="post" :action="extendAction">
+                    @Html.AntiForgeryToken()
+                    <div class="form-group">
+                        <label class="form-label">Yeni Tutma Süresi <span class="text-red-500">*</span></label>
+                        @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
+                            { "Name",  "NewHoldUntil" },
+                            { "Value", "" },
+                            { "Mode",  "datetime" },
+                            { "Field", "uzatTutmaSuresi" }
+                        })
+                    </div>
+                    <div class="flex gap-2.5 mt-5">
+                        <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.PreAllocation.Extend">Uzat</button>
+                        <button type="button" class="btn btn-secondary" @@click="extendOpen = false">Vazgeç</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+</div>

@@ -8,6 +8,7 @@ using KiraTakip.Models.Dtos.Reservation;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Reservations;
+using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
@@ -24,8 +25,29 @@ public class ReservationService(
     IPermissionScopeReader scopeReader,
     ICurrentUserContext currentUserContext,
     IUnitOfWork uow,
-    IConcurrencyViolationDetector concurrencyDetector) : IReservationService, ITransactionalService
+    IConcurrencyViolationDetector concurrencyDetector,
+    ISpaceLockRepository lockRepository) : IReservationService, ITransactionalService
 {
+    public static void EnsureLockedSpaceUnchanged(int lockedSpaceId, int currentSpaceId)
+        => Guard.Conflict(
+            lockedSpaceId != currentSpaceId,
+            "Rezervasyon başka bir kullanıcı tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+            "RESERVATION_STALE_VERSION");
+
+    private async Task<int> LockReservationSpaceAsync(int reservationId)
+    {
+        var spaceId = await reservationRepository.GetSpaceIdAsync(reservationId);
+        Guard.Against(
+            !spaceId.HasValue,
+            "Rezervasyon bulunamadı.",
+            "RESERVATION_NOT_FOUND");
+        var hint = Guard.NotFound(
+            await reservationRepository.GetSpaceContextAsync(spaceId!.Value),
+            "Alan bulunamadı.",
+            "RESERVATION_SPACE_NOT_FOUND");
+        await ReservationLocking.AcquireSpaceLocksAsync(reservationRepository, lockRepository, hint);
+        return hint.SpaceId;
+    }
 
     // ── Listeleme ──────────────────────────────────────────────────────────────
 
@@ -295,11 +317,17 @@ public class ReservationService(
             input.InternalNotes,
             attendeeInputs));
 
+        var spaceHint = Guard.NotFound(
+            await reservationRepository.GetSpaceContextAsync(input.SpaceId),
+            "Alan bulunamadı.",
+            "RESERVATION_SPACE_NOT_FOUND");
+        reservationBusinessRules.EnsureAccessScope(spaceHint.Path);
+        await ReservationLocking.AcquireSpaceLocksAsync(reservationRepository, lockRepository, spaceHint);
+
         var space = Guard.NotFound(
             await reservationRepository.GetSpaceContextAsync(input.SpaceId),
             "Alan bulunamadı.",
             "RESERVATION_SPACE_NOT_FOUND");
-        reservationBusinessRules.EnsureAccessScope(space.Path);
         reservationBusinessRules.EnsureSpaceIsReservable(space);
 
         var tenant = await tenantRepository.GetByIdAsync(input.TenantId);
@@ -385,10 +413,12 @@ public class ReservationService(
             "İptal nedeni zorunlu ve en fazla 450 karakter olmalıdır.",
             "RESERVATION_INVALID_CANCELLATION_REASON");
 
+        var lockedSpaceId = await LockReservationSpaceAsync(input.ReservationId);
         var reservation = Guard.NotFound(
             await reservationRepository.GetForOperationAsync(input.ReservationId),
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
+        EnsureLockedSpaceUnchanged(lockedSpaceId, reservation.SpaceId);
 
         reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
@@ -405,10 +435,12 @@ public class ReservationService(
             "İptal nedeni zorunlu ve en fazla 450 karakter olmalıdır.",
             "RESERVATION_INVALID_CANCELLATION_REASON");
 
+        var lockedSpaceId = await LockReservationSpaceAsync(input.ReservationId);
         var reservation = Guard.NotFound(
             await reservationRepository.GetForOperationAsync(input.ReservationId),
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
+        EnsureLockedSpaceUnchanged(lockedSpaceId, reservation.SpaceId);
         reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, input.TenantId);
         reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
@@ -420,12 +452,7 @@ public class ReservationService(
 
     public async Task ApproveAsync(ApproveReservationInput input)
     {
-        var spaceId = await reservationRepository.GetSpaceIdAsync(input.ReservationId);
-        Guard.Against(
-            !spaceId.HasValue,
-            "Rezervasyon bulunamadı.",
-            "RESERVATION_NOT_FOUND");
-        await reservationRepository.AcquireSpaceDecisionLockAsync(spaceId!.Value);
+        await LockReservationSpaceAsync(input.ReservationId);
 
         var reservation = Guard.NotFound(
             await reservationRepository.GetForOperationAsync(input.ReservationId),
@@ -436,6 +463,10 @@ public class ReservationService(
         reservationBusinessRules.EnsureTransitionAllowed(
             reservation.Status,
             ReservationStatus.Confirmed);
+        reservationBusinessRules.EnsureSpaceIsReservable(Guard.NotFound(
+            await reservationRepository.GetSpaceContextAsync(reservation.SpaceId),
+            "Alan bulunamadı.",
+            "RESERVATION_SPACE_NOT_FOUND"));
         Guard.Conflict(
             await reservationRepository.IsConflictAsync(
                 reservation.SpaceId,
@@ -458,6 +489,7 @@ public class ReservationService(
             "Ret gerekçesi zorunlu ve en fazla 450 karakter olmalıdır.",
             "RESERVATION_INVALID_REJECTION_REASON");
 
+        await LockReservationSpaceAsync(input.ReservationId);
         var reservation = Guard.NotFound(
             await reservationRepository.GetForOperationAsync(input.ReservationId),
             "Rezervasyon bulunamadı.",
@@ -489,8 +521,15 @@ public class ReservationService(
             !currentSpaceId.HasValue,
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
-        foreach (var spaceId in new[] { currentSpaceId!.Value, input.SpaceId }.Distinct().Order())
-            await reservationRepository.AcquireSpaceDecisionLockAsync(spaceId);
+        var currentSpaceHint = Guard.NotFound(
+            await reservationRepository.GetSpaceContextAsync(currentSpaceId!.Value),
+            "Alan bulunamadı.",
+            "RESERVATION_SPACE_NOT_FOUND");
+        await ReservationLocking.AcquireSpaceLocksAsync(
+            reservationRepository,
+            lockRepository,
+            currentSpaceHint,
+            await reservationRepository.GetSpaceContextAsync(input.SpaceId));
 
         var reservation = Guard.NotFound(
             await reservationRepository.GetForOperationAsync(input.ReservationId),

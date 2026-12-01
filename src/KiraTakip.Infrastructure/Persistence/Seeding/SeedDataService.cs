@@ -1290,10 +1290,115 @@ public class SeedDataService(
         await ctx.SaveChangesAsync();
 
 
+        // --- 7b. Ön tahsis ve çok alanlı taslak örnekleri ---
+        await SeedOnTahsislerAsync(Sp, now, adminId, agroUserId, megaUserId, yzCozum, megaFinans, agroGida, egeLojistik);
+
         // --- 8. Diğer Seed İşlemleri ---
         await SeedRezervasyonlarAsync();
         await SeedBankaHareketleriAsync();
         await SeedTahakkuklarVeOdemelerAsync(sozlesmeler);
+    }
+
+    /// <summary>
+    /// Ön tahsis örnekleri (aktif, süresi dolmuş, dönüşmüş, iptal) ve farklı köklerden çok alanlı taslak sözleşme.
+    /// Alanlar mevcut sözleşmelerle ve birbirleriyle çakışmaz; tarihler çalışma anına göredir.
+    /// </summary>
+    private async Task SeedOnTahsislerAsync(Func<string, Space> sp, DateTime now, string adminId, string agroUserId, string megaUserId,
+        Tenant yzCozum, Tenant megaFinans, Tenant agroGida, Tenant egeLojistik)
+    {
+        var today = now.Date;
+
+        var c201 = sp("Ofis C-201 (Açık İnovasyon Ofisi)");
+        var k01 = sp("Kuluçka Masası K-01");
+        var k02 = sp("Kuluçka Masası K-02");
+        var k03 = sp("Kuluçka Masası K-03");
+        var k04 = sp("Kuluçka Masası K-04");
+        var depo = sp("C Blok Depo 1");
+
+        // Dönüşmüş ön tahsisin sözleşmesi: K-02, agroGida, Taslak (onay beklemede)
+        var donusenBaslangic = today.AddDays(30);
+        var donusenBitis = donusenBaslangic.AddYears(1).AddDays(-1);
+        var donusenSozlesme = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(13), k02, agroGida,
+            donusenBaslangic, donusenBitis, true,
+            status: LeaseStatus.Draft,
+            notlar: "Kuluçka masası K-02 kiralama başvurusu (ön tahsisten dönüştü).");
+        donusenSozlesme.ReviewHistory.Add(new LeaseReviewHistory
+        {
+            ActionType = LeaseReviewActionType.DraftCreated,
+            ToStatus = LeaseStatus.Draft,
+            ActorUserId = agroUserId,
+            ActionDate = now.AddDays(-1)
+        });
+
+        // Çok alanlı taslak: D kökü (K-04) + C kökü (C Blok Depo 1); onay F3'e kadar kapalı
+        var cokAlanBaslangic = today.AddDays(45);
+        var cokAlanSozlesme = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(14), k04, megaFinans,
+            cokAlanBaslangic, cokAlanBaslangic.AddYears(1).AddDays(-1), true,
+            status: LeaseStatus.Draft,
+            notlar: "Kuluçka masası K-04 ve C Blok Depo 1 için çok alanlı kiralama başvurusu.");
+        cokAlanSozlesme.Areas.Add(BuildLeaseArea(depo, null));
+        cokAlanSozlesme.ReviewHistory.Add(new LeaseReviewHistory
+        {
+            ActionType = LeaseReviewActionType.DraftCreated,
+            ToStatus = LeaseStatus.Draft,
+            ActorUserId = megaUserId,
+            ActionDate = now.AddDays(-1)
+        });
+
+        ctx.Leases.AddRange(donusenSozlesme, cokAlanSozlesme);
+        await ctx.SaveChangesAsync();
+
+        ctx.PreAllocations.AddRange(
+            // Aktif
+            new PreAllocation
+            {
+                SpaceId = c201.Id,
+                TenantId = yzCozum.Id,
+                StartDate = today.AddDays(14),
+                EndDate = today.AddDays(14).AddMonths(3).AddDays(-1),
+                HoldUntil = now.AddDays(10),
+                Status = PreAllocationStatus.Active
+            },
+            // Süresi dolmuş
+            new PreAllocation
+            {
+                SpaceId = k01.Id,
+                TenantId = egeLojistik.Id,
+                StartDate = today.AddDays(-20),
+                EndDate = today.AddDays(70),
+                HoldUntil = now.AddDays(-10),
+                Status = PreAllocationStatus.Expired,
+                StatusReason = "Süre doldu",
+                StatusChangedAt = now.AddDays(-10),
+                StatusChangedBy = null
+            },
+            // Dönüşmüş
+            new PreAllocation
+            {
+                SpaceId = k02.Id,
+                TenantId = agroGida.Id,
+                StartDate = donusenBaslangic,
+                EndDate = donusenBitis,
+                HoldUntil = now.AddDays(5),
+                Status = PreAllocationStatus.Converted,
+                LeaseId = donusenSozlesme.Id,
+                StatusChangedAt = now.AddDays(-1),
+                StatusChangedBy = agroUserId
+            },
+            // İptal
+            new PreAllocation
+            {
+                SpaceId = k03.Id,
+                TenantId = megaFinans.Id,
+                StartDate = today.AddDays(20),
+                EndDate = today.AddDays(110),
+                HoldUntil = now.AddDays(5),
+                Status = PreAllocationStatus.Cancelled,
+                StatusReason = "Kiracı vazgeçti",
+                StatusChangedAt = now.AddDays(-3),
+                StatusChangedBy = adminId
+            });
+        await ctx.SaveChangesAsync();
     }
 
     private async Task<(string adminId, string yzUserId, string megaUserId, string biotechUserId, string egeUserId, string agroUserId)> SeedKiraciKullanicilariAsync(List<Tenant> seededKiraciler)
@@ -2724,6 +2829,7 @@ public class SeedDataService(
         ctx.ChargeLineItems.RemoveRange(ctx.ChargeLineItems.IgnoreQueryFilters());
         ctx.Charges.RemoveRange(ctx.Charges.IgnoreQueryFilters());
 
+        ctx.PreAllocations.RemoveRange(ctx.PreAllocations.IgnoreQueryFilters());
         ctx.SozlesmeTarifeler.RemoveRange(ctx.SozlesmeTarifeler.IgnoreQueryFilters());
         ctx.SozlesmeIncelemeGecmisleri.RemoveRange(ctx.SozlesmeIncelemeGecmisleri.IgnoreQueryFilters());
         ctx.SozlesmeIslemGecmisleri.RemoveRange(ctx.SozlesmeIslemGecmisleri.IgnoreQueryFilters());
@@ -2940,6 +3046,10 @@ public class SeedDataService(
             PermissionCatalog.Space.EditRate,
             PermissionCatalog.Space.EditAddress,
             PermissionCatalog.Space.EditAttributes,
+            PermissionCatalog.PreAllocation.Module,
+            PermissionCatalog.PreAllocation.Create,
+            PermissionCatalog.PreAllocation.Extend,
+            PermissionCatalog.PreAllocation.Cancel,
             PermissionCatalog.Tenant.Module,
             PermissionCatalog.Tenant.Create,
             PermissionCatalog.Tenant.Edit,

@@ -7,6 +7,15 @@ public enum SpaceUsage
     NotRentable = 3
 }
 
+public enum PreAllocationStatus
+{
+    Active = 1,
+    Converted = 2,
+    Removed = 3,
+    Expired = 4,
+    Cancelled = 5
+}
+
 public enum SpaceHistoryField
 {
     Created = 1,

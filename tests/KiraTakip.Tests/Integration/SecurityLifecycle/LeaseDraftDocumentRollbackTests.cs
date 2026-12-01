@@ -99,7 +99,7 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
             harness.CreateService(seed.ApplicantId),
             new TransactionInterceptor(ctx, NullLogger<TransactionInterceptor>.Instance).ToInterceptor());
         var input = new CreateLeaseDraftInput(
-            seed.SpaceId,
+            [seed.SpaceId],
             seed.TenantId,
             new DateTime(2026, 1, 1),
             new DateTime(2026, 12, 31),

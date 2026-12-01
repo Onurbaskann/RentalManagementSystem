@@ -10,8 +10,7 @@ public sealed class LeaseDraftViewModelValidator : IValidator<LeaseDraftViewMode
     public ValidationResult Validate(LeaseDraftViewModel input)
     {
         var errors = LeaseReviewValidation.ValidateIdentity(input.LeaseId, input.RowVersion);
-        if (input.SpaceId is null or <= 0)
-            errors.Add(new ValidationError("Lütfen bir alan seçin.", nameof(input.SpaceId)));
+        LeaseSpaceSelectionValidation.AddErrors(input.SpaceIds, errors);
         if (input.TenantId <= 0)
             errors.Add(new ValidationError("Lütfen bir kiracı seçin.", nameof(input.TenantId)));
         if (input.EndDate <= input.StartDate)
@@ -20,8 +19,6 @@ public sealed class LeaseDraftViewModelValidator : IValidator<LeaseDraftViewMode
             errors.Add(new ValidationError("Geçerli bir vade kuralı seçilmelidir.", nameof(input.DueDateRuleType)));
         if (input.DueDay is < 1 or > 31)
             errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", nameof(input.DueDay)));
-        if (input.RentedArea < 0)
-            errors.Add(new ValidationError("Kiralanan m² negatif olamaz.", nameof(input.RentedArea)));
         LeaseLineItemValidationRules.AddErrors(
             input.LeaseLineItems
                 .Where(lineItem => !input.IsRentFree
@@ -53,6 +50,19 @@ public sealed class ApproveLeaseViewModelValidator : IValidator<ApproveLeaseView
         if (input.Explanation?.Trim().Length > 1000)
             errors.Add(new ValidationError("Onay açıklaması en fazla 1000 karakter olabilir.", nameof(input.Explanation)));
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
+    }
+}
+
+internal static class LeaseSpaceSelectionValidation
+{
+    public const string Field = "SpaceIds";
+
+    public static void AddErrors(IReadOnlyCollection<int>? spaceIds, List<ValidationError> errors)
+    {
+        if (spaceIds is null || spaceIds.Count == 0 || spaceIds.Any(id => id <= 0))
+            errors.Add(new ValidationError("Lütfen en az bir alan seçin.", Field));
+        else if (spaceIds.Distinct().Count() != spaceIds.Count)
+            errors.Add(new ValidationError("Aynı alan birden fazla kez seçilemez.", Field));
     }
 }
 

@@ -1,7 +1,9 @@
 using KiraTakip.Application.DependencyInjection;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Web.DependencyInjection;
+using KiraTakip.Web.Helpers;
 using KiraTakip.Web.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -48,6 +50,7 @@ app.MapControllerRoute(
 
 await app.SeedAsync();
 await app.InitializeSystemSettingsAsync();
+FormatHelpers.Configure(app.Services.GetRequiredService<IBusinessClock>());
 
 app.Run();
 

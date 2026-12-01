@@ -111,7 +111,7 @@ public class BatchRateResolverTests : IDisposable
         await _context.SaveChangesAsync();
 
         var leaseRateRepo = new LeaseRateOverrideRepository(_context);
-        var spaceRepo = new SpaceRepository(_context);
+        var spaceRepo = new SpaceRepository(_context, TestBusinessClock.Create());
         var spaceRateRepo = new SpaceRateRepository(_context);
         var rateScheduleRepo = new RateScheduleRepository(_context);
         var leaseRepo = new LeaseRepository(_context);

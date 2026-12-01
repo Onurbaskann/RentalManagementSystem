@@ -37,7 +37,7 @@
             else
             {
                 @await Html.PartialAsync("_LeaseKindChoice")
-                @await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData) { ["ReadOnly"] = false, ["StepNumber"] = (ViewData[LeaseKindChoiceViewModel.ViewDataKey] is LeaseKindChoiceViewModel { IsVisible: true } ? 2 : 1).ToString() })
+                @await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData) { ["ReadOnly"] = false, ["Multiple"] = false, ["FieldName"] = "SpaceId", ["StepNumber"] = (ViewData[LeaseKindChoiceViewModel.ViewDataKey] is LeaseKindChoiceViewModel { IsVisible: true } ? 2 : 1).ToString() })
             }
 
             @await Html.PartialAsync("_LeaseGroupMembersCard", Model.Tenants, new ViewDataDictionary(ViewData) { ["NumberExpr"] = "stepNo(3)" })
@@ -90,6 +90,8 @@
             </div>
 
 
+            @await Html.PartialAsync("_PreAllocationReminder")
+
             <div class="card mt-4">
                 <div class="form-group mb-0">
                     <label class="form-label">Açıklama</label>
@@ -109,12 +111,13 @@
                     <div class="flex gap-3">
                         <a href="@backUrl" class="btn btn-secondary px-6">İptal</a>
                         <button type="submit" class="btn btn-primary px-6 flex items-center gap-2"
-                                asp-permission="@writePermission" :disabled="submitting">
+                                asp-permission="@writePermission" :disabled="submitting || preSubmitBlocked()">
                             <span x-text="submitting ? 'Kaydediliyor…' : '@(Model.IsEdit ? "Kaydet" : "Taslak Olarak Kaydet")'"></span>
                         </button>
                     </div>
                     <div class="text-xs text-amber-700" x-show="Math.abs(remaining()) >= 0.005">Kalan alan 0 m² olmalı.</div>
                     <div class="text-xs text-amber-700" x-show="distinctTenantCount() < 2">En az 2 farklı kiracı seçin.</div>
+                    <div class="text-xs text-amber-700" x-show="preSubmitBlocked() && !preview.hasOutOfScopeRemoval">Kaldırılacak ön tahsisler için onay kutusunu işaretleyin.</div>
                     @if (!Model.IsEdit)
                     {
                         <div class="text-xs text-muted">Taslak kaydedilir; grup sayfasından onaylayabilirsiniz.</div>

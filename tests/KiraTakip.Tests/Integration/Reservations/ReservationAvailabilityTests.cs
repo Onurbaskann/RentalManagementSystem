@@ -147,7 +147,8 @@ public class ReservationAvailabilityTests : IDisposable
             scopeReader,
             null!,
             null!,
-            new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+            new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+            null!);
 
         var policyResult = await service.CheckAvailabilityAsync(
             new CheckReservationAvailabilityInput(

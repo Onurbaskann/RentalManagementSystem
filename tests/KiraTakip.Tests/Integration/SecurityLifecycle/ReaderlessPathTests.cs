@@ -146,7 +146,8 @@ public class ReaderlessPathTests : IDisposable
             ReservationBusinessRulesTestFactory.Create(DateTimeOffset.UtcNow, null, TestScopes.Uninitialized()),
             ReservationBusinessRulesTestFactory.CreatePolicyProvider(
                 new ReservationPolicySettings { CompletionGraceMinutes = 15 }),
-            new UnitOfWork(_ctx));
+            new UnitOfWork(_ctx),
+            new KiraTakip.Repositories.Spaces.SpaceLockRepository(_ctx));
         Assert.Contains(reservation.Id, await service.FindCandidatesAsync(new FindReservationCompletionCandidatesInput(1000)));
         Assert.True(await service.CompleteAsync(new CompleteReservationInput(reservation.Id)));
 

@@ -9,6 +9,12 @@ internal sealed class TestOperationalPolicyProvider(
     public int RefreshCount { get; private set; }
     public OperationalPolicySettings Current { get; } = settings ?? new();
 
+    public bool TryGetCurrent(out OperationalPolicySettings value)
+    {
+        value = Current;
+        return true;
+    }
+
     public Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         RefreshCount++;

@@ -81,7 +81,8 @@ public class ReservationCompletionTests : IDisposable
             ReservationBusinessRulesTestFactory.Create(UtcNow),
             ReservationBusinessRulesTestFactory.CreatePolicyProvider(
                 new ReservationPolicySettings { CompletionGraceMinutes = 15 }),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context),
+            new KiraTakip.Repositories.Spaces.SpaceLockRepository(_context));
 
     private async Task<(int UnitId, int TenantId)> SeedAsync()
     {
@@ -209,7 +210,8 @@ public class ReservationCompletionConcurrencyTests(DatabaseFixture fixture)
                 ReservationBusinessRulesTestFactory.Create(UtcNow),
                 ReservationBusinessRulesTestFactory.CreatePolicyProvider(
                     new ReservationPolicySettings { CompletionGraceMinutes = 15 }),
-                new UnitOfWork(context));
+                new UnitOfWork(context),
+                new KiraTakip.Repositories.Spaces.SpaceLockRepository(context));
             var completed = await service.CompleteAsync(new CompleteReservationInput(reservationId));
             await transaction.CommitAsync();
             return completed;

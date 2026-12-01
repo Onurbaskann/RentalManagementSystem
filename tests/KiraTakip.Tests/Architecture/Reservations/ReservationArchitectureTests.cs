@@ -730,16 +730,12 @@ public class ReservationArchitectureTests : IDisposable
                    new ReservationBusinessRules(
                        ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                        scope,
-                       new FixedTimeProvider(new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero))),
+                       ReservationBusinessRulesTestFactory.CreateClock()),
                    scope,
                    new TestUserContext(),
                    new UnitOfWork(_context),
-                   new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => utcNow;
+                   new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+                   new KiraTakip.Repositories.Spaces.SpaceLockRepository(_context));
     }
 
     private sealed class TestUserContext : ICurrentUserContext

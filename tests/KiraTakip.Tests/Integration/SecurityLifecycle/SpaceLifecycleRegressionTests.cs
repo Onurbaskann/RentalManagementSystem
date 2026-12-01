@@ -166,7 +166,7 @@ public class SpaceLifecycleRegressionTests : IDisposable
         Assert.True(preview.CanDelete);
         Assert.Equal([spaceChargeType.Name], preview.ReservationRuleDescriptions);
         Assert.Equal([$"{spaceChargeType.Name} / {store.Name}"], preview.PaymentRoutingDescriptions);
-        var links = await new SpaceRepository(_ctx).GetLinkedDefinitionsAsync(space.Id);
+        var links = await new SpaceRepository(_ctx, TestBusinessClock.Create()).GetLinkedDefinitionsAsync(space.Id);
         Assert.Equal([rule.Id], links.ReservationRules.Select(r => r.Id));
         Assert.Equal([spaceRouting.Id], links.PaymentRoutings.Select(r => r.Id));
 

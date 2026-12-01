@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Pricing;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models;
@@ -17,6 +18,7 @@ using KiraTakip.Repositories.Interfaces.Documents;
 using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Pricing;
+using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces;
 using KiraTakip.Services.Interfaces.Charges;
@@ -25,6 +27,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Reporting;
+using KiraTakip.Services.Interfaces.Settings;
 using static KiraTakip.Services.Leases.LeaseApplicationRules;
 
 namespace KiraTakip.Services.Leases;
@@ -45,7 +48,9 @@ public class LeaseService(
     ICurrentUserContext currentUserContext,
     ILeaseApplicationRules rules,
     IDocumentService documentService,
-    IPermissionScopeReader scopeReader) : ILeaseService, ITransactionalService
+    IPermissionScopeReader scopeReader,
+    IBusinessClock clock,
+    IPreAllocationRepository preAllocationRepository) : ILeaseService, ITransactionalService
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
@@ -79,48 +84,150 @@ public class LeaseService(
             "Sözleşme bulunamadı.",
             "TENANT_LEASE_NOT_FOUND");
 
-    public Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
-        bool sharedOnly,
-        int? includeSpaceId = null)
-        => leaseRepository.GetSelectableSpacesAsync(sharedOnly, scopeReader.SpaceScope, includeSpaceId);
+    public async Task<IReadOnlyList<LeaseSpaceRootDto>> GetSpaceTreeRootsAsync()
+        => await leaseRepository.GetSpaceTreeRootsAsync(scopeReader.SpaceScope);
 
-    public async Task<Lease> CreateAsync(CreateLeaseInput input)
+    public Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(IReadOnlyCollection<int> spaceIds)
+        => leaseRepository.GetSpaceOptionsByIdsAsync(spaceIds, scopeReader.SpaceScope);
+
+    public async Task<IReadOnlyList<LeaseSpaceTreeNodeDto>> GetSpaceTreeAsync(GetLeaseSpaceTreeInput input)
     {
-        var actorUserId = Guard.NotFound(
-            currentUserContext.UserId,
-            "Oturum kullanıcısı bulunamadı.",
-            "Lease.ActorNotFound");
-        return await CreateDraftAsync(new CreateLeaseDraftInput(
-            input.SpaceId,
-            input.TenantId,
+        Guard.InvalidField(
+            !LeaseSchedulePolicy.HasValidDateRange(input.StartDate, input.EndDate),
+            nameof(input.EndDate),
+            "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
+            "Lease.InvalidDateRange");
+
+        var rows = await leaseRepository.GetSpaceTreeRowsAsync(input.RootId, scopeReader.SpaceScope);
+        if (rows.Count == 0) return [];
+
+        if (input.TenantId is { } requestedTenantId
+            && !await leaseRepository.IsTenantInScopeAsync(requestedTenantId, scopeReader.SpaceScope))
+            input = input with { TenantId = null };
+
+        var rootPath = rows.Single(row => row.Id == input.RootId).Path;
+        var now = clock.Now;
+        var records = (await leaseRepository.GetLeaseOccupancyAsync([rootPath], input.StartDate, input.EndDate))
+            .Concat(await preAllocationRepository.GetActiveOverlappingAsync(
+                [rootPath], input.StartDate, input.EndDate, now))
+            .ToList();
+        var exclusions = new OccupancyExclusions(null, input.LeaseId, null);
+
+        var byParent = rows
+            .Where(row => row.Id != input.RootId)
+            .ToLookup(row => row.ParentId ?? 0);
+        var nodes = new List<LeaseSpaceTreeNodeDto>();
+        void Visit(LeaseSpaceTreeRow row, int depth)
+        {
+            nodes.Add(new LeaseSpaceTreeNodeDto(
+                row.Id,
+                row.ParentId,
+                row.Name,
+                row.NamePath,
+                row.Area,
+                row.IsShared,
+                depth,
+                DetermineNodeState(row, input, records, exclusions)));
+            foreach (var child in byParent[row.Id]
+                         .OrderBy(item => item.SortOrder)
+                         .ThenBy(item => item.Name, StringComparer.CurrentCulture))
+                Visit(child, depth + 1);
+        }
+
+        Visit(rows.Single(row => row.Id == input.RootId), 0);
+        return nodes;
+    }
+
+    private static LeaseSpaceNodeState DetermineNodeState(
+        LeaseSpaceTreeRow row,
+        GetLeaseSpaceTreeInput input,
+        IReadOnlyList<OccupancyRecord> records,
+        OccupancyExclusions exclusions)
+    {
+        if (row.Usage != SpaceUsage.Rentable || row.IsShared != input.SharedOnly)
+            return LeaseSpaceNodeState.NotSelectable;
+
+        var blockers = SpaceOccupancyPolicy.GetBlockers(
+            (row.Id, row.Path), input.StartDate, input.EndDate, records, exclusions);
+        if (blockers.Any(blocker => blocker.Kind == OccupancyKind.Lease))
+            return LeaseSpaceNodeState.Occupied;
+        if (blockers.Count == 0)
+            return LeaseSpaceNodeState.Selectable;
+
+        return input.TenantId is { } tenantId && blockers.All(blocker => blocker.TenantId == tenantId)
+            ? LeaseSpaceNodeState.OwnPreAllocation
+            : LeaseSpaceNodeState.PreAllocated;
+    }
+
+    public async Task<LeasePreAllocationPreviewDto> GetPreAllocationPreviewAsync(
+        GetLeasePreAllocationPreviewInput input)
+    {
+        var tenantIds = new List<int>();
+        foreach (var tenantId in input.TenantIds.Where(id => id > 0).Distinct().Order())
+            if (await leaseRepository.IsTenantInScopeAsync(tenantId, scopeReader.SpaceScope))
+                tenantIds.Add(tenantId);
+        if (tenantIds.Count == 0 || input.SpaceIds.Count == 0)
+            return LeasePreAllocationPreviewDto.Empty;
+
+        var spaceIds = (await leaseRepository.GetSpaceOptionsByIdsAsync(
+                input.SpaceIds.Distinct().ToList(), scopeReader.SpaceScope))
+            .Select(option => option.Id)
+            .ToList();
+        if (spaceIds.Count == 0)
+            return LeasePreAllocationPreviewDto.Empty;
+
+        var active = await preAllocationRepository.GetActiveByTenantsAsync(tenantIds, clock.Now);
+        var (toConvert, toRemove) = PreAllocationPolicy.PlanOnDraft(
+            spaceIds,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
-            input.Description,
-            input.RateOverrides,
-            actorUserId,
-            input.IsRentFree,
-            input.RentedArea));
+            active.Select(item => (item.Id, item.SpaceId, item.StartDate, item.EndDate)));
+
+        var removeItems = active.Where(item => toRemove.Contains(item.Id)).ToList();
+        var inScopeRemovals = removeItems.Where(item => scopeReader.IsSpaceInScope(item.Space.Path)).ToList();
+        return new LeasePreAllocationPreviewDto(
+            await ToRemindersAsync(active.Where(item => toConvert.Contains(item.Id)
+                && scopeReader.IsSpaceInScope(item.Space.Path))),
+            await ToRemindersAsync(inScopeRemovals),
+            inScopeRemovals.Count != removeItems.Count);
+    }
+
+    private async Task<IReadOnlyList<PreAllocationReminderDto>> ToRemindersAsync(IEnumerable<PreAllocation> items)
+    {
+        var reminders = new List<PreAllocationReminderDto>();
+        foreach (var item in items)
+        {
+            var space = await leaseRepository.GetSpaceContextAsync(item.SpaceId);
+            reminders.Add(new PreAllocationReminderDto(
+                item.Id,
+                item.SpaceId,
+                space?.NamePath ?? item.Space.Name,
+                item.StartDate,
+                item.EndDate,
+                item.HoldUntil));
+        }
+
+        return reminders;
     }
 
     public async Task<Lease> CreateDraftAsync(CreateLeaseDraftInput input)
     {
         await EnsureActorAsync(input.ActorUserId);
         var validated = await rules.ValidateApplicationDataAsync(
-            input.SpaceId,
+            input.SpaceIds,
             input.TenantId,
             input.StartDate,
             input.EndDate,
             input.DueDay,
             input.RateOverrides,
-            input.IsRentFree,
-            input.RentedArea);
-        Guard.InvalidField(
-            await leaseRepository.HasOpenApplicationForSpaceAsync(input.SpaceId),
-            nameof(input.SpaceId),
-            "Seçilen alan için açık bir sözleşme başvurusu bulunmaktadır.",
-            "Lease.OpenApplicationConflict");
+            input.IsRentFree);
+        var plan = await rules.PlaceAsync(new LeasePlacementRequest(
+            validated.Select(item => item.Space).ToList(),
+            [input.TenantId],
+            input.StartDate,
+            input.EndDate,
+            input.ShownPreAllocationIds,
+            input.ConfirmPreAllocationRemoval));
 
         var lease = new Lease
         {
@@ -140,7 +247,7 @@ public class LeaseService(
 
         await leaseRepository.ReplaceLeaseAreasAsync(
             lease.Id,
-            [(validated.Space, validated.RentedArea)]);
+            plan.Spaces.Select(space => (space, space.Area)).ToList());
         await leaseRateOverrideRepository.ReplaceAsync(
             lease.Id,
             BuildRateOverrides(lease.Id, input.RateOverrides));
@@ -153,6 +260,10 @@ public class LeaseService(
             ActionDate = DateTime.UtcNow
         });
         await uow.SaveChangesAsync();
+        await rules.ApplyPreAllocationPlanAsync(
+            plan,
+            [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
+            input.ActorUserId);
 
         foreach (var document in input.Documents ?? [])
         {
@@ -190,9 +301,9 @@ public class LeaseService(
             LeaseApplicationLifecycle.CanEditDraft,
             requireOwner: true);
         EnsureNotGrouped(lease);
-        await ApplyApplicationChangesAsync(
+        var plan = await ApplyApplicationChangesAsync(
             lease,
-            input.SpaceId,
+            input.SpaceIds,
             input.TenantId,
             input.StartDate,
             input.EndDate,
@@ -201,7 +312,9 @@ public class LeaseService(
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
-            input.RentedArea);
+            input.ShownPreAllocationIds,
+            input.ConfirmPreAllocationRemoval,
+            LeaseApplicationLifecycle.CanEditDraft);
         await AddReviewAsync(
             lease,
             LeaseReviewActionType.DraftUpdated,
@@ -209,6 +322,10 @@ public class LeaseService(
             LeaseStatus.Draft,
             input.ActorUserId);
         await uow.SaveChangesAsync();
+        await rules.ApplyPreAllocationPlanAsync(
+            plan,
+            [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
+            input.ActorUserId);
     }
 
     public async Task ResubmitRevisionAsync(ResubmitLeaseRevisionInput input)
@@ -220,9 +337,9 @@ public class LeaseService(
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             requireOwner: true);
         EnsureNotGrouped(lease);
-        await ApplyApplicationChangesAsync(
+        var plan = await ApplyApplicationChangesAsync(
             lease,
-            input.SpaceId,
+            input.SpaceIds,
             input.TenantId,
             input.StartDate,
             input.EndDate,
@@ -231,7 +348,9 @@ public class LeaseService(
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
-            input.RentedArea);
+            input.ShownPreAllocationIds,
+            input.ConfirmPreAllocationRemoval,
+            status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft));
         lease.Status = LeaseStatus.Draft;
         await AddReviewAsync(
             lease,
@@ -241,6 +360,10 @@ public class LeaseService(
             input.ActorUserId,
             NormalizeOptionalExplanation(input.Explanation));
         await uow.SaveChangesAsync();
+        await rules.ApplyPreAllocationPlanAsync(
+            plan,
+            [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
+            input.ActorUserId);
     }
 
     public async Task RequestRevisionAsync(RequestLeaseRevisionInput input)
@@ -265,6 +388,7 @@ public class LeaseService(
 
     public async Task DeleteDraftAsync(DeleteLeaseDraftInput input)
     {
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
             input.ActorUserId,
@@ -293,6 +417,7 @@ public class LeaseService(
 
     public async Task ApproveAsync(ApproveLeaseInput input)
     {
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
             input.ActorUserId,
@@ -311,6 +436,7 @@ public class LeaseService(
 
     public async Task ExtendAsync(ExtendLeaseInput input)
     {
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
             $"Sözleşme {input.LeaseId} bulunamadı.",
@@ -350,7 +476,7 @@ public class LeaseService(
         {
             LeaseId = input.LeaseId,
             ActivityType = LeaseActivityType.Extension,
-            TransactionDate = DateTime.Now,
+            TransactionDate = clock.Now,
             Description = input.Description ?? "Sözleşme süresi uzatıldı.",
             OldEndDate = oldEndDate,
             NewEndDate = input.NewEndDate,
@@ -369,6 +495,7 @@ public class LeaseService(
 
     public async Task TerminateAsync(TerminateLeaseInput input)
     {
+        await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
             $"Sözleşme {input.LeaseId} bulunamadı.",
@@ -380,6 +507,11 @@ public class LeaseService(
             !LeaseLifecycle.CanTerminate(lease.Status),
             "Yalnız aktif sözleşme feshedilebilir.",
             "Lease.NotActive");
+        Guard.InvalidField(
+            input.TerminationDate.Date < lease.StartDate.Date || input.TerminationDate.Date > lease.EndDate.Date,
+            nameof(input.TerminationDate),
+            "Fesih tarihi sözleşme başlangıç ve bitiş tarihleri arasında olmalıdır.",
+            LeaseErrorCodes.TerminationDateOutOfRange);
 
         lease.Status = LeaseStatus.Terminated;
         lease.TerminationDate = input.TerminationDate;
@@ -388,7 +520,7 @@ public class LeaseService(
         {
             LeaseId = input.LeaseId,
             ActivityType = LeaseActivityType.Termination,
-            TransactionDate = DateTime.Now,
+            TransactionDate = clock.Now,
             Description = input.Description ?? input.TerminationReason
         });
 
@@ -425,7 +557,7 @@ public class LeaseService(
         {
             LeaseId = input.LeaseId,
             ActivityType = LeaseActivityType.ChargeRegeneration,
-            TransactionDate = DateTime.Now,
+            TransactionDate = clock.Now,
             Description = input.Description
                 ?? $"Vade kuralı güncellendi: {oldRuleType}({oldDueDay}) → {input.RuleType}({input.DueDay})"
         });
@@ -468,7 +600,7 @@ public class LeaseService(
         {
             LeaseId = input.LeaseId,
             ActivityType = LeaseActivityType.ChargeRegeneration,
-            TransactionDate = DateTime.Now,
+            TransactionDate = clock.Now,
             Description = $"{input.StartDate:MMMM yyyy} tarihinden itibaren ödenmemiş tahakkuklar yeniden üretildi."
                 + (input.UpdateRate ? " (Tarife güncellendi.)" : "")
         });
@@ -523,9 +655,13 @@ public class LeaseService(
             input.LeaseIds,
             input.TenantId);
 
-    private async Task ApplyApplicationChangesAsync(
+    private async Task LockLeaseRootsAsync(int leaseId)
+        => await rules.AcquireRootLocksAsync(
+            await leaseRepository.GetSpacePathsByLeaseAsync(leaseId, scopeReader.SpaceScope));
+
+    private async Task<LeasePlacementPlan> ApplyApplicationChangesAsync(
         Lease lease,
-        int spaceId,
+        IReadOnlyList<int> spaceIds,
         int tenantId,
         DateTime startDate,
         DateTime endDate,
@@ -534,24 +670,32 @@ public class LeaseService(
         string? description,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         bool isRentFree,
-        decimal? rentedArea)
+        IReadOnlyList<int>? shownPreAllocationIds,
+        bool confirmPreAllocationRemoval,
+        Func<LeaseStatus, bool> canProceed)
     {
+        var currentPaths = await leaseRepository.GetSpacePathsByLeaseAsync(lease.Id, scopeReader.SpaceScope);
         var validated = await rules.ValidateApplicationDataAsync(
-            spaceId,
+            spaceIds,
             tenantId,
             startDate,
             endDate,
             dueDay,
             rateOverrides,
-            isRentFree,
-            rentedArea,
-            excludeLeaseId: lease.Id);
-        Guard.InvalidField(
-            await leaseRepository.HasOpenApplicationForSpaceAsync(spaceId, lease.Id),
-            nameof(spaceId),
-            "Seçilen alan için başka bir açık başvuru bulunmaktadır.",
-            "Lease.OpenApplicationConflict");
+            isRentFree);
+        var plan = await rules.PlaceAsync(new LeasePlacementRequest(
+            validated.Select(item => item.Space).ToList(),
+            [tenantId],
+            startDate,
+            endDate,
+            shownPreAllocationIds,
+            confirmPreAllocationRemoval,
+            ExcludeLeaseId: lease.Id,
+            AdditionalLockPaths: currentPaths));
+        await EnsureUnchangedSinceLoadAsync(lease, canProceed);
 
+        // Yalnız alan/tarife değişse de sözleşme satırı güncellensin; RowVersion eşzamanlı onayı yakalar.
+        lease.UpdatedAt = DateTime.UtcNow;
         lease.TenantId = tenantId;
         lease.StartDate = startDate;
         lease.EndDate = endDate;
@@ -561,10 +705,11 @@ public class LeaseService(
         lease.IsRentFree = isRentFree;
         await leaseRepository.ReplaceLeaseAreasAsync(
             lease.Id,
-            [(validated.Space, validated.RentedArea)]);
+            plan.Spaces.Select(space => (space, space.Area)).ToList());
         await leaseRateOverrideRepository.ReplaceAsync(
             lease.Id,
             BuildRateOverrides(lease.Id, rateOverrides));
+        return plan;
     }
 
     /// <summary>Sözleşmenin alanı kapsamdaysa görünür (F2a ara kuralı). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>
@@ -579,6 +724,17 @@ public class LeaseService(
             lease.LeaseGroupId != null,
             "Paylaşımlı grup sözleşmesi için grup işlemleri kullanılmalıdır.",
             "Lease.GroupOperationRequired");
+
+    private async Task EnsureUnchangedSinceLoadAsync(Lease lease, Func<LeaseStatus, bool> canProceed)
+    {
+        var state = await leaseRepository.GetDecisionStateAsync(lease.Id);
+        Guard.Conflict(
+            state is not { } current
+                || !canProceed(current.Status)
+                || !current.RowVersion.SequenceEqual(lease.RowVersion),
+            "Başvuru başka bir kullanıcı tarafından güncellenmiş. Sayfayı yenileyin.",
+            "Lease.ConcurrencyConflict");
+    }
 
     private async Task<Lease> GetApplicationForMutationAsync(
         int leaseId,

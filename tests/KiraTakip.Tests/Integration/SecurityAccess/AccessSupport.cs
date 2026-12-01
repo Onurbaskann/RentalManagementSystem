@@ -145,7 +145,7 @@ internal static class AccessServices
             new NoOpAuditService(),
             new NoOpPermissionScopeCache(),
             scope,
-            new SpaceScopeService(new SpaceRepository(ctx)));
+            new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())));
 
     public static TenantUserService TenantUsers(
         ApplicationDbContext ctx,
@@ -170,8 +170,8 @@ internal static class AccessServices
             new UnitOfWork(ctx),
             scope,
             user,
-            new SpaceRepository(ctx),
-            new SpaceScopeService(new SpaceRepository(ctx)),
+            new SpaceRepository(ctx, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 }
 

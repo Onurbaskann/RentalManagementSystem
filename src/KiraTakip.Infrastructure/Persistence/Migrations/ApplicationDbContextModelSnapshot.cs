@@ -2013,6 +2013,97 @@ namespace KiraTakip.Migrations
                     b.ToTable("OdemeMagazaYonlendirmeleri");
                 });
 
+            modelBuilder.Entity("KiraTakip.Models.Entities.PreAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("BitisTarihi");
+
+                    b.Property<DateTime>("HoldUntil")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("TahsisBitis");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("LeaseId")
+                        .HasColumnType("int")
+                        .HasColumnName("SozlesmeId");
+
+                    b.Property<int>("SpaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("AlanId");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("BaslangicTarihi");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Durum")
+                        .HasComment("Active=1, Converted=2, Removed=3, Expired=4, Cancelled=5");
+
+                    b.Property<DateTime?>("StatusChangedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DurumTarihi");
+
+                    b.Property<string>("StatusChangedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("DurumDegistiren");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("DurumNedeni");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int")
+                        .HasColumnName("KiraciId");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaseId");
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasDatabaseName("IX_OnTahsisler_Kiraci_Durum")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("SpaceId", "Status", "StartDate", "EndDate")
+                        .HasDatabaseName("IX_OnTahsisler_Alan_Durum_Tarih")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("OnTahsisler", t =>
+                        {
+                            t.HasCheckConstraint("CK_OnTahsisler_Sira", "[BaslangicTarihi] <= [BitisTarihi]");
+
+                            t.HasCheckConstraint("CK_OnTahsisler_Sozlesme", "[Durum] <> 2 OR [SozlesmeId] IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("KiraTakip.Models.Entities.RateSchedule", b =>
                 {
                     b.Property<int>("Id")
@@ -3937,6 +4028,32 @@ namespace KiraTakip.Migrations
                     b.Navigation("Space");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("KiraTakip.Models.Entities.PreAllocation", b =>
+                {
+                    b.HasOne("KiraTakip.Models.Entities.Lease", "Lease")
+                        .WithMany()
+                        .HasForeignKey("LeaseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KiraTakip.Models.Entities.Space", "Space")
+                        .WithMany()
+                        .HasForeignKey("SpaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KiraTakip.Models.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lease");
+
+                    b.Navigation("Space");
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("KiraTakip.Models.Entities.RateSchedule", b =>

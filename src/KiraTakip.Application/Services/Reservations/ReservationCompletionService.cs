@@ -5,6 +5,7 @@ using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Reservations;
+using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Reservations;
 using KiraTakip.Models.Dtos.Reservation;
 
@@ -14,7 +15,8 @@ public class ReservationCompletionService(
     IReservationRepository reservationRepository,
     IReservationBusinessRules reservationBusinessRules,
     IReservationPolicyProvider reservationPolicyProvider,
-    IUnitOfWork unitOfWork) : IReservationCompletionService, ITransactionalService
+    IUnitOfWork unitOfWork,
+    ISpaceLockRepository lockRepository) : IReservationCompletionService, ITransactionalService
 {
     public Task<List<int>> FindCandidatesAsync(
         FindReservationCompletionCandidatesInput input)
@@ -35,9 +37,15 @@ public class ReservationCompletionService(
             "Rezervasyon bilgisi geçersizdir.",
             "RESERVATION_COMPLETION_INVALID_ID");
 
+        var spaceId = await reservationRepository.GetSpaceIdAsync(input.ReservationId);
+        if (!spaceId.HasValue)
+            return false;
+        var spaceHint = await reservationRepository.GetSpaceContextAsync(spaceId.Value);
+        await ReservationLocking.AcquireSpaceLocksAsync(reservationRepository, lockRepository, spaceHint);
         await reservationRepository.AcquireCompletionLockAsync(input.ReservationId);
         var reservation = await reservationRepository.GetForCompletionAsync(input.ReservationId);
         if (reservation == null
+            || reservation.SpaceId != spaceId.Value
             || !ReservationLifecycle.CanComplete(reservation.Status)
             || !ReservationSchedulePolicy.HasReachedCompletionCutoff(reservation.EndDate, GetCutoff()))
         {

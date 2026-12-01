@@ -25,6 +25,26 @@ public class CalculateRentIncreaseViewModel
     public decimal? VatRate { get; set; }
 }
 
+/// <summary>Ağaç seçici GET sorgusu (kök başına).</summary>
+public class GetLeaseSpaceTreeViewModel
+{
+    public int RootId { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public int? TenantId { get; set; }
+    public int? LeaseId { get; set; }
+    public bool Shared { get; set; }
+}
+
+/// <summary>Taslak açılınca dönüşecek / kaldırılacak ön tahsis önizlemesi GET sorgusu.</summary>
+public class GetLeasePreAllocationPreviewViewModel
+{
+    public List<int> SpaceIds { get; set; } = [];
+    public List<int> TenantIds { get; set; } = [];
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+}
+
 public class GetDefaultLeaseLineItemsViewModel
 {
     public int SpaceId { get; set; }

@@ -48,7 +48,7 @@ public class ChargeArchitectureTests : IDisposable
         return new ManualChargeService(new ChargeRepository(_ctx),
                                        new LeaseRepository(_ctx),
                                        new ChargeTypeRepository(_ctx),
-                                       new SpaceRepository(_ctx),
+                                       new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                        new TenantRepository(_ctx),
                                        scopeContext ?? TestScopes.Global(),
                                        new UnitOfWork(_ctx));
@@ -63,13 +63,13 @@ public class ChargeArchitectureTests : IDisposable
                                            new RateResolverService(
                                                new LeaseRateOverrideRepository(_ctx),
                                                new SpaceRateResolver(
-                                                   new SpaceRepository(_ctx),
+                                                   new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                                    new SpaceRateRepository(_ctx),
                                                    new RateScheduleRepository(_ctx)),
                                                leaseRepository,
                                                new TenantRepository(_ctx)),
                                            leaseRepository,
-                                           new SpaceRepository(_ctx),
+                                           new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new TenantRepository(_ctx),
                                            TestScopes.Global());
     }
@@ -85,7 +85,8 @@ public class ChargeArchitectureTests : IDisposable
                                       TestScopes.Global(),
                                       new TestUserContext(),
                                       new UnitOfWork(_ctx),
-                                      new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+                                      new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+                                      new KiraTakip.Repositories.Spaces.SpaceLockRepository(_ctx));
     }
 
     private sealed class TestUserContext : ICurrentUserContext

@@ -11,23 +11,26 @@ public sealed record LeaseReviewHistoryDto(
     string ActorDisplayName,
     DateTime ActionDate);
 
+public sealed record LeaseDraftAreaDto(
+    int SpaceId,
+    string NamePath,
+    string TypeName,
+    SpaceUsage Usage,
+    decimal Area,
+    decimal RentedArea);
+
 public sealed class LeaseDraftEditDto
 {
     public int LeaseId { get; init; }
     public string LeaseNo { get; init; } = string.Empty;
-    public int SpaceId { get; init; }
     public int TenantId { get; init; }
-    public string SpacePath { get; init; } = string.Empty;
-    public string SpaceTypeNameSnapshot { get; init; } = string.Empty;
-    public SpaceUsage SpaceUsageSnapshot { get; init; }
-    public decimal SpaceAreaSnapshot { get; init; }
+    public IReadOnlyList<LeaseDraftAreaDto> Areas { get; init; } = [];
     public DateTime StartDate { get; init; }
     public DateTime EndDate { get; init; }
     public DueDateRuleType DueDateRuleType { get; init; }
     public int DueDay { get; init; }
     public string? Description { get; init; }
     public bool IsRentFree { get; init; }
-    public decimal? RentedArea { get; init; }
     public LeaseStatus Status { get; init; }
     public byte[] RowVersion { get; init; } = [];
     public string OwnerUserId { get; init; } = string.Empty;
@@ -52,7 +55,7 @@ public sealed record LeaseDraftDocumentUploadInput(
     byte[] Content);
 
 public sealed record CreateLeaseDraftInput(
-    int SpaceId,
+    IReadOnlyList<int> SpaceIds,
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
@@ -62,12 +65,13 @@ public sealed record CreateLeaseDraftInput(
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     string ActorUserId,
     bool IsRentFree = false,
-    decimal? RentedArea = null,
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false,
     IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null);
 
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
-    int SpaceId,
+    IReadOnlyList<int> SpaceIds,
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
@@ -78,11 +82,12 @@ public sealed record UpdateLeaseDraftInput(
     byte[] ExpectedRowVersion,
     string ActorUserId,
     bool IsRentFree = false,
-    decimal? RentedArea = null);
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record ResubmitLeaseRevisionInput(
     int LeaseId,
-    int SpaceId,
+    IReadOnlyList<int> SpaceIds,
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
@@ -94,7 +99,8 @@ public sealed record ResubmitLeaseRevisionInput(
     byte[] ExpectedRowVersion,
     string ActorUserId,
     bool IsRentFree = false,
-    decimal? RentedArea = null);
+    IReadOnlyList<int>? ShownPreAllocationIds = null,
+    bool ConfirmPreAllocationRemoval = false);
 
 public sealed record RequestLeaseRevisionInput(
     int LeaseId,

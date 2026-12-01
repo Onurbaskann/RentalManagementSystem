@@ -53,6 +53,7 @@ namespace KiraTakip.Infrastructure.DependencyInjection
             services.AddScoped<ISpaceTypeRepository, SpaceTypeRepository>();
             services.AddScoped<ISpaceAttributeRepository, SpaceAttributeRepository>();
             services.AddScoped<ISpaceRateRepository, SpaceRateRepository>();
+            services.AddScoped<IPreAllocationRepository, PreAllocationRepository>();
             services.AddScoped<IDocumentTypeRepository, DocumentTypeRepository>();
             services.AddScoped<IDocumentRepository, DocumentRepository>();
             services.AddScoped<IDocumentContentRepository, DocumentContentRepository>();

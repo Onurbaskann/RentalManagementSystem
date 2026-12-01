@@ -213,12 +213,14 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
             .Select(reservation => (int?)reservation.SpaceId)
             .FirstOrDefaultAsync();
 
+    private const string SpaceDecisionResourcePrefix = "KiraTakip.Reservation.Space.";
+
     public Task AcquireSpaceDecisionLockAsync(int spaceId)
     {
         if (_ctx.Database.CurrentTransaction == null)
             throw new InvalidOperationException("Rezervasyon karar kilidi aktif transaction gerektirir.");
 
-        var resource = $"KiraTakip.Reservation.Space.{spaceId}";
+        var resource = $"{SpaceDecisionResourcePrefix}{spaceId}";
         return _ctx.Database.ExecuteSqlInterpolatedAsync($@"
             DECLARE @result int;
             EXEC @result = sys.sp_getapplock

@@ -93,11 +93,12 @@ public class TenantReservationArchitectureTests : IDisposable
             new ReservationBusinessRules(
                 ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                 TestScopes.Global(),
-                TimeProvider.System),
+                TestBusinessClock.Create()),
             TestScopes.Global(),
             null!,
             null!,
-            new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+            new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+            null!);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             service.GetTenantReservationsAsync(

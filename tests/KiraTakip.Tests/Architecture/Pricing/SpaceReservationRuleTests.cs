@@ -84,11 +84,12 @@ public class SpaceReservationRuleTests : IDisposable
                    new ReservationBusinessRules(
                        ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                        scope,
-                       TimeProvider.System),
+                       TestBusinessClock.Create()),
                    scope,
                    null!,
                    new UnitOfWork(_context),
-                   new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+                   new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+                   new KiraTakip.Repositories.Spaces.SpaceLockRepository(_context));
     }
 
     private async Task<RuleSeed> SeedAsync()

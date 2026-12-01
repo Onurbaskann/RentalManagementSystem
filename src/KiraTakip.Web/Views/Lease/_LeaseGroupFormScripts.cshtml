@@ -16,12 +16,21 @@
         error = (string?)null
     }).ToList();
 }
-@await Html.PartialAsync("_LeaseSpaceSelectScripts", Model.AvailableSpaces)
+@await Html.PartialAsync("_LeaseSpaceSelectScripts", new LeaseSpacePickerConfig(
+    Model.SpaceTreeRoots,
+    Model.SelectedSpaces,
+    Shared: true,
+    Multiple: false,
+    FieldName: "SpaceId",
+    LeaseId: null,
+    ReadOnly: Model.IsEdit || ViewData["RestructureTerminationDate"] is string,
+    Model.ShownPreAllocationIds,
+    Model.ConfirmPreAllocationRemoval))
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('leaseGroupForm', () => ({
             ...window.leaseSpaceSelect(),
-            spaceId: @(Model.SpaceId?.ToString() ?? "null"),
+            get spaceId() { return this.primarySpaceId(); },
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
             dueDateRuleType: @((int)Model.DueDateRuleType),
@@ -52,10 +61,12 @@
                 </text>
             }
             nextKey: @(members.Count + 1),
-            spaceAreas: @Html.Raw(ViewBag.SpaceAreas ?? "{}"),
             members: @Html.Raw(JsonSerializer.Serialize(members, jsonOptions)),
+            previewTenantIds() { return [...new Set(this.members.map(m => Number(m.tenantId)).filter(id => id > 0))].sort((a, b) => a - b); },
             init() {
-                this.$watch('spaceId', () => this.members.forEach(m => { m.lineItems = []; this.fetchItems(m); }));
+                this.initSpaceTreePicker();
+                this.initPreAllocationReminder();
+                this.$watch(() => this.primarySpaceId(), () => this.members.forEach(m => { m.lineItems = []; this.fetchItems(m); }));
                 this.$watch('startDate', () => this.members.forEach(m => this.fetchItems(m)));
                 @if (ViewData["RestructureTerminationDate"] is string)
                 {
@@ -69,7 +80,7 @@
             },
             addMember() { this.members.push({ key: this.nextKey++, leaseId: null, leaseNo: null, tenantId: 0, area: 0, lineItems: [], loading: false, tariffOpen: false, error: null }); },
             removeMember(index) { if (this.members.length > 2) this.members.splice(index, 1); },
-            spaceArea() { return Number(this.spaceAreas[this.spaceId] ?? 0); },
+            spaceArea() { return this.totalSelectedArea(); },
             totalArea() { return this.members.reduce((sum, m) => sum + Number(m.area || 0), 0); },
             remaining() { return this.spaceArea() - this.totalArea(); },
             round2(value) { return Math.round((Number(value) + Number.EPSILON) * 100) / 100; },

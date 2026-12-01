@@ -14,6 +14,8 @@ public class LeaseExpirationServiceTests : IDisposable
 {
     private readonly ApplicationDbContext _context;
     private readonly IDbContextTransaction _transaction;
+    private readonly MutableTimeProvider _timeProvider =
+        new(new DateTimeOffset(2026, 8, 13, 7, 0, 0, TimeSpan.Zero));
 
     public LeaseExpirationServiceTests(DatabaseFixture fixture)
     {
@@ -32,7 +34,7 @@ public class LeaseExpirationServiceTests : IDisposable
     public async Task Expire_ShouldEndOnlyActiveLeasesPastEndDate()
     {
         var seed = await SeedAsync();
-        var today = DateTime.Today;
+        var today = _timeProvider.GetUtcNow().UtcDateTime.AddHours(3).Date;
         var expired = await AddLeaseAsync(seed, LeaseStatus.Active, today.AddDays(-1));
         var endsToday = await AddLeaseAsync(seed, LeaseStatus.Active, today);
         var terminated = await AddLeaseAsync(seed, LeaseStatus.Terminated, today.AddDays(-10));
@@ -62,11 +64,32 @@ public class LeaseExpirationServiceTests : IDisposable
         Assert.Equal(LeaseStatus.Draft, (await _context.Leases.FindAsync(draft.Id))!.Status);
     }
 
+    [Fact]
+    public async Task Expire_ShouldUseBusinessDayBoundaryInsteadOfUtcDay()
+    {
+        var seed = await SeedAsync();
+        _timeProvider.Set(new DateTimeOffset(2026, 8, 13, 21, 30, 0, TimeSpan.Zero));
+        var endedInBusinessTime = await AddLeaseAsync(seed, LeaseStatus.Active, new DateTime(2026, 8, 13));
+        var endsBusinessToday = await AddLeaseAsync(seed, LeaseStatus.Active, new DateTime(2026, 8, 14));
+        var service = CreateService();
+
+        var candidates = await service.FindCandidatesAsync(1000);
+
+        Assert.Contains(endedInBusinessTime.Id, candidates);
+        Assert.DoesNotContain(endsBusinessToday.Id, candidates);
+        Assert.True(await service.ExpireAsync(endedInBusinessTime.Id));
+        Assert.False(await service.ExpireAsync(endsBusinessToday.Id));
+        var log = await _context.SozlesmeIslemGecmisleri
+            .SingleAsync(activity => activity.LeaseId == endedInBusinessTime.Id);
+        Assert.Equal(new DateTime(2026, 8, 13, 21, 30, 0).AddHours(3), log.TransactionDate);
+    }
+
     private LeaseExpirationService CreateService()
         => new(
             new LeaseRepository(_context),
             new UnitOfWork(_context),
-            new EfCoreConcurrencyViolationDetector());
+            new EfCoreConcurrencyViolationDetector(),
+            TestBusinessClock.Create(_timeProvider));
 
     private async Task<Lease> AddLeaseAsync(
         (int SpaceId, int TenantId) seed,

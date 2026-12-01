@@ -30,7 +30,7 @@ public class SpaceRateResolverTests : IDisposable
     }
 
     private SpaceRateResolver CreateResolver()
-        => new(new SpaceRepository(_context), new SpaceRateRepository(_context), new RateScheduleRepository(_context));
+        => new(new SpaceRepository(_context, TestBusinessClock.Create()), new SpaceRateRepository(_context), new RateScheduleRepository(_context));
 
     private async Task<(Category Category, ChargeType ChargeType)> SeedDefinitionsAsync()
     {

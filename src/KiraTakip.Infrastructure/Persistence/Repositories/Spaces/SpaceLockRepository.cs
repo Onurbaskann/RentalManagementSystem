@@ -8,14 +8,29 @@ public class SpaceLockRepository(ApplicationDbContext ctx) : ISpaceLockRepositor
 {
     private const string RootResourcePrefix = "KiraTakip.Space.Root.";
 
+    private const string TenantPreAllocationResourcePrefix = "KiraTakip.PreAllocation.Tenant.";
+
     public async Task AcquireRootLockAsync(IEnumerable<int> rootIds, SpaceLockMode mode = SpaceLockMode.Exclusive)
     {
-        if (ctx.Database.CurrentTransaction == null)
-            throw new InvalidOperationException("Alan kilidi aktif transaction gerektirir.");
+        EnsureTransaction();
 
         var lockMode = mode == SpaceLockMode.Shared ? nameof(SpaceLockMode.Shared) : nameof(SpaceLockMode.Exclusive);
         foreach (var rootId in rootIds.Distinct().Order())
             await AcquireAppLockAsync($"{RootResourcePrefix}{rootId}", lockMode);
+    }
+
+    public async Task AcquireTenantPreAllocationLockAsync(IEnumerable<int> tenantIds)
+    {
+        EnsureTransaction();
+
+        foreach (var tenantId in tenantIds.Distinct().Order())
+            await AcquireAppLockAsync($"{TenantPreAllocationResourcePrefix}{tenantId}", nameof(SpaceLockMode.Exclusive));
+    }
+
+    private void EnsureTransaction()
+    {
+        if (ctx.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("Alan kilidi aktif transaction gerektirir.");
     }
 
     private Task AcquireAppLockAsync(string resource, string mode)

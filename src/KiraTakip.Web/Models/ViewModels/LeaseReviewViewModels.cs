@@ -6,7 +6,7 @@ namespace KiraTakip.Web.Models.ViewModels;
 
 public interface ILeaseFormViewModel
 {
-    int? SpaceId { get; set; }
+    List<int> SpaceIds { get; set; }
     int TenantId { get; set; }
     DateTime StartDate { get; set; }
     DateTime EndDate { get; set; }
@@ -14,8 +14,10 @@ public interface ILeaseFormViewModel
     int DueDay { get; set; }
     string? Description { get; set; }
     bool IsRentFree { get; set; }
-    decimal? RentedArea { get; set; }
-    List<LeaseSpaceOptionDto> AvailableSpaces { get; set; }
+    List<int> ShownPreAllocationIds { get; set; }
+    bool ConfirmPreAllocationRemoval { get; set; }
+    List<LeaseSpaceOptionDto> SelectedSpaces { get; set; }
+    List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; }
     List<TenantListItemDto> Tenants { get; set; }
     List<LeaseLineItemInputDto> LeaseLineItems { get; set; }
 }
@@ -24,19 +26,17 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
 {
     public int LeaseId { get; set; }
     public string LeaseNo { get; set; } = string.Empty;
-    public int? SpaceId { get; set; }
+    public List<int> SpaceIds { get; set; } = [];
     public int TenantId { get; set; }
-    public string SpacePath { get; set; } = string.Empty;
-    public string SpaceTypeNameSnapshot { get; set; } = string.Empty;
-    public SpaceUsage SpaceUsageSnapshot { get; set; }
-    public decimal SpaceAreaSnapshot { get; set; }
+    public IReadOnlyList<LeaseDraftAreaDto> Areas { get; set; } = [];
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public DueDateRuleType DueDateRuleType { get; set; }
     public int DueDay { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
-    public decimal? RentedArea { get; set; }
+    public List<int> ShownPreAllocationIds { get; set; } = [];
+    public bool ConfirmPreAllocationRemoval { get; set; }
     public LeaseStatus Status { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public string OwnerDisplayName { get; set; } = string.Empty;
@@ -50,7 +50,9 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public int? GroupId { get; set; }
     public int GroupMemberCount { get; set; }
     public bool IsGrouped => GroupId.HasValue;
-    public List<LeaseSpaceOptionDto> AvailableSpaces { get; set; } = [];
+    public List<LeaseSpaceOptionDto> SelectedSpaces { get; set; } = [];
+    public List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; } = [];
+    public bool IsMultiSpace => Areas.Count > 1;
     public List<TenantListItemDto> Tenants { get; set; } = [];
     public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
     public IReadOnlyList<LeaseReviewHistoryDto> ReviewHistory { get; set; } = [];

@@ -1263,8 +1263,8 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(actor.Id),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         try
@@ -1362,8 +1362,8 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(actor.Id),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         try

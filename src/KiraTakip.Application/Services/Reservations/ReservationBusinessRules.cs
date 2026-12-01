@@ -5,6 +5,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Models.Settings;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
+using KiraTakip.Services.Interfaces.Settings;
 using System.Net.Mail;
 using KiraTakip.Models.Dtos.Reservation;
 
@@ -13,13 +14,10 @@ namespace KiraTakip.Services.Reservations;
 public class ReservationBusinessRules(
     IReservationPolicyProvider policyProvider,
     IPermissionScopeReader scopeReader,
-    TimeProvider timeProvider) : IReservationBusinessRules
+    IBusinessClock businessClock) : IReservationBusinessRules
 {
 
-    public DateTime GetCurrentTime()
-        => TimeZoneInfo.ConvertTime(
-            timeProvider.GetUtcNow(),
-            ResolveTimeZone(ReservationPolicySettings.TimeZoneId)).DateTime;
+    public DateTime GetCurrentTime() => businessClock.Now;
 
     public void EnsureScheduleIsValid(
         DateTime startDate,
@@ -227,21 +225,4 @@ public class ReservationBusinessRules(
             reservationTenantId != currentTenantId,
             "Bu rezervasyon başka bir kiracıya aittir.",
             "RESERVATION_TENANT_SCOPE_VIOLATION");
-
-    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
-    {
-        if (string.IsNullOrWhiteSpace(timeZoneId))
-            throw new InvalidOperationException("Rezervasyon saat dilimi ayarı boş olamaz.");
-
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        }
-        catch (TimeZoneNotFoundException exception)
-        {
-            throw new InvalidOperationException(
-                $"Rezervasyon saat dilimi bulunamadı: {timeZoneId}",
-                exception);
-        }
-    }
 }

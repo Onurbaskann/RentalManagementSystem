@@ -91,7 +91,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         int? tenantId = null)
     {
         var lease = await CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            spaceId ?? seed.SpaceId,
+            [spaceId ?? seed.SpaceId],
             tenantId ?? seed.TenantId,
             startDate,
             endDate,
@@ -133,14 +133,14 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         var rateResolver = new RateResolverService(
             rateRepository,
             new SpaceRateResolver(
-                new SpaceRepository(context),
+                new SpaceRepository(context, TestBusinessClock.Create()),
                 new SpaceRateRepository(context),
                 new RateScheduleRepository(context)),
             leaseRepository,
             new TenantRepository(context));
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
-            new SpaceRepository(context),
+            new SpaceRepository(context, TestBusinessClock.Create()),
             new SpaceRateRepository(context),
             new RateScheduleRepository(context),
             leaseRepository);
@@ -150,7 +150,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new UnitOfWork(context),
             rateResolver,
             leaseRepository,
-            new SpaceRepository(context),
+            new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context),
             _scopeContext);
         return new LeaseService(
@@ -174,7 +174,9 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new TestUserContext(actorUserId),
             CreateRules(leaseRepository, rateRepository, chargeTypeRepository, chargeGeneration),
             CreateDocumentService(actorUserId),
-            _scopeContext);
+            _scopeContext,
+            TestBusinessClock.Create(),
+            new PreAllocationRepository(context));
     }
 
     private DocumentService CreateDocumentService(string actorUserId)
@@ -204,7 +206,10 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new DocumentRepository(context),
             new DocumentTypeRepository(context),
             new LeaseReviewHistoryRepository(context),
-            _scopeContext);
+            _scopeContext,
+            new SpaceLockRepository(context),
+            new PreAllocationRepository(context),
+            TestBusinessClock.Create());
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,
@@ -216,7 +221,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         var rateResolver = new RateResolverService(
             rateRepository,
             new SpaceRateResolver(
-                new SpaceRepository(context),
+                new SpaceRepository(context, TestBusinessClock.Create()),
                 new SpaceRateRepository(context),
                 new RateScheduleRepository(context)),
             leaseRepository,
@@ -227,12 +232,12 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new UnitOfWork(context),
             rateResolver,
             leaseRepository,
-            new SpaceRepository(context),
+            new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context),
             _scopeContext);
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
-            new SpaceRepository(context),
+            new SpaceRepository(context, TestBusinessClock.Create()),
             new SpaceRateRepository(context),
             new RateScheduleRepository(context),
             leaseRepository);
@@ -253,7 +258,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             depositRefundStatusService ?? new DummyDepositRefundStatusService(),
             new TestUserContext(actorUserId),
             _scopeContext,
-            new UnitOfWork(context));
+            new UnitOfWork(context),
+            TestBusinessClock.Create());
     }
 
     private static ApplicationUser CreateUser(string userName, string displayName) => new()

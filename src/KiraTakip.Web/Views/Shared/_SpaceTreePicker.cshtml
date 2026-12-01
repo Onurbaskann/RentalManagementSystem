@@ -1,0 +1,98 @@
+@* Alan ağacı seçici. Alpine kapsamı wwwroot/js/space-tree-picker.js (window.spaceTreePicker) karışımını içermelidir.
+   ViewData: ReadOnly, Multiple (varsayılan true), FieldName (varsayılan SpaceIds), StepNumber / NumberExpr, StepTitle. *@
+@{
+    bool readOnly = ViewData["ReadOnly"] as bool? ?? false;
+    bool multiple = ViewData["Multiple"] as bool? ?? true;
+    string fieldName = ViewData["FieldName"] as string ?? "SpaceIds";
+    string title = ViewData["StepTitle"] as string ?? (multiple ? "Alan seçin" : "Paylaşımlı alan seçin");
+    string number = ViewData["StepNumber"]?.ToString() ?? "1";
+    string numberExpr = ViewData["NumberExpr"] as string ?? $"'{number}'";
+}
+<div class="card">
+    <div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-[12px] font-bold" x-text="@numberExpr">@number</span>
+        <span>@title</span>
+    </div>
+
+    <template x-for="space in selectedSpaces" :key="space.id">
+        <input type="hidden" name="@fieldName" :value="space.id" />
+    </template>
+
+    <div class="mb-3" x-show="selectedSpaces.length > 0">
+        <div class="text-[12.5px] text-muted mb-1.5">Seçilen alanlar</div>
+        <div class="grid grid-cols-1 gap-2">
+            <template x-for="space in selectedSpaces" :key="space.id">
+                <div class="rounded-lg border border-primary bg-primary/5 p-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[14px] font-bold text-primary" x-text="space.namePath"></div>
+                            <div class="text-[12.5px] text-muted mt-0.5" x-text="areaText(space.area)"></div>
+                        </div>
+                        @if (!readOnly)
+                        {
+                            <button type="button" class="btn btn-secondary btn-sm shrink-0" x-on:click="removeSpace(space.id)">Kaldır</button>
+                        }
+                    </div>
+                    <div class="mt-1.5 text-[12px] text-amber-800" x-show="selectedProblem(space)" x-text="selectedProblem(space)"></div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    @if (!readOnly)
+    {
+        <div x-show="pickerRoots.length > 0">
+            <input type="search" class="form-control mb-3" placeholder="Alan ara…" x-model="pickerQuery" aria-label="Alan ara" />
+            <div class="text-[12.5px] text-muted mb-2">
+                @(multiple ? "Birden çok alan seçebilirsiniz; bir alan ile üst ya da alt alanı birlikte seçilemez." : "Paylaşımlı bir alan seçin.")
+                Dolu ve ön tahsisli alanlar seçilen başlangıç-bitiş tarihine göre gösterilir.
+            </div>
+            <div class="max-h-[420px] overflow-y-auto pr-1 space-y-2">
+                <template x-for="root in pickerRoots" :key="root.id">
+                    <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
+                        <button type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left text-[13.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                :aria-expanded="isRootOpen(root.id) ? 'true' : 'false'" x-on:click="toggleRoot(root.id)">
+                            <span x-text="root.name"></span>
+                            <span class="text-muted" x-text="isRootOpen(root.id) ? '▾' : '▸'"></span>
+                        </button>
+                        <div class="border-t border-[var(--color-border)] px-2 py-2" x-show="isRootOpen(root.id)" x-cloak>
+                            <div class="text-[12.5px] text-muted px-2 py-1" x-show="treeOf(root.id).loading">Yükleniyor…</div>
+                            <div class="text-[12.5px] text-amber-800 px-2 py-1" x-show="treeOf(root.id).error" x-text="treeOf(root.id).error"></div>
+                            <template x-for="node in visibleNodes(root.id)" :key="node.id">
+                                <div :class="indentClass(node.depth)">
+                                    <div class="flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-primary/5">
+                                        <button type="button" class="w-5 shrink-0 text-muted text-[12px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                x-show="hasChildren(treeOf(root.id), node) && !pickerQuery" x-on:click="toggleCollapse(node)"
+                                                :aria-label="pickerCollapsed[node.id] ? 'Alt alanları aç' : 'Alt alanları kapat'"
+                                                x-text="pickerCollapsed[node.id] ? '▸' : '▾'"></button>
+                                        <span class="w-5 shrink-0" x-show="!(hasChildren(treeOf(root.id), node) && !pickerQuery)"></span>
+                                        <button type="button" class="flex-1 min-w-0 flex items-center gap-2 text-left rounded-md px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed"
+                                                :class="nodeDisabled(treeOf(root.id), node) && !isSelected(node.id) ? 'opacity-60' : ''"
+                                                :disabled="nodeDisabled(treeOf(root.id), node)"
+                                                :aria-pressed="isSelected(node.id) ? 'true' : 'false'"
+                                                x-on:click="toggleNode(treeOf(root.id), node)">
+                                            <span class="inline-flex w-4 h-4 shrink-0 items-center justify-center rounded border text-[11px] leading-none"
+                                                  x-show="node.selectable || isSelected(node.id)"
+                                                  :class="isSelected(node.id) ? 'bg-primary border-primary text-white' : 'border-[var(--color-border)]'"
+                                                  x-text="isSelected(node.id) ? '✓' : ''"></span>
+                                            <span class="text-[13.5px] truncate" :class="node.selectable ? 'font-medium' : 'text-muted'" x-text="node.name"></span>
+                                            <span class="text-[12px] text-muted shrink-0" x-text="areaText(node.area)"></span>
+                                            <span class="text-[11px] rounded px-1.5 py-0.5 shrink-0" x-show="nodeNote(treeOf(root.id), node)"
+                                                  :class="nodeNoteClass(node)" x-text="nodeNote(treeOf(root.id), node)"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+        <div class="text-muted text-sm italic" x-show="pickerRoots.length === 0">Yetki kapsamınızda seçilebilir alan bulunmuyor.</div>
+    }
+    @Html.ValidationMessage("SpaceIds", new { @class = "form-error" })
+    @if (fieldName != "SpaceIds")
+    {
+        @Html.ValidationMessage(fieldName, new { @class = "form-error" })
+    }
+</div>

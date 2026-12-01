@@ -204,7 +204,7 @@ public class LeaseGroupServiceTests : IDisposable
         var update = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(
                 new UpdateLeaseDraftInput(
-                    lease.Id, seed.SpaceId, lease.TenantId, Start, End,
+                    lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
                     DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
                     lease.RowVersion, seed.ApplicantId)));
         var delete = await Assert.ThrowsAnyAsync<BusinessException>(() =>
@@ -249,7 +249,7 @@ public class LeaseGroupServiceTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).ResubmitRevisionAsync(
                 new ResubmitLeaseRevisionInput(
-                    lease.Id, seed.SpaceId, lease.TenantId, Start, End,
+                    lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
                     DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
                     "Düzeltildi", current.RowVersion, seed.ApplicantId)));
 

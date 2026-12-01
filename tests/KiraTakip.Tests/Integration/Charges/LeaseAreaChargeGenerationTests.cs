@@ -38,7 +38,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
     private RateResolverService CreateResolver() => new(
         new LeaseRateOverrideRepository(_ctx),
         new SpaceRateResolver(
-            new SpaceRepository(_ctx),
+            new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx)),
         new LeaseRepository(_ctx),
@@ -50,7 +50,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         new UnitOfWork(_ctx),
         CreateResolver(),
         new LeaseRepository(_ctx),
-        new SpaceRepository(_ctx),
+        new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx),
         TestScopes.Global());
 
@@ -60,7 +60,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         CreateResolver(),
         new BatchRateResolver(
             new LeaseRateOverrideRepository(_ctx),
-            new SpaceRepository(_ctx),
+            new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx),
             new LeaseRepository(_ctx)),

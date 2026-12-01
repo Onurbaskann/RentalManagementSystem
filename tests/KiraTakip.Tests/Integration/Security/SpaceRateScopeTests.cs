@@ -158,7 +158,7 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var (matrix, rateType, categoryId) = await SeedRatesAsync();
         await SpaceTestSeed.AddRateAsync(Ctx, matrix.RootA, categoryId, rateType.Id, 150m);
         var resolver = new SpaceRateResolver(
-            new SpaceRepository(Ctx), new SpaceRateRepository(Ctx), new RateScheduleRepository(Ctx));
+            new SpaceRepository(Ctx, TestBusinessClock.Create()), new SpaceRateRepository(Ctx), new RateScheduleRepository(Ctx));
 
         var snapshot = await resolver.ResolveAsync(matrix.ChildA1.Id, categoryId, rateType.Id, new DateTime(2026, 5, 1));
 

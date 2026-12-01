@@ -1,4 +1,6 @@
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Common;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Document;
@@ -52,22 +54,38 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
 
     Task<LeaseSpaceContextDto?> GetSpaceContextAsync(int spaceId);
 
-    /// <summary>
-    /// Aktif ve kiralanabilir alanların düz listesi (kapsamdakiler). sharedOnly: true = yalnız paylaşımlı,
-    /// false = paylaşımlı olmayanlar. includeSpaceId verilirse (taslak düzenleme) o alan her durumda listeye girer.
-    /// </summary>
-    Task<List<LeaseSpaceOptionDto>> GetSelectableSpacesAsync(
-        bool sharedOnly,
-        SpaceAccessScope scope,
-        int? includeSpaceId = null);
+    /// <summary>Ağaç seçicinin başlangıç düğümleri: kapsamdaki aktif alanlardan, kapsamdaki başka bir alanın altında kalmayanlar (global kapsamda kökler).</summary>
+    Task<IReadOnlyList<LeaseSpaceRootDto>> GetSpaceTreeRootsAsync(SpaceAccessScope scope);
 
-    /// <summary>Çakışma yalnız aynı alan için (D2).</summary>
-    Task<bool> HasOverlappingActiveLeaseAsync(
-        int spaceId,
-        DateTime startDate,
-        DateTime endDate,
-        int? excludeLeaseId,
-        int? excludeLeaseGroupId = null);
+    /// <summary>
+    /// Kök alan ve aktif torunları (ad yolu dahil). Kök yoksa, pasifse ya da kapsam dışıysa boş liste döner.
+    /// Kapsam kökü seçilen alanın üstündeyse ya da eşitse alt ağacın tamamı kapsamdadır.
+    /// </summary>
+    Task<IReadOnlyList<LeaseSpaceTreeRow>> GetSpaceTreeRowsAsync(int rootId, SpaceAccessScope scope);
+
+    /// <summary>Verilen alanların seçici gösterimi (kapsamdakiler; ad yolu ve m²).</summary>
+    Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsByIdsAsync(IReadOnlyCollection<int> ids, SpaceAccessScope scope);
+
+    /// <summary>
+    /// Silinmemiş sözleşmelerin alan satırları: alanı verilen yolların kendisi, atası ya da torunu olan ve tutma aralığı
+    /// (SpaceOccupancyPolicy.LeaseHoldRange) [from,to] ile kesişenler. Kapsam süzgeci yoktur (doluluk iç sorgusu).
+    /// </summary>
+    Task<IReadOnlyList<OccupancyRecord>> GetLeaseOccupancyAsync(
+        IReadOnlyCollection<string> paths,
+        DateTime from,
+        DateTime to);
+
+    /// <summary>Kapsamdaki sözleşmenin alanlarının güncel yolları (kök kilidi için); AsNoTracking.</summary>
+    Task<IReadOnlyList<string>> GetSpacePathsByLeaseAsync(int leaseId, SpaceAccessScope scope);
+
+    /// <summary>Grubun silinmemiş üye sözleşmeleri (Id, kiracı, durum); kilit sonrası doğrulama için, AsNoTracking.</summary>
+    Task<IReadOnlyList<(int LeaseId, int TenantId, LeaseStatus Status)>> GetGroupMembersAsync(int groupId);
+
+    /// <summary>Sözleşmenin DB'deki güncel durumu ve RowVersion'ı; kilit sonrası yeniden doğrulama için, AsNoTracking. Silinmişse null.</summary>
+    Task<(LeaseStatus Status, byte[] RowVersion)?> GetDecisionStateAsync(int leaseId);
+
+    /// <summary>Kapsamdaki grubun sözleşmelerinin alanlarının güncel yolları (kök kilidi için); AsNoTracking.</summary>
+    Task<IReadOnlyList<string>> GetSpacePathsByGroupAsync(int groupId, SpaceAccessScope scope);
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope scope);
     /// <summary>İzlenen taslak; alan satırları (Areas) yüklü. Kapsam dışıysa null.</summary>
     Task<Lease?> GetForDecisionAsync(int leaseId, SpaceAccessScope scope);

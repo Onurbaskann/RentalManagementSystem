@@ -5,12 +5,20 @@
     bool readOnly = ViewData["ReadOnly"] as bool? ?? false;
     var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 }
-@await Html.PartialAsync("_LeaseSpaceSelectScripts", Model.AvailableSpaces)
+@await Html.PartialAsync("_LeaseSpaceSelectScripts", new LeaseSpacePickerConfig(
+    Model.SpaceTreeRoots,
+    Model.SelectedSpaces,
+    Shared: false,
+    Multiple: true,
+    FieldName: "SpaceIds",
+    leaseId,
+    readOnly,
+    Model.ShownPreAllocationIds,
+    Model.ConfirmPreAllocationRemoval))
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('leaseForm', () => ({
             ...window.leaseSpaceSelect(),
-            spaceId: @(Model.SpaceId?.ToString() ?? "null"),
             tenantId: @(Model.TenantId > 0 ? Model.TenantId : "null"),
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
@@ -24,9 +32,7 @@
             loading: false,
             error: null,
             lineItems: @Html.Raw(JsonSerializer.Serialize(Model.LeaseLineItems, jsonOptions)),
-            spaceAreas: @Html.Raw(ViewBag.SpaceAreas ?? "{}"),
-            rentedArea: @(Model.RentedArea?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"),
-            spaceAreaText() { const a = this.spaceAreas[this.spaceId]; return a ? `${a} m² (tamamı)` : ''; },
+            previewTenantIds() { return Number(this.tenantId) > 0 ? [Number(this.tenantId)] : []; },
             calculateDefaultEndDate(startDateStr) {
                 if (!startDateStr || !/^\d{4}-\d{2}-\d{2}/.test(startDateStr)) return '';
                 const [y, m, d] = startDateStr.split('-').map(Number);
@@ -56,28 +62,28 @@
             },
             init() {
                 if (!this.readOnly) {
-                    this.$watch('spaceId', () => {
-                        this.rentedArea = null;
-                        this.fetchLineItems();
-                    });
+                    this.initSpaceTreePicker();
+                    this.initPreAllocationReminder();
+                    this.$watch(() => this.primarySpaceId(), () => this.fetchLineItems());
                     this.$watch('tenantId', () => this.fetchLineItems());
                     this.$watch('startDate', () => this.fetchLineItems());
                 }
-                if (this.lineItems.length === 0 && this.spaceId && this.tenantId && this.startDate)
+                if (this.lineItems.length === 0 && this.primarySpaceId() && this.tenantId && this.startDate)
                     this.fetchLineItems();
             },
             async fetchLineItems() {
-                if (this.readOnly || !this.spaceId || !this.tenantId || !this.startDate) return;
+                const spaceId = this.primarySpaceId();
+                if (this.readOnly || !spaceId || !this.tenantId || !this.startDate) return;
                 this.loading = true; this.error = null;
                 try {
                     const leasePart = this.leaseId ? `&leaseId=${this.leaseId}` : '';
-                    const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${this.spaceId}&tenantId=${this.tenantId}&startDate=${this.startDate}${leasePart}`);
+                    const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${spaceId}&tenantId=${this.tenantId}&startDate=${this.startDate}${leasePart}`);
                     if (!response.ok) throw new Error('Tarife kalemleri alınamadı.');
                     this.lineItems = (await response.json()).map(item => ({ ...item }));
                 } catch (error) { this.error = error.message; }
                 finally { this.loading = false; }
             },
-            spaceArea() { return this.rentedArea > 0 ? this.rentedArea : (this.spaceAreas[this.spaceId] ?? 0); },
+            spaceArea() { return this.totalSelectedArea(); },
             amount(item) { return item.calculationMethod == 2 ? item.unitValue * this.spaceArea() : item.unitValue; },
             sourceLabel(source) {
                 const labels = { LeaseRateOverride: 'Sözleşme Tarifesi', SpaceRate: 'Alan Tarifesi', RateSchedule: 'Genel Tarife', ManualInput: 'Manuel Giriş' };

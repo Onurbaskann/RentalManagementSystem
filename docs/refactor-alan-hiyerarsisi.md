@@ -551,6 +551,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 - **Geçici kural (F2a–F3 arası, S-15):** sözleşmeler tek alanlıdır; sözleşmeli tahakkukta `Tahakkuklar.AlanId` sözleşmenin tek `SozlesmeAlanlari` satırının alanıyla **doldurulur** (bugünkü `UnitId` davranışı). Mağaza çözümü ve kapsam filtreleri bu alanı kullanır. F3'te kalem detayı gelince sözleşmeli tahakkukta `AlanId` boş bırakılır (§4.3) ve alan detaydan okunur; DB her fazda sıfırlandığı için veri çevirmesi gerekmez.
 - **Migration:** `ReplacePropertyUnitWithSpace`.
 - **Kabul:** derleme hatası yok; mevcut sözleşme/fatura/rezervasyon/ödeme akışları tek alanla eskisi gibi çalışır; silinen özelliklerin testleri silinmiş, kalanlar alan modeline çevrilmiş ve yeşil.
+- **✅ TAMAM (2026-11-30, son commit `1a1d8d3`):** P1–P7 ve P7f (kapsam servis içinde, fail-closed) uygulandı; tam paket 1385/1385; opus ve Codex son denetimi engelleyici bulgu yok. Açık düşük notlar ve K62 canlı geçiş ön koşulları: `refactor-alan-f2a-parcalar.md` "Son denetim".
 
 ### F2b — Çok alanlı sözleşme, doluluk, ön tahsis, kilitler
 
@@ -558,6 +559,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 - **Ara durum (Codex B01):** çok alanlı **taslak** açılır, kaydedilir, revizyona gider; çok alanlı sözleşmenin **onayı kapalıdır** (servis hatası: "çok alanlı onay F3'te"). Tek alanlı akış S-15 ile sürer.
 - **Migration:** `AddPreAllocations`.
 - **Kabul:** analiz §3.1 Kat 1 senaryosu; §4.1 kuralları 1–9; ata/torun çakışmaları; Sona erdi ve feshedilmiş sözleşmenin tuttuğu aralıklar; eşzamanlılık testleri (aynı anda Kat 1 + Ofis 101; alt alan ekleme ↔ üstü pasifleştirme; rezervasyon ↔ pasifleştirme; taslak ↔ başka kökteki ön tahsisin süre dolumu).
+- **✅ TAMAM (2026-11-30, commit bekliyor):** Q1a–Q7b uygulandı (kart `refactor-alan-f2b-parcalar.md`); migration'lar `AddBusinessTimeZoneSetting` + `AddPreAllocations` (yalnız yeni tablo + koşullu ayar INSERT); tam paket 1684/1684; her parça ve birleşik son denetim opus ONAY; Codex denetimi (2026-12-01) iki bulgusu düzeltildi. F3'e notlar ve açık düşük notlar kartta ("Son denetim").
 
 ### F3 — Tarife dondurma ve tahakkuk
 

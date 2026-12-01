@@ -15,6 +15,13 @@ public sealed class OperationalPolicyProvider(IServiceScopeFactory scopeFactory)
         => Volatile.Read(ref current)
            ?? throw new InvalidOperationException("Operasyonel sistem ayarları henüz yüklenmedi.");
 
+    public bool TryGetCurrent(out OperationalPolicySettings settings)
+    {
+        var value = Volatile.Read(ref current);
+        settings = value!;
+        return value != null;
+    }
+
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         using var scope = scopeFactory.CreateScope();

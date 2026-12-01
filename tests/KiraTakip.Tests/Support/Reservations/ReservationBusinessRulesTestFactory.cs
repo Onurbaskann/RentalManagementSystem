@@ -14,16 +14,15 @@ internal static class ReservationBusinessRulesTestFactory
         => new ReservationBusinessRules(
             CreatePolicyProvider(settings),
             scopeReader ?? TestScopes.Global(),
-            new FixedTimeProvider(utcNow ?? new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero)));
+            CreateClock(utcNow));
+
+    public static KiraTakip.Services.Interfaces.Settings.IBusinessClock CreateClock(
+        DateTimeOffset? utcNow = null)
+        => TestBusinessClock.At(utcNow ?? new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero));
 
     public static IReservationPolicyProvider CreatePolicyProvider(
         ReservationPolicySettings? settings = null)
         => new StaticReservationPolicyProvider(settings ?? new ReservationPolicySettings());
-
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => utcNow;
-    }
 
     private sealed class StaticReservationPolicyProvider(ReservationPolicySettings settings)
         : IReservationPolicyProvider

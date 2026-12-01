@@ -87,7 +87,7 @@ public class ReservationBusinessRulesTests
             => new(
                 ReservationBusinessRulesTestFactory.CreatePolicyProvider(),
                 scope,
-                new FixedTimeProvider(UtcNow));
+                ReservationBusinessRulesTestFactory.CreateClock(UtcNow));
 
         CreateRules(TestScopes.For("/10/")).EnsureAccessScope("/10/20/");
         CreateRules(TestScopes.For("/10/20/")).EnsureAccessScope("/10/20/");
@@ -95,11 +95,6 @@ public class ReservationBusinessRulesTests
         var exception = Assert.Throws<BusinessException>(() =>
             CreateRules(TestScopes.For()).EnsureAccessScope("/10/20/"));
         Assert.Equal("RESERVATION_OUT_OF_SCOPE", exception.Code);
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     [Fact]

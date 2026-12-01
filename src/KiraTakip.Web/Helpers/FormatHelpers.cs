@@ -1,13 +1,15 @@
 using System.Globalization;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Settings;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Web.Helpers;
 
 public static class FormatHelpers
 {
     private static readonly CultureInfo TrCulture = new("tr-TR");
-    private static readonly Lazy<TimeZoneInfo> TurkeyTimeZone = new(ResolveTurkeyTimeZone);
+    private static readonly Lazy<TimeZoneInfo> DefaultTimeZone = new(() => BusinessTimeZone.Resolve(null));
+    private static IBusinessClock? clock;
 
     public static string Tl(this decimal value, int decimalPlaces = 2) =>
         value.ToString($"N{decimalPlaces}", TrCulture) + " ₺";
@@ -56,7 +58,7 @@ public static class FormatHelpers
         var utc = utcValue.Kind == DateTimeKind.Utc
             ? utcValue
             : DateTime.SpecifyKind(utcValue, DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, TurkeyTimeZone.Value);
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, CurrentTimeZone);
     }
 
     public static string TurkiyeTarihSaat(this DateTime utcValue) =>
@@ -80,15 +82,9 @@ public static class FormatHelpers
     private static string FormatPercentage(string formattedValue, int decimalPlaces) =>
         "%" + (decimalPlaces > 0 ? formattedValue.TrimEnd('0').TrimEnd(',') : formattedValue);
 
-    private static TimeZoneInfo ResolveTurkeyTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(ReservationPolicySettings.TimeZoneId);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-        }
-    }
+    public static void Configure(IBusinessClock businessClock) =>
+        Volatile.Write(ref clock, businessClock);
+
+    private static TimeZoneInfo CurrentTimeZone =>
+        Volatile.Read(ref clock)?.TimeZone ?? DefaultTimeZone.Value;
 }

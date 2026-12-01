@@ -70,6 +70,13 @@
                 <span class="nav-label">Alanlar</span>
             </a>
         }
+        @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.PreAllocation.Module))
+        {
+            <a href="/PreAllocation" class="nav-item nav-item-sub @(currentController == "PreAllocation" ? "nav-item-active" : "")">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></svg>
+                <span class="nav-label">Ön Tahsisler</span>
+            </a>
+        }
         @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.Tenant.Module))
         {
             <a href="/Tenant" class="nav-item @(currentController == "Tenant" ? "nav-item-active" : "")">

@@ -171,7 +171,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
     {
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var chargeTypeRepository = new ChargeTypeRepository(_context);
-        var spaceRepository = new SpaceRepository(_context);
+        var spaceRepository = new SpaceRepository(_context, TestBusinessClock.Create());
         var storeRepository = new StoreRepository(_context);
         var unitOfWork = new UnitOfWork(_context);
         var spaceService = new SpaceService(

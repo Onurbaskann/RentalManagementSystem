@@ -480,8 +480,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         // Act 1: Tenant Actor
@@ -566,8 +566,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
@@ -647,8 +647,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         // Act: Update user fullName, keeping the same RoleId (KiraciYoneticisi)
@@ -872,8 +872,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         // Authorized Internal Actor should see KiraciYoneticisi even if target user currently has customRole
@@ -957,8 +957,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         var options = await service.GetEditRoleOptionsAsync(
@@ -1068,8 +1068,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         await service.EditTenantUserAsync(new EditTenantUserInput(
@@ -1155,8 +1155,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>
@@ -1233,8 +1233,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         try
@@ -1330,8 +1330,8 @@ public class RoleAssignmentSecurityTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(),
-            new SpaceRepository(_context),
-            new SpaceScopeService(new SpaceRepository(_context)),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
+            new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance);
 
         var ex = await Assert.ThrowsAsync<BusinessException>(() =>

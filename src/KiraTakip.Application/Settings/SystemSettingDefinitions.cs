@@ -55,6 +55,11 @@ public static class SystemSettingDefinitions
         public const string DateToleranceDays = "BankMatching.DateToleranceDays";
     }
 
+    public static class General
+    {
+        public const string BusinessTimeZoneId = "General.BusinessTimeZoneId";
+    }
+
     public static readonly IReadOnlyList<SystemSettingDefinition> All =
     [
         new(1, Reservation.MinimumDurationMinutes, "Minimum rezervasyon süresi", "Rezervasyon",
@@ -101,7 +106,10 @@ public static class SystemSettingDefinitions
             SystemSettingInputKind.Integer, true, 0, 100),
         new(16, BankMatching.DateToleranceDays, "Tarih yakınlık süresi", "Banka Eşleştirme",
             "Ödeme ve banka hareketi aday sıralamasında yakın tarih kabul edilecek gün sayısı.", "15",
-            SystemSettingInputKind.Integer, true, 0, 365)
+            SystemSettingInputKind.Integer, true, 0, 365),
+        new(18, General.BusinessTimeZoneId, "İş saat dilimi", "Genel",
+            "Tarih, saat ve gün sınırı hesaplarında kullanılan saat dilimi (IANA veya Windows kimliği).",
+            BusinessTimeZone.DefaultIanaId, SystemSettingInputKind.Text, true)
     ];
 
     private static readonly IReadOnlyDictionary<string, SystemSettingDefinition> ByKey =
@@ -231,7 +239,11 @@ public static class SystemSettingDefinitions
             LeaseExpiringSoonStatusDays = ParseRequiredInt(values, Lease.ExpiringSoonStatusDays),
             DashboardExpiringLeaseLookaheadDays = ParseRequiredInt(values, Dashboard.ExpiringLeaseLookaheadDays),
             BankMatchingAmountTolerancePercent = ParseRequiredInt(values, BankMatching.AmountTolerancePercent),
-            BankMatchingDateToleranceDays = ParseRequiredInt(values, BankMatching.DateToleranceDays)
+            BankMatchingDateToleranceDays = ParseRequiredInt(values, BankMatching.DateToleranceDays),
+            BusinessTimeZoneId = values.TryGetValue(General.BusinessTimeZoneId, out var timeZoneId)
+                && !string.IsNullOrWhiteSpace(timeZoneId)
+                    ? timeZoneId.Trim()
+                    : BusinessTimeZone.DefaultIanaId
         };
 
     private static decimal ParseRequiredDecimal(IReadOnlyDictionary<string, string> values, string key)

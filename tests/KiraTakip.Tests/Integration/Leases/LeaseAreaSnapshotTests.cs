@@ -72,7 +72,7 @@ public class LeaseAreaSnapshotTests : IDisposable
 
         await _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(new UpdateLeaseDraftInput(
             lease.Id,
-            newSpace.Id,
+            [newSpace.Id],
             seed.TenantId,
             lease.StartDate,
             lease.EndDate,

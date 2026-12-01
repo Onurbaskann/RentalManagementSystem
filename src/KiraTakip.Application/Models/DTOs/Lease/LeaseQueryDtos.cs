@@ -74,18 +74,6 @@ public record LeaseDraftUploadContextDto(
     int TenantId,
     IReadOnlyList<string> SpacePaths);
 
-public record CreateLeaseInput(
-    int SpaceId,
-    int TenantId,
-    DateTime StartDate,
-    DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
-    string? Description,
-    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
-    bool IsRentFree = false,
-    decimal? RentedArea = null);
-
 public record ExtendLeaseInput(
     int LeaseId,
     DateTime NewEndDate,

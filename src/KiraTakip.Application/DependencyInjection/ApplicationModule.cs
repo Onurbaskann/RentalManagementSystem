@@ -62,6 +62,8 @@ public static class ApplicationModule
         services.AddScoped<ISpaceTypeService, SpaceTypeService>();
         services.AddScoped<ISpaceAttributeService, SpaceAttributeService>();
         services.AddScoped<ISpaceRateService, SpaceRateService>();
+        services.AddScoped<IPreAllocationService, PreAllocationService>();
+        services.AddScoped<IPreAllocationExpirationService, PreAllocationExpirationService>();
 
         // Tenants
         services.AddScoped<ITenantService, TenantService>();

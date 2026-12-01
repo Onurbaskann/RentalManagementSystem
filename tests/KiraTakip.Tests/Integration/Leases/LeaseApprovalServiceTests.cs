@@ -100,7 +100,7 @@ public class LeaseApprovalServiceTests : IDisposable
         var applicant = CreateService(seed.ApplicantId);
         await applicant.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
             lease.Id,
-            seed.SpaceId,
+            [seed.SpaceId],
             seed.TenantId,
             lease.StartDate,
             lease.EndDate.AddDays(1),
@@ -125,7 +125,7 @@ public class LeaseApprovalServiceTests : IDisposable
         await Assert.ThrowsAsync<BusinessException>(() => CreateService(seed.ReviewerId).UpdateDraftAsync(
             new UpdateLeaseDraftInput(
                 lease.Id,
-                seed.SpaceId,
+                [seed.SpaceId],
                 seed.TenantId,
                 lease.StartDate,
                 lease.EndDate,
@@ -143,7 +143,7 @@ public class LeaseApprovalServiceTests : IDisposable
         await _context.Entry(lease).ReloadAsync();
         await applicant.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
             lease.Id,
-            seed.SpaceId,
+            [seed.SpaceId],
             seed.TenantId,
             lease.StartDate,
             lease.EndDate,
@@ -552,7 +552,7 @@ public class LeaseApprovalServiceTests : IDisposable
 
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => reviewer.ApproveAsync(
             Approval(lease, seed.ReviewerId)));
-        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
+        Assert.Equal(LeaseErrorCodes.SpaceOccupied, ex.Code);
         Assert.Equal(LeaseStatus.Draft, lease.Status);
     }
 
@@ -574,7 +574,7 @@ public class LeaseApprovalServiceTests : IDisposable
             seed,
             startDate: new DateTime(2026, 10, 31),
             endDate: new DateTime(2026, 12, 31)));
-        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
+        Assert.Equal(LeaseErrorCodes.SpaceOccupied, ex.Code);
 
         var after = await CreateDraftAsync(
             seed,
@@ -731,7 +731,7 @@ public class LeaseApprovalServiceTests : IDisposable
         var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => CreateService(seed.ReviewerId)
             .ExtendAsync(ExtendInput(lease.Id, DateTime.Today.AddMonths(1))));
 
-        Assert.Equal("Lease.ActiveSpaceConflict", ex.Code);
+        Assert.Equal(LeaseErrorCodes.SpaceOccupied, ex.Code);
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.Ended, lease.Status);
     }
@@ -789,7 +789,7 @@ public class LeaseApprovalServiceTests : IDisposable
     {
         var service = CreateService(seed.ApplicantId);
         var lease = await service.CreateDraftAsync(new CreateLeaseDraftInput(
-            seed.SpaceId,
+            [seed.SpaceId],
             seed.TenantId,
             startDate ?? new DateTime(2026, 9, 1),
             endDate ?? new DateTime(2026, 10, 31),
@@ -818,14 +818,14 @@ public class LeaseApprovalServiceTests : IDisposable
         var rateResolver = new RateResolverService(
             rateRepository,
             new SpaceRateResolver(
-                new SpaceRepository(_context),
+                new SpaceRepository(_context, TestBusinessClock.Create()),
                 new SpaceRateRepository(_context),
                 new RateScheduleRepository(_context)),
             leaseRepository,
             new TenantRepository(_context));
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
-            new SpaceRepository(_context),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceRateRepository(_context),
             new RateScheduleRepository(_context),
             leaseRepository);
@@ -835,7 +835,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new UnitOfWork(_context),
             rateResolver,
             leaseRepository,
-            new SpaceRepository(_context),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
             new TenantRepository(_context),
             scopeContext);
         var currentUser = new TestCurrentUserContext(actorUserId, isSuperAdmin);
@@ -867,7 +867,10 @@ public class LeaseApprovalServiceTests : IDisposable
                 new DocumentRepository(_context),
                 new DocumentTypeRepository(_context),
                 new LeaseReviewHistoryRepository(_context),
-                scopeContext),
+                scopeContext,
+                new SpaceLockRepository(_context),
+                new PreAllocationRepository(_context),
+                TestBusinessClock.Create()),
             new DocumentService(
                 new DocumentRepository(_context),
                 new DocumentContentRepository(_context),
@@ -879,7 +882,9 @@ public class LeaseApprovalServiceTests : IDisposable
                 scopeContext,
                 currentUser,
                 new UnitOfWork(_context)),
-            scopeContext);
+            scopeContext,
+            TestBusinessClock.Create(),
+            new PreAllocationRepository(_context));
     }
 
     private IChargeGenerationService CreateChargeGenerationService()
@@ -889,7 +894,7 @@ public class LeaseApprovalServiceTests : IDisposable
         var rateResolver = new RateResolverService(
             rateRepository,
             new SpaceRateResolver(
-                new SpaceRepository(_context),
+                new SpaceRepository(_context, TestBusinessClock.Create()),
                 new SpaceRateRepository(_context),
                 new RateScheduleRepository(_context)),
             leaseRepository,
@@ -900,7 +905,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new UnitOfWork(_context),
             rateResolver,
             leaseRepository,
-            new SpaceRepository(_context),
+            new SpaceRepository(_context, TestBusinessClock.Create()),
             new TenantRepository(_context),
             TestScopes.Global());
     }

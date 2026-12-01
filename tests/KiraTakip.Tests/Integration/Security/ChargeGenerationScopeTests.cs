@@ -29,13 +29,13 @@ public sealed class ChargeGenerationScopeTests(DatabaseFixture fixture) : ScopeT
             new RateResolverService(
                 new LeaseRateOverrideRepository(Ctx),
                 new SpaceRateResolver(
-                    new SpaceRepository(Ctx),
+                    new SpaceRepository(Ctx, TestBusinessClock.Create()),
                     new SpaceRateRepository(Ctx),
                     new RateScheduleRepository(Ctx)),
                 new LeaseRepository(Ctx),
                 new TenantRepository(Ctx)),
             new LeaseRepository(Ctx),
-            new SpaceRepository(Ctx),
+            new SpaceRepository(Ctx, TestBusinessClock.Create()),
             new TenantRepository(Ctx),
             scope);
 

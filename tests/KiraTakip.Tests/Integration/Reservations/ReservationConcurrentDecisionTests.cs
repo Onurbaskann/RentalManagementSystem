@@ -111,7 +111,8 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
                 scopeReader,
                 null!,
                 new UnitOfWork(context),
-                new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector());
+                new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
+                new KiraTakip.Repositories.Spaces.SpaceLockRepository(context));
             try
             {
                 await service.ApproveAsync(new ApproveReservationInput(

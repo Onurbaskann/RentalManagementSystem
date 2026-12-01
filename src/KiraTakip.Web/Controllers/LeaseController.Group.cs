@@ -3,6 +3,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Tenant;
 using KiraTakip.Models.Enums;
+using KiraTakip.Services.Leases;
 using KiraTakip.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,8 +25,15 @@ public partial class LeaseController
     {
         var viewModel = new LeaseGroupFormViewModel();
         await PopulateGroupCreateOptionsAsync(viewModel);
-        if (spaceId.HasValue && viewModel.AvailableSpaces.Any(space => space.Id == spaceId.Value))
-            viewModel.SpaceId = spaceId;
+        if (spaceId.HasValue)
+        {
+            var options = await leaseService.GetSpaceOptionsAsync([spaceId.Value]);
+            if (options.Any(space => space.IsShared))
+            {
+                viewModel.SpaceId = spaceId;
+                viewModel.SelectedSpaces = options;
+            }
+        }
         if (tenantId.HasValue)
         {
             if (viewModel.Tenants.All(tenant => tenant.Id != tenantId.Value)) return NotFound();
@@ -58,12 +66,14 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId()));
+                CurrentActorUserId(),
+                viewModel.ShownPreAllocationIds,
+                viewModel.ConfirmPreAllocationRemoval));
             return RedirectToAction(nameof(Group), new { id = group.Id });
         }
-        catch (BusinessValidationException exception)
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
-            ModelState.AddModelError(exception.Field, exception.Message);
+            ModelState.AddModelError(field, exception.Message);
             await PopulateGroupCreateOptionsAsync(viewModel);
             return View(GroupFormView, viewModel);
         }
@@ -159,12 +169,14 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId()));
+                CurrentActorUserId(),
+                viewModel.ShownPreAllocationIds,
+                viewModel.ConfirmPreAllocationRemoval));
             return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
         }
-        catch (BusinessValidationException exception)
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
-            ModelState.AddModelError(exception.Field, exception.Message);
+            ModelState.AddModelError(field, exception.Message);
             await PopulateGroupEditOptionsAsync(viewModel);
             return View(GroupFormView, viewModel);
         }
@@ -176,8 +188,17 @@ public partial class LeaseController
     public async Task<IActionResult> ResubmitGroup(ResubmitLeaseGroupViewModel viewModel)
     {
         ThrowIfModelStateInvalid();
-        await leaseGroupService.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-            viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+        try
+        {
+            await leaseGroupService.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
+                viewModel.GroupId, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+        }
+        catch (BusinessException exception) when (
+            exception.Code is LeaseErrorCodes.PreAllocationListChanged or LeaseErrorCodes.PreAllocationRemovalNotConfirmed)
+        {
+            TempData["Error"] = "Grubu düzenleyip ön tahsis kaldırmayı onaylayın.";
+            return RedirectToAction(nameof(EditGroup), new { id = viewModel.GroupId });
+        }
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
 
@@ -310,13 +331,15 @@ public partial class LeaseController
                         member.Area,
                         BuildRateOverrideInputs(member.LeaseLineItems, viewModel.IsRentFree)))
                     .ToList(),
-                CurrentActorUserId()));
+                CurrentActorUserId(),
+                viewModel.ShownPreAllocationIds,
+                viewModel.ConfirmPreAllocationRemoval));
             TempData["Success"] = "Grup yeniden yapılandırıldı. Yeni grup onay bekliyor.";
             return RedirectToAction(nameof(Group), new { id = newGroup.Id });
         }
-        catch (BusinessValidationException exception)
+        catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
-            ModelState.AddModelError(exception.Field, exception.Message);
+            ModelState.AddModelError(field, exception.Message);
             await PopulateGroupRestructureOptionsAsync(viewModel);
             return View(GroupRestructureView, viewModel);
         }
@@ -333,10 +356,10 @@ public partial class LeaseController
             viewModel.SpaceArea = group.SpaceArea;
         }
         viewModel.Tenants = await tenantService.GetAllAsync();
-        ViewBag.SpaceAreas = System.Text.Json.JsonSerializer.Serialize(
-            new Dictionary<int, double> { [viewModel.SpaceId ?? 0] = (double)viewModel.SpaceArea });
     }
 
+    private static List<LeaseSpaceOptionDto> FixedSpaceOption(int? spaceId, string path, decimal area)
+        => spaceId.HasValue ? [new LeaseSpaceOptionDto(spaceId.Value, path, path, area, true)] : [];
 
     private List<LeaseGroupMemberInput> BuildGroupMemberInputs(LeaseGroupFormViewModel viewModel)
         => viewModel.Members
@@ -349,9 +372,10 @@ public partial class LeaseController
 
     private async Task PopulateGroupCreateOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
-        viewModel.AvailableSpaces = await leaseService.GetSelectableSpacesAsync(true);
+        if (viewModel.SpaceId.HasValue && viewModel.SelectedSpaces.Count == 0)
+            viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync([viewModel.SpaceId.Value]);
+        viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
-        ViewBag.SpaceAreas = SerializeSpaceAreas(viewModel.AvailableSpaces);
         await SetLeaseKindChoiceAsync(true, null);
     }
 
@@ -365,9 +389,7 @@ public partial class LeaseController
             viewModel.SpacePath = group.SpacePath;
             viewModel.SpaceArea = group.SpaceArea;
         }
-        viewModel.AvailableSpaces = [];
+        viewModel.SelectedSpaces = FixedSpaceOption(viewModel.SpaceId, viewModel.SpacePath, viewModel.SpaceArea);
         viewModel.Tenants = await tenantService.GetAllAsync();
-        ViewBag.SpaceAreas = System.Text.Json.JsonSerializer.Serialize(
-            new Dictionary<int, double> { [viewModel.SpaceId ?? 0] = (double)viewModel.SpaceArea });
     }
 }

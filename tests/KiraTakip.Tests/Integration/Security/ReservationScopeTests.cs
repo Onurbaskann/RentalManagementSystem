@@ -43,11 +43,12 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
             scope,
             new FakeUser(portalTenantId),
             new UnitOfWork(Ctx),
-            new EfCoreConcurrencyViolationDetector());
+            new EfCoreConcurrencyViolationDetector(),
+            new KiraTakip.Repositories.Spaces.SpaceLockRepository(Ctx));
 
     private ReservationService ReadService(PermissionScopeContext scope)
         => new(new ReservationRepository(Ctx), null!, null!, null!, null!,
-            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!);
+            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!, null!);
 
     private async Task<ScopeMatrix> SeedReservableAsync()
     {

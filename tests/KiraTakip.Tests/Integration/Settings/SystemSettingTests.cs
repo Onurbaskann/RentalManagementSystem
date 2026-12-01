@@ -71,6 +71,51 @@ public class SystemSettingTests : IDisposable
         Assert.Equal(1, operationalProvider.RefreshCount);
     }
 
+    [Theory]
+    [InlineData("Not/A_Zone")]
+    [InlineData("Mars Standard Time")]
+    public async Task Update_ShouldRejectUnresolvableBusinessTimeZoneAndKeepValue(string value)
+    {
+        var (service, setting) = await CreateTimeZoneSettingAsync();
+        var previousValue = setting.Value;
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
+            service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, value)));
+
+        Assert.Equal("SYSTEM_SETTING_INVALID_VALUE", exception.Code);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(
+            previousValue,
+            (await new SystemSettingRepository(_context).GetByIdAsync(setting.Id))!.Value);
+    }
+
+    [Theory]
+    [InlineData(BusinessTimeZone.DefaultIanaId)]
+    [InlineData(BusinessTimeZone.DefaultWindowsId)]
+    public async Task Update_ShouldAcceptResolvableBusinessTimeZone(string value)
+    {
+        var (service, setting) = await CreateTimeZoneSettingAsync();
+
+        await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, value));
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(value, (await new SystemSettingRepository(_context).GetByIdAsync(setting.Id))!.Value);
+    }
+
+    private async Task<(SystemSettingService Service, KiraTakip.Models.Entities.SystemSetting Setting)> CreateTimeZoneSettingAsync()
+    {
+        var repository = new SystemSettingRepository(_context);
+        var setting = (await repository.GetActiveListAsync())
+            .Single(item => item.Key == SystemSettingDefinitions.General.BusinessTimeZoneId);
+
+        var service = new SystemSettingService(
+            repository,
+            new RecordingPolicyProvider(),
+            new TestOperationalPolicyProvider(),
+            new UnitOfWork(_context));
+        return (service, setting);
+    }
+
     [Fact]
     public async Task GetPaged_ShouldReturnRequestedPageWithTotalCount()
     {
@@ -118,7 +163,9 @@ public class SystemSettingTests : IDisposable
 
         Assert.Equal(15, policy.MinimumDurationMinutes);
         Assert.Equal(1440, policy.MaximumDurationMinutes);
-        Assert.Equal("Turkey Standard Time", ReservationPolicySettings.TimeZoneId);
+        Assert.Equal(
+            BusinessTimeZone.DefaultIanaId,
+            SystemSettingDefinitions.CreateOperationalPolicy(values).BusinessTimeZoneId);
     }
 
     [Fact]
