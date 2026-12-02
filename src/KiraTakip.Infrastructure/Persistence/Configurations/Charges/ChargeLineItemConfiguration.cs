@@ -30,6 +30,10 @@ internal sealed class ChargeLineItemConfiguration : IEntityTypeConfiguration<Cha
               .OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(k => k.ChargeId)
               .HasDatabaseName("IX_TahakkukKalemleri_TahakkukId");
+        entity.HasIndex(k => new { k.ChargeId, k.ChargeTypeId, k.KdvRate })
+              .IsUnique()
+              .HasDatabaseName("UX_TahakkukKalemleri_TahakkukTipKdv")
+              .HasFilter("[IsDeleted] = 0");
         entity.ToTable(t =>
         {
             t.HasCheckConstraint("CK_TahakkukKalemleri_Tutarlar_Pozitif", "[Tutar] >= 0 AND [KdvTutari] >= 0 AND [ToplamTutar] >= 0");

@@ -7,7 +7,7 @@ using KiraTakip.Services.Interfaces.Pricing;
 namespace KiraTakip.Services.Pricing;
 
 public class RateResolverService(
-    ILeaseRateOverrideRepository leaseRateOverrideRepository,
+    ILeaseRateRepository leaseRateRepository,
     ISpaceRateResolver spaceRateResolver,
     ILeaseRepository sozlesmeRepository,
     ITenantRepository tenantRepository) : IRateResolverService
@@ -17,7 +17,7 @@ public class RateResolverService(
     {
         if (leaseId.HasValue)
         {
-            var sozRate = await leaseRateOverrideRepository.GetRateAsync(leaseId.Value, chargeTypeId);
+            var sozRate = await leaseRateRepository.GetRateAsync(leaseId.Value, chargeTypeId);
             if (sozRate != null)
                 return new RateSnapshot
                 {

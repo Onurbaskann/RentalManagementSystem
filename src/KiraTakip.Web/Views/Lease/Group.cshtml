@@ -139,11 +139,24 @@
     @if (Model.CanApprove)
     {
         <div x-show="approveOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="approveOpen = false">
-            <form asp-action="ApproveGroup" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+            <form asp-action="ApproveGroup" method="post" class="card w-full max-w-4xl max-h-[90vh] overflow-y-auto" x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.Members.Sum(member => member.MissingCount) ?? 0) }" @@rate-choice="chosen[$event.detail.key] = $event.detail.mode" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
                 @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold">Grubu Onayla</div><p class="text-sm text-muted my-3">Onayla birlikte gruptaki tüm sözleşmeler aktifleşir ve tahakkuklar oluşturulur.</p>
-                <textarea name="Explanation" maxlength="1000" class="form-control" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
-                <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Onayla</button></div>
+                @if (Model.ApprovalPreview != null)
+                {
+                    int decisionIndex = 0;
+                    foreach (var memberPreview in Model.ApprovalPreview.Members)
+                    {
+                        var member = group.Members.FirstOrDefault(item => item.LeaseId == memberPreview.Preview.LeaseId);
+                        <div class="mt-4">
+                            <div class="font-bold text-sm mb-2">@(member?.TenantName) @(member?.LeaseNo)</div>
+                            @await Html.PartialAsync("_LeaseApprovalTable", memberPreview, new ViewDataDictionary(ViewData) { ["DecisionIndexStart"] = decisionIndex })
+                        </div>
+                        decisionIndex += memberPreview.MissingCount;
+                    }
+                }
+                <textarea name="Explanation" maxlength="1000" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
+                <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
             </form>
         </div>
     }
@@ -178,6 +191,6 @@
 @section Scripts {
     @if (Model.CanExtend)
     {
-        @await Html.PartialAsync("_LeaseGroupLifecycleScripts")
+        @await Html.PartialAsync("_LeaseRatePreviewScripts")
     }
 }

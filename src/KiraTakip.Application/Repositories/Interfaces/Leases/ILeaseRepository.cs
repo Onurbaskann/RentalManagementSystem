@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
@@ -95,6 +96,8 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(int leaseId, SpaceAccessScope scope);
     /// <summary>İzlenen taslak; alan satırları (Areas) yüklü. Kapsam dışıysa null.</summary>
     Task<Lease?> GetForDecisionAsync(int leaseId, SpaceAccessScope scope);
+    // Kapsamsız iç okuma (tracked): çağıran yetkilendirmiştir.
+    Task<Lease?> GetWithAreasAsync(int leaseId);
     Task<bool> HasOpenApplicationForSpaceAsync(
         int spaceId,
         int? excludedLeaseId = null,
@@ -116,6 +119,8 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     Task<List<string>> GetExistingLeaseNosAsync();
     Task<decimal?> GetRentedAreaAsync(int leaseId);
     Task<Dictionary<int, decimal>> GetRentedAreasAsync(IReadOnlyCollection<int> leaseIds);
+    // Dondurulmuş tarifeden aylık tutar hesabı için alan m², kiralanan alan ve sözleşme başlangıcı; tek sorgu.
+    Task<List<FrozenAreaPricingInfo>> GetAreaPricingInfosAsync(IReadOnlyCollection<int> leaseIds);
 
     /// <summary>
     /// Sözleşmenin alan satırlarını verilen listeyle eşitler: yeni alan eklenir, aynı alan güncellenir,

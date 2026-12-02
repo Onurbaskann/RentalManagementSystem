@@ -36,7 +36,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
     }
 
     private RateResolverService CreateResolver() => new(
-        new LeaseRateOverrideRepository(_ctx),
+        new LeaseRateRepository(_ctx),
         new SpaceRateResolver(
             new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
@@ -50,16 +50,18 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         new UnitOfWork(_ctx),
         CreateResolver(),
         new LeaseRepository(_ctx, TestBusinessClock.Create()),
+        new LeaseRateRepository(_ctx),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create());
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
 
     private StatisticsService CreateStatistics() => new(
         new ChargeTypeRepository(_ctx),
         new LeaseRepository(_ctx, TestBusinessClock.Create()),
+        new LeaseRateRepository(_ctx),
         CreateResolver(),
         new BatchRateResolver(
-            new LeaseRateOverrideRepository(_ctx),
+            new LeaseRateRepository(_ctx),
             new SpaceRepository(_ctx, TestBusinessClock.Create()),
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx),
@@ -118,6 +120,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
 
     private async Task<decimal> GenerateAndGetAmountAsync(Lease lease, int chargeTypeId)
     {
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
         await CreateGeneration().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
         return await _ctx.Charges
             .Where(charge => charge.LeaseId == lease.Id)
@@ -146,14 +149,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         await AddPropertyRateAsync(seed, seed.Fee.Id, 6000m, CalculationMethod.Fixed);
         var a = await AddLeaseAsync(seed, 20m);
         var b = await AddLeaseAsync(seed, 40m);
-        _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = a.Id,
-            ChargeTypeId = seed.Fee.Id,
-            UnitValue = 1500m,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, a.Id, seed.Fee.Id, 1500m, CalculationMethod.Fixed, 20));
         await _ctx.SaveChangesAsync();
 
         Assert.Equal(1500m, await GenerateAndGetAmountAsync(a, seed.Fee.Id));
@@ -178,6 +174,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         await AddPropertyRateAsync(seed, 1, 100m, CalculationMethod.M2);
         var lease = await AddLeaseAsync(seed, null);
 
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
         await CreateGeneration().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
         var items = await _ctx.Charges
             .Where(charge => charge.LeaseId == lease.Id)
@@ -196,14 +193,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         var a = await AddLeaseAsync(seed, 20m);
         var b = await AddLeaseAsync(seed, 40m);
         var c = await AddLeaseAsync(seed, null);
-        _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = b.Id,
-            ChargeTypeId = seed.Fee.Id,
-            UnitValue = 1500m,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, b.Id, seed.Fee.Id, 1500m, CalculationMethod.Fixed, 20));
         await _ctx.SaveChangesAsync();
         var statistics = CreateStatistics();
 

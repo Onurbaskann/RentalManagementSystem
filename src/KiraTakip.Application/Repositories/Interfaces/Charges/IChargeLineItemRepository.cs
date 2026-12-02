@@ -16,4 +16,6 @@ public interface IChargeLineItemRepository : IRepositoryBase<ChargeLineItem>
     Task<ChargeLineItem?> GetForPaymentUpdateAsync(int chargeLineItemId);
     Task<decimal> GetChargePaidAmountTotalAsync(int chargeId);
     Task AcquirePaymentLockAsync(int chargeLineItemId);
+    // Kilit sonrası okunur: yeniden üretimle iptal edilmiş tahakkuka ödeme yazılmasın.
+    Task<bool> IsChargeCancelledAsync(int chargeLineItemId, CancellationToken cancellationToken = default);
 }

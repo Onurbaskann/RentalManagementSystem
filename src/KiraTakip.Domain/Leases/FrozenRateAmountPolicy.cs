@@ -1,0 +1,66 @@
+using KiraTakip.Models.Entities;
+using KiraTakip.Models.Enums;
+
+namespace KiraTakip.Domain.Leases;
+
+public sealed record FrozenAreaPricingInfo(
+    int LeaseId,
+    int LeaseAreaId,
+    decimal SpaceArea,
+    decimal RentedArea,
+    DateTime LeaseStartDate);
+
+public static class FrozenRateAmountPolicy
+{
+    public static decimal BaseAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea)
+        => LeaseRatePolicy.CalculateBaseAmount(
+            rate.CalculationMethod!.Value,
+            rate.UnitValue!.Value,
+            spaceArea,
+            rentedArea,
+            rate.Source == LeaseRateSource.LeaseSpecific);
+
+    public static decimal Multiplier(LeaseRate rate, decimal spaceArea, decimal rentedArea)
+        => LeaseRatePolicy.CalculateMultiplier(
+            rate.CalculationMethod!.Value,
+            spaceArea,
+            rentedArea,
+            rate.Source == LeaseRateSource.LeaseSpecific);
+
+    public static decimal FullMonthAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea)
+        => Math.Round(BaseAmount(rate, spaceArea, rentedArea), 2);
+
+    public static decimal MonthlyTotal(
+        IReadOnlyCollection<LeaseRate> frozenRates,
+        IReadOnlyDictionary<int, FrozenAreaPricingInfo> areas,
+        IReadOnlyDictionary<int, ChargeType> chargeTypes,
+        DateTime monthStart,
+        DateTime leaseStartDate,
+        bool isRentFree)
+    {
+        var rows = frozenRates
+            .Where(rate => areas.ContainsKey(rate.LeaseAreaId))
+            .Select(rate => new LeaseRateRow(rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
+            .ToList();
+        var ratesById = frozenRates.ToDictionary(rate => rate.Id);
+
+        decimal total = 0m;
+        foreach (var key in rows
+            .Select(row => new RateKey(row.LeaseAreaId, row.ChargeTypeId))
+            .Distinct())
+        {
+            if (!chargeTypes.TryGetValue(key.ChargeTypeId, out var chargeType)) continue;
+            if (chargeType.Behavior != ChargeTypeBehavior.MonthlyFixed) continue;
+            if (!LeaseBillingPolicy.ShouldIncludeChargeType(isRentFree, chargeType.Code)) continue;
+
+            var selection = LeaseRateSelectionPolicy.SelectForMonth(
+                rows, key.LeaseAreaId, key.ChargeTypeId, monthStart, chargeType.Behavior, leaseStartDate);
+            if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
+
+            var area = areas[key.LeaseAreaId];
+            total += FullMonthAmount(ratesById[selection.Row!.Id], area.SpaceArea, area.RentedArea);
+        }
+
+        return total;
+    }
+}

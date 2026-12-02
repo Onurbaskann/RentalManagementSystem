@@ -1,0 +1,41 @@
+@model KiraTakip.Web.Models.ViewModels.LeaseRateDecisionCellViewModel
+@using KiraTakip.Models.Enums
+@using KiraTakip.Web.Models.ViewModels
+@{
+    var config = System.Text.Json.JsonSerializer.Serialize(
+        Model.ToConfig(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+}
+<div data-rate-row x-data="leaseRateRow(@config)" x-effect="$dispatch('rate-choice', { key: key, mode: mode, required: required })" @@rate-suggest="suggest($event.detail.rate)">
+    <div class="flex flex-wrap gap-2 mb-2">
+        <button type="button" class="btn btn-sm" :disabled="!updateRate" :class="mode === 'price' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'price'" @@click="choose('price')">@(Model.NeedsDecision ? "Fiyat gir" : "Özel fiyat")</button>
+        @if (Model.NeedsDecision && !Model.BlocksNotCharged)
+        {
+            <button type="button" class="btn btn-sm" :disabled="!updateRate" :class="mode === 'notcharged' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'notcharged'" @@click="choose('notcharged')">@LeaseRateSourceDisplay.NotCharged</button>
+        }
+    </div>
+    <fieldset class="contents" :disabled="!(updateRate && mode)">
+        <input type="hidden" name="RateDecisions.index" value="@Model.Key" />
+        <input type="hidden" name="RateDecisions[@Model.Key].LeaseId" value="@Model.LeaseId" />
+        <input type="hidden" name="RateDecisions[@Model.Key].LeaseAreaId" value="@Model.LeaseAreaId" />
+        <input type="hidden" name="RateDecisions[@Model.Key].ChargeTypeId" value="@Model.ChargeTypeId" />
+        <input type="hidden" name="RateDecisions[@Model.Key].NotCharged" :value="mode === 'notcharged' ? 'true' : 'false'" />
+        @if (Model.NeedsDecision)
+        {
+            <div x-show="mode === ''" class="text-warning-strong font-normal">@(Model.BlocksNotCharged ? "Kira bedeli için fiyat girin." : "Fiyat girin ya da kesilmeyecek olarak işaretleyin.")</div>
+            @if (Model.UnitValue != null)
+            {
+                <div class="text-xs text-muted font-normal">Önceki özel fiyat öneri olarak dolduruldu.</div>
+            }
+        }
+        <div x-show="mode === 'notcharged'" class="text-muted font-normal">Bu borç tipi bu alan için kesilmeyecek.</div>
+        <div x-show="suggested" class="text-xs text-muted font-normal">TÜFE önerisi dolduruldu.</div>
+        <div x-show="mode === 'price'" class="grid grid-cols-3 gap-2 font-normal">
+            <select name="RateDecisions[@Model.Key].CalculationMethod" class="form-control form-control-sm" x-model="method" :disabled="mode !== 'price'">
+                <option value="@((int)CalculationMethod.Fixed)">Sabit tutar</option>
+                <option value="@((int)CalculationMethod.M2)">m² başına</option>
+            </select>
+            <input type="number" step="0.01" min="0" name="RateDecisions[@Model.Key].UnitValue" class="form-control form-control-sm" placeholder="Birim değer" x-model="unit" :required="mode === 'price'" :disabled="mode !== 'price'" />
+            <input type="number" step="0.01" min="0" max="100" name="RateDecisions[@Model.Key].KdvRate" class="form-control form-control-sm" placeholder="KDV (%)" x-model="kdv" :required="mode === 'price'" :disabled="mode !== 'price'" />
+        </div>
+    </fieldset>
+</div>

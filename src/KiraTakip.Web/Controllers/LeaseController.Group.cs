@@ -107,6 +107,13 @@ public partial class LeaseController
         viewModel.CanRestructure = viewModel.AllTerminable
             && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RestructureGroup);
         viewModel.CanOverrideRate = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate);
+        if (viewModel.CanApprove)
+        {
+            var members = new List<LeaseApprovalPreviewViewModel>();
+            foreach (var preview in (await leaseGroupService.GetApprovalPreviewAsync(id)).Leases)
+                members.Add(await ToApprovalPreviewViewModelAsync(preview));
+            viewModel.ApprovalPreview = new LeaseGroupApprovalPreviewViewModel { Members = members };
+        }
         return View("Group", viewModel);
     }
 
@@ -225,8 +232,17 @@ public partial class LeaseController
     public async Task<IActionResult> ApproveGroup(ApproveLeaseGroupViewModel viewModel)
     {
         ThrowIfModelStateInvalid();
-        await leaseGroupService.ApproveGroupAsync(new ApproveLeaseGroupInput(
-            viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+        try
+        {
+            await leaseGroupService.ApproveGroupAsync(new ApproveLeaseGroupInput(
+                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId(),
+                LeaseRateDecisionMapper.ToDecisionsByLease(viewModel.RateDecisions)));
+        }
+        catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
+        {
+            TempData["Error"] = RatePreviewChangedMessage;
+            return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
+        }
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
 
@@ -236,23 +252,52 @@ public partial class LeaseController
     public async Task<IActionResult> ExtendGroup(ExtendLeaseGroupViewModel viewModel)
     {
         ThrowIfModelStateInvalid();
-        await leaseGroupService.ExtendGroupAsync(new ExtendLeaseGroupInput(
-            viewModel.GroupId,
-            viewModel.RowVersion,
-            viewModel.NewEndDate,
-            viewModel.ApplyVat,
-            viewModel.VatRate ?? 20,
-            viewModel.ApplyInflation ? viewModel.InflationRate : null,
-            viewModel.Description?.Trim(),
-            viewModel.UpdateRate,
-            await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
-            viewModel.Members
-                .Select(member => new ExtendLeaseGroupMemberInput(
-                    member.LeaseId, BuildRateOverrideInputs(member.LeaseLineItems)))
-                .ToList(),
-            CurrentActorUserId()));
+        try
+        {
+            await leaseGroupService.ExtendGroupAsync(new ExtendLeaseGroupInput(
+                viewModel.GroupId,
+                viewModel.RowVersion,
+                viewModel.NewEndDate,
+                viewModel.ApplyVat,
+                viewModel.VatRate ?? 20,
+                viewModel.ApplyInflation ? viewModel.InflationRate : null,
+                viewModel.Description?.Trim(),
+                viewModel.UpdateRate,
+                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
+                [],
+                CurrentActorUserId(),
+                LeaseRateDecisionMapper.ToDecisionsByLease(viewModel.RateDecisions)));
+        }
+        catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
+        {
+            TempData["Error"] = LifecyclePreviewChangedMessage;
+            return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
+        }
         TempData["Success"] = "Grup uzatıldı.";
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCatalog.Lease.Module)]
+    public async Task<IActionResult> GroupExtensionPreview(GetLeaseGroupExtensionPreviewViewModel query)
+    {
+        if (!await permissionService.HasPermissionAsync(PermissionCatalog.Lease.ExtendGroup))
+            return Forbid();
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(query.GroupId));
+        if (group == null) return NotFound();
+        var preview = await leaseGroupService.GetGroupExtensionPreviewAsync(query.GroupId, query.NewEndDate);
+        var titles = group.Members.ToDictionary(member => member.LeaseId, member => $"{member.LeaseNo} — {member.TenantName}");
+        var members = new List<LeaseExtensionMemberPreviewViewModel>();
+        foreach (var leasePreview in preview.Leases)
+            members.Add(await ToExtensionMemberAsync(
+                titles.GetValueOrDefault(leasePreview.LeaseId, string.Empty), leasePreview));
+        return PartialView("_LeaseExtensionPreview", new LeaseExtensionPreviewViewModel
+        {
+            Members = members,
+            CanOverrideRate = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate)
+        });
     }
 
     [HttpPost]
@@ -261,13 +306,14 @@ public partial class LeaseController
     public async Task<IActionResult> TerminateGroup(TerminateLeaseGroupViewModel viewModel)
     {
         ThrowIfModelStateInvalid();
-        await leaseGroupService.TerminateGroupAsync(new TerminateLeaseGroupInput(
+        var retained = await leaseGroupService.TerminateGroupAsync(new TerminateLeaseGroupInput(
             viewModel.GroupId,
             viewModel.RowVersion,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
             viewModel.Description?.Trim(),
             CurrentActorUserId()));
+        SetRetainedChargesWarning(retained);
         TempData["Success"] = "Grup feshedildi.";
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
     }
@@ -322,7 +368,7 @@ public partial class LeaseController
 
         try
         {
-            var newGroup = await leaseGroupService.RestructureGroupAsync(new RestructureLeaseGroupInput(
+            var restructured = await leaseGroupService.RestructureGroupAsync(new RestructureLeaseGroupInput(
                 viewModel.GroupId,
                 viewModel.RowVersion,
                 viewModel.TerminationDate,
@@ -344,8 +390,9 @@ public partial class LeaseController
                 CurrentActorUserId(),
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval));
+            SetRetainedChargesWarning(restructured.Retained);
             TempData["Success"] = "Grup yeniden yapılandırıldı. Yeni grup onay bekliyor.";
-            return RedirectToAction(nameof(Group), new { id = newGroup.Id });
+            return RedirectToAction(nameof(Group), new { id = restructured.NewGroup.Id });
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {

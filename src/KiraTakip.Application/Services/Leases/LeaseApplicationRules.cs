@@ -18,13 +18,14 @@ using KiraTakip.Services.Interfaces;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
+using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Leases;
 
 public class LeaseApplicationRules(
     ILeaseRepository leaseRepository,
-    ILeaseRateOverrideRepository leaseRateOverrideRepository,
+    ILeaseRateRepository leaseRateRepository,
     IChargeTypeRepository chargeTypeRepository,
     ITenantRepository tenantRepository,
     IChargeGenerationService chargeGenerationService,
@@ -34,7 +35,8 @@ public class LeaseApplicationRules(
     IPermissionScopeReader scopeReader,
     ISpaceLockRepository lockRepository,
     IPreAllocationRepository preAllocationRepository,
-    IBusinessClock clock) : ILeaseApplicationRules
+    IBusinessClock clock,
+    ILeaseRateFreezeService rateFreezeService) : ILeaseApplicationRules
 {
     private const string SpaceIdsField = "SpaceIds";
 
@@ -354,9 +356,6 @@ public class LeaseApplicationRules(
         DateTime newEndDate,
         bool isVatApplied,
         decimal vatRate,
-        bool updateRate,
-        bool canOverrideRate,
-        IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         int? excludeLeaseGroupId = null)
     {
         Guard.Conflict(
@@ -374,41 +373,55 @@ public class LeaseApplicationRules(
             "Süresi dolmuş sözleşme için yeni bitiş tarihi bugünden önce olamaz.",
             "Lease.ExtendEndedRequiresFutureEnd");
 
-        Guard.Conflict(
-            lease.Areas.Count > 1,
-            "Çok alanlı sözleşme uzatması F3'te açılacak.",
-            LeaseErrorCodes.MultiSpaceApprovalDisabled);
-        var area = Guard.NotFound(
-            lease.Areas.OrderBy(item => item.Id).FirstOrDefault(),
+        var areas = lease.Areas.OrderBy(item => item.Id).ToList();
+        Guard.NotFound(
+            areas.FirstOrDefault(),
             "Sözleşmede alan bulunamadı.",
             "Lease.SpaceMissing");
         Guard.Conflict(
-            !area.Space.IsActive || area.Space.Usage != SpaceUsage.Rentable,
-            "Alan artık aktif ve kiralanabilir olmadığından sözleşme uzatılamaz.",
-            "Lease.SpaceNotRentable");
+            areas.Any(area => !area.Space.IsActive || area.Space.Usage != SpaceUsage.Rentable),
+            "Alanlardan biri artık aktif ve kiralanabilir olmadığından sözleşme uzatılamaz.",
+            LeaseErrorCodes.SpaceNotRentable);
         Guard.Conflict(
-            lease.LeaseGroupId != null && area.Space.Area != area.SnapshotArea,
+            lease.LeaseGroupId != null && areas.Any(area => area.Space.Area != area.SnapshotArea),
             "Alanın yüzölçümü sözleşmeden sonra değişmiş; grubu yeniden yapılandırın.",
             "Lease.SpaceAreaChanged");
         await EnsureNoOccupancyAsync(
-            [(area.SpaceId, area.Space.Path)],
+            areas.Select(area => (area.SpaceId, area.Space.Path)).ToList(),
             lease.EndDate.Date.AddDays(1),
             newEndDate,
             "NewEndDate",
             lease.Id,
             excludeLeaseGroupId ?? lease.LeaseGroupId,
             now);
-        Guard.Forbidden(
-            updateRate && !canOverrideRate,
-            "Sözleşme tarifesini değiştirme yetkiniz bulunmuyor.",
-            "Lease.OverrideRateForbidden");
-        await EnsureRateOverridesAsync(rateOverrides, area.RentedArea, lease.IsRentFree);
         Guard.InvalidField(
             isVatApplied && !RentIncreasePolicy.IsValidVatRate(vatRate),
             "VatRate",
             "KDV oranı 0-100 arasında olmalıdır.",
             "Lease.InvalidVatRate");
     }
+
+    public Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(Lease lease, DateTime newEndDate)
+        => rateFreezeService.GetExtensionPreviewAsync(lease, newEndDate);
+
+    public Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(Lease lease, DateTime startMonth)
+        => rateFreezeService.GetRegenerationRatesAsync(lease, startMonth);
+
+    public Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
+        Lease lease,
+        DateTime startMonth,
+        bool canOverrideRate,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+        => rateFreezeService.ApplyRegenerationAsync(lease, startMonth, decisions, canOverrideRate);
+
+    public async Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
+        Lease lease,
+        bool updateRate,
+        bool canOverrideRate,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+        => updateRate
+            ? await rateFreezeService.ApplyExtensionAsync(lease, decisions, canOverrideRate)
+            : [];
 
     public async Task EnsureRateOverridesAsync(
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
@@ -454,34 +467,38 @@ public class LeaseApplicationRules(
     public async Task ActivateAsync(
         Lease lease,
         string actorUserId,
-        string? explanation)
+        string? explanation,
+        IReadOnlyList<LeaseRateFreezeDecision>? rateDecisions = null)
     {
-        Guard.Conflict(
-            lease.Areas.Count > 1,
-            "Çok alanlı sözleşme onayı F3'te açılacak.",
-            LeaseErrorCodes.MultiSpaceApprovalDisabled);
-        var storedArea = Guard.NotFound(
-            lease.Areas.OrderBy(item => item.Id).FirstOrDefault(),
+        var storedAreas = lease.Areas.OrderBy(item => item.Id).ToList();
+        Guard.NotFound(
+            storedAreas.FirstOrDefault(),
             "Sözleşmede alan bulunamadı.",
             "Lease.SpaceMissing");
-        var validated = (await ValidateApplicationDataAsync(
-            [storedArea.SpaceId],
+        var validatedSpaces = await ValidateApplicationDataAsync(
+            storedAreas.Select(area => area.SpaceId).ToList(),
             lease.TenantId,
             lease.StartDate,
             lease.EndDate,
             lease.DueDay,
-            (await leaseRateOverrideRepository.GetWithChargeTypeAsync(lease.Id))
+            (await leaseRateRepository.GetWithChargeTypeAsync(lease.Id))
                 .Select(rate => new LeaseRateOverrideInput(
                     rate.ChargeTypeId,
-                    rate.UnitValue,
-                    rate.CalculationMethod,
-                    rate.KdvRate))
+                    rate.UnitValue!.Value,
+                    rate.CalculationMethod!.Value,
+                    rate.KdvRate!.Value))
                 .ToList(),
             lease.IsRentFree,
-            storedArea.RentedArea,
-            isGroupFlow: lease.LeaseGroupId != null)).Single();
+            storedAreas.Count == 1 ? storedAreas[0].RentedArea : null,
+            isGroupFlow: lease.LeaseGroupId != null);
+        var validated = validatedSpaces
+            .Select(item => item with
+            {
+                RentedArea = storedAreas.Single(area => area.SpaceId == item.Space.SpaceId).RentedArea
+            })
+            .ToList();
         await EnsureNoOccupancyAsync(
-            [(validated.Space.SpaceId, validated.Space.Path)],
+            validated.Select(item => (item.Space.SpaceId, item.Space.Path)).ToList(),
             lease.StartDate,
             lease.EndDate,
             SpaceIdsField,
@@ -489,7 +506,7 @@ public class LeaseApplicationRules(
             lease.LeaseGroupId);
         await leaseRepository.ReplaceLeaseAreasAsync(
             lease.Id,
-            [(validated.Space, validated.RentedArea)]);
+            validated.Select(item => (item.Space, item.RentedArea)).ToList());
         Guard.Conflict(
             await leaseRepository.HasChargesAsync(lease.Id),
             "Taslak başvuruda beklenmeyen tahakkuk bulundu.",
@@ -500,33 +517,21 @@ public class LeaseApplicationRules(
             "Lease.DraftHasCreationActivity");
         await EnsureRequiredDocumentsAsync(lease.Id);
 
-        var previews = await chargeGenerationService.ComposeLineItemsCoreAsync(
-            new ComposeLeaseLineItemsInput(
-                storedArea.SpaceId,
-                lease.TenantId,
-                lease.StartDate,
-                lease.Id));
-        if (!lease.IsRentFree)
-        {
-            var rentPreview = previews.SingleOrDefault(preview =>
-                string.Equals(preview.ChargeTypeCode, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
-            Guard.Conflict(
-                rentPreview == null,
-                "Kira Bedeli borç tipi aktif olmadan ücretli sözleşme onaylanamaz.",
-                "Lease.ActiveRentChargeTypeRequired");
-            Guard.Conflict(
-                !rentPreview!.IsRateFound || rentPreview.Amount <= 0,
-                "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.",
-                "Lease.PositiveRentRateRequired");
-        }
-        lease.IsKdvApplied = previews.Any(preview =>
-            preview.Behavior == ChargeTypeBehavior.MonthlyFixed && preview.KdvRate > 0);
-        var monthlyAmount = previews
-            .Where(preview => string.Equals(
-                preview.ChargeTypeCode,
-                BorcTipiConsts.Kira,
-                StringComparison.OrdinalIgnoreCase))
-            .Sum(preview => preview.Amount);
+        var decisions = rateDecisions ?? [];
+        var plan = await rateFreezeService.BuildPlanAsync(
+            lease,
+            new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1),
+            clock.Today.Year);
+        rateFreezeService.ValidateDecisions(plan, decisions);
+        await rateFreezeService.EnsurePaymentStoresAsync(plan, decisions);
+        var summary = rateFreezeService.CalculateSummary(plan, decisions);
+        Guard.Conflict(
+            !lease.IsRentFree && summary.MonthlyRentAmount <= 0,
+            "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.",
+            LeaseErrorCodes.PositiveRentRateRequired);
+        await rateFreezeService.ApplyAsync(plan, decisions);
+        lease.IsKdvApplied = summary.IsKdvApplied;
+        var monthlyAmount = summary.MonthlyRentAmount;
         lease.Status = LeaseStatus.Active;
         await AddReviewAsync(
             lease,
@@ -544,6 +549,9 @@ public class LeaseApplicationRules(
             NewRentAmount = monthlyAmount
         });
     }
+
+    public Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(Lease lease)
+        => rateFreezeService.GetApprovalPreviewAsync(lease);
 
     public async Task AddReviewAsync(
         Lease lease,
@@ -578,10 +586,10 @@ public class LeaseApplicationRules(
             "Lease.RequiredDocumentsMissing");
     }
 
-    public static List<LeaseRateOverride> BuildRateOverrides(
+    public static List<LeaseRate> BuildRateOverrides(
         int leaseId,
         IEnumerable<LeaseRateOverrideInput> inputs)
-        => inputs.Select(input => new LeaseRateOverride
+        => inputs.Select(input => new LeaseRate
         {
             LeaseId = leaseId,
             ChargeTypeId = input.ChargeTypeId,
@@ -589,6 +597,21 @@ public class LeaseApplicationRules(
             CalculationMethod = input.CalculationMethod,
             KdvRate = input.VatRate
         }).ToList();
+
+    public static IReadOnlyList<LeaseRateFreezeDecision> BuildExtensionDecisions(
+        Lease lease,
+        IReadOnlyList<LeaseRateFreezeDecision>? decisions,
+        IEnumerable<LeaseRateOverrideInput> rateOverrides)
+    {
+        var explicitDecisions = decisions ?? [];
+        var given = explicitDecisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();
+        var fromOverrides = rateOverrides.SelectMany(rate => lease.Areas
+            .OrderBy(area => area.Id)
+            .Where(area => !given.Contains((area.Id, rate.ChargeTypeId)))
+            .Select(area => new LeaseRateFreezeDecision(
+                area.Id, rate.ChargeTypeId, false, rate.CalculationMethod, rate.UnitValue, rate.VatRate)));
+        return explicitDecisions.Concat(fromOverrides).ToList();
+    }
 
     public static string NormalizeRequiredExplanation(string? explanation)
     {

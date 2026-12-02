@@ -309,6 +309,7 @@ public class PaymentArchitectureTests : IDisposable
             ChargeId = seed.Charge.Id,
             ChargeTypeId = seed.ChargeType.Id,
             Description = "İkinci kalem",
+            KdvRate = 10m,
             Amount = 500m,
             TotalAmount = 500m
         });

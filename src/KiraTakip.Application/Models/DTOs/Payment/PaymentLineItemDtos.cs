@@ -4,7 +4,7 @@ public sealed record ChargeLineItemPaymentBalanceDto(
     int ChargeLineItemId,
     int ChargeId,
     int ChargeTypeId,
-    int? SpaceId,
+    int? SpaceIdForRouting,
     int TenantId,
     string ChargeTypeName,
     string Description,

@@ -1,0 +1,39 @@
+@model (KiraTakip.Models.Dtos.ChargeLineItemDto Item, int Colspan)
+@using KiraTakip.Models.Enums
+@{
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+<tr x-show="open[@Model.Item.Id]" x-cloak class="bg-slate-50/80">
+    <td colspan="@Model.Colspan" class="p-3 px-6">
+        <table class="w-full text-[11px]">
+            <thead>
+                <tr class="text-slate-400 font-bold text-[10px]">
+                    <th class="p-1 px-2 text-left">Alan</th>
+                    <th class="p-1 px-2 text-left">Hesaplama</th>
+                    <th class="p-1 px-2 text-right">Birim</th>
+                    <th class="p-1 px-2 text-right">Çarpan</th>
+                    <th class="p-1 px-2 text-right">KDV (%)</th>
+                    <th class="p-1 px-2 text-right">Tutar</th>
+                    <th class="p-1 px-2 text-right">KDV Tutarı</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var detail in Model.Item.Details)
+                {
+                    <tr class="border-t border-slate-100">
+                        <td class="p-1 px-2 text-slate-600 font-medium">
+                            @detail.SpaceName
+                            <span class="block text-[10px] text-muted font-normal">@detail.SpacePath</span>
+                        </td>
+                        <td class="p-1 px-2 text-slate-400">@(detail.CalculationMethod == CalculationMethod.M2 ? "m² Bazlı" : "Sabit")</td>
+                        <td class="p-1 px-2 text-right text-slate-500">@detail.UnitValue.Tl()@(detail.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                        <td class="p-1 px-2 text-right text-slate-500">@detail.Multiplier.ToString("N2", tr)</td>
+                        <td class="p-1 px-2 text-right text-slate-400/60">@detail.KdvRate.Yuzde(0)</td>
+                        <td class="p-1 px-2 text-right font-semibold text-slate-600">@detail.Amount.Tl()</td>
+                        <td class="p-1 px-2 text-right text-slate-400/60">@detail.VatAmount.Tl()</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </td>
+</tr>

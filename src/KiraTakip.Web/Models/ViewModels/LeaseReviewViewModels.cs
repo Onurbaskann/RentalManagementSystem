@@ -45,6 +45,7 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public bool CanEdit { get; set; }
     public bool CanUploadDocument { get; set; }
     public bool CanApprove { get; set; }
+    public LeaseApprovalPreviewViewModel? ApprovalPreview { get; set; }
     public bool CanRequestRevision { get; set; }
     public bool CanDelete { get; set; }
     public int? GroupId { get; set; }
@@ -96,6 +97,7 @@ public sealed class ApproveLeaseViewModel
     public int LeaseId { get; set; }
     public string? Explanation { get; set; }
     public byte[] RowVersion { get; set; } = [];
+    public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 }
 
 public sealed class UploadLeaseDraftDocumentViewModel

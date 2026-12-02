@@ -1,6 +1,7 @@
 using KiraTakip.Authorization;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Web.Extensions;
+using KiraTakip.Web.Feedback;
 using KiraTakip.Web.Authorization;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -256,6 +257,9 @@ public partial class LeaseController(
         };
         if (posted != null) ApplyPostedDraftFields(model, posted);
         await PopulateDraftOptionsAsync(model, posted != null);
+        if (model.CanApprove && !model.IsGrouped)
+            model.ApprovalPreview = await ToApprovalPreviewViewModelAsync(
+                await leaseService.GetApprovalPreviewAsync(id));
         var documents = await documentService.GetListAsync(
             new GetDocumentsInput(DocumentOwnerType.Lease, id));
         model.Documents = documents.Select(document => new LeaseDraftDocumentViewModel(
@@ -331,10 +335,55 @@ public partial class LeaseController(
     public async Task<IActionResult> Approve(ApproveLeaseViewModel viewModel)
     {
         ThrowIfModelStateInvalid();
-        await leaseService.ApproveAsync(new ApproveLeaseInput(
-            viewModel.LeaseId, viewModel.Explanation, viewModel.RowVersion,
-            CurrentActorUserId()));
+        try
+        {
+            await leaseService.ApproveAsync(new ApproveLeaseInput(
+                viewModel.LeaseId, viewModel.Explanation, viewModel.RowVersion,
+                CurrentActorUserId(),
+                LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
+        }
+        catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
+        {
+            TempData["Error"] = RatePreviewChangedMessage;
+            return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
+        }
         return RedirectToAction(nameof(Details), new { id = viewModel.LeaseId });
+    }
+
+    private const string RatePreviewChangedMessage =
+        "Tarife önizlemesi değişti; lütfen tabloyu kontrol edip yeniden onaylayın.";
+
+    private const string LifecyclePreviewChangedMessage =
+        "Önizleme değişti; işlemi yeniden açıp önizlemeyi yeniden yükleyin.";
+
+    private async Task<LeaseApprovalPreviewViewModel> ToApprovalPreviewViewModelAsync(LeaseApprovalPreviewDto preview)
+        => new()
+        {
+            Preview = preview,
+            SourceSpaceNames = await SourceSpaceNamesAsync(preview.Plan.Lines)
+        };
+
+    private async Task<LeaseExtensionMemberPreviewViewModel> ToExtensionMemberAsync(
+        string title, LeaseExtensionPreviewDto preview)
+        => new(title, preview, await SourceSpaceNamesAsync(preview.Lines.Select(line => line.Current)));
+
+    private async Task<IReadOnlyDictionary<int, string>> SourceSpaceNamesAsync(IEnumerable<LeaseRateFreezeLine> lines)
+    {
+        var sourceIds = lines
+            .Where(line => line.SourceSpaceId != null)
+            .Select(line => line.SourceSpaceId!.Value)
+            .Distinct()
+            .ToList();
+        return sourceIds.Count == 0
+            ? new Dictionary<int, string>()
+            : (await leaseService.GetSpaceOptionsAsync(sourceIds)).ToDictionary(option => option.Id, option => option.Name);
+    }
+
+    private void SetRetainedChargesWarning(IEnumerable<RetainedChargeDto> retained)
+    {
+        var message = RetainedChargeMessage.Build(retained);
+        if (message != null)
+            TempData[FeedbackTempDataKeys.WarningMessage] = message;
     }
 
     [HttpPost]
@@ -390,18 +439,64 @@ public partial class LeaseController(
     {
         ThrowIfModelStateInvalid();
 
-        await leaseService.ExtendAsync(new ExtendLeaseInput(
-            id,
-            viewModel.NewEndDate,
-            viewModel.ApplyVat,
-            viewModel.VatRate ?? 20,
-            viewModel.InflationRate,
-            viewModel.Description,
-            viewModel.UpdateRate,
-            await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
-            BuildRateOverrideInputs(viewModel.LeaseLineItems)));
+        try
+        {
+            await leaseService.ExtendAsync(new ExtendLeaseInput(
+                id,
+                viewModel.NewEndDate,
+                viewModel.ApplyVat,
+                viewModel.VatRate ?? 20,
+                viewModel.InflationRate,
+                viewModel.Description,
+                viewModel.UpdateRate,
+                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
+                [],
+                LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
+        }
+        catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
+        {
+            TempData["Error"] = LifecyclePreviewChangedMessage;
+        }
 
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCatalog.Lease.Module)]
+    public async Task<IActionResult> ExtensionPreview(GetLeaseExtensionPreviewViewModel query)
+    {
+        if (!await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Extend))
+            return Forbid();
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var preview = await leaseService.GetExtensionPreviewAsync(query.LeaseId, query.NewEndDate);
+        return PartialView("_LeaseExtensionPreview", new LeaseExtensionPreviewViewModel
+        {
+            Members = [await ToExtensionMemberAsync(string.Empty, preview)],
+            CanOverrideRate = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate)
+        });
+    }
+
+    [HttpGet]
+    [Authorize(Policy = PermissionCatalog.Lease.Module)]
+    public async Task<IActionResult> RegenerationPreview(GetRegenerationPreviewViewModel query)
+    {
+        if (!await permissionService.HasPermissionAsync(PermissionCatalog.Charge.Regenerate))
+            return Forbid();
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        var preview = await leaseService.GetRegenerationPreviewAsync(
+            new GetRegenerationPreviewInput(query.LeaseId, query.StartDate));
+        var spaceIds = preview.Rates.Select(rate => rate.SpaceId).Distinct().ToList();
+        var spaceNames = spaceIds.Count == 0
+            ? new Dictionary<int, string>()
+            : (await leaseService.GetSpaceOptionsAsync(spaceIds)).ToDictionary(option => option.Id, option => option.NamePath);
+        return PartialView("_LeaseRegenerationPreview", new LeaseRegenerationPreviewViewModel
+        {
+            Preview = preview,
+            SpaceNames = spaceNames,
+            CanOverrideRate = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate)
+        });
     }
 
     [HttpPost]
@@ -427,11 +522,12 @@ public partial class LeaseController(
     {
         ThrowIfModelStateInvalid();
 
-        await leaseService.TerminateAsync(new TerminateLeaseInput(
+        var retained = await leaseService.TerminateAsync(new TerminateLeaseInput(
             id,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
             viewModel.Description));
+        SetRetainedChargesWarning(retained);
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -443,12 +539,22 @@ public partial class LeaseController(
     {
         ThrowIfModelStateInvalid();
 
-        await leaseService.RegenerateAsync(new RegenerateLeaseInput(
-            id,
-            viewModel.StartDate,
-            viewModel.UpdateRate,
-            await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
-            BuildRateOverrideInputs(viewModel.LeaseLineItems ?? [])));
+        try
+        {
+            await leaseService.RegenerateAsync(new RegenerateLeaseInput(
+                id,
+                viewModel.StartDate,
+                viewModel.UpdateRate,
+                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
+                [],
+                LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions),
+                viewModel.ProtectedSignature));
+        }
+        catch (BusinessException exception)
+            when (exception.Code is LeaseErrorCodes.RegenerationPreviewChanged or LeaseErrorCodes.RatePreviewChanged)
+        {
+            TempData["Error"] = LifecyclePreviewChangedMessage;
+        }
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -474,10 +580,7 @@ public partial class LeaseController(
     public async Task<IActionResult> GetDefaultLineItems(GetDefaultLeaseLineItemsViewModel query)
     {
         if (!await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Create)
-            && !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Extend)
-            && !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.ExtendGroup)
-            && !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RestructureGroup)
-            && !await permissionService.HasPermissionAsync(PermissionCatalog.Charge.Regenerate))
+            && !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RestructureGroup))
             return Forbid();
 
         if (!ModelState.IsValid) return ValidationProblem(ModelState);

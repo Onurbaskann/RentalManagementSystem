@@ -21,6 +21,7 @@ using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Leases;
+using KiraTakip.Services.Payments;
 using KiraTakip.Services.Pricing;
 using KiraTakip.Services.Reporting;
 using Microsoft.EntityFrameworkCore;
@@ -128,7 +129,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
     public LeaseService CreateService(string actorUserId)
     {
         var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
-        var rateRepository = new LeaseRateOverrideRepository(context);
+        var rateRepository = new LeaseRateRepository(context);
         var chargeTypeRepository = new ChargeTypeRepository(context);
         var rateResolver = new RateResolverService(
             rateRepository,
@@ -150,9 +151,10 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new UnitOfWork(context),
             rateResolver,
             leaseRepository,
+            new LeaseRateRepository(context),
             new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create());
+            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context));
         return new LeaseService(
             leaseRepository,
             rateRepository,
@@ -164,6 +166,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new StatisticsService(
                 chargeTypeRepository,
                 leaseRepository,
+                rateRepository,
                 rateResolver,
                 batchRateResolver,
                 new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
@@ -194,7 +197,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
 
     private LeaseApplicationRules CreateRules(
         LeaseRepository leaseRepository,
-        LeaseRateOverrideRepository rateRepository,
+        LeaseRateRepository rateRepository,
         ChargeTypeRepository chargeTypeRepository,
         ChargeGenerationService chargeGeneration)
         => new(
@@ -209,6 +212,32 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             _scopeContext,
             new SpaceLockRepository(context),
             new PreAllocationRepository(context, TestBusinessClock.Create()),
+            TestBusinessClock.Create(),
+            CreateFreezeService(leaseRepository, rateRepository, chargeTypeRepository));
+
+    public LeaseRateFreezeService CreateFreezeService()
+        => CreateFreezeService(
+            new LeaseRepository(context, TestBusinessClock.Create()),
+            new LeaseRateRepository(context),
+            new ChargeTypeRepository(context));
+
+    public SpaceRateResolver CreateSpaceRateResolver()
+        => new(
+            new SpaceRepository(context, TestBusinessClock.Create()),
+            new SpaceRateRepository(context),
+            new RateScheduleRepository(context));
+
+    private LeaseRateFreezeService CreateFreezeService(
+        LeaseRepository leaseRepository,
+        LeaseRateRepository rateRepository,
+        ChargeTypeRepository chargeTypeRepository)
+        => new(
+            leaseRepository,
+            rateRepository,
+            chargeTypeRepository,
+            new TenantRepository(context, TestBusinessClock.Create()),
+            CreateSpaceRateResolver(),
+            new PaymentStoreRoutingRepository(context),
             TestBusinessClock.Create());
 
     public LeaseGroupService CreateGroupService(
@@ -216,7 +245,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         IDepositRefundStatusService? depositRefundStatusService = null)
     {
         var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
-        var rateRepository = new LeaseRateOverrideRepository(context);
+        var rateRepository = new LeaseRateRepository(context);
         var chargeTypeRepository = new ChargeTypeRepository(context);
         var rateResolver = new RateResolverService(
             rateRepository,
@@ -232,9 +261,10 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new UnitOfWork(context),
             rateResolver,
             leaseRepository,
+            new LeaseRateRepository(context),
             new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create());
+            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context));
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
@@ -252,6 +282,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new StatisticsService(
                 chargeTypeRepository,
                 leaseRepository,
+                rateRepository,
                 rateResolver,
                 batchRateResolver,
                 new TestOperationalPolicyProvider(), TestBusinessClock.Create()),

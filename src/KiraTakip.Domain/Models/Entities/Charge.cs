@@ -54,10 +54,17 @@ public class Charge : BaseEntity
     [Column("SonHatirlatmaTarihi")]
     public DateTime? LastReminderDate { get; set; }
 
+    [Column("YenidenUretimleIptal")]
+    public bool IsReplacedByRegeneration { get; set; }
+
+    [Column("DegistirilenTahakkukId")]
+    public int? ReplacesChargeId { get; set; }
+
     public Tenant Tenant { get; set; } = null!;
     public Space? Space { get; set; }
     public Lease? Lease { get; set; }
     public Reservation? Reservation { get; set; }
+    public Charge? ReplacesCharge { get; set; }
     public List<PaymentAllocation> Allocations { get; set; } = [];
     public ICollection<ChargeLineItem> LineItems { get; set; } = [];
 }

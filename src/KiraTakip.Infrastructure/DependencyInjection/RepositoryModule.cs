@@ -45,7 +45,7 @@ namespace KiraTakip.Infrastructure.DependencyInjection
             services.AddScoped<IPaymentMatchRepository, PaymentMatchRepository>();
             services.AddScoped<IBankTransactionRepository, BankTransactionRepository>();
             services.AddScoped<IChargeTypeRepository, ChargeTypeRepository>();
-            services.AddScoped<ILeaseRateOverrideRepository, LeaseRateOverrideRepository>();
+            services.AddScoped<ILeaseRateRepository, LeaseRateRepository>();
             services.AddScoped<IRateScheduleRepository, RateScheduleRepository>();
             services.AddScoped<IReservationRateOverrideRepository, ReservationRateOverrideRepository>();
             services.AddScoped<ISpaceRepository, SpaceRepository>();

@@ -95,6 +95,7 @@ public static class ApplicationModule
         services.AddScoped<IRateResolverService, RateResolverService>();
         services.AddScoped<IBatchRateResolver, BatchRateResolver>();
         services.AddScoped<ISpaceRateResolver, SpaceRateResolver>();
+        services.AddScoped<ILeaseRateFreezeService, LeaseRateFreezeService>();
         services.AddScoped<IRateHierarchyService, RateHierarchyService>();
         services.AddScoped<IRateScheduleService, RateScheduleService>();
 

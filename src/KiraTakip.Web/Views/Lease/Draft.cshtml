@@ -170,11 +170,15 @@
     }
 
     <div x-show="approveOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="approveOpen = false">
-        <form asp-action="Approve" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+        <form asp-action="Approve" method="post" class="card w-full max-w-4xl max-h-[90vh] overflow-y-auto" x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.MissingCount ?? 0) }" @@rate-choice="chosen[$event.detail.key] = $event.detail.mode" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
             @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
             <div class="text-lg font-bold">Başvuruyu Onayla</div><p class="text-sm text-muted my-3">Onayla birlikte sözleşme aktifleşir ve mevcut süreçle tahakkuklar oluşturulur.</p>
-            <textarea name="Explanation" maxlength="1000" class="form-control" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
-            <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Onayla</button></div>
+            @if (Model.ApprovalPreview != null)
+            {
+                @await Html.PartialAsync("_LeaseApprovalTable", Model.ApprovalPreview)
+            }
+            <textarea name="Explanation" maxlength="1000" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
+            <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
         </form>
     </div>
 

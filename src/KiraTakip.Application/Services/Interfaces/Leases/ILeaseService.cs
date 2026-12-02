@@ -32,10 +32,13 @@ public interface ILeaseService
     Task ResubmitRevisionAsync(ResubmitLeaseRevisionInput input);
     Task RequestRevisionAsync(RequestLeaseRevisionInput input);
     Task ApproveAsync(ApproveLeaseInput input);
+    Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(int leaseId);
     Task DeleteDraftAsync(DeleteLeaseDraftInput input);
     Task ExtendAsync(ExtendLeaseInput input);
-    Task TerminateAsync(TerminateLeaseInput input);
+    Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(int leaseId, DateTime newEndDate);
+    Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input);
     Task UpdateDueDateAsync(UpdateLeaseDueDateInput input);
+    Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input);
     Task RegenerateAsync(RegenerateLeaseInput input);
     Task<IList<ChargeLineItemPreview>> GetDefaultLineItemsAsync(ComposeLeaseLineItemsInput input);
     Task<List<LeaseListItemDto>> GetByTenantAsync(GetLeasesByTenantInput input);

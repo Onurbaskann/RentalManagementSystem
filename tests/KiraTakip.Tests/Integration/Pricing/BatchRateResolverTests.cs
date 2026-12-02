@@ -96,11 +96,7 @@ public class BatchRateResolverTests : IDisposable
         }
         await _context.SaveChangesAsync();
 
-        _context.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = leases[0].Id, ChargeTypeId = chargeType.Id,
-            CalculationMethod = CalculationMethod.Fixed, UnitValue = 100m
-        });
+        _context.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_context, leases[0].Id, chargeType.Id, 100m));
         await SpaceTestSeed.AddRateAsync(_context, units[1], category.Id, chargeType.Id, 200m);
         await SpaceTestSeed.AddRateAsync(_context, property, category.Id, chargeType.Id, 300m);
         _context.GenelTarifeler.Add(new RateSchedule
@@ -110,7 +106,7 @@ public class BatchRateResolverTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var leaseRateRepo = new LeaseRateOverrideRepository(_context);
+        var leaseRateRepo = new LeaseRateRepository(_context);
         var spaceRepo = new SpaceRepository(_context, TestBusinessClock.Create());
         var spaceRateRepo = new SpaceRateRepository(_context);
         var rateScheduleRepo = new RateScheduleRepository(_context);

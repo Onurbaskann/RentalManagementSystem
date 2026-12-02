@@ -1,6 +1,4 @@
-﻿using KiraTakip.Models.Dtos;
-
-namespace KiraTakip.Web.Models.ViewModels;
+﻿namespace KiraTakip.Web.Models.ViewModels;
 
 public class ExtendLeaseViewModel
 {
@@ -12,5 +10,5 @@ public class ExtendLeaseViewModel
     public decimal? VatRate { get; set; }
     public string? Description { get; set; }
     public bool UpdateRate { get; set; }
-    public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
+    public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 }

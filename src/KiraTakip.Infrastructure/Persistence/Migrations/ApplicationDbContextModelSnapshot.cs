@@ -372,6 +372,12 @@ namespace KiraTakip.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsReplacedByRegeneration")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("YenidenUretimleIptal");
+
                     b.Property<decimal>("KdvAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -397,6 +403,10 @@ namespace KiraTakip.Migrations
                     b.Property<DateTime>("PeriodStart")
                         .HasColumnType("datetime2")
                         .HasColumnName("DonemBaslangici");
+
+                    b.Property<int?>("ReplacesChargeId")
+                        .HasColumnType("int")
+                        .HasColumnName("DegistirilenTahakkukId");
 
                     b.Property<int?>("ReservationId")
                         .HasColumnType("int")
@@ -438,6 +448,11 @@ namespace KiraTakip.Migrations
                         .HasDatabaseName("UX_Tahakkuklar_TahakkukNo_Silinmemis")
                         .HasFilter("[IsDeleted] = 0");
 
+                    b.HasIndex("ReplacesChargeId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Tahakkuklar_DegistirilenTahakkukId")
+                        .HasFilter("[DegistirilenTahakkukId] IS NOT NULL");
+
                     b.HasIndex("ReservationId")
                         .IsUnique()
                         .HasDatabaseName("UX_Tahakkuklar_RezervasyonId_TekTahakkuk")
@@ -454,7 +469,7 @@ namespace KiraTakip.Migrations
                     b.HasIndex("LeaseId", "PeriodStart")
                         .IsUnique()
                         .HasDatabaseName("UX_Tahakkuklar_SozlesmeDonem_TekTahakkuk")
-                        .HasFilter("[SozlesmeId] IS NOT NULL AND [KaynakTipi] = 1 AND [IsDeleted] = 0");
+                        .HasFilter("[SozlesmeId] IS NOT NULL AND [KaynakTipi] = 1 AND [IsDeleted] = 0 AND [YenidenUretimleIptal] = 0");
 
                     b.ToTable("Tahakkuklar", t =>
                         {
@@ -479,7 +494,7 @@ namespace KiraTakip.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("Tutar");
 
-                    b.Property<int>("CalculationMethod")
+                    b.Property<int?>("CalculationMethod")
                         .HasColumnType("int")
                         .HasColumnName("HesaplamaYontemi")
                         .HasComment("Fixed=1, M2=2");
@@ -522,7 +537,7 @@ namespace KiraTakip.Migrations
                         .HasColumnType("decimal(5,2)")
                         .HasColumnName("KdvOrani");
 
-                    b.Property<decimal>("Multiplier")
+                    b.Property<decimal?>("Multiplier")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("Carpan");
@@ -542,7 +557,7 @@ namespace KiraTakip.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("ToplamTutar");
 
-                    b.Property<decimal>("UnitValue")
+                    b.Property<decimal?>("UnitValue")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("BirimDegeri");
@@ -560,6 +575,11 @@ namespace KiraTakip.Migrations
 
                     b.HasIndex("ChargeTypeId");
 
+                    b.HasIndex("ChargeId", "ChargeTypeId", "KdvRate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TahakkukKalemleri_TahakkukTipKdv")
+                        .HasFilter("[IsDeleted] = 0");
+
                     b.ToTable("TahakkukKalemleri", t =>
                         {
                             t.HasCheckConstraint("CK_TahakkukKalemleri_KdvOrani", "[KdvOrani] BETWEEN 0 AND 100");
@@ -567,6 +587,95 @@ namespace KiraTakip.Migrations
                             t.HasCheckConstraint("CK_TahakkukKalemleri_OdenenLimit", "[OdenenTutar] >= 0 AND [OdenenTutar] <= [ToplamTutar]");
 
                             t.HasCheckConstraint("CK_TahakkukKalemleri_Tutarlar_Pozitif", "[Tutar] >= 0 AND [KdvTutari] >= 0 AND [ToplamTutar] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("KiraTakip.Models.Entities.ChargeLineItemDetail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("Tutar");
+
+                    b.Property<int>("CalculationMethod")
+                        .HasColumnType("int")
+                        .HasColumnName("HesaplamaYontemi")
+                        .HasComment("Fixed=1, M2=2");
+
+                    b.Property<int>("ChargeLineItemId")
+                        .HasColumnType("int")
+                        .HasColumnName("TahakkukKalemId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("KdvAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("KdvTutari");
+
+                    b.Property<decimal>("KdvRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("KdvOrani");
+
+                    b.Property<int>("LeaseAreaId")
+                        .HasColumnType("int")
+                        .HasColumnName("SozlesmeAlanId");
+
+                    b.Property<int?>("LeaseRateId")
+                        .HasColumnType("int")
+                        .HasColumnName("SozlesmeTarifeId");
+
+                    b.Property<decimal>("Multiplier")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("Carpan");
+
+                    b.Property<decimal>("UnitValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("BirimDeger");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaseAreaId");
+
+                    b.HasIndex("LeaseRateId");
+
+                    b.HasIndex("ChargeLineItemId", "LeaseAreaId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TahakkukKalemDetaylari_KalemAlan")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("TahakkukKalemDetaylari", t =>
+                        {
+                            t.HasCheckConstraint("CK_TahakkukKalemDetaylari_KdvOrani", "[KdvOrani] BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("CK_TahakkukKalemDetaylari_Tutarlar_Pozitif", "[Tutar] >= 0 AND [KdvTutari] >= 0");
                         });
                 });
 
@@ -1322,7 +1431,7 @@ namespace KiraTakip.Migrations
                     b.ToTable("SozlesmeGruplari");
                 });
 
-            modelBuilder.Entity("KiraTakip.Models.Entities.LeaseRateOverride", b =>
+            modelBuilder.Entity("KiraTakip.Models.Entities.LeaseRate", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1330,7 +1439,7 @@ namespace KiraTakip.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CalculationMethod")
+                    b.Property<int?>("CalculationMethod")
                         .HasColumnType("int")
                         .HasColumnName("HesaplamaYontemi");
 
@@ -1345,6 +1454,14 @@ namespace KiraTakip.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("GecerlilikBaslangici");
+
+                    b.Property<DateTime?>("FrozenAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DondurmaTarihi");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("Aktif");
@@ -1352,16 +1469,41 @@ namespace KiraTakip.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<decimal>("KdvRate")
+                    b.Property<decimal?>("KdvRate")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)")
                         .HasColumnName("KdvOrani");
+
+                    b.Property<int>("LeaseAreaId")
+                        .HasColumnType("int")
+                        .HasColumnName("SozlesmeAlanId");
 
                     b.Property<int>("LeaseId")
                         .HasColumnType("int")
                         .HasColumnName("SozlesmeId");
 
-                    b.Property<decimal>("UnitValue")
+                    b.Property<int>("Source")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakTipi")
+                        .HasComment("LeaseSpecific=1, SpaceRate=2, GeneralRate=3, NotCharged=4");
+
+                    b.Property<int?>("SourceRateScheduleId")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakGenelTarifeId");
+
+                    b.Property<int?>("SourceSpaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakAlanId");
+
+                    b.Property<int?>("SourceSpaceRateId")
+                        .HasColumnType("int")
+                        .HasColumnName("KaynakAlanTarifeId");
+
+                    b.Property<int>("TenantCategoryId")
+                        .HasColumnType("int")
+                        .HasColumnName("KiraciKategoriId");
+
+                    b.Property<decimal?>("UnitValue")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("BirimDeger");
@@ -1376,14 +1518,28 @@ namespace KiraTakip.Migrations
 
                     b.HasIndex("ChargeTypeId");
 
-                    b.HasIndex("LeaseId", "ChargeTypeId")
+                    b.HasIndex("LeaseId");
+
+                    b.HasIndex("SourceRateScheduleId");
+
+                    b.HasIndex("SourceSpaceId");
+
+                    b.HasIndex("SourceSpaceRateId");
+
+                    b.HasIndex("TenantCategoryId");
+
+                    b.HasIndex("LeaseAreaId", "ChargeTypeId", "EffectiveFrom")
                         .IsUnique()
-                        .HasDatabaseName("UX_SozlesmeTarifeler_SozlesmeBorc")
+                        .HasDatabaseName("UX_SozlesmeTarifeler_AlanBorcGecerlilik")
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("SozlesmeTarifeler", t =>
                         {
-                            t.HasCheckConstraint("CK_SozlesmeTarifeler_Degerler", "[BirimDeger] >= 0 AND [KdvOrani] BETWEEN 0 AND 100");
+                            t.HasCheckConstraint("CK_SozlesmeTarifeler_Degerler", "([BirimDeger] IS NULL OR [BirimDeger] >= 0) AND ([KdvOrani] IS NULL OR [KdvOrani] BETWEEN 0 AND 100)");
+
+                            t.HasCheckConstraint("CK_SozlesmeTarifeler_GecerlilikAyBasi", "DAY([GecerlilikBaslangici]) = 1");
+
+                            t.HasCheckConstraint("CK_SozlesmeTarifeler_Kaynak", "([KaynakTipi] = 1 AND [KaynakAlanId] IS NULL AND [KaynakAlanTarifeId] IS NULL AND [KaynakGenelTarifeId] IS NULL AND [HesaplamaYontemi] IS NOT NULL AND [BirimDeger] IS NOT NULL AND [KdvOrani] IS NOT NULL) OR ([KaynakTipi] = 2 AND [KaynakAlanId] IS NOT NULL AND [KaynakAlanTarifeId] IS NOT NULL AND [KaynakGenelTarifeId] IS NULL AND [HesaplamaYontemi] IS NOT NULL AND [BirimDeger] IS NOT NULL AND [KdvOrani] IS NOT NULL) OR ([KaynakTipi] = 3 AND [KaynakGenelTarifeId] IS NOT NULL AND [KaynakAlanId] IS NULL AND [KaynakAlanTarifeId] IS NULL AND [HesaplamaYontemi] IS NOT NULL AND [BirimDeger] IS NOT NULL AND [KdvOrani] IS NOT NULL) OR ([KaynakTipi] = 4 AND [HesaplamaYontemi] IS NULL AND [BirimDeger] IS NULL AND [KdvOrani] IS NULL AND [KaynakAlanId] IS NULL AND [KaynakAlanTarifeId] IS NULL AND [KaynakGenelTarifeId] IS NULL)");
                         });
                 });
 
@@ -3699,6 +3855,11 @@ namespace KiraTakip.Migrations
                         .HasForeignKey("LeaseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("KiraTakip.Models.Entities.Charge", "ReplacesCharge")
+                        .WithMany()
+                        .HasForeignKey("ReplacesChargeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("KiraTakip.Models.Entities.Reservation", "Reservation")
                         .WithMany()
                         .HasForeignKey("ReservationId")
@@ -3716,6 +3877,8 @@ namespace KiraTakip.Migrations
                         .IsRequired();
 
                     b.Navigation("Lease");
+
+                    b.Navigation("ReplacesCharge");
 
                     b.Navigation("Reservation");
 
@@ -3741,6 +3904,32 @@ namespace KiraTakip.Migrations
                     b.Navigation("Charge");
 
                     b.Navigation("ChargeType");
+                });
+
+            modelBuilder.Entity("KiraTakip.Models.Entities.ChargeLineItemDetail", b =>
+                {
+                    b.HasOne("KiraTakip.Models.Entities.ChargeLineItem", "ChargeLineItem")
+                        .WithMany("Details")
+                        .HasForeignKey("ChargeLineItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KiraTakip.Models.Entities.LeaseArea", "LeaseArea")
+                        .WithMany()
+                        .HasForeignKey("LeaseAreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KiraTakip.Models.Entities.LeaseRate", "LeaseRate")
+                        .WithMany()
+                        .HasForeignKey("LeaseRateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ChargeLineItem");
+
+                    b.Navigation("LeaseArea");
+
+                    b.Navigation("LeaseRate");
                 });
 
             modelBuilder.Entity("KiraTakip.Models.Entities.Document", b =>
@@ -3859,7 +4048,7 @@ namespace KiraTakip.Migrations
                     b.Navigation("Space");
                 });
 
-            modelBuilder.Entity("KiraTakip.Models.Entities.LeaseRateOverride", b =>
+            modelBuilder.Entity("KiraTakip.Models.Entities.LeaseRate", b =>
                 {
                     b.HasOne("KiraTakip.Models.Entities.ChargeType", "ChargeType")
                         .WithMany()
@@ -3867,15 +4056,52 @@ namespace KiraTakip.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("KiraTakip.Models.Entities.LeaseArea", "LeaseArea")
+                        .WithMany()
+                        .HasForeignKey("LeaseAreaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("KiraTakip.Models.Entities.Lease", "Lease")
-                        .WithMany("LeaseRateOverrides")
+                        .WithMany("LeaseRates")
                         .HasForeignKey("LeaseId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KiraTakip.Models.Entities.RateSchedule", "SourceRateSchedule")
+                        .WithMany()
+                        .HasForeignKey("SourceRateScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KiraTakip.Models.Entities.Space", "SourceSpace")
+                        .WithMany()
+                        .HasForeignKey("SourceSpaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KiraTakip.Models.Entities.SpaceRate", "SourceSpaceRate")
+                        .WithMany()
+                        .HasForeignKey("SourceSpaceRateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("KiraTakip.Models.Entities.Category", "TenantCategory")
+                        .WithMany()
+                        .HasForeignKey("TenantCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("ChargeType");
 
                     b.Navigation("Lease");
+
+                    b.Navigation("LeaseArea");
+
+                    b.Navigation("SourceRateSchedule");
+
+                    b.Navigation("SourceSpace");
+
+                    b.Navigation("SourceSpaceRate");
+
+                    b.Navigation("TenantCategory");
                 });
 
             modelBuilder.Entity("KiraTakip.Models.Entities.LeaseReviewHistory", b =>
@@ -4382,6 +4608,8 @@ namespace KiraTakip.Migrations
             modelBuilder.Entity("KiraTakip.Models.Entities.ChargeLineItem", b =>
                 {
                     b.Navigation("Allocations");
+
+                    b.Navigation("Details");
                 });
 
             modelBuilder.Entity("KiraTakip.Models.Entities.Document", b =>
@@ -4395,7 +4623,7 @@ namespace KiraTakip.Migrations
 
                     b.Navigation("Areas");
 
-                    b.Navigation("LeaseRateOverrides");
+                    b.Navigation("LeaseRates");
 
                     b.Navigation("ReviewHistory");
                 });

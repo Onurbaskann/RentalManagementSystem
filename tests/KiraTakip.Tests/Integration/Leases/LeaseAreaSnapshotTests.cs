@@ -109,7 +109,8 @@ public class LeaseAreaSnapshotTests : IDisposable
             lease.Id,
             "Onaylandı",
             lease.RowVersion,
-            seed.ReviewerId));
+            seed.ReviewerId,
+            await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
         spaceType.Name = $"Değişti {seed.Suffix}";
         space.Name = $"Yeni Ad {seed.Suffix}";

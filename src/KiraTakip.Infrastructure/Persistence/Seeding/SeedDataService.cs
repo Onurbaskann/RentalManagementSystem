@@ -24,6 +24,7 @@ namespace KiraTakip.Infrastructure.Seeding;
 public class SeedDataService(
     ApplicationDbContext ctx,
     IChargeGenerationService tahakkukUretim,
+    ILeaseRateFreezeService rateFreeze,
     IRateResolverService rateResolver,
     UserManager<ApplicationUser> userManager,
     IUserRoleService userRoleService,
@@ -1231,45 +1232,45 @@ public class SeedDataService(
         // --- 6. Sözleşme Tarifesi (Özel Oran ve Depozito Kalemleri) Uygulaması ---
         // Kiralanabilir sözleşmelerin %90'ında depozito kalemi tanımlanır.
         // Açık Otopark sözleşmesinde (SZL-000006) filo kiralama kapsamında depozito muafiyeti vardır.
-        ctx.SozlesmeTarifeler.AddRange(
+        ctx.SozlesmeTarifeler.AddRange([
             // Ofis 101: Özel kira indirimi (390 TL vs 400 TL birim tarifesi) ve depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme1.Id, ChargeTypeId = btKiraId, UnitValue = 390, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
-            new LeaseRateOverride { LeaseId = sozlesme1.Id, ChargeTypeId = btDepozitoId, UnitValue = 1290, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme1, btKiraId, 390, CalculationMethod.M2),
+            ..LeaseRatesFor(sozlesme1, btDepozitoId, 1290, CalculationMethod.M2),
 
             // Ofis 102: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme2.Id, ChargeTypeId = btDepozitoId, UnitValue = 1290, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme2, btDepozitoId, 1290, CalculationMethod.M2),
 
             // Ofis 103: Kira ve depozito sözleşme tarifesi (ortak ve portal taşınmazdan düşer)
-            new LeaseRateOverride { LeaseId = sozlesme3.Id, ChargeTypeId = btKiraId, UnitValue = rate103, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
-            new LeaseRateOverride { LeaseId = sozlesme3.Id, ChargeTypeId = btDepozitoId, UnitValue = 960, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme3, btKiraId, rate103, CalculationMethod.M2),
+            ..LeaseRatesFor(sozlesme3, btDepozitoId, 960, CalculationMethod.M2),
 
             // Ofis 104: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme4.Id, ChargeTypeId = btDepozitoId, UnitValue = 1290, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme4, btDepozitoId, 1290, CalculationMethod.M2),
 
             // Tekno Kafe: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme5.Id, ChargeTypeId = btDepozitoId, UnitValue = 1950, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme5, btDepozitoId, 1950, CalculationMethod.M2),
 
             // Açık Otopark: Özel filo kiralama bedeli (110 TL), filo kapsamında depozito muafiyeti uygulanmıştır (depozito kalemi bulunmaz)
-            new LeaseRateOverride { LeaseId = sozlesme6.Id, ChargeTypeId = btKiraId, UnitValue = 110, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme6, btKiraId, 110, CalculationMethod.M2),
 
             // B-201: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme7.Id, ChargeTypeId = btDepozitoId, UnitValue = 30000, CalculationMethod = CalculationMethod.Fixed, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme7, btDepozitoId, 30000, CalculationMethod.Fixed),
 
             // B-202: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme8.Id, ChargeTypeId = btDepozitoId, UnitValue = 30000, CalculationMethod = CalculationMethod.Fixed, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme8, btDepozitoId, 30000, CalculationMethod.Fixed),
 
             // B-203: Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme9.Id, ChargeTypeId = btDepozitoId, UnitValue = 1080, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme9, btDepozitoId, 1080, CalculationMethod.M2),
 
             // B-301 (Revizyon İstenen Başvuru): Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme10.Id, ChargeTypeId = btDepozitoId, UnitValue = 1080, CalculationMethod = CalculationMethod.M2, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme10, btDepozitoId, 1080, CalculationMethod.M2),
 
             // B-302 (Onay Bekleyen Taslak Başvuru): Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme11.Id, ChargeTypeId = btDepozitoId, UnitValue = 30000, CalculationMethod = CalculationMethod.Fixed, KdvRate = 20 },
+            ..LeaseRatesFor(sozlesme11, btDepozitoId, 30000, CalculationMethod.Fixed),
 
             // Ofis 105 (Süresi Dolmak Üzere): Depozito kalemi
-            new LeaseRateOverride { LeaseId = sozlesme12.Id, ChargeTypeId = btDepozitoId, UnitValue = 960, CalculationMethod = CalculationMethod.M2, KdvRate = 20 }
-        );
+            ..LeaseRatesFor(sozlesme12, btDepozitoId, 960, CalculationMethod.M2)
+        ]);
         await ctx.SaveChangesAsync();
 
         // --- 7. Charge Üretimi ---
@@ -1284,6 +1285,7 @@ public class SeedDataService(
 
         foreach (var s in uretilecekSozlesmeler)
         {
+            await DondurAsync(s);
             await tahakkukUretim.GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
         }
 
@@ -1482,7 +1484,26 @@ public class SeedDataService(
         if (await ctx.Charges.AnyAsync()) return;
         var aktifSozlesmeler = await ctx.Leases.Where(s => s.Status == LeaseStatus.Active).ToListAsync();
         foreach (var s in aktifSozlesmeler)
+        {
+            await DondurAsync(s);
             await tahakkukUretim.GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
+        }
+    }
+
+    // Tahakkuk yalnız dondurulmuş tarifeden üretilir. Seed tarihleri geçmiş olabildiğinden dondurma yılı sözleşme başlangıç yılıdır.
+    // Eksik KIRA tarifesi seed hatasıdır (ApplyAsync fırlatır); KIRA dışı eksikler kesilmeyecek olarak işaretlenir.
+    private async Task DondurAsync(Lease sozlesme)
+    {
+        if (await ctx.SozlesmeTarifeler.AnyAsync(t => t.LeaseId == sozlesme.Id && t.FrozenAt != null)) return;
+
+        var baslangicAyi = new DateTime(sozlesme.StartDate.Year, sozlesme.StartDate.Month, 1);
+        var plan = await rateFreeze.BuildPlanAsync(sozlesme.Id, baslangicAyi, sozlesme.StartDate.Year);
+        var kararlar = plan.MissingLines
+            .Where(satir => !satir.BlocksApproval)
+            .Select(satir => new LeaseRateFreezeDecision(satir.LeaseAreaId, satir.ChargeTypeId, true))
+            .ToList();
+        await rateFreeze.ApplyAsync(plan, kararlar);
+        await ctx.SaveChangesAsync();
     }
 
     private static int _paymentSeq = 100;
@@ -2686,6 +2707,21 @@ public class SeedDataService(
         _spacesById = spaces.ToDictionary(sp => sp.Id);
         return spaces.ToDictionary(sp => sp.Name);
     }
+
+    private static IEnumerable<LeaseRate> LeaseRatesFor(
+        Lease lease, int chargeTypeId, decimal unitValue, CalculationMethod method)
+        => lease.Areas.Select(area => new LeaseRate
+        {
+            LeaseId = lease.Id,
+            LeaseAreaId = area.Id,
+            ChargeTypeId = chargeTypeId,
+            EffectiveFrom = new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1),
+            TenantCategoryId = lease.Tenant.TenantCategoryId,
+            Source = LeaseRateSource.LeaseSpecific,
+            CalculationMethod = method,
+            UnitValue = unitValue,
+            KdvRate = 20
+        });
 
     private LeaseArea BuildLeaseArea(Space space, decimal? rentedArea) => new()
     {

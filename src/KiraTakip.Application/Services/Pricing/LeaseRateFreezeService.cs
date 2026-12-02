@@ -1,0 +1,575 @@
+using KiraTakip.Domain.Charges;
+using KiraTakip.Domain.Leases;
+using KiraTakip.Domain.Pricing;
+using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Constants;
+using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Models.Entities;
+using KiraTakip.Models.Enums;
+using KiraTakip.Repositories.Interfaces.Charges;
+using KiraTakip.Repositories.Interfaces.Leases;
+using KiraTakip.Repositories.Interfaces.Payments;
+using KiraTakip.Repositories.Interfaces.Pricing;
+using KiraTakip.Repositories.Interfaces.Tenants;
+using KiraTakip.Services.Interfaces.Pricing;
+using KiraTakip.Services.Interfaces.Settings;
+using KiraTakip.Services.Leases;
+
+namespace KiraTakip.Services.Pricing;
+
+public class LeaseRateFreezeService(
+    ILeaseRepository leaseRepository,
+    ILeaseRateRepository leaseRateRepository,
+    IChargeTypeRepository chargeTypeRepository,
+    ITenantRepository tenantRepository,
+    ISpaceRateResolver spaceRateResolver,
+    IPaymentStoreRoutingRepository paymentStoreRoutingRepository,
+    IBusinessClock clock) : ILeaseRateFreezeService
+{
+    private const string RentRateMessage = "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.";
+
+    private sealed record EffectiveLine(
+        LeaseRateFreezeLine Line,
+        LeaseRateSource Source,
+        CalculationMethod? Method,
+        decimal? UnitValue,
+        decimal? KdvRate);
+
+    public async Task<LeaseRateFreezePlan> BuildPlanAsync(int leaseId, DateTime effectiveFrom, int freezeYear)
+        => await BuildPlanAsync(
+            Guard.NotFound(
+                await leaseRepository.GetWithAreasAsync(leaseId),
+                $"Sözleşme {leaseId} bulunamadı.",
+                "Lease.NotFound"),
+            effectiveFrom,
+            freezeYear);
+
+    public async Task<LeaseRateFreezePlan> BuildPlanAsync(
+        Lease lease, DateTime effectiveFrom, int freezeYear, bool reuseDraftRows = true)
+    {
+        var tenant = Guard.NotFound(
+            await tenantRepository.GetByIdAsync(lease.TenantId),
+            "Kiracı bulunamadı.",
+            "Lease.TenantNotFound");
+        var chargeTypes = (await chargeTypeRepository.GetActiveGenerationTypesAsync())
+            .Where(type => LeaseBillingPolicy.ShouldIncludeChargeType(lease.IsRentFree, type.Code))
+            .ToList();
+        var existing = await leaseRateRepository.GetAllForLeaseAsync(lease.Id);
+        var areas = lease.Areas.OrderBy(area => area.Id).ToList();
+
+        var lines = new List<LeaseRateFreezeLine>();
+        foreach (var area in areas)
+        {
+            foreach (var type in chargeTypes)
+            {
+                var draft = !reuseDraftRows ? null : existing.FirstOrDefault(rate =>
+                    rate.LeaseAreaId == area.Id
+                    && rate.ChargeTypeId == type.Id
+                    && rate.EffectiveFrom == effectiveFrom
+                    && rate.Source == LeaseRateSource.LeaseSpecific
+                    && rate.CalculationMethod != null && rate.UnitValue != null && rate.KdvRate != null);
+                if (draft != null)
+                {
+                    lines.Add(CreateLine(area, type, lease.IsRentFree, LeaseRateSource.LeaseSpecific,
+                        draft.CalculationMethod, draft.UnitValue, draft.KdvRate, null, null, null));
+                    continue;
+                }
+
+                var resolved = await spaceRateResolver.ResolveForFreezeAsync(
+                    area.SpaceId, tenant.TenantCategoryId, type.Id, freezeYear);
+                lines.Add(resolved == null
+                    ? CreateLine(area, type, lease.IsRentFree, null, null, null, null, null, null, null)
+                    : CreateLine(area, type, lease.IsRentFree, resolved.Source,
+                        resolved.CalculationMethod, resolved.UnitValue, resolved.KdvRate,
+                        resolved.SourceSpaceId, resolved.SourceSpaceRateId, resolved.SourceRateScheduleId));
+            }
+        }
+
+        return new LeaseRateFreezePlan(
+            lease.Id,
+            lease.TenantId,
+            tenant.TenantCategoryId,
+            lease.IsRentFree,
+            lease.StartDate,
+            effectiveFrom,
+            freezeYear,
+            areas.Select(area => new LeaseRateFreezeArea(
+                area.Id, area.SpaceId, area.SnapshotName, area.SnapshotPath, area.RentedArea, area.SnapshotArea)).ToList(),
+            lines);
+    }
+
+    public void ValidateDecisions(LeaseRateFreezePlan plan, IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        Guard.Conflict(
+            !plan.IsRentFree && !plan.Lines.Any(IsRentLine),
+            "Kira Bedeli borç tipi aktif olmadan ücretli sözleşme onaylanamaz.",
+            LeaseErrorCodes.ActiveRentChargeTypeRequired);
+
+        var missing = plan.MissingLines;
+        var missingKeys = missing.Select(line => (line.LeaseAreaId, line.ChargeTypeId)).ToHashSet();
+        Guard.Conflict(
+            decisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).Distinct().Count() != decisions.Count,
+            "Aynı alan ve borç tipi için birden fazla karar verilemez.",
+            LeaseErrorCodes.RateDecisionInvalid);
+        Guard.Conflict(
+            decisions.Any(d => !missingKeys.Contains((d.LeaseAreaId, d.ChargeTypeId))),
+            "Tarife önizlemesi değişti. Sayfayı yenileyip kararları yeniden verin.",
+            LeaseErrorCodes.RatePreviewChanged);
+
+        var decisionMap = decisions.ToDictionary(d => (d.LeaseAreaId, d.ChargeTypeId));
+        foreach (var line in missing.OrderByDescending(item => item.BlocksApproval))
+        {
+            if (!decisionMap.TryGetValue((line.LeaseAreaId, line.ChargeTypeId), out var decision))
+            {
+                Guard.Conflict(
+                    line.BlocksApproval,
+                    RentRateMessage,
+                    LeaseErrorCodes.PositiveRentRateRequired);
+                Guard.Conflict(
+                    decisions.Count > 0,
+                    "Tarife önizlemesi değişti. Sayfayı yenileyip kararları yeniden verin.",
+                    LeaseErrorCodes.RatePreviewChanged);
+                Guard.Conflict(
+                    true,
+                    $"{line.AreaName} için {line.ChargeTypeName} tarifesi bulunamadı; özel fiyat girin ya da kesilmeyecek olarak işaretleyin.",
+                    LeaseErrorCodes.RateDecisionRequired);
+                continue;
+            }
+
+            if (decision.NotCharged)
+            {
+                Guard.Conflict(
+                    line.BlocksApproval,
+                    "Kira bedeli kesilmeyecek olarak işaretlenemez.",
+                    LeaseErrorCodes.RentNotChargedForbidden);
+                continue;
+            }
+
+            var area = plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
+            Guard.Conflict(
+                decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
+                    || !RateValuePolicy.IsValid(
+                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value, line.Behavior)
+                    || !LeaseRatePolicy.CanUseCalculationMethod(area.RentedArea, decision.CalculationMethod.Value),
+                $"{line.AreaName} için {line.ChargeTypeName} özel fiyat değerleri geçersiz.",
+                LeaseErrorCodes.RateDecisionInvalid);
+        }
+    }
+
+    public async Task EnsurePaymentStoresAsync(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        var mismatches = await GetPaymentStoreMismatchesAsync(plan, decisions);
+        Guard.Conflict(mismatches.Count > 0, string.Join(" ", mismatches), LeaseErrorCodes.StoreMismatch);
+    }
+
+    public async Task<IReadOnlyList<string>> GetPaymentStoreMismatchesAsync(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        var messages = new List<string>();
+        var charged = GetEffectiveLines(plan, decisions)
+            .Where(item => item.Source != LeaseRateSource.NotCharged)
+            .GroupBy(item => item.Line.ChargeTypeId);
+        foreach (var group in charged)
+        {
+            var lines = group.Select(item => item.Line).ToList();
+            if (lines.Count < 2) continue;
+
+            var stores = new HashSet<int?>();
+            foreach (var line in lines)
+                stores.Add(await GetRoutedStoreIdAsync(line.ChargeTypeId, line.SpaceId));
+            if (stores.Count <= 1) continue;
+
+            messages.Add(
+                $"Alanlar bu borç tipi için farklı ödeme mağazalarına gidiyor; ayrı sözleşme yapın. "
+                + $"Borç tipi: {lines[0].ChargeTypeName}; alanlar: {string.Join(", ", lines.Select(line => line.AreaName))}.");
+        }
+
+        return messages;
+    }
+
+    public LeaseApprovalSummary CalculateSummary(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        var effective = GetEffectiveLines(plan, decisions).ToList();
+        var rows = effective
+            .Select((item, index) => new LeaseRateRow(
+                index + 1,
+                item.Line.LeaseAreaId,
+                item.Line.ChargeTypeId,
+                plan.EffectiveFrom,
+                item.Source))
+            .ToList();
+        var details = new List<ChargeDetailInput>();
+        foreach (var item in effective)
+        {
+            var selection = LeaseRateSelectionPolicy.SelectForMonth(
+                rows,
+                item.Line.LeaseAreaId,
+                item.Line.ChargeTypeId,
+                plan.EffectiveFrom,
+                item.Line.Behavior,
+                plan.LeaseStartDate);
+            if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
+
+            var area = plan.Areas.Single(a => a.LeaseAreaId == item.Line.LeaseAreaId);
+            var multiplier = LeaseRatePolicy.CalculateMultiplier(
+                item.Method!.Value,
+                area.SpaceArea,
+                area.RentedArea,
+                item.Source == LeaseRateSource.LeaseSpecific);
+            details.Add(new ChargeDetailInput(
+                item.Line.LeaseAreaId,
+                item.Line.ChargeTypeId,
+                null,
+                item.Method.Value,
+                item.UnitValue!.Value,
+                multiplier,
+                item.KdvRate!.Value));
+        }
+
+        var lineByType = plan.Lines
+            .GroupBy(line => line.ChargeTypeId)
+            .ToDictionary(group => group.Key, group => group.First());
+        var composed = ChargeCompositionPolicy.Compose(details);
+        return new LeaseApprovalSummary(
+            composed.Where(line => IsRentLine(lineByType[line.ChargeTypeId])).Sum(line => line.Amount),
+            composed.Any(line => lineByType[line.ChargeTypeId].Behavior == ChargeTypeBehavior.MonthlyFixed
+                && line.KdvRate > 0));
+    }
+
+    public async Task<IReadOnlyList<LeaseRate>> ApplyAsync(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        ValidateDecisions(plan, decisions);
+        var rows = await leaseRateRepository.GetAllForLeaseAsync(plan.LeaseId);
+        var now = clock.Now;
+        var written = new List<LeaseRate>();
+        foreach (var item in GetEffectiveLines(plan, decisions))
+            written.Add(await WriteRowAsync(
+                rows, plan, item.Line, item.Source, item.Method, item.UnitValue, item.KdvRate, !item.Line.IsMissing, now));
+
+        var covered = written.Select(row => (row.LeaseAreaId, row.ChargeTypeId)).ToHashSet();
+        Guard.Conflict(
+            plan.Lines.Any(line => !covered.Contains((line.LeaseAreaId, line.ChargeTypeId))),
+            "Tarife dondurma tüm alan ve borç tiplerini kapsamıyor.",
+            LeaseErrorCodes.RateCoverageIncomplete);
+        return written;
+    }
+
+    public async Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(Lease lease)
+    {
+        var effectiveFrom = new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1);
+        var plan = await BuildPlanAsync(lease, effectiveFrom, clock.Today.Year);
+        var decisions = Array.Empty<LeaseRateFreezeDecision>();
+        var blockers = new List<string>();
+        if (!plan.IsRentFree && !plan.Lines.Any(IsRentLine))
+            blockers.Add("Kira Bedeli borç tipi aktif olmadan ücretli sözleşme onaylanamaz.");
+        blockers.AddRange(await GetPaymentStoreMismatchesAsync(plan, decisions));
+        var summary = CalculateSummary(plan, decisions);
+        if (!plan.IsRentFree
+            && plan.Lines.Any(IsRentLine)
+            && !plan.Lines.Any(line => IsRentLine(line) && line.IsMissing)
+            && summary.MonthlyRentAmount <= 0)
+            blockers.Add(RentRateMessage);
+
+        return new LeaseApprovalPreviewDto(
+            lease.Id, lease.TenantId, plan, blockers, summary.MonthlyRentAmount, summary.IsKdvApplied);
+    }
+
+    public async Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(Lease lease, DateTime newEndDate)
+    {
+        var (effectiveFrom, oldMonth) = ExtensionMonths(lease);
+        var (plan, lines) = await BuildRatesAsync(lease, effectiveFrom, oldMonth);
+        return new LeaseExtensionPreviewDto(
+            lease.Id, lease.EndDate, newEndDate, plan.EffectiveFrom, plan.FreezeYear, lines);
+    }
+
+    public Task<IReadOnlyList<LeaseRate>> ApplyExtensionAsync(
+        Lease lease,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions,
+        bool canOverrideRate)
+    {
+        var (effectiveFrom, oldMonth) = ExtensionMonths(lease);
+        return ApplyRatesAsync(lease, effectiveFrom, oldMonth, decisions, canOverrideRate);
+    }
+
+    public async Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(
+        Lease lease, DateTime startMonth)
+        => (await BuildRatesAsync(lease, startMonth, startMonth)).Lines;
+
+    public Task<IReadOnlyList<LeaseRate>> ApplyRegenerationAsync(
+        Lease lease,
+        DateTime startMonth,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions,
+        bool canOverrideRate)
+        => ApplyRatesAsync(lease, startMonth, startMonth, decisions, canOverrideRate);
+
+    private static (DateTime EffectiveFrom, DateTime OldMonth) ExtensionMonths(Lease lease)
+        => (LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)),
+            new DateTime(lease.EndDate.Year, lease.EndDate.Month, 1));
+
+    private async Task<IReadOnlyList<LeaseRate>> ApplyRatesAsync(
+        Lease lease,
+        DateTime effectiveFrom,
+        DateTime oldMonth,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions,
+        bool canOverrideRate)
+    {
+        var (plan, lines) = await BuildRatesAsync(lease, effectiveFrom, oldMonth);
+        ValidateExtensionDecisions(plan, lines, decisions, canOverrideRate);
+        var decisionMap = decisions.ToDictionary(d => (d.LeaseAreaId, d.ChargeTypeId));
+        var rows = await leaseRateRepository.GetAllForLeaseAsync(lease.Id);
+        var now = clock.Now;
+        var written = new List<LeaseRate>();
+        foreach (var item in lines)
+        {
+            var line = item.Current;
+            if (decisionMap.TryGetValue((line.LeaseAreaId, line.ChargeTypeId), out var decision))
+                written.Add(await WriteRowAsync(
+                    rows, plan, line,
+                    decision.NotCharged ? LeaseRateSource.NotCharged : LeaseRateSource.LeaseSpecific,
+                    decision.CalculationMethod, decision.UnitValue, decision.KdvRate, false, now));
+            else if (!line.IsMissing)
+                written.Add(await WriteRowAsync(
+                    rows, plan, line, line.Source!.Value,
+                    line.CalculationMethod, line.UnitValue, line.KdvRate, true, now));
+        }
+
+        return written;
+    }
+
+    private async Task<(LeaseRateFreezePlan Plan, List<LeaseExtensionRateLineDto> Lines)> BuildRatesAsync(
+        Lease lease, DateTime effectiveFrom, DateTime oldMonth)
+    {
+        var plan = await BuildPlanAsync(lease, effectiveFrom, clock.Today.Year, reuseDraftRows: false);
+        var frozen = await leaseRateRepository.GetFrozenForLeaseAsync(lease.Id);
+        var rows = frozen
+            .Select(rate => new LeaseRateRow(
+                rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
+            .ToList();
+        var byId = frozen.ToDictionary(rate => rate.Id);
+        var lines = plan.Lines
+            .Select(line =>
+            {
+                var selection = LeaseRateSelectionPolicy.SelectForMonth(
+                    rows, line.LeaseAreaId, line.ChargeTypeId, oldMonth, line.Behavior, lease.StartDate);
+                var old = selection.Row == null ? null : byId[selection.Row.Id];
+                return new LeaseExtensionRateLineDto(
+                    line,
+                    old?.Source,
+                    old?.CalculationMethod,
+                    old?.UnitValue,
+                    old?.KdvRate,
+                    rows.Any(row => row.LeaseAreaId == line.LeaseAreaId
+                        && row.ChargeTypeId == line.ChargeTypeId
+                        && row.EffectiveFrom == effectiveFrom),
+                    line.IsMissing);
+            })
+            .ToList();
+        return (plan, lines);
+    }
+
+    private void ValidateExtensionDecisions(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseExtensionRateLineDto> lines,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions,
+        bool canOverrideRate)
+    {
+        Guard.Conflict(
+            !plan.IsRentFree && !plan.Lines.Any(IsRentLine),
+            "Kira Bedeli borç tipi aktif olmadan ücretli sözleşme için tarife yazılamaz.",
+            LeaseErrorCodes.ActiveRentChargeTypeRequired);
+        Guard.Conflict(
+            decisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).Distinct().Count() != decisions.Count,
+            "Aynı alan ve borç tipi için birden fazla karar verilemez.",
+            LeaseErrorCodes.RateDecisionInvalid);
+        var byKey = lines.ToDictionary(item => (item.Current.LeaseAreaId, item.Current.ChargeTypeId));
+        Guard.Conflict(
+            decisions.Any(d => !byKey.ContainsKey((d.LeaseAreaId, d.ChargeTypeId))),
+            "Tarife önizlemesi değişti. Sayfayı yenileyip kararları yeniden verin.",
+            LeaseErrorCodes.RatePreviewChanged);
+
+        foreach (var decision in decisions)
+        {
+            var line = byKey[(decision.LeaseAreaId, decision.ChargeTypeId)].Current;
+            var chargedRent = !plan.IsRentFree && IsRentLine(line);
+            if (decision.NotCharged)
+            {
+                Guard.Conflict(
+                    !line.IsMissing,
+                    "Tarife önizlemesi değişti. Sayfayı yenileyip kararları yeniden verin.",
+                    LeaseErrorCodes.RatePreviewChanged);
+                Guard.Conflict(
+                    chargedRent,
+                    "Kira bedeli kesilmeyecek olarak işaretlenemez.",
+                    LeaseErrorCodes.RentNotChargedForbidden);
+                continue;
+            }
+
+            Guard.Forbidden(
+                !canOverrideRate,
+                "Sözleşme tarifesini değiştirme yetkiniz bulunmuyor.",
+                LeaseErrorCodes.OverrideRateForbidden);
+            var area = plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
+            Guard.Conflict(
+                decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
+                    || !RateValuePolicy.IsValid(
+                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value, line.Behavior)
+                    || !LeaseRatePolicy.CanUseCalculationMethod(area.RentedArea, decision.CalculationMethod.Value),
+                $"{line.AreaName} için {line.ChargeTypeName} özel fiyat değerleri geçersiz.",
+                LeaseErrorCodes.RateDecisionInvalid);
+            Guard.Conflict(
+                chargedRent && decision.UnitValue <= 0,
+                RentRateMessage,
+                LeaseErrorCodes.PositiveRentRateRequired);
+        }
+
+        var decided = decisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();
+        foreach (var item in lines.Where(item => item.NeedsDecision)
+                     .OrderByDescending(item => item.BlocksExtension))
+        {
+            if (decided.Contains((item.Current.LeaseAreaId, item.Current.ChargeTypeId))) continue;
+
+            Guard.Conflict(
+                item.BlocksExtension,
+                RentRateMessage,
+                LeaseErrorCodes.PositiveRentRateRequired);
+            Guard.Conflict(
+                true,
+                $"{item.Current.AreaName} için {item.Current.ChargeTypeName} tarifesi bulunamadı; özel fiyat girin ya da kesilmeyecek olarak işaretleyin.",
+                LeaseErrorCodes.RateDecisionRequired);
+        }
+
+        var decisionMap = decisions.ToDictionary(d => (d.LeaseAreaId, d.ChargeTypeId));
+        var effectiveLines = plan.Lines
+            .Select(line => decisionMap.TryGetValue((line.LeaseAreaId, line.ChargeTypeId), out var decision)
+                && !decision.NotCharged
+                    ? line with
+                    {
+                        Source = LeaseRateSource.LeaseSpecific,
+                        CalculationMethod = decision.CalculationMethod,
+                        UnitValue = decision.UnitValue,
+                        KdvRate = decision.KdvRate,
+                        IsMissing = false,
+                        BlocksApproval = false
+                    }
+                    : line)
+            .ToList();
+        var summary = CalculateSummary(plan with { Lines = effectiveLines }, []);
+        Guard.Conflict(
+            !plan.IsRentFree && summary.MonthlyRentAmount <= 0,
+            RentRateMessage,
+            LeaseErrorCodes.PositiveRentRateRequired);
+    }
+
+    private async Task<LeaseRate> WriteRowAsync(
+        List<LeaseRate> rows,
+        LeaseRateFreezePlan plan,
+        LeaseRateFreezeLine line,
+        LeaseRateSource source,
+        CalculationMethod? method,
+        decimal? unitValue,
+        decimal? kdvRate,
+        bool fromTree,
+        DateTime frozenAt)
+    {
+        var row = rows.FirstOrDefault(rate =>
+            rate.LeaseAreaId == line.LeaseAreaId
+            && rate.ChargeTypeId == line.ChargeTypeId
+            && rate.EffectiveFrom == plan.EffectiveFrom);
+        if (row == null)
+        {
+            row = new LeaseRate
+            {
+                LeaseId = plan.LeaseId,
+                LeaseAreaId = line.LeaseAreaId,
+                ChargeTypeId = line.ChargeTypeId,
+                EffectiveFrom = plan.EffectiveFrom
+            };
+            await leaseRateRepository.AddAsync(row);
+            rows.Add(row);
+        }
+
+        var charged = source != LeaseRateSource.NotCharged;
+        var keepSources = charged && fromTree;
+        row.TenantCategoryId = plan.TenantCategoryId;
+        row.Source = source;
+        row.CalculationMethod = charged ? method : null;
+        row.UnitValue = charged ? unitValue : null;
+        row.KdvRate = charged ? kdvRate : null;
+        row.SourceSpaceId = keepSources ? line.SourceSpaceId : null;
+        row.SourceSpaceRateId = keepSources ? line.SourceSpaceRateId : null;
+        row.SourceRateScheduleId = keepSources ? line.SourceRateScheduleId : null;
+        row.FrozenAt = frozenAt;
+        return row;
+    }
+
+    private IEnumerable<EffectiveLine> GetEffectiveLines(
+        LeaseRateFreezePlan plan,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions)
+    {
+        var decisionMap = decisions.ToDictionary(d => (d.LeaseAreaId, d.ChargeTypeId));
+        foreach (var line in plan.Lines)
+        {
+            if (!line.IsMissing)
+            {
+                yield return new EffectiveLine(line, line.Source!.Value, line.CalculationMethod, line.UnitValue, line.KdvRate);
+                continue;
+            }
+
+            if (!decisionMap.TryGetValue((line.LeaseAreaId, line.ChargeTypeId), out var decision)) continue;
+            yield return decision.NotCharged
+                ? new EffectiveLine(line, LeaseRateSource.NotCharged, null, null, null)
+                : new EffectiveLine(line, LeaseRateSource.LeaseSpecific,
+                    decision.CalculationMethod, decision.UnitValue, decision.KdvRate);
+        }
+    }
+
+    private async Task<int?> GetRoutedStoreIdAsync(int chargeTypeId, int spaceId)
+    {
+        var candidate = await paymentStoreRoutingRepository.GetResolutionCandidateAsync(chargeTypeId, spaceId);
+        return candidate is { RoutingId: not null } ? candidate.StoreId : null;
+    }
+
+    private static bool IsRentLine(LeaseRateFreezeLine line)
+        => string.Equals(line.ChargeTypeCode, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
+
+    private static LeaseRateFreezeLine CreateLine(
+        LeaseArea area,
+        ChargeType type,
+        bool isRentFree,
+        LeaseRateSource? source,
+        CalculationMethod? method,
+        decimal? unitValue,
+        decimal? kdvRate,
+        int? sourceSpaceId,
+        int? sourceSpaceRateId,
+        int? sourceRateScheduleId)
+    {
+        var missing = source == null;
+        return new LeaseRateFreezeLine(
+            area.Id,
+            area.SpaceId,
+            area.SnapshotName,
+            area.SnapshotPath,
+            type.Id,
+            type.Name,
+            type.Code,
+            type.Behavior,
+            source,
+            method,
+            unitValue,
+            kdvRate,
+            sourceSpaceId,
+            sourceSpaceRateId,
+            sourceRateScheduleId,
+            missing,
+            missing && !isRentFree
+                && string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
+    }
+}

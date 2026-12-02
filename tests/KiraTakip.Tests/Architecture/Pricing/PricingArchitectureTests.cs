@@ -38,7 +38,7 @@ public class PricingArchitectureTests : IDisposable
 
     private RateResolverService CreateResolver()
     {
-        return new RateResolverService(new LeaseRateOverrideRepository(_ctx),
+        return new RateResolverService(new LeaseRateRepository(_ctx),
                                        new SpaceRateResolver(
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new SpaceRateRepository(_ctx),
@@ -54,9 +54,10 @@ public class PricingArchitectureTests : IDisposable
                                            new UnitOfWork(_ctx),
                                            CreateResolver(),
                                            new LeaseRepository(_ctx, TestBusinessClock.Create()),
+                                           new LeaseRateRepository(_ctx),
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new TenantRepository(_ctx, TestBusinessClock.Create()),
-                                           TestScopes.Global(), TestBusinessClock.Create());
+                                           TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
     }
 
     private record SeedData(
@@ -124,6 +125,7 @@ public class PricingArchitectureTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, seed.OrtakGider.Id, 5, CalculationMethod.M2, 20);
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
+        await LeaseRateFreezing.FreezeAsync(_ctx, s.Id);
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -147,6 +149,9 @@ public class PricingArchitectureTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.KategoriA.Id, 1, 0, CalculationMethod.Fixed, 20);
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, s.Id, 1, 0, CalculationMethod.Fixed, 20));
+        await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, s.Id);
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -167,15 +172,9 @@ public class PricingArchitectureTests : IDisposable
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
 
-        _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = s.Id,
-            ChargeTypeId = 1,
-            UnitValue = 6000,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, s.Id, 1, 6000, CalculationMethod.Fixed, 20));
         await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, s.Id);
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -193,15 +192,9 @@ public class PricingArchitectureTests : IDisposable
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 2, 28));
 
-        _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = s.Id,
-            ChargeTypeId = 2,
-            UnitValue = 10000,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 0
-        });
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, s.Id, 2, 10000, CalculationMethod.Fixed, 0));
         await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, s.Id);
 
         await CreateProduction().GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
 
@@ -233,12 +226,7 @@ public class PricingArchitectureTests : IDisposable
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
 
-        _ctx.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = s.Id,
-            ChargeTypeId = 1,
-            UnitValue = 4000
-        });
+        _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, s.Id, 1, 4000));
 
         await _ctx.SaveChangesAsync();
 
@@ -273,6 +261,7 @@ public class PricingArchitectureTests : IDisposable
         var seed = await SeedAsync();
 
         var s = await AddLeaseAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31));
+        await LeaseRateFreezing.FreezeAsync(_ctx, s.Id);
 
         var production = CreateProduction();
         await production.GenerateForLeaseAsync(new GenerateLeaseChargesInput(s.Id));
@@ -292,7 +281,7 @@ public class PricingArchitectureTests : IDisposable
         _ctx.Charges.Add(manuelT);
         await _ctx.SaveChangesAsync();
 
-        await production.RegenerateAsync(new RegenerateLeaseChargesInput(s.Id, new DateTime(2026, 1, 1)));
+        await production.RegenerateAsync(new RegenerateLeaseChargesInput(s.Id, new DateTime(2026, 1, 1), string.Empty));
 
         var allTahakkuklar = await _ctx.Charges
             .Where(t => t.LeaseId == s.Id).ToListAsync();

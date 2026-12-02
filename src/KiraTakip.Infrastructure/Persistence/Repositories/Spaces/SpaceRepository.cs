@@ -129,7 +129,9 @@ public class SpaceRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
         => await ctx.LeaseAreas.AsNoTracking().AnyAsync(a => !a.IsDeleted && a.SpaceId == spaceId)
            || await ctx.PreAllocations.AsNoTracking().AnyAsync(p => !p.IsDeleted && p.SpaceId == spaceId)
            || await ctx.Reservations.AsNoTracking().AnyAsync(r => !r.IsDeleted && r.SpaceId == spaceId)
-           || await ctx.Charges.AsNoTracking().AnyAsync(c => !c.IsDeleted && c.SpaceId == spaceId);
+           || await ctx.Charges.AsNoTracking().AnyAsync(c => !c.IsDeleted && c.SpaceId == spaceId)
+           || await ctx.ChargeLineItemDetails.AsNoTracking().IgnoreQueryFilters()
+               .AnyAsync(d => !d.IsDeleted && d.LeaseArea.SpaceId == spaceId);
 
     public void AddHistory(SpaceHistory history) => ctx.SpaceHistories.Add(history);
 

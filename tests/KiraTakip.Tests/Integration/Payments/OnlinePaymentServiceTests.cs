@@ -661,7 +661,7 @@ public class OnlinePaymentBusinessRulesTests
     {
         var rules = new OnlinePaymentBusinessRules();
         var balance = new ChargeLineItemPaymentBalanceDto(
-            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, SpaceId: 7, TenantId: 3,
+            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, SpaceIdForRouting: 7, TenantId: 3,
             ChargeTypeName: "Kira Bedeli", Description: "Test kalemi",
             TotalAmount: 1000m, ApprovedAmount: 0m, PendingAmount: 0m);
 

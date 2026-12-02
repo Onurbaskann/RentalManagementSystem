@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models;
 using KiraTakip.Models.Common;
@@ -29,7 +30,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
 
         q = ApplyScope(q, scope);
 
-        return await q.OrderByDescending(t => t.PeriodStart)
+        return await FillLeaseSpacesAsync(await q.OrderByDescending(t => t.PeriodStart)
                       .Select(t => new ChargeListItemDto
                       {
                           Id = t.Id,
@@ -70,7 +71,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                               SourceType = k.SourceType
                           }).ToList()
                       })
-                      .ToListAsync();
+                      .ToListAsync());
     }
 
     // ── Sayfalı listeleme (DTO) ───────────────────────────────────────────
@@ -86,9 +87,10 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var s = q.Q.Trim();
-            query = query.Where(t => EF.Functions.Like(t.Tenant.Name, $"%{s}%") ||
-                                     EF.Functions.Like(t.Space!.Name, $"%{s}%") ||
-                                     EF.Functions.Like(t.ChargeNo, $"%{s}%"));
+            query = query.Where(ChargeSpaceQueries.Or(
+                t => EF.Functions.Like(t.Tenant.Name, $"%{s}%") ||
+                     EF.Functions.Like(t.ChargeNo, $"%{s}%"),
+                ChargeSpaceQueries.AnySpace(space => EF.Functions.Like(space.Name, $"%{s}%"))));
         }
 
         if (q.From.HasValue) query = query.Where(t => t.DueDate >= q.From.Value);
@@ -104,7 +106,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 .FirstOrDefaultAsync();
             query = selectedPath == null
                 ? query.Where(t => false)
-                : query.Where(t => t.Space != null && t.Space.Path.StartsWith(selectedPath));
+                : query.Where(ChargeSpaceQueries.AnySpace(space => space.Path.StartsWith(selectedPath)));
         }
         if (q.TenantId.HasValue) query = query.Where(t => t.TenantId == q.TenantId.Value);
         if (q.Year.HasValue) query = query.Where(t => t.PeriodStart.Year == q.Year.Value);
@@ -193,7 +195,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                    }).ToList()
                                });
 
-        return await GetPagedResultAsync(query, itemsQuery, q);
+        return await FillLeaseSpacesAsync(await GetPagedResultAsync(query, itemsQuery, q));
     }
 
     public async Task<PagedResult<ChargeListItemDto>> GetTenantPagedListAsync(
@@ -215,11 +217,11 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             // kendi adıyla eşleşirse OR koşulu tüm sonuç kümesini true yapar ve alan
             // filtresini devre dışı bırakırdı.
             var search = filter.Search.Trim();
-            query = query.Where(charge => EF.Functions.Like(charge.Space!.Name, $"%{search}%"));
+            query = query.Where(ChargeSpaceQueries.AnySpace(space => EF.Functions.Like(space.Name, $"%{search}%")));
         }
 
         if (filter.SpaceId.HasValue)
-            query = query.Where(charge => charge.SpaceId == filter.SpaceId.Value);
+            query = query.Where(ChargeSpaceQueries.AnySpace(space => space.Id == filter.SpaceId.Value));
         if (filter.Year.HasValue)
             query = query.Where(charge => charge.PeriodStart.Year == filter.Year.Value);
 
@@ -309,18 +311,18 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 }).ToList()
             });
 
-        return await GetPagedResultAsync(query, itemsQuery, filter.Page, filter.Size);
+        return await FillLeaseSpacesAsync(await GetPagedResultAsync(query, itemsQuery, filter.Page, filter.Size));
     }
 
     // ── Detay (DTO) ───────────────────────────────────────────────────────
     public async Task<ChargeDetailDto?> GetDetailsAsync(int id)
     {
-        return await CreateDetailsQuery()
+        return await FillDetailSpacesAsync(await CreateDetailsQuery()
             .Where(charge => charge.Id == id)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync());
     }
 
-    public Task<ChargeDetailDto?> GetTenantDetailsAsync(
+    public async Task<ChargeDetailDto?> GetTenantDetailsAsync(
         int chargeId,
         int tenantId,
         SpaceAccessScope scope)
@@ -329,7 +331,23 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             _dbSet.AsNoTracking().Where(charge => charge.Id == chargeId && charge.TenantId == tenantId),
             scope);
 
-        return CreateDetailsQuery(source).FirstOrDefaultAsync();
+        return await FillDetailSpacesAsync(await CreateDetailsQuery(source).FirstOrDefaultAsync());
+    }
+
+    private async Task<ChargeDetailDto?> FillDetailSpacesAsync(ChargeDetailDto? detail)
+    {
+        if (detail?.LeaseId == null)
+            return detail;
+
+        detail.Spaces = await GetLeaseSpacesAsync(detail.LeaseId.Value);
+        if (detail.SpaceId == null && detail.Spaces.Count > 0)
+        {
+            detail.SpaceId = detail.Spaces[0].SpaceId;
+            detail.SpaceName = detail.Spaces[0].Name;
+            detail.SpacePath = detail.Spaces[0].Path;
+            detail.AreaCount = detail.Spaces.Count;
+        }
+        return detail;
     }
     private IQueryable<ChargeDetailDto> CreateDetailsQuery(IQueryable<Charge>? source = null)
     {
@@ -374,7 +392,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                    PendingAmount = k.Allocations
                                        .Where(o => o.Status == PaymentStatus.PendingApproval)
                                        .Sum(o => (decimal?)o.Amount) ?? 0m,
-                                   SourceType = k.SourceType
+                                   SourceType = k.SourceType,
+                                   Details = k.Details
+                                       .OrderBy(d => d.LeaseAreaId)
+                                       .Select(d => new ChargeLineItemDetailDto
+                                       {
+                                           Id = d.Id,
+                                           LeaseAreaId = d.LeaseAreaId,
+                                           SpaceName = d.LeaseArea.SnapshotName,
+                                           SpacePath = d.LeaseArea.SnapshotPath,
+                                           CalculationMethod = d.CalculationMethod,
+                                           UnitValue = d.UnitValue,
+                                           Multiplier = d.Multiplier,
+                                           KdvRate = d.KdvRate,
+                                           Amount = d.Amount,
+                                           VatAmount = d.KdvAmount
+                                       }).ToList()
                                }).ToList(),
                                Allocations = t.Allocations.Select(o => new PaymentAllocationDto
                                {
@@ -549,12 +582,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         IQueryable<ChargeLineItem> query,
         SpaceAccessScope scope)
     {
-        if (scope.HasGlobalAccess)
-            return query;
-
-        var roots = scope.RootPaths.ToList();
-        return query.Where(lineItem => lineItem.Charge.Space != null
-            && roots.Any(root => lineItem.Charge.Space.Path.StartsWith(root)));
+        return scope.HasGlobalAccess ? query : query.Where(ChargeSpaceQueries.LineItemInScope(scope));
     }
 
     // ── Manuel Borç — DTO ─────────────────────────────────────────────────
@@ -620,11 +648,11 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         if (!string.IsNullOrWhiteSpace(tableQuery.Q))
         {
             var search = tableQuery.Q.Trim();
-            query = query.Where(charge =>
-                EF.Functions.Like(charge.Tenant.Name, $"%{search}%")
-                || EF.Functions.Like(charge.Space!.Name, $"%{search}%")
-                || charge.LineItems.Any(lineItem =>
-                    EF.Functions.Like(lineItem.Description, $"%{search}%")));
+            query = query.Where(ChargeSpaceQueries.Or(
+                charge => EF.Functions.Like(charge.Tenant.Name, $"%{search}%")
+                    || charge.LineItems.Any(lineItem =>
+                        EF.Functions.Like(lineItem.Description, $"%{search}%")),
+                ChargeSpaceQueries.AnySpace(space => EF.Functions.Like(space.Name, $"%{search}%"))));
         }
 
         var itemsQuery = query
@@ -660,7 +688,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 CancellationNote = charge.CancellationNote
             });
 
-        return await GetPagedResultAsync(query, itemsQuery, tableQuery);
+        return await FillLeaseSpacesAsync(await GetPagedResultAsync(query, itemsQuery, tableQuery));
     }
 
     public async Task<CurrentLeaseChargeDto> GetCurrentLeaseChargeAsync(GetCurrentLeaseChargeInput input)
@@ -745,6 +773,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     }).ToList()
                 })
                 .ToListAsync();
+            await FillLeaseSpacesAsync(charges);
         }
 
         var currentCharge = await _dbSet.AsNoTracking()
@@ -839,7 +868,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     charge.PeriodStart,
                     charge.DueDate,
                     charge.TotalAmount - charge.PaidAmount,
-                    charge.Space!.Name))
+                    charge.Space != null
+                        ? charge.Space.Name
+                        : charge.Lease!.Areas.OrderBy(area => area.Id).Select(area => area.Space.Name).FirstOrDefault()))
                 .ToListAsync();
         }
 
@@ -924,13 +955,47 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         => _dbSet.AnyAsync(charge => charge.ReservationId == reservationId);
 
     // ── Üretim yardımcıları ───────────────────────────────────────────────
-    public async Task<List<Charge>> GetSilineceklerAsync(int leaseId, DateTime ilkGun)
-        => await _dbSet.Where(t => t.LeaseId == leaseId
-                                && t.PeriodStart >= ilkGun
-                                && t.Status != ChargeStatus.Paid
-                                && t.SourceType == ChargeSourceType.Lease
-                                && !_ctx.PaymentAllocations.Any(o => o.ChargeId == t.Id))
-                       .ToListAsync();
+    public async Task<IReadOnlyList<RegenerationCandidate>> GetRegenerationCandidatesAsync(int leaseId, DateTime firstDay)
+    {
+        var rows = await _dbSet.AsNoTracking()
+            .Where(t => t.LeaseId == leaseId
+                     && t.PeriodStart >= firstDay
+                     && t.SourceType == ChargeSourceType.Lease
+                     && !t.IsReplacedByRegeneration)
+            .Select(t => new
+            {
+                t.Id,
+                t.ChargeNo,
+                t.PeriodStart,
+                t.Status,
+                t.TotalAmount,
+                t.ReplacesChargeId,
+                HasAllocation = _ctx.PaymentAllocations.Any(o => o.ChargeId == t.Id),
+                LineItemIds = t.LineItems.Select(i => i.Id).ToList()
+            })
+            .ToListAsync();
+        var ids = rows.Select(r => r.Id).ToList();
+        var cards = await _ctx.OnlinePaymentTransactions.AsNoTracking()
+            .Where(o => ids.Contains(o.ChargeLineItem.ChargeId))
+            .Select(o => new { o.ChargeLineItem.ChargeId, o.Status })
+            .ToListAsync();
+        var cardsByCharge = cards
+            .GroupBy(c => c.ChargeId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<OnlinePaymentTransactionStatus>)g.Select(c => c.Status).ToList());
+
+        return rows
+            .Select(r => new RegenerationCandidate(
+                r.Id,
+                r.ChargeNo,
+                r.PeriodStart,
+                r.Status,
+                r.TotalAmount,
+                r.ReplacesChargeId,
+                r.HasAllocation,
+                cardsByCharge.GetValueOrDefault(r.Id) ?? [],
+                r.LineItemIds))
+            .ToList();
+    }
 
     public Task DeleteRangeAsync(IEnumerable<Charge> entities)
     {
@@ -945,17 +1010,61 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             .Select(charge => charge.ChargeNo)
             .ToListAsync();
 
-    // Kapsam: Charge.SpaceId'nin alan yolu kapsam köklerinden birinin altında olmalı (D13). SpaceId boşsa
-    // (bugünkü UnitId boş davranışı gibi) global olmayan kullanıcıya görünmez.
+    // Kapsam (fail-closed): tahakkukun alanı (Charge.Space ya da sözleşme alanları) kapsam köklerinden birinin
+    // altında olmalı (D13). Kuralın tek ifadesi ChargeSpaceQueries.AnySpace.
     private static IQueryable<Charge> ApplyScope(IQueryable<Charge> query, SpaceAccessScope scope)
-    {
-        if (scope.HasGlobalAccess)
-            return query;
+        => scope.HasGlobalAccess ? query : query.Where(ChargeSpaceQueries.InScope(scope));
 
-        var roots = scope.RootPaths.ToList();
-        return query.Where(charge => charge.Space != null
-            && roots.Any(root => charge.Space.Path.StartsWith(root)));
+    // Sözleşmeli tahakkukta Charge.SpaceId boştur; alan bilgisi sözleşmenin en küçük Id'li LeaseArea satırından
+    // ve alan sayısı (AreaCount) ile doldurulur.
+    private async Task ApplyLeaseSpacesAsync(IReadOnlyCollection<IChargeSpaceDisplay> items)
+    {
+        var leaseIds = items
+            .Where(item => item.LeaseId != null && item.SpaceId == null)
+            .Select(item => item.LeaseId!.Value)
+            .Distinct()
+            .ToList();
+        if (leaseIds.Count == 0)
+            return;
+
+        var areas = (await _ctx.LeaseAreas.AsNoTracking()
+                .Where(area => leaseIds.Contains(area.LeaseId))
+                .OrderBy(area => area.Id)
+                .Select(area => new { area.LeaseId, area.SpaceId, area.Space.Name, area.Space.Path })
+                .ToListAsync())
+            .GroupBy(area => area.LeaseId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        foreach (var item in items.Where(item => item.LeaseId != null && item.SpaceId == null))
+        {
+            if (!areas.TryGetValue(item.LeaseId!.Value, out var leaseAreas))
+                continue;
+            var first = leaseAreas[0];
+            item.SpaceId = first.SpaceId;
+            item.SpaceName = first.Name;
+            item.SpacePath = first.Path;
+            item.AreaCount = leaseAreas.Count;
+        }
     }
+
+    private async Task<PagedResult<T>> FillLeaseSpacesAsync<T>(PagedResult<T> page) where T : IChargeSpaceDisplay
+    {
+        await ApplyLeaseSpacesAsync(page.Items.Cast<IChargeSpaceDisplay>().ToList());
+        return page;
+    }
+
+    private async Task<List<T>> FillLeaseSpacesAsync<T>(List<T> items) where T : IChargeSpaceDisplay
+    {
+        await ApplyLeaseSpacesAsync(items.Cast<IChargeSpaceDisplay>().ToList());
+        return items;
+    }
+
+    private async Task<List<ChargeSpaceRefDto>> GetLeaseSpacesAsync(int leaseId)
+        => await _ctx.LeaseAreas.AsNoTracking()
+            .Where(area => area.LeaseId == leaseId)
+            .OrderBy(area => area.Id)
+            .Select(area => new ChargeSpaceRefDto(area.SpaceId, area.Space.Name, area.Space.Path))
+            .ToListAsync();
 
     public Task<List<ChargeSpaceOptionDto>> GetManualChargeSpaceOptionsAsync(SpaceAccessScope scope)
         => LoadSpaceOptionsAsync(scope, activeOnly: true);

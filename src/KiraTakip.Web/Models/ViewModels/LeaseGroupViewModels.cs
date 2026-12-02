@@ -61,6 +61,7 @@ public sealed class LeaseGroupDetailViewModel
     public bool CanResubmit { get; set; }
     public bool CanDelete { get; set; }
     public bool CanApprove { get; set; }
+    public LeaseGroupApprovalPreviewViewModel? ApprovalPreview { get; set; }
     public bool CanExtend { get; set; }
     public bool CanTerminate { get; set; }
     public bool CanRestructure { get; set; }
@@ -86,6 +87,7 @@ public sealed class ApproveLeaseGroupViewModel
     public int GroupId { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public string? Explanation { get; set; }
+    public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 }
 
 public sealed class DeleteLeaseGroupDraftViewModel
@@ -93,12 +95,6 @@ public sealed class DeleteLeaseGroupDraftViewModel
     public int GroupId { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public string Explanation { get; set; } = string.Empty;
-}
-
-public sealed class ExtendLeaseGroupMemberFormModel
-{
-    public int LeaseId { get; set; }
-    public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
 }
 
 public sealed class ExtendLeaseGroupViewModel
@@ -112,7 +108,7 @@ public sealed class ExtendLeaseGroupViewModel
     public decimal? VatRate { get; set; }
     public string? Description { get; set; }
     public bool UpdateRate { get; set; }
-    public List<ExtendLeaseGroupMemberFormModel> Members { get; set; } = [];
+    public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 }
 
 public sealed class TerminateLeaseGroupViewModel

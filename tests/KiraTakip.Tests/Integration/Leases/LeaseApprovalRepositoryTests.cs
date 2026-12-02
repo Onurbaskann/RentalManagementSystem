@@ -291,14 +291,7 @@ public class LeaseApprovalRepositoryTests : IDisposable
         draft.CreatedBy = actor.Id;
         await _context.SaveChangesAsync();
 
-        _context.SozlesmeTarifeler.Add(new LeaseRateOverride
-        {
-            LeaseId = draft.Id,
-            ChargeTypeId = monthlyChargeType.Id,
-            UnitValue = 1250,
-            CalculationMethod = CalculationMethod.Fixed,
-            KdvRate = 20
-        });
+        _context.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_context, draft.Id, monthlyChargeType.Id, 1250, CalculationMethod.Fixed, 20));
 
         var timelineDate = new DateTime(2026, 8, 1, 10, 0, 0, DateTimeKind.Utc);
         _context.SozlesmeIncelemeGecmisleri.AddRange(

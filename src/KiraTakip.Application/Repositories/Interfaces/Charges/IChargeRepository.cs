@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Repositories.Interfaces.Common;
 using KiraTakip.Models.Dtos.Charge;
@@ -48,7 +49,8 @@ public interface IChargeRepository : IRepositoryBase<Charge>
     Task<bool> ExistsForReservationAsync(int reservationId);
 
     // Üretim yardımcıları (ChargeGenerationService için)
-    Task<List<Charge>> GetSilineceklerAsync(int leaseId, DateTime ilkGun);
+    // Sözleşmeli, ilkGun ve sonrası, yeniden üretimle iptal edilmemiş tahakkuklar; ödeme ve kart durumuyla (izlenmeyen).
+    Task<IReadOnlyList<RegenerationCandidate>> GetRegenerationCandidatesAsync(int leaseId, DateTime firstDay);
     Task DeleteRangeAsync(IEnumerable<Charge> entities);
     Task<List<string>> GetExistingChargeNosAsync();
 }

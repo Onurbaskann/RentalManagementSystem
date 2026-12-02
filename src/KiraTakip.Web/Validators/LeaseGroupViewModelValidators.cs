@@ -47,7 +47,13 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
 public sealed class ApproveLeaseGroupViewModelValidator : IValidator<ApproveLeaseGroupViewModel>
 {
     public ValidationResult Validate(ApproveLeaseGroupViewModel input)
-        => LeaseGroupValidation.Validate(input.GroupId, input.RowVersion, input.Explanation, required: false, "Onay açıklaması");
+    {
+        var errors = LeaseGroupValidation
+            .Validate(input.GroupId, input.RowVersion, input.Explanation, required: false, "Onay açıklaması")
+            .Errors.ToList();
+        LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
+        return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
+    }
 }
 
 public sealed class ResubmitLeaseGroupViewModelValidator : IValidator<ResubmitLeaseGroupViewModel>
@@ -102,11 +108,7 @@ public sealed class ExtendLeaseGroupViewModelValidator : IValidator<ExtendLeaseG
         if (input.Description?.Trim().Length > 1000)
             errors.Add(new ValidationError("Açıklama en fazla 1000 karakter olabilir.", nameof(input.Description)));
 
-        for (var index = 0; index < input.Members.Count; index++)
-            LeaseLineItemValidationRules.AddErrors(
-                input.Members[index].LeaseLineItems,
-                $"{nameof(input.Members)}[{index}].{nameof(ExtendLeaseGroupMemberFormModel.LeaseLineItems)}",
-                errors);
+        LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

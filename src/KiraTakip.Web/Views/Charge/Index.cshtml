@@ -190,7 +190,7 @@
                         </td>
                         <td>@(charge.TenantDisplayName ?? "Toplantı Salonu Rez.")</td>
                         <td>
-                            @(charge.SpaceName ?? "-")
+                            @(string.IsNullOrEmpty(charge.SpaceDisplay) ? "-" : charge.SpaceDisplay)
                         </td>
                         <td class="cell-center">@charge.DueDate.Tarih()</td>
                         <td class="num">@charge.TotalAmount.Tl()</td>

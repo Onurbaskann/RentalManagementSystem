@@ -112,7 +112,8 @@ public sealed record ApproveLeaseInput(
     int LeaseId,
     string? Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyList<LeaseRateFreezeDecision>? RateDecisions = null);
 
 public sealed record DeleteLeaseDraftInput(
     int LeaseId,

@@ -77,18 +77,36 @@ public interface ILeaseApplicationRules
         DateTime? now = null);
 
     /// <summary>
-    /// Uzatma doğrulamaları (durum, tarih, alan hâlâ aktif/kiralanabilir, uzatılan dönemin doluluğu, tarife, KDV).
-    /// Yalnız tek alanlı sözleşme; Lease.Areas (Space yüklü) dolu olmalıdır. Kök kilitleri, kapsam ve gruplu sözleşme kontrolü çağırana aittir.
+    /// Uzatma doğrulamaları (durum, tarih, tüm alanlar hâlâ aktif/kiralanabilir, uzatılan dönemin tüm alanlar için doluluğu, KDV).
+    /// Lease.Areas (Space yüklü) dolu olmalıdır. Kök kilitleri, kapsam ve gruplu sözleşme kontrolü çağırana aittir.
     /// </summary>
     Task EnsureExtensionAllowedAsync(
         Lease lease,
         DateTime newEndDate,
         bool isVatApplied,
         decimal vatRate,
+        int? excludeLeaseGroupId = null);
+
+    Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(Lease lease, DateTime newEndDate);
+
+    Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(Lease lease, DateTime startMonth);
+
+    /// <summary>Fiyat güncellemeli yeniden üretim (K51/K64): startMonth ayından satırlar yazılır; kaydetme çağırana aittir.</summary>
+    Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
+        Lease lease,
+        DateTime startMonth,
+        bool canOverrideRate,
+        IReadOnlyList<LeaseRateFreezeDecision> decisions);
+
+    /// <summary>
+    /// Uzatma tarifesi (K38/K54): yeni satırlar EffectiveMonthForExtension ayından yazılır; kaydetme çağırana aittir.
+    /// updateRate false ise hiçbir satır yazılmaz. Dönen liste yazılan satırlardır.
+    /// </summary>
+    Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
+        Lease lease,
         bool updateRate,
         bool canOverrideRate,
-        IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
-        int? excludeLeaseGroupId = null);
+        IReadOnlyList<LeaseRateFreezeDecision> decisions);
 
     Task EnsureRateOverridesAsync(
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
@@ -96,15 +114,18 @@ public interface ILeaseApplicationRules
         bool isRentFree = false);
 
     /// <summary>
-    /// Çok alanlı sözleşmeyi reddeder (F3'e kadar), doluluğu yeniden kontrol eder, onay doğrulamalarını çalıştırır,
-    /// alan satırının anlık alanlarını alanın o anki değerlerinden yeniden yazar ve sözleşmeyi Active yapar;
-    /// inceleme geçmişi ve işlem günlüğünü ekler. Lease.Areas dolu olmalıdır; kök kilitleri çağırana aittir.
-    /// Kaydetme ve tahakkuk üretimi çağırana aittir.
+    /// Doluluğu yeniden kontrol eder, onay doğrulamalarını çalıştırır, alan satırlarının anlık alanlarını güncel
+    /// değerlerinden yeniden yazar, tarifeyi dondurur (K55; eksik satırlar için rateDecisions zorunlu), K34 mağaza
+    /// kontrolünü yapar ve sözleşmeyi Active yapar; inceleme geçmişi ve işlem günlüğünü ekler.
+    /// Lease.Areas dolu olmalıdır; kök kilitleri çağırana aittir. Kaydetme ve tahakkuk üretimi çağırana aittir.
     /// </summary>
     Task ActivateAsync(
         Lease lease,
         string actorUserId,
-        string? explanation);
+        string? explanation,
+        IReadOnlyList<LeaseRateFreezeDecision>? rateDecisions = null);
+
+    Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(Lease lease);
 
     Task AddReviewAsync(
         Lease lease,

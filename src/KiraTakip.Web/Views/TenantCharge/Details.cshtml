@@ -119,7 +119,7 @@
         <div class="mt-4 pt-3.5 border-t border-slate-200 flex gap-8 flex-wrap text-[13px]">
             <div>
                 <span class="text-muted">Alan: </span>
-                <span class="font-semibold">@(Model.Charge.SpaceName ?? "—")</span>
+                <span class="font-semibold">@(string.IsNullOrEmpty(Model.Charge.SpaceDisplay) ? "—" : Model.Charge.SpaceDisplay)</span>
             </div>
         </div>
     </div>
@@ -143,17 +143,29 @@
                             <th class="p-2 px-3 text-right">Toplam</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody x-data="{ open: {} }">
                         @foreach (var lineItem in Model.Charge.LineItems.OrderBy(lineItem => lineItem.ChargeTypeSortOrder))
                         {
-                            <tr class="border-t border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
-                                <td class="p-2 px-3 text-slate-600 font-medium">@lineItem.Description</td>
-                                <td class="p-2 px-3 text-right text-slate-500">@lineItem.UnitValue.Tl()@(lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                            var multiArea = lineItem.Details.Count > 1;
+                            <tr class="border-t border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors @(multiArea ? "cursor-pointer" : "")"
+                                @@click="@(multiArea ? $"open[{lineItem.Id}] = !open[{lineItem.Id}]" : "")">
+                                <td class="p-2 px-3 text-slate-600 font-medium">
+                                    @if (multiArea)
+                                    {
+                                        <span class="inline-block text-slate-300 transition-transform duration-200 mr-1" :class="open[@lineItem.Id] ? 'rotate-180' : ''">▼</span>
+                                    }
+                                    @lineItem.Description
+                                </td>
+                                <td class="p-2 px-3 text-right text-slate-500">@(lineItem.UnitValue == null && multiArea ? ChargeSpaceText.AreaCountLabel(lineItem.Details.Count) : lineItem.UnitValue.Tl() + (lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : ""))</td>
                                 <td class="p-2 px-3 text-right font-semibold text-slate-600">@lineItem.Amount.Tl()</td>
                                 <td class="p-2 px-3 text-right text-slate-400/60">@lineItem.KdvRate.Yuzde(0)</td>
                                 <td class="p-2 px-3 text-right text-slate-400/60">@lineItem.VatAmount.Tl()</td>
                                 <td class="p-2 px-3 text-right font-bold text-slate-700">@lineItem.TotalAmount.Tl()</td>
                             </tr>
+                            @if (multiArea)
+                            {
+                                <partial name="_ChargeLineItemBreakdown" model="(lineItem, 6)" />
+                            }
                         }
                     </tbody>
                     <tfoot class="bg-slate-50 border-t-2 border-slate-200">

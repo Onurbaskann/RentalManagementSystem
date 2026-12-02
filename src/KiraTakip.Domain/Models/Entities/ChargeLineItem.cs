@@ -16,13 +16,13 @@ public class ChargeLineItem : BaseEntity
     public string Description { get; set; } = string.Empty;
 
     [Column("HesaplamaYontemi")]
-    public CalculationMethod CalculationMethod { get; set; }
+    public CalculationMethod? CalculationMethod { get; set; }
 
     [Column("BirimDegeri")]
-    public decimal UnitValue { get; set; }
+    public decimal? UnitValue { get; set; }
 
     [Column("Carpan")]
-    public decimal Multiplier { get; set; }
+    public decimal? Multiplier { get; set; }
 
     [Column("Tutar")]
     public decimal Amount { get; set; }
@@ -45,4 +45,5 @@ public class ChargeLineItem : BaseEntity
     public Charge Charge { get; set; } = null!;
     public ChargeType ChargeType { get; set; } = null!;
     public List<PaymentAllocation> Allocations { get; set; } = [];
+    public List<ChargeLineItemDetail> Details { get; set; } = [];
 }

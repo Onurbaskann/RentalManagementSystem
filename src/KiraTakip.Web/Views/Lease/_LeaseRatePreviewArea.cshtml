@@ -1,0 +1,4 @@
+@* Önizleme alanı. leaseRatePreview Alpine bileşeni kapsamında kullanılır. *@
+<div x-show="loading" x-cloak class="text-sm text-muted my-3">Önizleme yükleniyor…</div>
+<div x-show="error" x-cloak class="alert-danger my-3 text-sm" x-text="error"></div>
+<div x-ref="preview" x-html="html" @@rate-choice="rowChanged($event.detail)"></div>

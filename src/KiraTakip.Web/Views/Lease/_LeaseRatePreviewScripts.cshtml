@@ -1,0 +1,94 @@
+<script>
+    document.addEventListener('alpine:init', () => {
+        const ratePreview = (config) => ({
+            date: config.date,
+            updateRate: false,
+            loading: false,
+            loaded: false,
+            error: '',
+            html: '',
+            rows: {},
+            token: 0,
+            init() {
+                if (config.openFlag) this.$watch(config.openFlag, open => { if (open) this.load(); });
+            },
+            pendingCount() {
+                return this.updateRate ? Object.values(this.rows).filter(row => row.required && !row.mode).length : 0;
+            },
+            canSubmit() {
+                return this.loaded && !this.loading && this.pendingCount() === 0;
+            },
+            setDate(value) {
+                this.date = value;
+                this.load();
+            },
+            rowChanged(detail) {
+                this.rows[detail.key] = { mode: detail.mode, required: detail.required };
+            },
+            suggest(rate) {
+                this.$refs.preview.querySelectorAll('[data-rate-row]')
+                    .forEach(el => el.dispatchEvent(new CustomEvent('rate-suggest', { detail: { rate } })));
+            },
+            async load() {
+                const token = ++this.token;
+                this.loading = true;
+                this.loaded = false;
+                this.error = '';
+                this.html = '';
+                this.rows = {};
+                try {
+                    const query = new URLSearchParams({ [config.idName]: config.id, [config.dateName]: this.date });
+                    const response = await fetch(`${config.url}?${query}`);
+                    const body = await response.text();
+                    if (token !== this.token) return;
+                    if (!response.ok) {
+                        const isText = (response.headers.get('content-type') || '').includes('text/plain');
+                        throw new Error(isText && body ? body : 'Önizleme alınamadı.');
+                    }
+                    this.html = body;
+                    this.loaded = true;
+                    await this.$nextTick();
+                    this.$dispatch('preview-loaded');
+                } catch (error) {
+                    if (token === this.token) this.error = error.message;
+                } finally {
+                    if (token === this.token) this.loading = false;
+                }
+            }
+        });
+
+        Alpine.data('leaseRatePreview', ratePreview);
+        Alpine.data('leaseGroupExtend', (config) => ({ ...ratePreview(config), applyInflation: false, applyVat: false }));
+
+        Alpine.data('leaseRateRow', (config) => ({
+            key: config.key,
+            required: config.required,
+            mode: config.blocks ? 'price' : '',
+            method: config.method,
+            unit: config.unit,
+            kdv: config.kdv,
+            suggested: false,
+            choose(mode) {
+                this.mode = this.mode === mode && !this.required ? '' : mode;
+                this.suggested = false;
+            },
+            suggest(rate) {
+                if (rate === null || rate === undefined || rate === '') {
+                    if (!this.suggested) return;
+                    this.method = config.method;
+                    this.unit = config.unit;
+                    this.kdv = config.kdv;
+                    this.mode = config.blocks ? 'price' : '';
+                    this.suggested = false;
+                    return;
+                }
+                if (!config.hasOld) return;
+                this.method = config.oldMethod;
+                this.unit = (Math.round(Number(config.oldUnit) * (1 + Number(rate) / 100) * 100) / 100).toString();
+                this.kdv = config.oldKdv;
+                this.mode = 'price';
+                this.suggested = true;
+            }
+        }));
+    });
+</script>

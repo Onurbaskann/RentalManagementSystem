@@ -1,5 +1,4 @@
-﻿using KiraTakip.Models.Dtos;
-using KiraTakip.Models.Enums;
+﻿using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
@@ -14,7 +13,10 @@ public class RegenerateLeaseViewModel
 {
     public DateTime StartDate { get; set; }
     public bool UpdateRate { get; set; }
-    public List<LeaseLineItemInputDto>? LeaseLineItems { get; set; }
+    public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
+
+    [System.ComponentModel.DataAnnotations.DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? ProtectedSignature { get; set; }
 }
 
 public class CalculateRentIncreaseViewModel
@@ -43,6 +45,24 @@ public class GetLeasePreAllocationPreviewViewModel
     public List<int> TenantIds { get; set; } = [];
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
+}
+
+public class GetLeaseExtensionPreviewViewModel
+{
+    public int LeaseId { get; set; }
+    public DateTime NewEndDate { get; set; }
+}
+
+public class GetLeaseGroupExtensionPreviewViewModel
+{
+    public int GroupId { get; set; }
+    public DateTime NewEndDate { get; set; }
+}
+
+public class GetRegenerationPreviewViewModel
+{
+    public int LeaseId { get; set; }
+    public DateTime StartDate { get; set; }
 }
 
 public class GetDefaultLeaseLineItemsViewModel

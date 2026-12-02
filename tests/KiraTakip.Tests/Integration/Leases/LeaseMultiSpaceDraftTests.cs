@@ -82,6 +82,40 @@ public class LeaseMultiSpaceDraftTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateDraft_ShouldRejectRemovingAreaWithFrozenRate_AndKeepData()
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var second = await _harness.AddSpaceAsync(seed, 30);
+        var lease = await CreateDraftAsync(seed, [seed.SpaceId, second.Id]);
+        foreach (var rate in await _context.SozlesmeTarifeler.Where(r => r.LeaseId == lease.Id).ToListAsync())
+            rate.FrozenAt = Start;
+        await _context.SaveChangesAsync();
+        var rateCount = await _context.SozlesmeTarifeler.CountAsync(r => r.LeaseId == lease.Id);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(new UpdateLeaseDraftInput(
+                lease.Id,
+                [seed.SpaceId],
+                seed.TenantId,
+                Start,
+                End,
+                DueDateRuleType.FixedDayOfMonth,
+                10,
+                "Güncel",
+                _harness.Rates(seed),
+                lease.RowVersion,
+                seed.ApplicantId)));
+        _context.ChangeTracker.Clear();
+
+        Assert.Equal("Lease.FrozenRateAreaRemoval", exception.Code);
+        Assert.Equal(2, await _context.LeaseAreas.CountAsync(area => area.LeaseId == lease.Id));
+        Assert.Equal(rateCount, await _context.SozlesmeTarifeler.CountAsync(r => r.LeaseId == lease.Id));
+        Assert.All(
+            await _context.SozlesmeTarifeler.AsNoTracking().Where(r => r.LeaseId == lease.Id).ToListAsync(),
+            rate => Assert.NotNull(rate.FrozenAt));
+    }
+
+    [Fact]
     public async Task ResubmitRevision_ShouldAcceptMultipleSpacesAndReturnToDraft()
     {
         var seed = await _harness.SeedAsync(area: 50);
@@ -248,20 +282,25 @@ public class LeaseMultiSpaceDraftTests : IDisposable
     }
 
     [Fact]
-    public async Task Approve_ShouldRejectMultiSpaceLeaseAndKeepDraft()
+    public async Task Approve_ShouldActivateMultiSpaceLeaseAndFreezeRatePerArea()
     {
         var seed = await _harness.SeedAsync(area: 50);
         var second = await _harness.AddSpaceAsync(seed, 30);
         var lease = await CreateDraftAsync(seed, [seed.SpaceId, second.Id]);
         await _harness.AddAllRequiredDocumentsAsync(lease.Id);
 
-        var ex = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            _harness.CreateService(seed.ReviewerId).ApproveAsync(
-                new ApproveLeaseInput(lease.Id, null, lease.RowVersion, seed.ReviewerId)));
+        await _harness.CreateService(seed.ReviewerId).ApproveAsync(
+            new ApproveLeaseInput(
+                lease.Id, null, lease.RowVersion, seed.ReviewerId,
+                await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
-        Assert.Equal(LeaseErrorCodes.MultiSpaceApprovalDisabled, ex.Code);
         await _context.Entry(lease).ReloadAsync();
-        Assert.Equal(LeaseStatus.Draft, lease.Status);
+        Assert.Equal(LeaseStatus.Active, lease.Status);
+        var rows = await _context.SozlesmeTarifeler.AsNoTracking()
+            .Where(rate => rate.LeaseId == lease.Id && rate.ChargeTypeId == seed.RentChargeTypeId)
+            .ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.NotNull(row.FrozenAt));
     }
 
     [Fact]
@@ -272,7 +311,9 @@ public class LeaseMultiSpaceDraftTests : IDisposable
         await _harness.AddAllRequiredDocumentsAsync(lease.Id);
 
         await _harness.CreateService(seed.ReviewerId).ApproveAsync(
-            new ApproveLeaseInput(lease.Id, null, lease.RowVersion, seed.ReviewerId));
+            new ApproveLeaseInput(
+                lease.Id, null, lease.RowVersion, seed.ReviewerId,
+                await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.Active, lease.Status);

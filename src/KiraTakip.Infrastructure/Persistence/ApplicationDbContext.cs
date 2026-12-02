@@ -130,10 +130,11 @@ public class ApplicationDbContext(
     public DbSet<SpaceTypeDefaultAttribute> SpaceTypeDefaultAttributes { get; set; }
     public DbSet<SpaceRate> SpaceRates { get; set; }
     public DbSet<PreAllocation> PreAllocations { get; set; }
-    public DbSet<LeaseRateOverride> SozlesmeTarifeler { get; set; }
+    public DbSet<LeaseRate> SozlesmeTarifeler { get; set; }
 
     public DbSet<Charge> Charges { get; set; }
     public DbSet<ChargeLineItem> ChargeLineItems { get; set; }
+    public DbSet<ChargeLineItemDetail> ChargeLineItemDetails { get; set; }
     public DbSet<PaymentAllocation> PaymentAllocations { get; set; }
     public DbSet<BankTransaction> BankTransactions { get; set; }
     public DbSet<PaymentMatch> PaymentMatches { get; set; }

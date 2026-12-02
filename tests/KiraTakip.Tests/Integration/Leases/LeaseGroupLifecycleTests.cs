@@ -64,6 +64,111 @@ public class LeaseGroupLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task ExtendGroup_DecisionWithoutRateUpdate_ShouldBeRejectedAndWriteNothing()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var members = await LoadLeasesAsync(group.Id);
+        var areaId = await _context.LeaseAreas.AsNoTracking()
+            .Where(area => area.LeaseId == members[0].Id)
+            .Select(area => area.Id)
+            .SingleAsync();
+        var version = await VersionAsync(group.Id);
+        var ratesBefore = await _context.SozlesmeTarifeler.AsNoTracking()
+            .CountAsync(rate => members.Select(member => member.Id).Contains(rate.LeaseId));
+        var decisions = new Dictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>
+        {
+            [members[0].Id] =
+            [
+                new LeaseRateFreezeDecision(areaId, seed.RentChargeTypeId, false, CalculationMethod.Fixed, 1750m, 20m)
+            ]
+        };
+
+        var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+                new ExtendLeaseGroupInput(
+                    group.Id, version, End.AddYears(1), false, 0, null, null, false, true, [],
+                    seed.ReviewerId, decisions)));
+        _context.ChangeTracker.Clear();
+
+        Assert.Equal(KiraTakip.Services.Leases.LeaseErrorCodes.RateDecisionsWithoutRateUpdate, exception.Code);
+        Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(End, lease.EndDate));
+        Assert.Equal(ratesBefore, await _context.SozlesmeTarifeler.AsNoTracking()
+            .CountAsync(rate => members.Select(member => member.Id).Contains(rate.LeaseId)));
+        Assert.Equal(version, await VersionAsync(group.Id));
+    }
+
+    [Fact]
+    public async Task ExtendGroup_ShouldApplyRateDecisionsPerMemberOnly()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var members = await LoadLeasesAsync(group.Id);
+        var areaId = await _context.LeaseAreas.AsNoTracking()
+            .Where(area => area.LeaseId == members[0].Id)
+            .Select(area => area.Id)
+            .SingleAsync();
+        var version = await VersionAsync(group.Id);
+        var newEnd = End.AddYears(1);
+        var decisions = new Dictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>
+        {
+            [members[0].Id] = await ExtensionDecisions.ForLeaseAsync(
+                _context, members[0].Id, newEnd, null,
+                [new LeaseRateFreezeDecision(areaId, seed.RentChargeTypeId, false, CalculationMethod.Fixed, 1750m, 20m)]),
+            [members[1].Id] = await ExtensionDecisions.ForLeaseAsync(_context, members[1].Id, newEnd)
+        };
+
+        await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+            new ExtendLeaseGroupInput(
+                group.Id, version, End.AddYears(1), false, 0, null, null, true, true, [],
+                seed.ReviewerId, decisions));
+        _context.ChangeTracker.Clear();
+
+        var effective = new DateTime(2031, 1, 1);
+        var added = await _context.SozlesmeTarifeler.AsNoTracking()
+            .Where(rate => members.Select(member => member.Id).Contains(rate.LeaseId)
+                && rate.ChargeTypeId == seed.RentChargeTypeId
+                && rate.EffectiveFrom == effective)
+            .ToListAsync();
+        Assert.Equal(2, added.Count);
+        var row = added.Single(item => item.LeaseId == members[0].Id);
+        Assert.Equal(LeaseRateSource.LeaseSpecific, row.Source);
+        Assert.Equal(1750m, row.UnitValue);
+        Assert.Equal(1000m, added.Single(item => item.LeaseId == members[1].Id).UnitValue);
+    }
+
+    [Fact]
+    public async Task GetGroupExtensionPreview_ShouldListEachMemberWithOldRate()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+
+        var preview = await _harness.CreateGroupService(seed.ReviewerId)
+            .GetGroupExtensionPreviewAsync(group.Id, End.AddYears(1));
+
+        Assert.Equal(2, preview.Leases.Count);
+        Assert.All(preview.Leases, lease =>
+        {
+            Assert.Equal(new DateTime(2031, 1, 1), lease.EffectiveFrom);
+            var line = Assert.Single(
+                lease.Lines, item => item.Current.ChargeTypeId == seed.RentChargeTypeId);
+            Assert.Equal(1000m, line.OldUnitValue);
+        });
+    }
+
+    [Fact]
+    public async Task GetGroupExtensionPreview_OutOfScopeUser_ShouldBeRejected()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateActiveGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var outOfScope = new LeaseServiceTestHarness(_context, TestScopes.For())
+            .CreateGroupService(seed.ReviewerId);
+
+        await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            outOfScope.GetGroupExtensionPreviewAsync(group.Id, End.AddYears(1)));
+    }
+
+    [Fact]
     public async Task ExtendGroup_ShouldRejectNonExtendableEndDate()
     {
         var (seed, tenantB) = await SeedAsync();
@@ -234,7 +339,8 @@ public class LeaseGroupLifecycleTests : IDisposable
         await _harness.AddAllRequiredDocumentsAsync(other.Id);
         await _harness.CreateService(seed.ReviewerId).ApproveAsync(
             new ApproveLeaseInput(
-                other.Id, null, other.RowVersion, seed.ReviewerId));
+                other.Id, null, other.RowVersion, seed.ReviewerId,
+                await ApprovalDecisions.ForLeaseAsync(_context, other.Id)));
         _context.ChangeTracker.Clear();
         Assert.True(await _context.Charges.AnyAsync(charge =>
             charge.LeaseId == other.Id && charge.Status != ChargeStatus.Paid));
@@ -330,7 +436,9 @@ public class LeaseGroupLifecycleTests : IDisposable
 
     private async Task ApproveAsync(LeaseServiceTestHarness.Seed seed, int groupId)
         => await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(groupId, await VersionAsync(groupId), null, seed.ReviewerId));
+            new ApproveLeaseGroupInput(
+                groupId, await VersionAsync(groupId), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, groupId)));
 
     private async Task<byte[]> VersionAsync(int groupId)
         => await _context.LeaseGroups.AsNoTracking()
@@ -345,6 +453,14 @@ public class LeaseGroupLifecycleTests : IDisposable
         => RestructureAsync(seed, groupId, shares, null, "Yeniden yapılanma");
 
     private async Task<LeaseGroup> RestructureAsync(
+        LeaseServiceTestHarness.Seed seed,
+        int groupId,
+        (int TenantId, decimal Area)[] shares,
+        DateTime? startDate = null,
+        string reason = "Yeniden yapılanma")
+        => (await RestructureWithResultAsync(seed, groupId, shares, startDate, reason)).NewGroup;
+
+    private async Task<RestructureLeaseGroupResult> RestructureWithResultAsync(
         LeaseServiceTestHarness.Seed seed,
         int groupId,
         (int TenantId, decimal Area)[] shares,

@@ -53,6 +53,6 @@ public class Lease : BaseEntity
     public List<LeaseArea> Areas { get; set; } = [];
     public Tenant Tenant { get; set; } = null!;
     public List<LeaseActivityLog> ActivityLog { get; set; } = [];
-    public List<LeaseRateOverride> LeaseRateOverrides { get; set; } = [];
+    public List<LeaseRate> LeaseRates { get; set; } = [];
     public List<LeaseReviewHistory> ReviewHistory { get; set; } = [];
 }

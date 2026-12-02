@@ -39,7 +39,16 @@ internal sealed class ChargeConfiguration : IEntityTypeConfiguration<Charge>
         entity.HasIndex(t => new { t.LeaseId, t.PeriodStart })
               .IsUnique()
               .HasDatabaseName("UX_Tahakkuklar_SozlesmeDonem_TekTahakkuk")
-              .HasFilter("[SozlesmeId] IS NOT NULL AND [KaynakTipi] = 1 AND [IsDeleted] = 0");
+              .HasFilter("[SozlesmeId] IS NOT NULL AND [KaynakTipi] = 1 AND [IsDeleted] = 0 AND [YenidenUretimleIptal] = 0");
+        entity.Property(t => t.IsReplacedByRegeneration).HasDefaultValue(false);
+        entity.HasOne(t => t.ReplacesCharge)
+              .WithMany()
+              .HasForeignKey(t => t.ReplacesChargeId)
+              .OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(t => t.ReplacesChargeId)
+              .IsUnique()
+              .HasDatabaseName("UX_Tahakkuklar_DegistirilenTahakkukId")
+              .HasFilter("[DegistirilenTahakkukId] IS NOT NULL");
         entity.HasIndex(t => t.TenantId)
               .HasDatabaseName("IX_Tahakkuklar_KiraciId_Aktif")
               .HasFilter("[IsDeleted] = 0");

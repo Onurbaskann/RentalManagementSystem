@@ -8,6 +8,8 @@ public interface IStatisticsService
 {
     bool IsActive(Lease lease);
     Task<decimal> GetMonthlyAmountAsync(Lease lease);
+    // Verilen ayın (ayın 1'i alınır) aylık tutarı; dondurulmuş tarifesi olmayan taslakta canlı çözüm.
+    Task<decimal> GetMonthlyAmountAsync(Lease lease, DateTime month);
     // Toplu hali — GetMonthlyAmountAsync(Lease) ile aynı hesaplama, çok sayıda sözleşme için N+1
     // sorgu yerine tek seferde bulk-resolve eder (ör. alan detayı). Anahtar: Lease.Id.
     Task<Dictionary<int, decimal>> GetMonthlyAmountsAsync(IReadOnlyCollection<Lease> leases);

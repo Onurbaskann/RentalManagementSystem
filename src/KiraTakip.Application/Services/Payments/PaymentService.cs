@@ -77,6 +77,10 @@ public class PaymentService(
 
         var lineItemId = await ResolveTargetLineItemIdAsync(input.ChargeId, input.ChargeLineItemId);
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
+        Guard.Conflict(
+            await chargeLineItemRepository.IsChargeCancelledAsync(lineItemId),
+            "İptal edilmiş tahakkuka ödeme eklenemez.",
+            "PAYMENT_CHARGE_CANCELLED");
 
         var balance = Guard.NotFound(
             await chargeLineItemRepository.GetPaymentBalanceAsync(lineItemId),
@@ -86,9 +90,9 @@ public class PaymentService(
         paymentBusinessRules.EnsureLineItemPayable(balance);
         paymentBusinessRules.EnsureAdminAmountWithinAvailable(balance, input.Amount);
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceId);
+        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
 
-        var payment = new PaymentAllocation
+        var payment =new PaymentAllocation
         {
             PaymentNo = await GeneratePaymentNoAsync(),
             ChargeId = input.ChargeId,
@@ -134,6 +138,10 @@ public class PaymentService(
 
         var lineItemId = await ResolveTargetLineItemIdAsync(input.ChargeId, input.ChargeLineItemId);
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
+        Guard.Conflict(
+            await chargeLineItemRepository.IsChargeCancelledAsync(lineItemId),
+            "İptal edilmiş tahakkuka ödeme eklenemez.",
+            "TENANT_PAYMENT_CHARGE_CANCELLED");
 
         var balance = Guard.NotFound(
             await chargeLineItemRepository.GetPaymentBalanceAsync(lineItemId),
@@ -143,7 +151,7 @@ public class PaymentService(
         paymentBusinessRules.EnsureLineItemPayable(balance);
         paymentBusinessRules.EnsureTenantAmountWithinAvailable(balance, input.Amount);
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceId);
+        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
 
         var receiptType = Guard.NotFound(
             (await documentService.GetTypesAsync(

@@ -184,3 +184,10 @@ public enum OnlinePaymentEventType
     Failed = 6
 }
 
+public enum LeaseRateSource
+{
+    LeaseSpecific = 1,
+    SpaceRate = 2,
+    GeneralRate = 3,
+    NotCharged = 4
+}

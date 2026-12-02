@@ -1,0 +1,84 @@
+@model KiraTakip.Web.Models.ViewModels.LeaseExtensionPreviewViewModel
+@using KiraTakip.Web.Models.ViewModels
+
+@if (Model.CanOverrideRate)
+{
+    <div class="text-xs text-muted mb-3">Tarifeyi güncellemeyi seçerseniz güncel ağaç tarifesi yeni fiyat olarak yazılır; satır bazında özel fiyat girebilirsiniz. Seçmezseniz mevcut fiyatlar devam eder.</div>
+}
+else
+{
+    <div class="text-xs text-muted mb-3">Tarife güncelleme yetkiniz bulunmadığından mevcut fiyatlar devam eder.</div>
+}
+
+@foreach (var member in Model.Members)
+{
+    var preview = member.Preview;
+    <div class="mb-4">
+        @if (Model.ShowTitles)
+        {
+            <div class="text-sm font-bold mb-2">@member.Title</div>
+        }
+        <div class="overflow-x-auto">
+            <table class="w-full text-[12.5px]">
+                <thead>
+                    <tr class="text-left text-muted">
+                        <th class="p-2 px-3">Alan</th>
+                        <th class="p-2 px-3">Borç tipi</th>
+                        <th class="p-2 px-3">Eski fiyat</th>
+                        <th class="p-2 px-3">Güncel tarife</th>
+                        <th class="p-2 px-3">Geçerlilik</th>
+                        @if (Model.CanOverrideRate)
+                        {
+                            <th class="p-2 px-3" x-show="updateRate">Yeni fiyat</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in preview.Lines)
+                    {
+                        var current = line.Current;
+                        <tr class="border-t border-border align-top">
+                            <td class="p-2 px-3">@(string.IsNullOrEmpty(current.AreaPath) ? current.AreaName : current.AreaPath)</td>
+                            <td class="p-2 px-3">@current.ChargeTypeName</td>
+                            <td class="p-2 px-3">
+                                @if (line.HasOldRate)
+                                {
+                                    <div>@LeaseRateSourceDisplay.SourceOnly(line.OldSource)</div>
+                                    <div class="text-muted">@LeaseRateSourceDisplay.Price(line.OldSource, line.OldMethod, line.OldUnitValue, line.OldKdvRate)</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td class="p-2 px-3">
+                                @if (current.IsMissing)
+                                {
+                                    <span class="text-warning-strong font-medium">@LeaseRateSourceDisplay.Missing</span>
+                                }
+                                else
+                                {
+                                    <div>@LeaseRateSourceDisplay.Source(current, preview.FreezeYear, member.SourceSpaceNames)</div>
+                                    <div class="text-muted">@LeaseRateSourceDisplay.Price(current.Source, current.CalculationMethod, current.UnitValue, current.KdvRate)</div>
+                                }
+                            </td>
+                            <td class="p-2 px-3">
+                                <div>@LeaseRateSourceDisplay.Month(preview.EffectiveFrom) ayından itibaren</div>
+                                @if (line.UpdatesExistingRowAtEffectiveFrom)
+                                {
+                                    <div class="text-xs text-muted">Aynı aya ait mevcut kayıt güncellenir.</div>
+                                }
+                            </td>
+                            @if (Model.CanOverrideRate)
+                            {
+                                <td class="p-2 px-3" x-show="updateRate">
+                                    @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromExtension(preview.LeaseId, line))
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

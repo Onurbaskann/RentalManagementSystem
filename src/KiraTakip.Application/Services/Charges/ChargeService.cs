@@ -46,7 +46,7 @@ public class ChargeService(
 
         Guard.Forbidden(
             !scopeReader.GlobalAccess
-                && (string.IsNullOrEmpty(charge.SpacePath) || !scopeReader.IsSpaceInScope(charge.SpacePath)),
+                && !charge.SpacePaths.Any(scopeReader.IsSpaceInScope),
             "Bu tahakkuk için işlem yetkiniz bulunmuyor.",
             "CHARGE_FORBIDDEN");
 

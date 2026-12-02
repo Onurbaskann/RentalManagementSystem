@@ -192,6 +192,7 @@ public class ReaderlessPathTests : IDisposable
             SnapshotPath = space.Path
         });
         await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
         AssertReaderIsUninitialized();
 
         var service = _scope.ServiceProvider.GetRequiredService<IChargeGenerationService>();
@@ -205,7 +206,7 @@ public class ReaderlessPathTests : IDisposable
             .SingleAsync();
         Assert.Equal(6000m, amount);
 
-        await service.RegenerateAsync(new RegenerateLeaseChargesInput(lease.Id, new DateTime(2026, 1, 1)));
+        await service.RegenerateAsync(new RegenerateLeaseChargesInput(lease.Id, new DateTime(2026, 1, 1), string.Empty));
         Assert.True(await _ctx.Charges.AnyAsync(c => c.LeaseId == lease.Id && !c.IsDeleted));
     }
 

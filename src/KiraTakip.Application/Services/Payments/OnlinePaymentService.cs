@@ -55,6 +55,10 @@ public class OnlinePaymentService(
             "ONLINE_PAYMENT_CHARGE_PAID");
 
         await chargeLineItemRepository.AcquirePaymentLockAsync(input.ChargeLineItemId);
+        Guard.Conflict(
+            await chargeLineItemRepository.IsChargeCancelledAsync(input.ChargeLineItemId, cancellationToken),
+            "İptal edilmiş tahakkuka ödeme eklenemez.",
+            "ONLINE_PAYMENT_CHARGE_CANCELLED");
 
         var balance = Guard.NotFound(
             await chargeLineItemRepository.GetPaymentBalanceAsync(input.ChargeLineItemId, cancellationToken),
@@ -71,7 +75,7 @@ public class OnlinePaymentService(
             "Bu kalem için sonuçlanmamış bir sanal POS denemesi zaten var.",
             "ONLINE_PAYMENT_ACTIVE_ATTEMPT_EXISTS");
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceId, cancellationToken);
+        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting, cancellationToken);
 
         var provider = Guard.NotFound(
             providers.FirstOrDefault(candidate => candidate.ProviderCode == resolved.ProviderCode),

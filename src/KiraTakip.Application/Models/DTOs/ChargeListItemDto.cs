@@ -2,7 +2,7 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos;
 
-public class ChargeListItemDto
+public class ChargeListItemDto : IChargeSpaceDisplay
 {
     public int Id { get; set; }
     public string ChargeNo { get; set; } = string.Empty;
@@ -12,6 +12,8 @@ public class ChargeListItemDto
     public int? SpaceId { get; set; }
     public string? SpaceName { get; set; }
     public string? SpacePath { get; set; }
+    public int AreaCount { get; set; }
+    public string SpaceDisplay => ChargeSpaceText.Format(SpaceName, AreaCount);
     public DateTime PeriodStart { get; set; }
     public DateTime DueDate { get; set; }
     public decimal TotalAmount { get; set; }

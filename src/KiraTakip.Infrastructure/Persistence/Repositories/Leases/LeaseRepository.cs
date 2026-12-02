@@ -1,6 +1,8 @@
 using System.Linq.Expressions;
 using KiraTakip.Models.Common;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Data;
+using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
@@ -214,7 +216,17 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                         KdvAmount = ig.KdvAmount,
                         KdvIncludedAmount = ig.KdvIncludedAmount
                     }).ToList(),
-            LeaseRateOverrides = s.LeaseRateOverrides
+            LeaseRateOverrides = s.LeaseRates
+                    .Where(st => st.Source == LeaseRateSource.LeaseSpecific
+                        && st.CalculationMethod != null && st.UnitValue != null && st.KdvRate != null
+                        && st.LeaseAreaId == s.LeaseRates
+                            .Where(other => other.ChargeTypeId == st.ChargeTypeId
+                                && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                            .Min(other => other.LeaseAreaId)
+                        && st.EffectiveFrom == s.LeaseRates
+                            .Where(other => other.ChargeTypeId == st.ChargeTypeId && other.LeaseAreaId == st.LeaseAreaId
+                                && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                            .Max(other => other.EffectiveFrom))
                     .Select(st => new LeaseRateDto
                     {
                         Id = st.Id,
@@ -222,9 +234,9 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                         ChargeTypeCode = st.ChargeType.Code,
                         ChargeTypeName = st.ChargeType.Name,
                         ChargeTypeBehavior = st.ChargeType.Behavior,
-                        UnitValue = st.UnitValue,
-                        CalculationMethod = st.CalculationMethod,
-                        VatRate = st.KdvRate
+                        UnitValue = st.UnitValue!.Value,
+                        CalculationMethod = st.CalculationMethod!.Value,
+                        VatRate = st.KdvRate!.Value
                     }).ToList()
         });
 
@@ -661,7 +673,17 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             OwnerUserId = lease.CreatedBy,
             CreatedAt = lease.CreatedAt,
             UpdatedAt = lease.UpdatedAt,
-            RateOverrides = lease.LeaseRateOverrides
+            RateOverrides = lease.LeaseRates
+                .Where(rate => rate.Source == LeaseRateSource.LeaseSpecific
+                    && rate.CalculationMethod != null && rate.UnitValue != null && rate.KdvRate != null
+                    && rate.LeaseAreaId == lease.LeaseRates
+                        .Where(other => other.ChargeTypeId == rate.ChargeTypeId
+                            && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                        .Min(other => other.LeaseAreaId)
+                    && rate.EffectiveFrom == lease.LeaseRates
+                        .Where(other => other.ChargeTypeId == rate.ChargeTypeId && other.LeaseAreaId == rate.LeaseAreaId
+                            && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                        .Max(other => other.EffectiveFrom))
                 .OrderBy(rate => rate.ChargeType.Name)
                 .Select(rate => new LeaseRateDto
                 {
@@ -670,9 +692,9 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                     ChargeTypeCode = rate.ChargeType.Code,
                     ChargeTypeName = rate.ChargeType.Name,
                     ChargeTypeBehavior = rate.ChargeType.Behavior,
-                    UnitValue = rate.UnitValue,
-                    CalculationMethod = rate.CalculationMethod,
-                    VatRate = rate.KdvRate
+                    UnitValue = rate.UnitValue!.Value,
+                    CalculationMethod = rate.CalculationMethod!.Value,
+                    VatRate = rate.KdvRate!.Value
                 })
                 .ToList()
         }).FirstOrDefaultAsync();
@@ -715,6 +737,9 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                             || lease.Status == LeaseStatus.RevisionRequested)),
                 scope)
             .FirstOrDefaultAsync();
+
+    public Task<Lease?> GetWithAreasAsync(int leaseId)
+        => _dbSet.Include(lease => lease.Areas).FirstOrDefaultAsync(lease => lease.Id == leaseId);
 
     public Task<bool> HasOpenApplicationForSpaceAsync(
         int spaceId,
@@ -853,13 +878,42 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .ToDictionaryAsync(row => row.LeaseId, row => row.Rented);
     }
 
+    public async Task<List<FrozenAreaPricingInfo>> GetAreaPricingInfosAsync(IReadOnlyCollection<int> leaseIds)
+    {
+        var ids = leaseIds.ToList();
+        return await ctx.LeaseAreas
+            .AsNoTracking()
+            .Where(area => ids.Contains(area.LeaseId))
+            .Select(area => new FrozenAreaPricingInfo(
+                area.LeaseId,
+                area.Id,
+                area.Space.Area,
+                area.RentedArea,
+                area.Lease.StartDate))
+            .ToListAsync();
+    }
+
     public async Task ReplaceLeaseAreasAsync(
         int leaseId,
         IReadOnlyCollection<(LeaseSpaceContextDto Space, decimal RentedArea)> areas)
     {
         var existing = await ctx.LeaseAreas.Where(area => area.LeaseId == leaseId).ToListAsync();
         var targetSpaceIds = areas.Select(item => item.Space.SpaceId).ToHashSet();
-        foreach (var removed in existing.Where(area => !targetSpaceIds.Contains(area.SpaceId)))
+        var removedAreas = existing.Where(area => !targetSpaceIds.Contains(area.SpaceId)).ToList();
+        if (removedAreas.Count > 0)
+        {
+            var removedAreaIds = removedAreas.Select(area => area.Id).ToList();
+            var removedRates = await ctx.SozlesmeTarifeler
+                .Where(rate => removedAreaIds.Contains(rate.LeaseAreaId))
+                .ToListAsync();
+            if (removedRates.Any(rate => rate.FrozenAt != null))
+                throw new BusinessException(
+                    "Dondurulmuş tarifesi olan alan sözleşmeden çıkarılamaz.",
+                    ErrorType.Conflict,
+                    "Lease.FrozenRateAreaRemoval");
+            ctx.SozlesmeTarifeler.RemoveRange(removedRates);
+        }
+        foreach (var removed in removedAreas)
             ctx.LeaseAreas.Remove(removed);
 
         foreach (var (space, rentedArea) in areas)

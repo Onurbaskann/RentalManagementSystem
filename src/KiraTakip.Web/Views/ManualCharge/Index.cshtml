@@ -137,7 +137,7 @@
                             }
                         </td>
                         <td>
-                            <div>@(manualCharge.SpaceName ?? "-")</div>
+                            <div>@(string.IsNullOrEmpty(manualCharge.SpaceDisplay) ? "-" : manualCharge.SpaceDisplay)</div>
                         </td>
                         <td class="cell-center">
                             @if (!string.IsNullOrEmpty(manualCharge.ChargeTypeCode))

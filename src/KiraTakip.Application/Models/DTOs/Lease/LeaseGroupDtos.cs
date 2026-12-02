@@ -53,11 +53,13 @@ public sealed record DeleteLeaseGroupDraftInput(
     string Explanation,
     string ActorUserId);
 
+/// <summary>RateDecisions: üye sözleşme Id'si → eksik tarife kararları.</summary>
 public sealed record ApproveLeaseGroupInput(
     int GroupId,
     byte[] ExpectedRowVersion,
     string? Explanation,
-    string ActorUserId);
+    string ActorUserId,
+    IReadOnlyDictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>? RateDecisions = null);
 
 /// <summary>Uzatmada sözleşme başına tarife satırları (A2). Listelenmeyen sözleşme için boş kabul edilir.</summary>
 public sealed record ExtendLeaseGroupMemberInput(
@@ -75,8 +77,8 @@ public sealed record ExtendLeaseGroupInput(
     bool UpdateRate,
     bool CanOverrideRate,
     IReadOnlyCollection<ExtendLeaseGroupMemberInput> Members,
-    string ActorUserId);
-
+    string ActorUserId,
+    IReadOnlyDictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>? RateDecisions = null);
 public sealed record TerminateLeaseGroupInput(
     int GroupId,
     byte[] ExpectedRowVersion,
@@ -102,6 +104,8 @@ public sealed record RestructureLeaseGroupInput(
     string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false);
+
+public sealed record RestructureLeaseGroupResult(LeaseGroup NewGroup, IReadOnlyList<RetainedChargeDto> Retained);
 
 public sealed record GetLeaseGroupInput(int GroupId);
 

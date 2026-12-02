@@ -96,6 +96,7 @@ public class ChargeLineItemPaymentMigrationTests : IDisposable
             ChargeId = seed.Charge.Id,
             ChargeTypeId = seed.ChargeType.Id,
             Description = "Kalem 2",
+            KdvRate = 10m,
             Amount = 400m,
             TotalAmount = 400m
         };

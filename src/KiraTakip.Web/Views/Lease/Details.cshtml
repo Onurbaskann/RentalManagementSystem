@@ -74,10 +74,6 @@
     </div>
 }
 
-<script>
-    window.sozlesmeTahakkuklar = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Charges.Select(t => new { id = t.Id, donemBaslangic = t.PeriodStart.ToString("yyyy-MM-dd"), toplamTutar = t.TotalAmount, odenenTutar = t.PaidAmount, durum = (int)t.Status, kaynakTipi = (int)t.SourceType })));
-</script>
-
 <div x-data="{
     showUzat: false,
     showFesih: false,
@@ -89,103 +85,15 @@
     vadeKuraliTipi: @((int)s.DueDateRuleType),
     vadeGunu: @s.DueDay,
     tufeEnabled: false,
-    spaceArea: @s.SpaceArea.ToString(System.Globalization.CultureInfo.InvariantCulture),
-    sozlesmeSpaceId: @s.SpaceId,
-    sozlesmeKiraciId: @s.TenantId,
-    leaseId: @s.Id,
-    tarifeYenidenUret: false,
-    yenidenUretKalemler: [],
-    yenidenUretKalemlerYuklendi: false,
-    tarifeUzat: false,
-    uzatKalemler: [],
-    uzatKalemlerYuklendi: false,
-    yenidenUretBaslangicTarihi: '@Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd")' ,
     yeniBitisTarihi: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' ,
     mevcutBitisTarihi: '@s.EndDate.ToString("yyyy-MM-dd")' ,
-    tahakkuklar: window.sozlesmeTahakkuklar || [],
-    onPickerChanged(e) {
-    if (e.detail.field === 'baslangicTarihi') {
-    this.yenidenUretBaslangicTarihi=e.detail.value;
-    if (this.tarifeYenidenUret) {
-    this.yenidenUretKalemlerYuklendi=false;
-    this.fetchTarifeKalemler('yenidenUret');
-    }
-    } else if (e.detail.field === 'yeniBitisTarihi') {
-    this.yeniBitisTarihi=e.detail.value;
-    }
-    },
-    selectedFirstOfMonth() {
-    if (!this.yenidenUretBaslangicTarihi) return null;
-    const parts=this.yenidenUretBaslangicTarihi.split('-');
-    return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
-    },
-    tFirstOfMonth(donemStr) {
-    const parts=donemStr.split('T')[0].split('-');
-    return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
-    },
-    formatDonem(dateStr) {
-    if (!dateStr) return '' ;
-    const parts=dateStr.split('T')[0].split('-');
-    const y=parts[0];
-    const m=parseInt(parts[1]) - 1;
-    const months=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-    return months[m] + ' ' + y;
-    },
-    get etkilenecekTahakkuklar() {
-    const sel=this.selectedFirstOfMonth();
-    if (!sel) return [];
-    return this.tahakkuklar.filter(t=>
-    t.kaynakTipi === 1 &&
-    t.durum !== 3 &&
-    t.odenenTutar === 0 &&
-    this.tFirstOfMonth(t.donemBaslangic) >= sel
-    );
-    },
-    get korunanTahakkuklar() {
-    const sel = this.selectedFirstOfMonth();
-    if (!sel) return [];
-    return this.tahakkuklar.filter(t =>
-    t.kaynakTipi === 1 &&
-    (this.tFirstOfMonth(t.donemBaslangic) < sel || t.durum === 3 || t.odenenTutar > 0)
-    );
-    },
-    getDurumMetni(durum, odenen) {
-    if (durum === 3) return 'Ödendi';
-    if (odenen > 0) return 'Kısmen Ödendi';
-    if (durum === 4) return 'Gecikti';
-    if (durum === 5) return 'İptal Edildi';
-    return 'Bekleniyor';
-    },
-    async fetchTarifeKalemler(hedef) {
-    const yuklendi = hedef === 'yenidenUret' ? 'yenidenUretKalemlerYuklendi' : 'uzatKalemlerYuklendi';
-    const kalemler = hedef === 'yenidenUret' ? 'yenidenUretKalemler' : 'uzatKalemler';
-    if (this[yuklendi]) return;
-    const dateParam = hedef === 'yenidenUret' ? this.yenidenUretBaslangicTarihi : '@Clock.Today.ToString("yyyy-MM-dd")';
-    const res = await fetch(`/Lease/GetDefaultLineItems?spaceId=${this.sozlesmeSpaceId}&tenantId=${this.sozlesmeKiraciId}&startDate=${dateParam}&leaseId=${this.leaseId}`);
-    const data = await res.json();
-    this[kalemler] = data.map(k => ({
-    ...k,
-    borcTipiAd: k.chargeTypeName,
-    birimDeger: k.unitValue,
-    hesaplamaYontemi: k.calculationMethod,
-    kdvOrani: k.vatRate,
-    kullaniciDegistirdiMi: k.isUserModified,
-    originalBirimDeger: k.unitValue,
-    varsayilanCalculationMethod: k.calculationMethod,
-    _error: null
-    }));
-    this[yuklendi] = true;
-    },
-    hesaplaPopupTutar(k) {
-    return k.hesaplamaYontemi == 2 ? k.birimDeger * this.spaceArea : k.birimDeger;
-    },
     kdvEnabled: @(s.IsVatApplied ? "true" : "false"),
     tufeOrani: 25,
     kdvOrani: @Model.EffectiveVatRate.ToString(CultureInfo.InvariantCulture),
     currentBedel: @aylikBedel.ToString(CultureInfo.InvariantCulture),
-    yeniKiraBedeli: @aylikBedel.ToString(CultureInfo.InvariantCulture),
     get tufeArtisTutari() { return this.tufeEnabled ? Math.round(this.currentBedel * this.tufeOrani / 100) : 0; },
     get tufeSonrasiBedel() { return this.currentBedel + this.tufeArtisTutari; },
+    get yeniKiraBedeli() { return this.tufeEnabled ? this.tufeSonrasiBedel : this.currentBedel; },
     get kdvTutari() { return this.kdvEnabled ? Math.round(this.yeniKiraBedeli * this.kdvOrani / 100) : 0; },
     get kdvDahilToplam() { return this.yeniKiraBedeli + this.kdvTutari; },
     formatTl(v) { return new Intl.NumberFormat('tr-TR').format(v) + ' ₺'; },
@@ -200,33 +108,8 @@
     const eski = new Date(this.mevcutBitisTarihi);
     return (yeni.getFullYear() - eski.getFullYear()) * 12 + (yeni.getMonth() - eski.getMonth());
     },
-    get tarifeBazliBedel() {
-    if (!this.tarifeUzat || !this.uzatKalemler.length) return null;
-    return this.uzatKalemler.reduce((s, k) => s + this.hesaplaPopupTutar(k), 0);
-    },
-    get goruntulenecekKiraBedeli() { return this.tarifeBazliBedel ?? this.yeniKiraBedeli; },
-    get goruntulenecekKdvTutari() { return this.kdvEnabled ? Math.round(this.goruntulenecekKiraBedeli * this.kdvOrani / 100) : 0; },
-    get goruntulenecekBrut() { return this.goruntulenecekKiraBedeli + this.goruntulenecekKdvTutari; },
-    get yillikBrut() { return this.goruntulenecekBrut * 12; },
-    get toplamUzatmaTutari() { return this.goruntulenecekBrut * Math.max(this.uzatmaAy, 0); },
-    async applyTufe() {
-    await this.fetchTarifeKalemler('uzat');
-    if (this.tufeEnabled) {
-    this.tarifeUzat = true;
-    const oran = this.tufeOrani / 100;
-    this.uzatKalemler.forEach(k => {
-    k.birimDeger = Math.round(k.originalBirimDeger * (1 + oran) * 100) / 100;
-    k.kullaniciDegistirdiMi = true;
-    });
-    this.yeniKiraBedeli = this.tufeSonrasiBedel;
-    } else {
-    this.uzatKalemler.forEach(k => {
-    k.birimDeger = k.originalBirimDeger;
-    k.kullaniciDegistirdiMi = false;
-    });
-    this.yeniKiraBedeli = this.currentBedel;
-    }
-    }
+    get yillikBrut() { return this.kdvDahilToplam * 12; },
+    get toplamUzatmaTutari() { return this.kdvDahilToplam * Math.max(this.uzatmaAy, 0); }
     }">
 
     <!-- Breadcrumb + Butonlar -->
@@ -1005,7 +888,7 @@
                                                                     };
                                                                     <tr class="border-t border-slate-100 last:border-0">
                                                                         <td class="p-2 px-3 text-slate-600">@k.Description</td>
-                                                                        <td class="p-2 px-3 text-right text-slate-500">@k.UnitValue.ToString("N2") ₺@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                                                                        <td class="p-2 px-3 text-right text-slate-500">@(k.UnitValue.HasValue ? k.UnitValue.Value.ToString("N2") + " ₺" : "—")@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
                                                                         <td class="p-2 px-3 text-right font-semibold text-slate-600">@k.Amount.ToString("N2") ₺</td>
                                                                         <td class="p-2 px-3 text-right text-slate-400/60">@k.VatAmount.ToString("N2") ₺</td>
                                                                         <td class="p-2 px-3 text-right font-bold text-slate-700">@k.TotalAmount.ToString("N2") ₺</td>
@@ -1057,7 +940,11 @@
                 <button @@click="showUzat = false" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
             </div>
 
-            <form method="post" action="/Lease/Extend/@s.Id.ToHashId()" @@datechanged="onPickerChanged($event)">
+            <form method="post" action="/Lease/Extend/@s.Id.ToHashId()"
+                  x-data="leaseRatePreview({ url: '/Lease/ExtensionPreview', openFlag: 'showUzat', idName: 'leaseId', id: @s.Id, dateName: 'newEndDate', date: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' })"
+                  @@datechanged="if ($event.detail.field === 'yeniBitisTarihi') { yeniBitisTarihi = $event.detail.value; setDate($event.detail.value); }"
+                  @@preview-loaded="if (tufeEnabled) suggest(tufeOrani)"
+                  x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="LeaseId" value="@s.Id" />
 
@@ -1075,7 +962,7 @@
                 <div class="form-group">
                     <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
                         <input type="checkbox" name="ApplyInflation" value="true"
-                               x-model="tufeEnabled" @@change="applyTufe()"
+                               x-model="tufeEnabled" @@change="if (tufeEnabled) updateRate = true; suggest(tufeEnabled ? tufeOrani : null)"
                                class="w-4 h-4 cursor-pointer" />
                         <span>TÜFE Artışı Uygula</span>
                         <span x-show="tufeEnabled" x-cloak class="text-[12px] font-normal text-muted">
@@ -1087,7 +974,7 @@
                     <div class="form-group mb-2.5">
                         <label class="form-label">TÜFE Oranı (%)</label>
                         <input type="number" name="InflationRate" step="0.01" min="0" class="form-control"
-                               x-model="tufeOrani" @@change="applyTufe()" placeholder="Örn: 25" />
+                               x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
                     </div>
                     <div class="text-[13px] flex flex-col gap-1">
                         <div>Artış tutarı: <strong x-text="formatTl(tufeArtisTutari)"></strong></div>
@@ -1128,51 +1015,17 @@
                 {
                     <div class="form-group mt-3">
                         <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                            <input type="checkbox" x-model="tarifeUzat"
-                            @@change="if(tarifeUzat) fetchTarifeKalemler('uzat')"
-                                   class="w-4 h-4 cursor-pointer" />
+                            <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
                             Tarifeyi de güncelle
                         </label>
                     </div>
-                    <div x-show="tarifeUzat" x-cloak class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
-                        <div class="text-xs text-muted mb-2.5">Yalnızca değiştirdiğiniz kalemler sözleşme tarifesi olarak yazılır.</div>
-                        <template x-for="(k, i) in uzatKalemler" :key="k.chargeTypeId">
-                            <div class="grid grid-cols-[1fr_1fr_110px_80px] gap-2 items-end mb-2">
-                                <div class="text-[13px] font-medium self-center" x-text="k.borcTipiAd"></div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">
-                                        <span x-show="k.hesaplamaYontemi != 2">Tutar (₺)</span>
-                                        <span x-show="k.hesaplamaYontemi == 2">₺ / m²</span>
-                                    </label>
-                                    <input type="number" step="0.01" min="0" class="form-control form-control-sm"
-                                           x-model.number="k.birimDeger"
-                                    @@input="k.kullaniciDegistirdiMi = true">
-                                </div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">Yöntem</label>
-                                    <select class="form-control form-control-sm" x-model.number="k.hesaplamaYontemi"
-                                        @@change="k.kullaniciDegistirdiMi = true">
-                                        <option value="1">Sabit</option>
-                                        <option value="2">m²</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">KDV (%)</label>
-                                    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                                           x-model.number="k.kdvOrani"
-                                    @@input="k.kullaniciDegistirdiMi = true"
-                                           :name="`LeaseLineItems[${i}].VatRate`">
-                                </div>
-                                <input type="hidden" :name="`LeaseLineItems[${i}].ChargeTypeId`" :value="k.chargeTypeId">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].UnitValue`" :value="k.birimDeger">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].CalculationMethod`" :value="k.hesaplamaYontemi">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].Amount`" :value="hesaplaPopupTutar(k)">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].IsUserModified`" :value="k.kullaniciDegistirdiMi">
-                            </div>
-                        </template>
-                        <input type="hidden" name="UpdateRate" :value="tarifeUzat">
-                    </div>
+                    <input type="hidden" name="UpdateRate" :value="updateRate">
                 }
+
+                <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
+                    <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
+                    @await Html.PartialAsync("_LeaseRatePreviewArea")
+                </div>
 
                 <!-- ÖZET -->
                 <div class="border border-[var(--color-border)] rounded-lg bg-slate-50 p-4 mt-4 mb-4">
@@ -1193,10 +1046,10 @@
                         <div class="text-right font-medium">
                             <span x-text="formatTl(currentBedel)" class="text-muted"></span>
                             <span class="text-muted mx-1">→</span>
-                            <span x-text="formatTl(goruntulenecekKiraBedeli)" class="font-semibold text-primary"></span>
+                            <span x-text="formatTl(yeniKiraBedeli)" class="font-semibold text-primary"></span>
                         </div>
 
-                        <template x-if="tufeEnabled && !tarifeUzat">
+                        <template x-if="tufeEnabled">
                             <div class="contents">
                                 <div class="text-muted pl-3 text-[12px]">TÜFE artışı</div>
                                 <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(tufeArtisTutari)"></span></div>
@@ -1206,7 +1059,7 @@
                         <template x-if="kdvEnabled">
                             <div class="contents">
                                 <div class="text-muted pl-3 text-[12px]">KDV (%<span x-text="kdvOrani"></span>)</div>
-                                <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(goruntulenecekKdvTutari)"></span></div>
+                                <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(kdvTutari)"></span></div>
                             </div>
                         </template>
 
@@ -1214,7 +1067,7 @@
 
                         <div class="text-muted">Aylık Brüt</div>
                         <div class="text-right font-semibold text-[14px] text-primary">
-                            <span x-text="formatTl(goruntulenecekBrut)"></span>
+                            <span x-text="formatTl(kdvDahilToplam)"></span>
                         </div>
 
                         <div class="text-muted">Yıllık Brüt</div>
@@ -1230,7 +1083,7 @@
                 </div>
 
                 <div class="flex gap-2.5 mt-1">
-                    <button type="submit" class="btn btn-primary">Uzat</button>
+                    <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Uzat</button>
                     <button type="button" class="btn btn-secondary" @@click="showUzat = false">İptal</button>
                 </div>
             </form>
@@ -1353,7 +1206,10 @@
                 </div>
             </div>
 
-            <form method="post" action="/Lease/Regenerate/@s.Id.ToHashId()" @@datechanged="onPickerChanged($event)">
+            <form method="post" action="/Lease/Regenerate/@s.Id.ToHashId()"
+                  x-data="leaseRatePreview({ url: '/Lease/RegenerationPreview', openFlag: 'showYenidenUret', idName: 'leaseId', id: @s.Id, dateName: 'startDate', date: '@Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd")' })"
+                  @@datechanged="if ($event.detail.field === 'yenidenUretBaslangic') setDate($event.detail.value)"
+                  x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
                 @Html.AntiForgeryToken()
 
                 <div class="form-group mb-4">
@@ -1362,124 +1218,29 @@
                     { "Name",  "StartDate" },
                     { "Value", Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd") },
                     { "Mode",  "date" },
-                    { "Field", "StartDate" }
+                    { "Field", "yenidenUretBaslangic" }
                 })
                     <div class="form-hint">Bu tarihten (dahil) itibaren ödenmemiş tahakkuklar etkilenir.</div>
                 </div>
 
-                <!-- Dinamik Charge Önizleme -->
-                <div class="mt-4 mb-4 border border-slate-200 rounded-xl overflow-hidden text-xs" x-show="yenidenUretBaslangicTarihi">
-                    <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 font-semibold text-slate-700 flex justify-between items-center">
-                        <span>Tahakkuk Etki Önizlemesi</span>
-                        <span class="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-normal" x-text="`Toplam: ${tahakkuklar.length}`"></span>
-                    </div>
-
-                    <div class="p-3 bg-white space-y-3">
-                        <!-- Silinecekler (Etkilenecekler) Listesi -->
-                        <div>
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="font-semibold text-red-600 flex items-center gap-1">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                    Yeniden Üretilecekler
-                                </span>
-                                <span class="bg-red-50 text-red-700 font-bold px-1.5 py-0.5 rounded text-[10px]" x-text="`${etkilenecekTahakkuklar.length} adet`"></span>
-                            </div>
-
-                            <div class="max-h-[140px] overflow-y-auto pr-1 border border-red-100 rounded-lg p-2 bg-red-50/30 space-y-1.5" x-show="etkilenecekTahakkuklar.length > 0">
-                                <template x-for="t in etkilenecekTahakkuklar" :key="t.id">
-                                    <div class="flex justify-between items-center py-0.5 border-b border-red-100/50 last:border-b-0">
-                                        <span class="font-medium text-slate-700" x-text="formatDonem(t.donemBaslangic)"></span>
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-slate-500" x-text="formatTl(t.toplamTutar)"></span>
-                                            <span class="bg-amber-100 text-amber-800 px-1 py-0.2 rounded text-[9px] font-semibold" x-text="getDurumMetni(t.durum, t.odenenTutar)"></span>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                            <div class="text-slate-400 text-center py-2 border border-dashed border-slate-200 rounded-lg bg-slate-50/50" x-show="etkilenecekTahakkuklar.length === 0">
-                                Yeniden üretilecek tahakkuk bulunmuyor.
-                            </div>
-                        </div>
-
-                        <!-- Korunanlar Listesi -->
-                        <div>
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="font-semibold text-emerald-600 flex items-center gap-1">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    Korunacaklar (Değişmeyecek)
-                                </span>
-                                <span class="bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded text-[10px]" x-text="`${korunanTahakkuklar.length} adet`"></span>
-                            </div>
-
-                            <div class="max-h-[140px] overflow-y-auto pr-1 border border-emerald-100 rounded-lg p-2 bg-emerald-50/30 space-y-1.5" x-show="korunanTahakkuklar.length > 0">
-                                <template x-for="t in korunanTahakkuklar" :key="t.id">
-                                    <div class="flex justify-between items-center py-0.5 border-b border-emerald-100/50 last:border-b-0">
-                                        <span class="font-medium text-slate-700" x-text="formatDonem(t.donemBaslangic)"></span>
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-slate-500" x-text="formatTl(t.toplamTutar)"></span>
-                                            <span class="bg-emerald-100 text-emerald-800 px-1 py-0.2 rounded text-[9px] font-semibold" x-text="getDurumMetni(t.durum, t.odenenTutar)"></span>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                            <div class="text-slate-400 text-center py-2 border border-dashed border-slate-200 rounded-lg bg-slate-50/50" x-show="korunanTahakkuklar.length === 0">
-                                Korunacak tahakkuk bulunmuyor.
-                            </div>
-                        </div>
-                    </div>
-                </div>
                 @if (await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate))
                 {
                     <div class="form-group mt-3">
                         <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                            <input type="checkbox" x-model="tarifeYenidenUret"
-                            @@change="if(tarifeYenidenUret) fetchTarifeKalemler('yenidenUret')"
-                                   class="w-4 h-4 cursor-pointer" />
+                            <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
                             Tarifeyi de güncelle
                         </label>
                     </div>
-                    <div x-show="tarifeYenidenUret" x-cloak class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
-                        <div class="text-xs text-muted mb-2.5">Yalnızca değiştirdiğiniz kalemler sözleşme tarifesi olarak yazılır.</div>
-                        <template x-for="(k, i) in yenidenUretKalemler" :key="k.chargeTypeId">
-                            <div class="grid grid-cols-[1fr_1fr_110px_80px] gap-2 items-end mb-2">
-                                <div class="text-[13px] font-medium self-center" x-text="k.borcTipiAd"></div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">
-                                        <span x-show="k.hesaplamaYontemi != 2">Tutar (₺)</span>
-                                        <span x-show="k.hesaplamaYontemi == 2">₺ / m²</span>
-                                    </label>
-                                    <input type="number" step="0.01" min="0" class="form-control form-control-sm"
-                                           x-model.number="k.birimDeger"
-                                    @@input="k.kullaniciDegistirdiMi = true">
-                                </div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">Yöntem</label>
-                                    <select class="form-control form-control-sm" x-model.number="k.hesaplamaYontemi"
-                                        @@change="k.kullaniciDegistirdiMi = true">
-                                        <option value="1">Sabit</option>
-                                        <option value="2">m²</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="form-label text-[11px] mb-[3px]">KDV (%)</label>
-                                    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm"
-                                           x-model.number="k.kdvOrani"
-                                    @@input="k.kullaniciDegistirdiMi = true"
-                                           :name="`LeaseLineItems[${i}].VatRate`">
-                                </div>
-                                <input type="hidden" :name="`LeaseLineItems[${i}].ChargeTypeId`" :value="k.chargeTypeId">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].UnitValue`" :value="k.birimDeger">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].CalculationMethod`" :value="k.hesaplamaYontemi">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].Amount`" :value="hesaplaPopupTutar(k)">
-                                <input type="hidden" :name="`LeaseLineItems[${i}].IsUserModified`" :value="k.kullaniciDegistirdiMi">
-                            </div>
-                        </template>
-                        <input type="hidden" name="UpdateRate" :value="tarifeYenidenUret">
-                    </div>
+                    <input type="hidden" name="UpdateRate" :value="updateRate">
                 }
 
+                <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
+                    <div class="text-sm font-semibold mb-2">Tahakkuk etki önizlemesi</div>
+                    @await Html.PartialAsync("_LeaseRatePreviewArea")
+                </div>
+
                 <div class="flex gap-2.5 mt-1">
-                    <button type="submit" class="btn btn-primary">Yeniden Üret</button>
+                    <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Yeniden Üret</button>
                     <button type="button" class="btn btn-secondary" @@click="showYenidenUret = false">İptal</button>
                 </div>
             </form>
@@ -1537,6 +1298,7 @@
 
 </div><!-- /x-data -->
 @section Scripts {
+    @await Html.PartialAsync("_LeaseRatePreviewScripts")
     <script>initTabs('lease-tabs');</script>
 }
 

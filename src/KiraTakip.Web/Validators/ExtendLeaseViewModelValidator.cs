@@ -18,10 +18,7 @@ public class ExtendLeaseViewModelValidator : IValidator<ExtendLeaseViewModel>
         if (input.ApplyVat && input.VatRate is < 0 or > 100)
             errors.Add(new ValidationError("KDV oranı 0-100 arasında olmalıdır.", nameof(input.VatRate)));
 
-        LeaseLineItemValidationRules.AddErrors(
-            input.LeaseLineItems,
-            nameof(input.LeaseLineItems),
-            errors);
+        LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

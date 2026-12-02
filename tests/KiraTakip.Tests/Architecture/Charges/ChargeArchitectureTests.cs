@@ -61,7 +61,7 @@ public class ChargeArchitectureTests : IDisposable
                                            new ChargeTypeRepository(_ctx),
                                            new UnitOfWork(_ctx),
                                            new RateResolverService(
-                                               new LeaseRateOverrideRepository(_ctx),
+                                               new LeaseRateRepository(_ctx),
                                                new SpaceRateResolver(
                                                    new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                                    new SpaceRateRepository(_ctx),
@@ -69,9 +69,10 @@ public class ChargeArchitectureTests : IDisposable
                                                leaseRepository,
                                                new TenantRepository(_ctx, TestBusinessClock.Create())),
                                            leaseRepository,
+                                           new LeaseRateRepository(_ctx),
                                            new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                            new TenantRepository(_ctx, TestBusinessClock.Create()),
-                                           TestScopes.Global(), TestBusinessClock.Create());
+                                           TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
     }
 
     private ReservationService CreateReservationService()
@@ -157,7 +158,7 @@ public class ChargeArchitectureTests : IDisposable
     // ── Test 1: Sözleşme tahakkuku AlanId invariantı ─────────────────────────
 
     [Fact]
-    public async Task SozlesmeTahakkuku_AlanId_DogruSetEdilir()
+    public async Task SozlesmeTahakkuku_AlanTutulmaz_DetayAlaniSozlesmeAlaniDir()
     {
         var (space, tenant, borcTipi) = await SeedTemelAsync();
         var kategori = new Category { Type = CategoryType.Tenant, Name = "Kat", Code = $"KT_{Guid.NewGuid():N}"[..20] };
@@ -169,17 +170,24 @@ public class ChargeArchitectureTests : IDisposable
         await _ctx.SaveChangesAsync();
 
         var lease = await AddLeaseAsync(space, tenant, new DateTime(2026, 1, 1), new DateTime(2026, 3, 31));
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
 
         await CreateUretimService().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
 
         var tahakkuklar = await _ctx.Charges
+            .Include(t => t.LineItems).ThenInclude(k => k.Details)
             .Where(t => t.LeaseId == lease.Id)
             .ToListAsync();
+        var sozlesmeAlanId = await _ctx.LeaseAreas
+            .Where(a => a.LeaseId == lease.Id && a.SpaceId == space.Id)
+            .Select(a => a.Id)
+            .SingleAsync();
 
         Assert.NotEmpty(tahakkuklar);
         Assert.All(tahakkuklar, t =>
         {
-            Assert.Equal(space.Id, t.SpaceId);
+            Assert.Null(t.SpaceId);
+            Assert.All(t.LineItems.SelectMany(k => k.Details), d => Assert.Equal(sozlesmeAlanId, d.LeaseAreaId));
             Assert.Equal(tenant.Id, t.TenantId);
             Assert.Equal(ChargeSourceType.Lease, t.SourceType);
             Assert.Null(t.ReservationId);

@@ -37,6 +37,22 @@ public class RateScheduleRepository(ApplicationDbContext ctx) : RepositoryBase<R
             })
             .FirstOrDefaultAsync();
 
+    public async Task<(int Id, RateValueDto Rate)?> GetRateForYearAsync(int kategoriId, int chargeTypeId, int year)
+    {
+        var row = await _dbSet.AsNoTracking()
+            .Where(k => k.IsActive && k.TenantCategoryId == kategoriId && k.ChargeTypeId == chargeTypeId && k.Year == year)
+            .Select(k => new { k.Id, k.CalculationMethod, k.UnitValue, k.KdvRate })
+            .FirstOrDefaultAsync();
+        return row == null
+            ? null
+            : (row.Id, new RateValueDto
+            {
+                CalculationMethod = row.CalculationMethod,
+                UnitValue = row.UnitValue,
+                KdvRate = row.KdvRate
+            });
+    }
+
     public async Task<List<(int TenantCategoryId, int ChargeTypeId, int Year, RateValueDto Rate)>> GetRatesAsync(
         IReadOnlyCollection<int> tenantCategoryIds, IReadOnlyCollection<int> chargeTypeIds)
     {

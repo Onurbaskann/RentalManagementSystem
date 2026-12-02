@@ -9,9 +9,11 @@ public interface ILeaseGroupService
     Task ResubmitGroupAsync(ResubmitLeaseGroupInput input);
     Task DeleteGroupDraftAsync(DeleteLeaseGroupDraftInput input);
     Task ApproveGroupAsync(ApproveLeaseGroupInput input);
+    Task<LeaseGroupApprovalPreviewDto> GetApprovalPreviewAsync(int groupId);
     Task ExtendGroupAsync(ExtendLeaseGroupInput input);
-    Task TerminateGroupAsync(TerminateLeaseGroupInput input);
-    Task<LeaseGroup> RestructureGroupAsync(RestructureLeaseGroupInput input);
+    Task<LeaseGroupExtensionPreviewDto> GetGroupExtensionPreviewAsync(int groupId, DateTime newEndDate);
+    Task<IReadOnlyList<RetainedChargeDto>> TerminateGroupAsync(TerminateLeaseGroupInput input);
+    Task<RestructureLeaseGroupResult> RestructureGroupAsync(RestructureLeaseGroupInput input);
     Task<LeaseGroupDetailDto?> GetDetailAsync(GetLeaseGroupInput input);
     Task<LeaseGroupLinkDto?> GetLinkByLeaseIdAsync(int leaseId);
 }

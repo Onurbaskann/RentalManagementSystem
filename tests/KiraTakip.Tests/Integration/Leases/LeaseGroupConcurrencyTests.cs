@@ -191,7 +191,9 @@ public class LeaseGroupConcurrencyTests : IDisposable
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Draft, lease.Status));
 
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(group.Id, currentVersion, null, seed.ReviewerId));
+            new ApproveLeaseGroupInput(
+                group.Id, currentVersion, null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
 
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Active, lease.Status));
@@ -251,9 +253,10 @@ public class LeaseGroupConcurrencyTests : IDisposable
         await _harness.CreateService(seed.ReviewerId).RegenerateAsync(new RegenerateLeaseInput(
             member.Id,
             Start,
-            UpdateRate: true,
-            CanOverrideRate: true,
-            [new LeaseRateOverrideInput(seed.RentChargeTypeId, 150, CalculationMethod.Fixed, 20)]));
+            UpdateRate: false,
+            CanOverrideRate: false,
+            [],
+            ProtectedSignature: string.Empty));
         _context.ChangeTracker.Clear();
         Assert.NotEqual(stale, await VersionAsync(group.Id));
 
@@ -267,10 +270,6 @@ public class LeaseGroupConcurrencyTests : IDisposable
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
-        Assert.Equal(150, await _context.SozlesmeTarifeler.AsNoTracking()
-            .Where(rate => rate.LeaseId == member.Id && rate.ChargeTypeId == seed.RentChargeTypeId)
-            .Select(rate => rate.UnitValue)
-            .SingleAsync());
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(End, lease.EndDate));
     }
 
@@ -324,7 +323,9 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var group = await CreateGroupAsync(seed, tenantB);
         await AddDocumentsAsync(group.Id);
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(group.Id, await VersionAsync(group.Id), null, seed.ReviewerId));
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Active, lease.Status));
         return group;

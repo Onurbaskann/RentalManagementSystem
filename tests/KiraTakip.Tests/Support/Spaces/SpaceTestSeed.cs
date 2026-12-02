@@ -2,6 +2,7 @@ using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace KiraTakip.Tests;
 
@@ -34,6 +35,21 @@ internal static class SpaceTestSeed
         ctx.SpaceRates.Add(rate);
         await ctx.SaveChangesAsync();
         return rate;
+    }
+
+    public static async Task<LeaseRate> CreateLeaseRateAsync(ApplicationDbContext ctx, int leaseId, int chargeTypeId,
+        decimal value, CalculationMethod method = CalculationMethod.Fixed, decimal kdv = 0m)
+    {
+        var lease = await ctx.Leases.AsNoTracking().Where(l => l.Id == leaseId)
+            .Select(l => new { l.StartDate, l.Tenant.TenantCategoryId }).FirstAsync();
+        var leaseAreaId = await ctx.LeaseAreas.Where(a => a.LeaseId == leaseId).MinAsync(a => a.Id);
+        return new LeaseRate
+        {
+            LeaseId = leaseId, LeaseAreaId = leaseAreaId, ChargeTypeId = chargeTypeId,
+            EffectiveFrom = new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1),
+            TenantCategoryId = lease.TenantCategoryId, Source = LeaseRateSource.LeaseSpecific,
+            CalculationMethod = method, UnitValue = value, KdvRate = kdv
+        };
     }
 
     private static async Task<Space> AddAsync(ApplicationDbContext ctx, Space? parent, string name, decimal area)

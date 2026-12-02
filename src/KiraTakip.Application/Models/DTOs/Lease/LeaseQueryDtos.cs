@@ -83,7 +83,8 @@ public record ExtendLeaseInput(
     string? Description,
     bool UpdateRate,
     bool CanOverrideRate,
-    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides);
+    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
+    IReadOnlyList<LeaseRateFreezeDecision>? RateDecisions = null);
 
 public record TerminateLeaseInput(
     int LeaseId,
@@ -102,10 +103,17 @@ public record RegenerateLeaseInput(
     DateTime StartDate,
     bool UpdateRate,
     bool CanOverrideRate,
-    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides);
+    IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
+    IReadOnlyCollection<LeaseRateFreezeDecision>? RateDecisions = null,
+    string? ProtectedSignature = null);
 
-public record GenerateLeaseChargesInput(int LeaseId);
-public record RegenerateLeaseChargesInput(int LeaseId, DateTime StartDate);
+public record GenerateLeaseChargesInput(
+    int LeaseId,
+    IReadOnlyDictionary<DateTime, int>? ReplacedChargeIdsByPeriod = null);
+public record RegenerateLeaseChargesInput(
+    int LeaseId,
+    DateTime StartDate,
+    string? ProtectedSignature = null);
 public record CancelFutureLeaseChargesInput(int LeaseId, DateTime TerminationDate);
 public record RecalculateLeaseDueDatesInput(int LeaseId);
 public record ComposeLeaseLineItemsInput(

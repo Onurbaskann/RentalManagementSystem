@@ -9,7 +9,7 @@ using KiraTakip.Services.Interfaces.Pricing;
 namespace KiraTakip.Services.Pricing;
 
 public class BatchRateResolver(
-    ILeaseRateOverrideRepository leaseRateOverrideRepository,
+    ILeaseRateRepository leaseRateRepository,
     ISpaceRepository spaceRepository,
     ISpaceRateRepository spaceRateRepository,
     IRateScheduleRepository rateScheduleRepository,
@@ -25,7 +25,7 @@ public class BatchRateResolver(
         var chargeTypeIds = requests.Select(r => r.ChargeTypeId).Distinct().ToList();
 
         // Kademe 0: sözleşme override — RateResolverService.ResolveAsync ile aynı.
-        var leaseRateLookup = (await leaseRateOverrideRepository.GetRatesAsync(leaseIds, chargeTypeIds))
+        var leaseRateLookup = (await leaseRateRepository.GetRatesAsync(leaseIds, chargeTypeIds))
             .ToDictionary(r => (r.LeaseId, r.ChargeTypeId), r => r.Rate);
 
         var remaining = new List<RateResolutionRequest>();

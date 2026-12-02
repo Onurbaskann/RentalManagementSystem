@@ -4,18 +4,12 @@
     var group = Model.Group;
     var extendConfig = System.Text.Json.JsonSerializer.Serialize(new
     {
-        spaceId = group.SpaceId,
-        startDate = group.StartDate.ToString("yyyy-MM-dd"),
-        isRentFree = group.IsRentFree,
-        members = group.Members.Select((member, index) => new
-        {
-            key = index + 1,
-            leaseId = member.LeaseId,
-            leaseNo = member.LeaseNo,
-            tenantName = member.TenantName,
-            tenantId = member.TenantId,
-            area = member.Area
-        })
+        url = "/Lease/GroupExtensionPreview",
+        openFlag = "extendOpen",
+        idName = "groupId",
+        id = group.GroupId,
+        dateName = "newEndDate",
+        date = group.EndDate.AddYears(1).ToString("yyyy-MM-dd")
     }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
     string[] reasons = ["Kiracı talebi", "Mal sahibi talebi", "Kira ödeme ihlali", "Erken çıkış", "Anlaşmazlık"];
 }
@@ -25,6 +19,7 @@
     <div x-show="extendOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="extendOpen = false">
         <form asp-action="ExtendGroup" method="post" class="card w-full max-w-2xl max-h-[90vh] overflow-y-auto"
               x-data="leaseGroupExtend(@extendConfig)"
+              @@datechanged="if ($event.detail.field === 'grupYeniBitisTarihi') setDate($event.detail.value)"
               x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
             @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
             <div class="text-lg font-bold">Grubu Uzat</div>
@@ -72,42 +67,21 @@
             {
                 <div class="form-group">
                     <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" x-model="updateRate" @@change="toggleRates()" class="w-4 h-4 cursor-pointer" />
+                        <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
                         Tarifeyi de güncelle
                     </label>
                 </div>
-                <div x-show="updateRate" x-cloak class="mb-3.5">
-                    <div class="text-xs text-muted mb-2.5">Tarife her sözleşme için ayrı girilir. Yalnızca değiştirdiğiniz kalemler sözleşme tarifesi olarak yazılır.</div>
-                    <template x-if="updateRate">
-                        <div>
-                            <input type="hidden" name="UpdateRate" value="true" />
-                            <template x-for="(m, mi) in members" :key="m.key">
-                                <div class="rounded-xl border border-[var(--color-border)] p-4 mb-3">
-                                    <div class="flex justify-between items-center mb-3">
-                                        <strong class="text-sm" x-text="`${m.leaseNo} — ${m.tenantName}`"></strong>
-                                        <span x-show="m.loading" class="text-xs text-muted">Yükleniyor…</span>
-                                    </div>
-                                    <div x-show="m.error" class="bg-red-50 border border-red-200 text-red-800 p-3 rounded-lg mb-3 text-sm" x-text="m.error"></div>
-                                    <input type="hidden" :name="`Members[${mi}].LeaseId`" :value="m.leaseId" />
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        @await Html.PartialAsync("_LeaseLineItemFields", null, new ViewDataDictionary(ViewData)
-                                        {
-                                            ["ItemsExpr"] = "m.lineItems",
-                                            ["NamePrefix"] = "Members[${mi}].LeaseLineItems",
-                                            ["AmountExpr"] = "amount(item, m)",
-                                            ["AreaExpr"] = "Number(m.area || 0)"
-                                        })
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-                </div>
+                <input type="hidden" name="UpdateRate" :value="updateRate" />
             }
+
+            <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
+                <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
+                @await Html.PartialAsync("_LeaseRatePreviewArea")
+            </div>
 
             <div class="flex justify-end gap-2 mt-4">
                 <button type="button" class="btn btn-secondary" @@click="extendOpen = false">Vazgeç</button>
-                <button type="submit" class="btn btn-primary">Uzat</button>
+                <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Uzat</button>
             </div>
         </form>
     </div>

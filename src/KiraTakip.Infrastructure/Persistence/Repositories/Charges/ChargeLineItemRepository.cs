@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KiraTakip.Data;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
@@ -55,11 +56,7 @@ public class ChargeLineItemRepository(ApplicationDbContext context)
                 && lineItem.Charge.TotalAmount > lineItem.Charge.PaidAmount
                 && lineItem.Charge.TotalAmount > 0);
         if (!scope.HasGlobalAccess)
-        {
-            var roots = scope.RootPaths.ToList();
-            query = query.Where(lineItem => lineItem.Charge.Space != null
-                && roots.Any(root => lineItem.Charge.Space.Path.StartsWith(root)));
-        }
+            query = query.Where(ChargeSpaceQueries.LineItemInScope(scope));
 
         var amounts = await query.Select(lineItem => new
         {
@@ -81,22 +78,31 @@ public class ChargeLineItemRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default)
         => _dbSet.AsNoTracking()
             .Where(lineItem => lineItem.Id == chargeLineItemId)
-            .Select(lineItem => new ChargeLineItemPaymentBalanceDto(
-                lineItem.Id,
-                lineItem.ChargeId,
-                lineItem.ChargeTypeId,
-                lineItem.Charge.SpaceId,
-                lineItem.Charge.TenantId,
-                lineItem.ChargeType.Name,
-                lineItem.Description,
-                lineItem.TotalAmount,
-                lineItem.Allocations
-                    .Where(allocation => allocation.Status == PaymentStatus.Approved)
-                    .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
-                lineItem.Allocations
-                    .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
-                    .Sum(allocation => (decimal?)allocation.Amount) ?? 0m))
+            .Select(PaymentBalanceProjection)
             .FirstOrDefaultAsync(cancellationToken);
+
+    // Mağaza çözümü için alan (§6.9): Charge.SpaceId doluysa o; sözleşmeli tahakkukta kalemin en küçük
+    // LeaseAreaId'li detayının alanı (K34: tek mağaza); detay yoksa sözleşmenin en küçük LeaseArea'sı.
+    private static readonly Expression<Func<ChargeLineItem, ChargeLineItemPaymentBalanceDto>> PaymentBalanceProjection =
+        lineItem => new ChargeLineItemPaymentBalanceDto(
+            lineItem.Id,
+            lineItem.ChargeId,
+            lineItem.ChargeTypeId,
+            lineItem.Charge.SpaceId
+                ?? lineItem.Details.OrderBy(detail => detail.LeaseAreaId)
+                    .Select(detail => (int?)detail.LeaseArea.SpaceId).FirstOrDefault()
+                ?? lineItem.Charge.Lease!.Areas.OrderBy(area => area.Id)
+                    .Select(area => (int?)area.SpaceId).FirstOrDefault(),
+            lineItem.Charge.TenantId,
+            lineItem.ChargeType.Name,
+            lineItem.Description,
+            lineItem.TotalAmount,
+            lineItem.Allocations
+                .Where(allocation => allocation.Status == PaymentStatus.Approved)
+                .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
+            lineItem.Allocations
+                .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
+                .Sum(allocation => (decimal?)allocation.Amount) ?? 0m);
 
     public Task<List<ChargeLineItemPaymentBalanceDto>> GetPaymentBalancesByChargeAsync(
         int chargeId,
@@ -105,21 +111,7 @@ public class ChargeLineItemRepository(ApplicationDbContext context)
             .Where(lineItem => lineItem.ChargeId == chargeId)
             .OrderBy(lineItem => lineItem.ChargeType.SortOrder)
             .ThenBy(lineItem => lineItem.Id)
-            .Select(lineItem => new ChargeLineItemPaymentBalanceDto(
-                lineItem.Id,
-                lineItem.ChargeId,
-                lineItem.ChargeTypeId,
-                lineItem.Charge.SpaceId,
-                lineItem.Charge.TenantId,
-                lineItem.ChargeType.Name,
-                lineItem.Description,
-                lineItem.TotalAmount,
-                lineItem.Allocations
-                    .Where(allocation => allocation.Status == PaymentStatus.Approved)
-                    .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
-                lineItem.Allocations
-                    .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
-                    .Sum(allocation => (decimal?)allocation.Amount) ?? 0m))
+            .Select(PaymentBalanceProjection)
             .ToListAsync(cancellationToken);
 
     public Task<ChargeLineItem?> GetForPaymentUpdateAsync(int chargeLineItemId)
@@ -129,6 +121,11 @@ public class ChargeLineItemRepository(ApplicationDbContext context)
         => await _dbSet.AsNoTracking()
             .Where(lineItem => lineItem.ChargeId == chargeId)
             .SumAsync(lineItem => (decimal?)lineItem.PaidAmount) ?? 0m;
+
+    public Task<bool> IsChargeCancelledAsync(int chargeLineItemId, CancellationToken cancellationToken = default)
+        => _dbSet.AsNoTracking()
+            .AnyAsync(lineItem => lineItem.Id == chargeLineItemId
+                && lineItem.Charge.Status == ChargeStatus.Cancelled, cancellationToken);
 
     public Task AcquirePaymentLockAsync(int chargeLineItemId)
     {

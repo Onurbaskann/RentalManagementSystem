@@ -52,7 +52,17 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
                 Status = lease.Status,
                 Area = lease.Areas.OrderBy(area => area.Id).Select(area => area.RentedArea).FirstOrDefault(),
                 RowVersion = lease.RowVersion,
-                RateOverrides = lease.LeaseRateOverrides
+                RateOverrides = lease.LeaseRates
+                    .Where(rate => rate.Source == LeaseRateSource.LeaseSpecific
+                        && rate.CalculationMethod != null && rate.UnitValue != null && rate.KdvRate != null
+                        && rate.LeaseAreaId == lease.LeaseRates
+                            .Where(other => other.ChargeTypeId == rate.ChargeTypeId
+                                && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                            .Min(other => other.LeaseAreaId)
+                        && rate.EffectiveFrom == lease.LeaseRates
+                            .Where(other => other.ChargeTypeId == rate.ChargeTypeId && other.LeaseAreaId == rate.LeaseAreaId
+                                && other.Source == LeaseRateSource.LeaseSpecific && other.UnitValue != null)
+                            .Max(other => other.EffectiveFrom))
                     .OrderBy(rate => rate.ChargeType.Name)
                     .Select(rate => new LeaseRateDto
                     {
@@ -61,9 +71,9 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
                         ChargeTypeCode = rate.ChargeType.Code,
                         ChargeTypeName = rate.ChargeType.Name,
                         ChargeTypeBehavior = rate.ChargeType.Behavior,
-                        UnitValue = rate.UnitValue,
-                        CalculationMethod = rate.CalculationMethod,
-                        VatRate = rate.KdvRate
+                        UnitValue = rate.UnitValue!.Value,
+                        CalculationMethod = rate.CalculationMethod!.Value,
+                        VatRate = rate.KdvRate!.Value
                     })
                     .ToList()
             })

@@ -10,9 +10,9 @@ public class ChargeLineItemDto
     public int ChargeTypeSortOrder { get; set; }
     public string ChargeTypeName { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public CalculationMethod CalculationMethod { get; set; }
-    public decimal UnitValue { get; set; }
-    public decimal Multiplier { get; set; }
+    public CalculationMethod? CalculationMethod { get; set; }
+    public decimal? UnitValue { get; set; }
+    public decimal? Multiplier { get; set; }
     public decimal Amount { get; set; }
     public decimal KdvRate { get; set; }
     public decimal VatAmount { get; set; }
@@ -20,7 +20,22 @@ public class ChargeLineItemDto
     public decimal PaidAmount { get; set; }
     public decimal PendingAmount { get; set; }
     public LineItemSourceType SourceType { get; set; }
+    public List<ChargeLineItemDetailDto> Details { get; set; } = [];
 
     public decimal RemainingAmount => TotalAmount - PaidAmount;
     public decimal AvailableAmount => TotalAmount - PaidAmount - PendingAmount;
+}
+
+public class ChargeLineItemDetailDto
+{
+    public int Id { get; set; }
+    public int LeaseAreaId { get; set; }
+    public string SpaceName { get; set; } = string.Empty;
+    public string SpacePath { get; set; } = string.Empty;
+    public CalculationMethod CalculationMethod { get; set; }
+    public decimal UnitValue { get; set; }
+    public decimal Multiplier { get; set; }
+    public decimal KdvRate { get; set; }
+    public decimal Amount { get; set; }
+    public decimal VatAmount { get; set; }
 }

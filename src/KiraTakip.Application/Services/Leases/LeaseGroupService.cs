@@ -27,7 +27,7 @@ namespace KiraTakip.Services.Leases;
 public class LeaseGroupService(
     ILeaseGroupRepository groupRepository,
     ILeaseRepository leaseRepository,
-    ILeaseRateOverrideRepository leaseRateOverrideRepository,
+    ILeaseRateRepository leaseRateRepository,
     IDocumentRepository documentRepository,
     IApplicationUserRepository applicationUserRepository,
     IChargeGenerationService chargeGenerationService,
@@ -171,8 +171,10 @@ public class LeaseGroupService(
             lease.Description = input.Description;
             lease.IsRentFree = input.IsRentFree;
             await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, [(space, member.Area)]);
-            await leaseRateOverrideRepository.ReplaceAsync(
+            await leaseRateRepository.ReplaceAsync(
                 lease.Id,
+                lease.TenantId,
+                lease.StartDate,
                 BuildRateOverrides(lease.Id, member.RateOverrides));
             await rules.AddReviewAsync(
                 lease,
@@ -288,12 +290,51 @@ public class LeaseGroupService(
             await rules.ActivateAsync(
                 lease,
                 input.ActorUserId,
-                input.Explanation);
+                input.Explanation,
+                input.RateDecisions?.GetValueOrDefault(lease.Id));
         }
         await uow.SaveChangesAsync();
         foreach (var lease in group.Leases)
             await chargeGenerationService.GenerateForLeaseAsync(
                 new GenerateLeaseChargesInput(lease.Id));
+    }
+
+    public async Task<LeaseGroupExtensionPreviewDto> GetGroupExtensionPreviewAsync(int groupId, DateTime newEndDate)
+    {
+        var group = Guard.NotFound(
+            await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
+            "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
+            "LeaseGroup.NotFound");
+        EnsureGroupLeasesCan(
+            group,
+            LeaseLifecycle.CanExtend,
+            "Yalnız aktif veya süresi dolmuş sözleşmelerden oluşan grup uzatılabilir.");
+        var previews = new List<LeaseExtensionPreviewDto>();
+        foreach (var lease in await LoadLeasesWithActivityLogAsync(group))
+        {
+            await rules.EnsureExtensionAllowedAsync(
+                lease, newEndDate, false, 0, excludeLeaseGroupId: group.Id);
+            previews.Add(await rules.GetExtensionPreviewAsync(lease, newEndDate));
+        }
+
+        return new LeaseGroupExtensionPreviewDto(group.Id, previews);
+    }
+
+    public async Task<LeaseGroupApprovalPreviewDto> GetApprovalPreviewAsync(int groupId)
+    {
+        var group = Guard.NotFound(
+            await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
+            "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
+            "LeaseGroup.NotFound");
+        Guard.Conflict(
+            group.Leases.Count == 0
+                || group.Leases.Any(lease => lease.Status is not (LeaseStatus.Draft or LeaseStatus.RevisionRequested)),
+            "İşlem grubun mevcut durumunda yapılamaz.",
+            "Lease.InvalidDraftStatus");
+        var previews = new List<LeaseApprovalPreviewDto>();
+        foreach (var lease in group.Leases.OrderBy(item => item.Id))
+            previews.Add(await rules.GetApprovalPreviewAsync(lease));
+        return new LeaseGroupApprovalPreviewDto(group.Id, previews);
     }
 
     public async Task ExtendGroupAsync(ExtendLeaseGroupInput input)
@@ -306,6 +347,12 @@ public class LeaseGroupService(
             group,
             LeaseLifecycle.CanExtend,
             "Yalnız aktif veya süresi dolmuş sözleşmelerden oluşan grup uzatılabilir.");
+        Guard.Conflict(
+            !input.UpdateRate
+                && (input.Members.Any(member => member.RateOverrides.Count > 0)
+                    || input.RateDecisions?.Values.Any(decisions => decisions.Count > 0) == true),
+            "Özel fiyat veya kesilmeyecek kararı yalnız tarife güncelleme açıkken verilebilir.",
+            LeaseErrorCodes.RateDecisionsWithoutRateUpdate);
         Guard.InvalidField(
             input.Members.GroupBy(member => member.LeaseId).Any(g => g.Count() > 1),
             "Members",
@@ -317,8 +364,20 @@ public class LeaseGroupService(
             "Members",
             "Grup satırlarından biri bu gruba ait değil.",
             "LeaseGroup.MemberNotFound");
+        var decisionInputs = input.RateDecisions
+            ?? new Dictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>();
+        Guard.InvalidField(
+            decisionInputs.Keys.Any(id => group.Leases.All(lease => lease.Id != id)),
+            "RateDecisions",
+            "Tarife kararlarından biri bu gruba ait değil.",
+            "LeaseGroup.MemberNotFound");
         IReadOnlyCollection<LeaseRateOverrideInput> RatesOf(Lease lease)
-            => input.UpdateRate && rateInputs.TryGetValue(lease.Id, out var rates) ? rates : [];
+            => rateInputs.TryGetValue(lease.Id, out var rates) ? rates : [];
+        IReadOnlyList<LeaseRateFreezeDecision> DecisionsOf(Lease lease)
+            => BuildExtensionDecisions(
+                lease,
+                decisionInputs.TryGetValue(lease.Id, out var decisions) ? decisions : null,
+                RatesOf(lease));
 
         var leases = await LoadLeasesWithActivityLogAsync(group);
         foreach (var lease in leases)
@@ -327,23 +386,17 @@ public class LeaseGroupService(
                 input.NewEndDate,
                 input.IsVatApplied,
                 input.VatRate,
-                input.UpdateRate,
-                input.CanOverrideRate,
-                RatesOf(lease),
                 excludeLeaseGroupId: group.Id);
 
         foreach (var lease in leases)
         {
-            var rates = RatesOf(lease);
-            var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease);
-            if (input.UpdateRate && rates.Count > 0)
-            {
-                await leaseRateOverrideRepository.ReplaceAsync(
-                    lease.Id,
-                    BuildRateOverrides(lease.Id, rates));
-                await uow.SaveChangesAsync();
-            }
-            var newAmount = await statisticsService.GetMonthlyAmountAsync(lease);
+            var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
+            var written = await rules.ApplyExtensionRatesAsync(
+                lease, input.UpdateRate, input.CanOverrideRate, DecisionsOf(lease));
+            if (written.Count > 0) await uow.SaveChangesAsync();
+            var newAmount = await statisticsService.GetMonthlyAmountAsync(
+                lease,
+                LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)));
 
             var oldEndDate = lease.EndDate;
             lease.EndDate = input.NewEndDate;
@@ -374,7 +427,7 @@ public class LeaseGroupService(
                 new GenerateLeaseChargesInput(lease.Id));
     }
 
-    public async Task TerminateGroupAsync(TerminateLeaseGroupInput input)
+    public async Task<IReadOnlyList<RetainedChargeDto>> TerminateGroupAsync(TerminateLeaseGroupInput input)
     {
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
@@ -388,12 +441,14 @@ public class LeaseGroupService(
         EnsureTerminationDateInRange(leases, input.TerminationDate);
         TerminateLeases(leases, input.TerminationDate, input.TerminationReason, input.Description);
         await uow.SaveChangesAsync();
+        var retained = new List<RetainedChargeDto>();
         foreach (var lease in leases)
-            await chargeGenerationService.CancelFutureChargesAsync(
-                new CancelFutureLeaseChargesInput(lease.Id, input.TerminationDate));
+            retained.AddRange(await chargeGenerationService.CancelFutureChargesAsync(
+                new CancelFutureLeaseChargesInput(lease.Id, input.TerminationDate)));
+        return retained;
     }
 
-    public async Task<LeaseGroup> RestructureGroupAsync(RestructureLeaseGroupInput input)
+    public async Task<RestructureLeaseGroupResult> RestructureGroupAsync(RestructureLeaseGroupInput input)
     {
         var oldGroup = await GetGroupForMutationAsync(
             input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
@@ -450,10 +505,11 @@ public class LeaseGroupService(
             leases, input.TerminationDate, input.TerminationReason, input.TerminationDescription);
         await uow.SaveChangesAsync();
         var newGroup = await CreateValidatedGroupAsync(space, createInput, oldGroup.Id, plan);
+        var retained = new List<RetainedChargeDto>();
         foreach (var lease in leases)
-            await chargeGenerationService.CancelFutureChargesAsync(
-                new CancelFutureLeaseChargesInput(lease.Id, input.TerminationDate));
-        return newGroup;
+            retained.AddRange(await chargeGenerationService.CancelFutureChargesAsync(
+                new CancelFutureLeaseChargesInput(lease.Id, input.TerminationDate)));
+        return new RestructureLeaseGroupResult(newGroup, retained);
     }
 
     private static void EnsureGroupLeasesCan(
@@ -670,8 +726,10 @@ public class LeaseGroupService(
         await uow.SaveChangesAsync();
 
         await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, [(space, member.Area)]);
-        await leaseRateOverrideRepository.ReplaceAsync(
+        await leaseRateRepository.ReplaceAsync(
             lease.Id,
+            lease.TenantId,
+            lease.StartDate,
             BuildRateOverrides(lease.Id, member.RateOverrides));
         await rules.AddReviewAsync(
             lease,
@@ -685,7 +743,7 @@ public class LeaseGroupService(
 
     private async Task SoftDeleteLeaseAsync(Lease lease)
     {
-        await leaseRateOverrideRepository.SoftDeleteByLeaseIdAsync(lease.Id);
+        await leaseRateRepository.SoftDeleteByLeaseIdAsync(lease.Id);
         await documentRepository.SoftDeleteByOwnerAsync(DocumentOwnerType.Lease, lease.Id);
         lease.IsDeleted = true;
         lease.IsActive = false;

@@ -153,12 +153,36 @@ public class LeaseGroupServiceTests : IDisposable
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
 
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(group.Id, await VersionAsync(group.Id), null, seed.ReviewerId));
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
 
         var leases = await LoadLeasesAsync(group.Id);
         Assert.All(leases, lease => Assert.Equal(LeaseStatus.Active, lease.Status));
         foreach (var lease in leases)
             Assert.True(await _context.Charges.AnyAsync(charge => charge.LeaseId == lease.Id));
+    }
+
+    [Fact]
+    public async Task ApproveGroup_ShouldFreezeRatesForEachMemberLease()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
+
+        await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
+
+        foreach (var lease in await LoadLeasesAsync(group.Id))
+        {
+            var rows = await _context.SozlesmeTarifeler.AsNoTracking()
+                .Where(rate => rate.LeaseId == lease.Id)
+                .ToListAsync();
+            Assert.NotEmpty(rows);
+            Assert.All(rows, row => Assert.NotNull(row.FrozenAt));
+        }
     }
 
     [Fact]
@@ -169,7 +193,9 @@ public class LeaseGroupServiceTests : IDisposable
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
 
         await _harness.CreateGroupService(seed.ApplicantId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(group.Id, await VersionAsync(group.Id), null, seed.ApplicantId));
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ApplicantId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
 
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Active, lease.Status));
     }
@@ -225,10 +251,11 @@ public class LeaseGroupServiceTests : IDisposable
         var leases = await LoadLeasesAsync(group.Id);
         await _harness.AddAllRequiredDocumentsAsync(leases[0].Id);
         var version = await VersionAsync(group.Id);
+        var decisions = await ApprovalDecisions.ForGroupAsync(_context, group.Id);
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, version, null, seed.ReviewerId)));
+                new ApproveLeaseGroupInput(group.Id, version, null, seed.ReviewerId, decisions)));
 
         Assert.Equal("Lease.RequiredDocumentsMissing", exception.Code);
         _context.ChangeTracker.Clear();
@@ -265,7 +292,9 @@ public class LeaseGroupServiceTests : IDisposable
         var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-            new ApproveLeaseGroupInput(group.Id, await VersionAsync(group.Id), null, seed.ReviewerId));
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
         var lease = (await LoadLeasesAsync(group.Id))[0];
         Assert.Equal(LeaseStatus.Active, lease.Status);

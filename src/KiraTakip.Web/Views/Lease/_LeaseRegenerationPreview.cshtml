@@ -1,0 +1,113 @@
+@model KiraTakip.Web.Models.ViewModels.LeaseRegenerationPreviewViewModel
+@using KiraTakip.Models.Dtos.Lease
+@using KiraTakip.Web.Models.ViewModels
+@{
+    var preview = Model.Preview;
+    var groups = new (string Title, string Description, IReadOnlyList<RegenerationMonthDto> Months, string BorderClass)[]
+    {
+        ("Korunacak aylar", "Ödeme veya kart işlemi olan aylara dokunulmaz.", Model.ProtectedMonths, "border-success"),
+        ("İzli iptal edilip yeniden üretilecek", "Mevcut tahakkuk iptal edilir, yenisi eskisine bağlanarak üretilir.", Model.TrackedCancelMonths, "border-warning"),
+        ("Silinip yeniden üretilecek", "Ödemesi olmayan tahakkuk silinir ve yeniden üretilir.", Model.DeletedMonths, "border-danger")
+    };
+}
+
+<input type="hidden" name="ProtectedSignature" value="@preview.ProtectedSignature" />
+
+<div class="space-y-3 mb-4">
+    @foreach (var group in groups)
+    {
+        <div class="border @group.BorderClass rounded-lg p-3">
+            <div class="flex justify-between items-center mb-1">
+                <span class="font-semibold text-sm">@group.Title</span>
+                <span class="text-xs text-muted">@group.Months.Count adet</span>
+            </div>
+            <div class="text-xs text-muted mb-2">@group.Description</div>
+            @if (group.Months.Count == 0)
+            {
+                <div class="text-xs text-muted">Bu gruba giren tahakkuk yok.</div>
+            }
+            else
+            {
+                <div class="max-h-36 overflow-y-auto text-[12.5px]">
+                    @foreach (var month in group.Months)
+                    {
+                        <div class="flex justify-between py-0.5 border-t border-border first:border-t-0">
+                            <span>@LeaseRateSourceDisplay.Month(month.PeriodStart) · @month.ChargeNo</span>
+                            <span class="text-muted">@month.TotalAmount.ToString("N2", LeaseRateSourceDisplay.TurkishCulture) ₺</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (Model.ProtectedMonths.Count > 0)
+    {
+        <div x-show="updateRate" class="alert-warning text-sm">Korunan aylar yeni fiyata geçmeyecek; fark gerekiyorsa elle borç ekleyin.</div>
+    }
+</div>
+
+@if (Model.CanOverrideRate)
+{
+    <div x-show="updateRate" x-cloak>
+        <div class="text-xs text-muted mb-2">Güncel ağaç tarifesi seçilen aydan itibaren yeni fiyat olarak yazılır; satır bazında özel fiyat girebilirsiniz.</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-[12.5px]">
+                <thead>
+                    <tr class="text-left text-muted">
+                        <th class="p-2 px-3">Alan</th>
+                        <th class="p-2 px-3">Borç tipi</th>
+                        <th class="p-2 px-3">Eski fiyat</th>
+                        <th class="p-2 px-3">Güncel tarife</th>
+                        <th class="p-2 px-3">Geçerlilik</th>
+                        <th class="p-2 px-3">Yeni fiyat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in preview.Rates)
+                    {
+                        <tr class="border-t border-border align-top">
+                            <td class="p-2 px-3">@(Model.SpaceNames.TryGetValue(line.SpaceId, out var areaName) ? areaName : "-")</td>
+                            <td class="p-2 px-3">@line.ChargeTypeName</td>
+                            <td class="p-2 px-3">
+                                @if (line.OldSource != null)
+                                {
+                                    <div>@LeaseRateSourceDisplay.SourceOnly(line.OldSource)</div>
+                                    <div class="text-muted">@LeaseRateSourceDisplay.Price(line.OldSource, line.OldMethod, line.OldUnitValue, line.OldKdvRate)</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td class="p-2 px-3">
+                                @if (line.NeedsDecision)
+                                {
+                                    <span class="text-warning-strong font-medium">@LeaseRateSourceDisplay.Missing</span>
+                                }
+                                else
+                                {
+                                    <div>@LeaseRateSourceDisplay.SourceOnly(line.CurrentSource)</div>
+                                    <div class="text-muted">@LeaseRateSourceDisplay.Price(line.CurrentSource, line.CurrentMethod, line.CurrentUnitValue, line.CurrentKdvRate)</div>
+                                }
+                            </td>
+                            <td class="p-2 px-3">
+                                <div>@LeaseRateSourceDisplay.Month(line.WindowFrom) ayından itibaren</div>
+                                @if (line.WindowUntilExclusive != null)
+                                {
+                                    <div class="text-xs text-muted">@LeaseRateSourceDisplay.Month(line.WindowUntilExclusive.Value) ayına kadar (o ay dahil değil)</div>
+                                }
+                                @if (line.UpdatesExistingRowAtFrom)
+                                {
+                                    <div class="text-xs text-muted">Aynı aya ait mevcut kayıt güncellenir.</div>
+                                }
+                            </td>
+                            <td class="p-2 px-3">
+                                @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromRegeneration(preview.LeaseId, line))
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

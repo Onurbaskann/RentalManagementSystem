@@ -2,7 +2,7 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos;
 
-public class ChargeDetailDto
+public class ChargeDetailDto : IChargeSpaceDisplay
 {
     public int Id { get; set; }
     public string ChargeNo { get; set; } = string.Empty;
@@ -13,8 +13,15 @@ public class ChargeDetailDto
     public int? SpaceId { get; set; }
     public string? SpaceName { get; set; }
     public string? SpacePath { get; set; }
-    // Kapsam denetimi için (tek alan → en çok bir yol).
-    public IEnumerable<string> SpacePaths => string.IsNullOrEmpty(SpacePath) ? [] : [SpacePath];
+    public int AreaCount { get; set; }
+    public string SpaceDisplay => ChargeSpaceText.Format(SpaceName, AreaCount);
+    public List<ChargeSpaceRefDto> Spaces { get; set; } = [];
+    // Kapsam denetimi için: sözleşmeli tahakkukta sözleşme alanları, değilse tahakkuk alanı.
+    public IEnumerable<string> SpacePaths => Spaces
+        .Select(space => space.Path)
+        .Append(SpacePath)
+        .Where(path => !string.IsNullOrEmpty(path))
+        .Distinct()!;
     public DateTime PeriodStart { get; set; }
     public DateTime PeriodEnd { get; set; }
     public DateTime DueDate { get; set; }

@@ -34,7 +34,7 @@ namespace KiraTakip.Services.Leases;
 
 public class LeaseService(
     ILeaseRepository leaseRepository,
-    ILeaseRateOverrideRepository leaseRateOverrideRepository,
+    ILeaseRateRepository leaseRateRepository,
     IChargeLineItemRepository chargeLineItemRepository,
     IChargeTypeRepository chargeTypeRepository,
     ITenantRepository tenantRepository,
@@ -248,8 +248,10 @@ public class LeaseService(
         await leaseRepository.ReplaceLeaseAreasAsync(
             lease.Id,
             plan.Spaces.Select(space => (space, space.Area)).ToList());
-        await leaseRateOverrideRepository.ReplaceAsync(
+        await leaseRateRepository.ReplaceAsync(
             lease.Id,
+            lease.TenantId,
+            lease.StartDate,
             BuildRateOverrides(lease.Id, input.RateOverrides));
         await reviewHistoryRepository.AddAsync(new LeaseReviewHistory
         {
@@ -408,7 +410,7 @@ public class LeaseService(
             null,
             input.ActorUserId,
             explanation);
-        await leaseRateOverrideRepository.SoftDeleteByLeaseIdAsync(lease.Id);
+        await leaseRateRepository.SoftDeleteByLeaseIdAsync(lease.Id);
         await documentRepository.SoftDeleteByOwnerAsync(DocumentOwnerType.Lease, lease.Id);
         lease.IsDeleted = true;
         lease.IsActive = false;
@@ -428,10 +430,21 @@ public class LeaseService(
         await rules.ActivateAsync(
             lease,
             input.ActorUserId,
-            input.Explanation);
+            input.Explanation,
+            input.RateDecisions);
         await uow.SaveChangesAsync();
         await chargeGenerationService.GenerateForLeaseAsync(
             new GenerateLeaseChargesInput(lease.Id));
+    }
+
+    public async Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(int leaseId)
+    {
+        var lease = Guard.NotFound(
+            await leaseRepository.GetForDecisionAsync(leaseId, scopeReader.SpaceScope),
+            "Sözleşme başvurusu bulunamadı veya yetki kapsamınızın dışında.",
+            "Lease.DraftNotFound");
+        EnsureNotGrouped(lease);
+        return await rules.GetApprovalPreviewAsync(lease);
     }
 
     public async Task ExtendAsync(ExtendLeaseInput input)
@@ -444,25 +457,27 @@ public class LeaseService(
 
         EnsureLeaseInScope(lease);
         EnsureNotGrouped(lease);
+        Guard.Conflict(
+            !input.UpdateRate && (input.RateDecisions is { Count: > 0 } || input.RateOverrides.Count > 0),
+            "Özel fiyat veya kesilmeyecek kararı yalnız tarife güncelleme açıkken verilebilir.",
+            LeaseErrorCodes.RateDecisionsWithoutRateUpdate);
         await rules.EnsureExtensionAllowedAsync(
             lease,
             input.NewEndDate,
             input.IsVatApplied,
-            input.VatRate,
+            input.VatRate);
+
+        var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
+        var written = await rules.ApplyExtensionRatesAsync(
+            lease,
             input.UpdateRate,
             input.CanOverrideRate,
-            input.RateOverrides);
+            BuildExtensionDecisions(lease, input.RateDecisions, input.RateOverrides));
+        if (written.Count > 0) await uow.SaveChangesAsync();
 
-        var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease);
-        if (input.UpdateRate && input.RateOverrides.Count > 0)
-        {
-            await leaseRateOverrideRepository.ReplaceAsync(
-                lease.Id,
-                BuildRateOverrides(lease.Id, input.RateOverrides));
-            await uow.SaveChangesAsync();
-        }
-
-        var newAmount = await statisticsService.GetMonthlyAmountAsync(lease);
+        var newAmount = await statisticsService.GetMonthlyAmountAsync(
+            lease,
+            LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)));
 
         var oldEndDate = lease.EndDate;
         lease.EndDate = input.NewEndDate;
@@ -493,7 +508,19 @@ public class LeaseService(
         await chargeGenerationService.GenerateForLeaseAsync(new GenerateLeaseChargesInput(input.LeaseId));
     }
 
-    public async Task TerminateAsync(TerminateLeaseInput input)
+    public async Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(int leaseId, DateTime newEndDate)
+    {
+        var lease = Guard.NotFound(
+            await leaseRepository.GetWithActivityLogAsync(leaseId),
+            $"Sözleşme {leaseId} bulunamadı.",
+            "Lease.NotFound");
+        EnsureLeaseInScope(lease);
+        EnsureNotGrouped(lease);
+        await rules.EnsureExtensionAllowedAsync(lease, newEndDate, false, 0);
+        return await rules.GetExtensionPreviewAsync(lease, newEndDate);
+    }
+
+    public async Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input)
     {
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
@@ -525,7 +552,7 @@ public class LeaseService(
         });
 
         await uow.SaveChangesAsync();
-        await chargeGenerationService.CancelFutureChargesAsync(
+        return await chargeGenerationService.CancelFutureChargesAsync(
             new CancelFutureLeaseChargesInput(input.LeaseId, input.TerminationDate));
     }
 
@@ -582,6 +609,14 @@ public class LeaseService(
             !LeaseLifecycle.CanRegenerateCharges(lease.Status),
             "Yalnız aktif sözleşmenin tahakkukları yeniden üretilebilir.",
             "Lease.NotActive");
+        Guard.Conflict(
+            input.ProtectedSignature == null,
+            "Önizleme bilgisi eksik. Önizlemeyi yenileyip tekrar deneyin.",
+            LeaseErrorCodes.RegenerationPreviewChanged);
+        Guard.Conflict(
+            !input.UpdateRate && (input.RateDecisions is { Count: > 0 } || input.RateOverrides.Count > 0),
+            "Özel fiyat veya kesilmeyecek kararı yalnız tarife güncelleme açıkken verilebilir.",
+            LeaseErrorCodes.RateDecisionsWithoutRateUpdate);
         EnsureOverridePermission(input.UpdateRate, input.CanOverrideRate);
         await rules.EnsureRateOverridesAsync(
             input.RateOverrides,
@@ -589,16 +624,20 @@ public class LeaseService(
             lease.IsRentFree);
         await TouchGroupAsync(lease);
 
-        if (input.UpdateRate && input.RateOverrides.Count > 0)
+        if (input.UpdateRate)
         {
-            await leaseRateOverrideRepository.ReplaceAsync(
-                lease.Id,
-                BuildRateOverrides(lease.Id, input.RateOverrides));
-            await uow.SaveChangesAsync();
+            await rules.ApplyRegenerationRatesAsync(
+                lease,
+                new DateTime(input.StartDate.Year, input.StartDate.Month, 1),
+                input.CanOverrideRate,
+                BuildRegenerationDecisions(lease, input).ToList());
         }
 
         await chargeGenerationService.RegenerateAsync(
-            new RegenerateLeaseChargesInput(input.LeaseId, input.StartDate));
+            new RegenerateLeaseChargesInput(
+                input.LeaseId,
+                input.StartDate,
+                input.ProtectedSignature));
 
         lease.ActivityLog.Add(new LeaseActivityLog
         {
@@ -606,9 +645,78 @@ public class LeaseService(
             ActivityType = LeaseActivityType.ChargeRegeneration,
             TransactionDate = clock.Now,
             Description = $"{input.StartDate:MMMM yyyy} tarihinden itibaren ödenmemiş tahakkuklar yeniden üretildi."
-                + (input.UpdateRate ? " (Tarife güncellendi.)" : "")
         });
         await uow.SaveChangesAsync();
+    }
+
+    public async Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input)
+    {
+        var lease = Guard.NotFound(
+            await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
+            "Lease.NotFound");
+        EnsureLeaseInScope(lease);
+        var preview = await chargeGenerationService.GetRegenerationPreviewAsync(
+            input.LeaseId, input.StartDate, input.RateDecisions);
+        var current = await rules.GetRegenerationRatesAsync(lease, preview.StartMonth);
+        var lines = preview.Rates
+            .Select(rate =>
+            {
+                var item = current.FirstOrDefault(line =>
+                    line.Current.LeaseAreaId == rate.LeaseAreaId && line.Current.ChargeTypeId == rate.ChargeTypeId);
+                return item == null
+                    ? rate
+                    : rate with
+                    {
+                        CurrentSource = item.Current.Source,
+                        CurrentMethod = item.Current.CalculationMethod,
+                        CurrentUnitValue = item.Current.UnitValue,
+                        CurrentKdvRate = item.Current.KdvRate,
+                        NeedsDecision = item.NeedsDecision,
+                        BlocksNotCharged = item.BlocksExtension
+                    };
+            })
+            .ToList();
+        var listed = lines.Select(rate => (rate.LeaseAreaId, rate.ChargeTypeId)).ToHashSet();
+        lines.AddRange(current
+            .Where(item => !listed.Contains((item.Current.LeaseAreaId, item.Current.ChargeTypeId)))
+            .Select(item => new RegenerationRateLineDto(
+                item.Current.LeaseAreaId,
+                item.Current.SpaceId,
+                item.Current.ChargeTypeId,
+                item.Current.ChargeTypeName,
+                item.OldSource,
+                item.OldMethod,
+                item.OldUnitValue,
+                item.OldKdvRate,
+                false,
+                false,
+                null,
+                null,
+                null,
+                preview.StartMonth,
+                null,
+                item.UpdatesExistingRowAtEffectiveFrom,
+                item.Current.Source,
+                item.Current.CalculationMethod,
+                item.Current.UnitValue,
+                item.Current.KdvRate,
+                item.NeedsDecision,
+                item.BlocksExtension)));
+        return preview with { Rates = lines };
+    }
+
+    private static IReadOnlyCollection<LeaseRateFreezeDecision> BuildRegenerationDecisions(
+        Lease lease, RegenerateLeaseInput input)
+    {
+        var explicitDecisions = input.RateDecisions ?? [];
+        var given = explicitDecisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();
+        var fromOverrides = input.RateOverrides.SelectMany(rate => lease.Areas
+            .OrderBy(area => area.Id)
+            .Where(area => !given.Contains((area.Id, rate.ChargeTypeId)))
+            .Select(area => new LeaseRateFreezeDecision(
+                area.Id, rate.ChargeTypeId, false, rate.CalculationMethod, rate.UnitValue, rate.VatRate)));
+        return explicitDecisions.Concat(fromOverrides).ToList();
     }
 
     public Task<IList<ChargeLineItemPreview>> GetDefaultLineItemsAsync(ComposeLeaseLineItemsInput input)
@@ -710,8 +818,10 @@ public class LeaseService(
         await leaseRepository.ReplaceLeaseAreasAsync(
             lease.Id,
             plan.Spaces.Select(space => (space, space.Area)).ToList());
-        await leaseRateOverrideRepository.ReplaceAsync(
+        await leaseRateRepository.ReplaceAsync(
             lease.Id,
+            lease.TenantId,
+            lease.StartDate,
             BuildRateOverrides(lease.Id, rateOverrides));
         return plan;
     }
