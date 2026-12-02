@@ -51,6 +51,7 @@ public class ChargeArchitectureTests : IDisposable
                                        new SpaceRepository(_ctx, TestBusinessClock.Create()),
                                        new TenantRepository(_ctx, TestBusinessClock.Create()),
                                        scopeContext ?? TestScopes.Global(),
+                                       new SpaceLockRepository(_ctx),
                                        new UnitOfWork(_ctx));
     }
 

@@ -5,8 +5,7 @@ namespace KiraTakip.Models.Dtos.Lease;
 
 public sealed record GetRegenerationPreviewInput(
     int LeaseId,
-    DateTime StartDate,
-    IReadOnlyCollection<LeaseRateFreezeDecision>? RateDecisions = null);
+    DateTime StartDate);
 
 public sealed record RegenerationMonthDto(
     int ChargeId,
@@ -25,11 +24,6 @@ public sealed record RegenerationRateLineDto(
     CalculationMethod? OldMethod,
     decimal? OldUnitValue,
     decimal? OldKdvRate,
-    bool HasNewDecision,
-    bool NewNotCharged,
-    CalculationMethod? NewMethod,
-    decimal? NewUnitValue,
-    decimal? NewKdvRate,
     DateTime WindowFrom,
     DateTime? WindowUntilExclusive,
     bool UpdatesExistingRowAtFrom,
@@ -38,7 +32,14 @@ public sealed record RegenerationRateLineDto(
     decimal? CurrentUnitValue = null,
     decimal? CurrentKdvRate = null,
     bool NeedsDecision = false,
-    bool BlocksNotCharged = false);
+    bool BlocksNotCharged = false,
+    LeaseRateSource? NextSource = null,
+    CalculationMethod? NextMethod = null,
+    decimal? NextUnitValue = null,
+    decimal? NextKdvRate = null)
+{
+    public bool NextNotCharged => NextSource == LeaseRateSource.NotCharged;
+}
 
 public sealed record RegenerationPreviewDto(
     int LeaseId,

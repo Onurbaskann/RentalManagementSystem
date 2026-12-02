@@ -567,6 +567,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 - **Ara durum (Codex B01):** çok alanlı onay bu fazda açılır; **K34 onay kontrolü F4'ten buraya alınır** (mağaza tek değilse onay engellenir). Görünürlük F4'e kadar geçici olarak "sözleşme alanlarından biri kapsamda" kuralıyla çalışır (yalnız dev DB; canlı yok), F4'te "tüm alanlar" olur.
 - **Migration:** `FreezeLeaseRatesAndChargeDetails`.
 - **Kabul:** analiz §5.3 örnekleri (Firma C 400/500; çok alanlı 34.500; K64 Haziran–Temmuz 450 / Ağustos 500); kart denemesi Failed olan ayda yeniden üretim FK hatası olmadan izli iptal + yeni tahakkuk; Pending olan ay korunur; kısmen ödenmiş ay ne yeniden üretimde ne fesihte silinir/iptal edilir; Σ detay = kalem.
+- **✅ TAMAM (2026-12-02, commit Onur'da):** R1–R7 uygulandı (kart `refactor-alan-f3-parcalar.md`); migration `FreezeLeaseRatesAndChargeDetails`; kabul maddelerinin hepsi testli; tam paket 1888/1888; her parça ve birleşik son denetim opus ONAY; Codex denetimleri R1–R3, R4, R5, R6 ve kapanış (R7: uzatma/yeniden üretimde güncel tarife her zaman, K64 önizlemesi) bulguları düzeltildi. Ekranlar tarayıcıda denenmedi.
 
 ### F4 — Görünürlük, ödeme mağazası, rapor
 

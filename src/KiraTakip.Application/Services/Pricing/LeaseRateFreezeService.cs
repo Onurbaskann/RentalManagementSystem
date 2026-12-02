@@ -359,6 +359,12 @@ public class LeaseRateFreezeService(
                 var selection = LeaseRateSelectionPolicy.SelectForMonth(
                     rows, line.LeaseAreaId, line.ChargeTypeId, oldMonth, line.Behavior, lease.StartDate);
                 var old = selection.Row == null ? null : byId[selection.Row.Id];
+                var area = plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
+                var currentAmount = line.CalculationMethod == null || line.UnitValue == null
+                    ? 0m
+                    : LeaseRatePolicy.CalculateBaseAmount(
+                        line.CalculationMethod.Value, line.UnitValue.Value, area.SpaceArea, area.RentedArea,
+                        line.Source == LeaseRateSource.LeaseSpecific);
                 return new LeaseExtensionRateLineDto(
                     line,
                     old?.Source,
@@ -368,7 +374,9 @@ public class LeaseRateFreezeService(
                     rows.Any(row => row.LeaseAreaId == line.LeaseAreaId
                         && row.ChargeTypeId == line.ChargeTypeId
                         && row.EffectiveFrom == effectiveFrom),
-                    line.IsMissing);
+                    line.IsMissing,
+                    area.RentedArea,
+                    currentAmount);
             })
             .ToList();
         return (plan, lines);

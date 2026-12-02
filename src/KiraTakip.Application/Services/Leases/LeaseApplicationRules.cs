@@ -414,14 +414,11 @@ public class LeaseApplicationRules(
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
         => rateFreezeService.ApplyRegenerationAsync(lease, startMonth, decisions, canOverrideRate);
 
-    public async Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
+    public Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
         Lease lease,
-        bool updateRate,
         bool canOverrideRate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
-        => updateRate
-            ? await rateFreezeService.ApplyExtensionAsync(lease, decisions, canOverrideRate)
-            : [];
+        => rateFreezeService.ApplyExtensionAsync(lease, decisions, canOverrideRate);
 
     public async Task EnsureRateOverridesAsync(
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,

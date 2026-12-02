@@ -256,7 +256,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 15));
 
         await harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, true, true,
+            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, true,
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
             await ExtensionDecisions.ForLeaseAsync(
                 _ctx, lease.Id, new DateTime(2026, 6, 30), [seed.RentChargeTypeId])));
@@ -264,19 +264,6 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         var log = await ExtensionLogAsync(lease);
         Assert.Equal(1000m, log.OldRentAmount);
         Assert.Equal(1500m, log.NewRentAmount);
-    }
-
-    [Fact]
-    public async Task Extend_WithoutRateUpdate_ShouldRecordSameLastValidAmount()
-    {
-        var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 15));
-
-        await harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, false, false, []));
-
-        var log = await ExtensionLogAsync(lease);
-        Assert.Equal(1000m, log.OldRentAmount);
-        Assert.Equal(1000m, log.NewRentAmount);
     }
 
     [Fact]

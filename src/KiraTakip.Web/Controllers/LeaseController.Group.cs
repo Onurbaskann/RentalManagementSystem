@@ -262,7 +262,6 @@ public partial class LeaseController
                 viewModel.VatRate ?? 20,
                 viewModel.ApplyInflation ? viewModel.InflationRate : null,
                 viewModel.Description?.Trim(),
-                viewModel.UpdateRate,
                 await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 CurrentActorUserId(),

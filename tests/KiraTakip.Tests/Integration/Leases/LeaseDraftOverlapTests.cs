@@ -76,6 +76,7 @@ public class LeaseDraftOverlapTests : IDisposable
             new DateTime(2026, 12, 31));
         active.Status = LeaseStatus.Active;
         await _context.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_context, active.Id);
         var draft = await _harness.CreateDraftAsync(
             seed,
             new DateTime(2027, 1, 1),
@@ -84,15 +85,18 @@ public class LeaseDraftOverlapTests : IDisposable
         return (seed, active, draft);
     }
 
-    private Task ExtendAsync(LeaseServiceTestHarness.Seed seed, KiraTakip.Models.Entities.Lease active)
-        => _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
+    private async Task ExtendAsync(LeaseServiceTestHarness.Seed seed, KiraTakip.Models.Entities.Lease active)
+    {
+        var newEnd = new DateTime(2027, 6, 30);
+        await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
             active.Id,
-            new DateTime(2027, 6, 30),
+            newEnd,
             false,
             0,
             null,
             null,
-            false,
-            false,
-            []));
+            true,
+            [],
+            await ExtensionDecisions.ForLeaseAsync(_context, active.Id, newEnd)));
+    }
 }

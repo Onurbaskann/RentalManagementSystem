@@ -389,7 +389,7 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 15));
 
         await harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, true, true,
+            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, true,
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
             await ExtensionDecisions.ForLeaseAsync(
                 _ctx, lease.Id, new DateTime(2026, 6, 30), [seed.RentChargeTypeId])));
@@ -458,33 +458,5 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
         await _ctx.SaveChangesAsync();
 
         Assert.True(await _ctx.SozlesmeTarifeler.AnyAsync(r => r.Id == frozen.Id));
-    }
-
-    [Fact]
-    public async Task UpsertFrozenFromMonth_ShouldAddNewRowKeepOldAndUpdateSameMonth()
-    {
-        var context = await ContextAsync();
-        var space = await SpaceTestSeed.AddChildAsync(_ctx, context.Parent, "Ofis", 60);
-        var lease = await LeaseAsync(context, Jan, new DateTime(2026, 12, 31), (space, 60m));
-        await RowAsync(context, lease, space, RentTypeId, Jan, CalculationMethod.Fixed, 400m);
-        var repository = new LeaseRateRepository(_ctx);
-        var nextYear = new DateTime(2027, 1, 1);
-        var now = new DateTime(2026, 12, 1);
-        LeaseRate[] Template(decimal unit) =>
-            [new LeaseRate { ChargeTypeId = RentTypeId, CalculationMethod = CalculationMethod.Fixed, UnitValue = unit, KdvRate = 0m }];
-
-        await repository.UpsertFrozenFromMonthAsync(lease.Id, context.Tenant.Id, nextYear, now, Template(450m));
-        await _ctx.SaveChangesAsync();
-        await repository.UpsertFrozenFromMonthAsync(lease.Id, context.Tenant.Id, nextYear, now, Template(470m));
-        await _ctx.SaveChangesAsync();
-
-        var rows = await _ctx.SozlesmeTarifeler.AsNoTracking()
-            .Where(r => r.LeaseId == lease.Id).OrderBy(r => r.EffectiveFrom).ToListAsync();
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(400m, rows[0].UnitValue);
-        Assert.Equal(470m, rows[1].UnitValue);
-        Assert.Equal(nextYear, rows[1].EffectiveFrom);
-        Assert.Equal(now, rows[1].FrozenAt);
-        Assert.Equal(LeaseRateSource.LeaseSpecific, rows[1].Source);
     }
 }

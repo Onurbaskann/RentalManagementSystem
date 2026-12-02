@@ -100,11 +100,10 @@ public interface ILeaseApplicationRules
 
     /// <summary>
     /// Uzatma tarifesi (K38/K54): yeni satırlar EffectiveMonthForExtension ayından yazılır; kaydetme çağırana aittir.
-    /// updateRate false ise hiçbir satır yazılmaz. Dönen liste yazılan satırlardır.
+    /// Dönen liste yazılan satırlardır.
     /// </summary>
     Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
         Lease lease,
-        bool updateRate,
         bool canOverrideRate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions);
 

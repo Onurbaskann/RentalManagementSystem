@@ -22,6 +22,8 @@ public class ChargeLineItemDto
     public LineItemSourceType SourceType { get; set; }
     public List<ChargeLineItemDetailDto> Details { get; set; } = [];
 
+    public bool ShowsSingleArea => SourceType == LineItemSourceType.ManualInput && Details.Count == 1;
+
     public decimal RemainingAmount => TotalAmount - PaidAmount;
     public decimal AvailableAmount => TotalAmount - PaidAmount - PendingAmount;
 }

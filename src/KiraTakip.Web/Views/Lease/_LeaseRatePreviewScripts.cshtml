@@ -2,7 +2,6 @@
     document.addEventListener('alpine:init', () => {
         const ratePreview = (config) => ({
             date: config.date,
-            updateRate: false,
             loading: false,
             loaded: false,
             error: '',
@@ -13,7 +12,7 @@
                 if (config.openFlag) this.$watch(config.openFlag, open => { if (open) this.load(); });
             },
             pendingCount() {
-                return this.updateRate ? Object.values(this.rows).filter(row => row.required && !row.mode).length : 0;
+                return Object.values(this.rows).filter(row => row.required && !row.mode).length;
             },
             canSubmit() {
                 return this.loaded && !this.loading && this.pendingCount() === 0;
@@ -23,7 +22,17 @@
                 this.load();
             },
             rowChanged(detail) {
-                this.rows[detail.key] = { mode: detail.mode, required: detail.required };
+                this.rows[detail.key] = { mode: detail.mode, required: detail.required, rent: detail.rent, amount: detail.amount };
+            },
+            newRent() {
+                if (!this.loaded || this.loading || this.error) return null;
+                let total = 0;
+                for (const row of Object.values(this.rows)) {
+                    if (!row.rent) continue;
+                    if (row.amount === null || row.amount === undefined) return null;
+                    total += row.amount;
+                }
+                return Math.round(total * 100) / 100;
             },
             suggest(rate) {
                 this.$refs.preview.querySelectorAll('[data-rate-row]')
@@ -63,11 +72,21 @@
         Alpine.data('leaseRateRow', (config) => ({
             key: config.key,
             required: config.required,
+            rent: config.rent,
             mode: config.blocks ? 'price' : '',
             method: config.method,
             unit: config.unit,
             kdv: config.kdv,
             suggested: false,
+            rentAmount() {
+                if (!config.rent) return 0;
+                if (this.mode === 'notcharged') return 0;
+                if (this.mode === '') return this.required ? null : Number(config.amount);
+                const unit = parseFloat(this.unit);
+                if (isNaN(unit)) return null;
+                const multiplier = this.method === config.m2 ? Number(config.area) : 1;
+                return Math.round(unit * multiplier * 100) / 100;
+            },
             choose(mode) {
                 this.mode = this.mode === mode && !this.required ? '' : mode;
                 this.suggested = false;

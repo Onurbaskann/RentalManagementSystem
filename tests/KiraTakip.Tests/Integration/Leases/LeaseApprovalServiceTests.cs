@@ -462,7 +462,6 @@ public class LeaseApprovalServiceTests : IDisposable
             null,
             null,
             false,
-            false,
             [])));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.TerminateAsync(new TerminateLeaseInput(
             lease.Id,
@@ -472,7 +471,6 @@ public class LeaseApprovalServiceTests : IDisposable
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.RegenerateAsync(new RegenerateLeaseInput(
             lease.Id,
             lease.StartDate,
-            false,
             false,
             [])));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.UpdateDueDateAsync(
@@ -719,7 +717,8 @@ public class LeaseApprovalServiceTests : IDisposable
         var (lease, oldEnd) = await CreateEndedLeaseAsync(seed);
         var newEnd = DateTime.Today.AddMonths(2);
 
-        await CreateService(seed.ReviewerId).ExtendAsync(ExtendInput(lease.Id, newEnd));
+        await CreateService(seed.ReviewerId).ExtendAsync(ExtendInput(
+            lease.Id, newEnd, await ExtensionDecisions.ForLeaseAsync(_context, lease.Id, newEnd)));
         await _context.Entry(lease).ReloadAsync();
 
         Assert.Equal(LeaseStatus.Active, lease.Status);
@@ -753,7 +752,8 @@ public class LeaseApprovalServiceTests : IDisposable
         _context.ChangeTracker.Clear();
         var newEnd = DateTime.Today.AddMonths(2);
 
-        await CreateService(seed.ReviewerId).ExtendAsync(ExtendInput(lease.Id, newEnd));
+        await CreateService(seed.ReviewerId).ExtendAsync(ExtendInput(
+            lease.Id, newEnd, await ExtensionDecisions.ForLeaseAsync(_context, lease.Id, newEnd)));
         _context.ChangeTracker.Clear();
 
         var reloaded = await _context.Leases.SingleAsync(item => item.Id == lease.Id);
@@ -795,8 +795,9 @@ public class LeaseApprovalServiceTests : IDisposable
         return (lease, end);
     }
 
-    private static ExtendLeaseInput ExtendInput(int leaseId, DateTime newEnd)
-        => new(leaseId, newEnd, false, 0, null, null, false, false, []);
+    private static ExtendLeaseInput ExtendInput(
+        int leaseId, DateTime newEnd, IReadOnlyList<LeaseRateFreezeDecision>? decisions = null)
+        => new(leaseId, newEnd, false, 0, null, null, decisions != null, [], decisions);
 
     private async Task<ServiceSeed> SeedAsync()
     {
@@ -1078,9 +1079,8 @@ public class LeaseApprovalServiceTests : IDisposable
         public Task RegenerateAsync(RegenerateLeaseChargesInput input)
             => inner.RegenerateAsync(input);
 
-        public Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(
-            int leaseId, DateTime startDate, IReadOnlyCollection<LeaseRateFreezeDecision>? rateDecisions)
-            => inner.GetRegenerationPreviewAsync(leaseId, startDate, rateDecisions);
+        public Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(int leaseId, DateTime startDate)
+            => inner.GetRegenerationPreviewAsync(leaseId, startDate);
 
         public Task<IReadOnlyList<RetainedChargeDto>> CancelFutureChargesAsync(CancelFutureLeaseChargesInput input)
             => inner.CancelFutureChargesAsync(input);

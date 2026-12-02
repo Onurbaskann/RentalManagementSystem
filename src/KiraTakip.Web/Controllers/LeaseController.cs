@@ -448,7 +448,6 @@ public partial class LeaseController(
                 viewModel.VatRate ?? 20,
                 viewModel.InflationRate,
                 viewModel.Description,
-                viewModel.UpdateRate,
                 await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
@@ -544,7 +543,6 @@ public partial class LeaseController(
             await leaseService.RegenerateAsync(new RegenerateLeaseInput(
                 id,
                 viewModel.StartDate,
-                viewModel.UpdateRate,
                 await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions),
@@ -579,9 +577,24 @@ public partial class LeaseController(
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> GetDefaultLineItems(GetDefaultLeaseLineItemsViewModel query)
     {
-        if (!await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Create)
-            && !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RestructureGroup))
-            return Forbid();
+        string[] callerPermissions =
+        [
+            PermissionCatalog.Lease.Create,
+            PermissionCatalog.Lease.UpdateDraft,
+            PermissionCatalog.Lease.ResubmitRevision,
+            PermissionCatalog.Lease.CreateGroup,
+            PermissionCatalog.Lease.UpdateGroup,
+            PermissionCatalog.Lease.ResubmitGroup,
+            PermissionCatalog.Lease.RestructureGroup
+        ];
+        var allowed = false;
+        foreach (var permission in callerPermissions)
+        {
+            if (!await permissionService.HasPermissionAsync(permission)) continue;
+            allowed = true;
+            break;
+        }
+        if (!allowed) return Forbid();
 
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 

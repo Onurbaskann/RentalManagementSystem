@@ -81,7 +81,6 @@ public record ExtendLeaseInput(
     decimal VatRate,
     decimal? InflationRate,
     string? Description,
-    bool UpdateRate,
     bool CanOverrideRate,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     IReadOnlyList<LeaseRateFreezeDecision>? RateDecisions = null);
@@ -101,7 +100,6 @@ public record UpdateLeaseDueDateInput(
 public record RegenerateLeaseInput(
     int LeaseId,
     DateTime StartDate,
-    bool UpdateRate,
     bool CanOverrideRate,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     IReadOnlyCollection<LeaseRateFreezeDecision>? RateDecisions = null,

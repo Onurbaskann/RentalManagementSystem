@@ -347,12 +347,6 @@ public class LeaseGroupService(
             group,
             LeaseLifecycle.CanExtend,
             "Yalnız aktif veya süresi dolmuş sözleşmelerden oluşan grup uzatılabilir.");
-        Guard.Conflict(
-            !input.UpdateRate
-                && (input.Members.Any(member => member.RateOverrides.Count > 0)
-                    || input.RateDecisions?.Values.Any(decisions => decisions.Count > 0) == true),
-            "Özel fiyat veya kesilmeyecek kararı yalnız tarife güncelleme açıkken verilebilir.",
-            LeaseErrorCodes.RateDecisionsWithoutRateUpdate);
         Guard.InvalidField(
             input.Members.GroupBy(member => member.LeaseId).Any(g => g.Count() > 1),
             "Members",
@@ -392,7 +386,7 @@ public class LeaseGroupService(
         {
             var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
             var written = await rules.ApplyExtensionRatesAsync(
-                lease, input.UpdateRate, input.CanOverrideRate, DecisionsOf(lease));
+                lease, input.CanOverrideRate, DecisionsOf(lease));
             if (written.Count > 0) await uow.SaveChangesAsync();
             var newAmount = await statisticsService.GetMonthlyAmountAsync(
                 lease,

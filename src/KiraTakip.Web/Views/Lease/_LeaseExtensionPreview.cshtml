@@ -3,11 +3,11 @@
 
 @if (Model.CanOverrideRate)
 {
-    <div class="text-xs text-muted mb-3">Tarifeyi güncellemeyi seçerseniz güncel ağaç tarifesi yeni fiyat olarak yazılır; satır bazında özel fiyat girebilirsiniz. Seçmezseniz mevcut fiyatlar devam eder.</div>
+    <div class="text-xs text-muted mb-3">Güncel ağaç tarifesi uzatma başlangıcından yeni fiyat olarak yazılır; satır bazında özel fiyat girebilirsiniz.</div>
 }
 else
 {
-    <div class="text-xs text-muted mb-3">Tarife güncelleme yetkiniz bulunmadığından mevcut fiyatlar devam eder.</div>
+    <div class="text-xs text-muted mb-3">Güncel ağaç tarifesi uzatma başlangıcından yeni fiyat olarak yazılır.</div>
 }
 
 @foreach (var member in Model.Members)
@@ -27,10 +27,7 @@ else
                         <th class="p-2 px-3">Eski fiyat</th>
                         <th class="p-2 px-3">Güncel tarife</th>
                         <th class="p-2 px-3">Geçerlilik</th>
-                        @if (Model.CanOverrideRate)
-                        {
-                            <th class="p-2 px-3" x-show="updateRate">Yeni fiyat</th>
-                        }
+                        <th class="p-2 px-3">@(Model.CanOverrideRate ? "Yeni fiyat" : "Karar")</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -69,12 +66,9 @@ else
                                     <div class="text-xs text-muted">Aynı aya ait mevcut kayıt güncellenir.</div>
                                 }
                             </td>
-                            @if (Model.CanOverrideRate)
-                            {
-                                <td class="p-2 px-3" x-show="updateRate">
-                                    @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromExtension(preview.LeaseId, line))
-                                </td>
-                            }
+                            <td class="p-2 px-3">
+                                @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromExtension(preview.LeaseId, line, Model.CanOverrideRate))
+                            </td>
                         </tr>
                     }
                 </tbody>

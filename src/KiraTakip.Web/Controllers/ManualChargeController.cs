@@ -49,7 +49,8 @@ public class ManualChargeController(IManualChargeService manualChargeService, IB
             {
                 viewModel.LeaseId = lease.Id;
                 viewModel.TenantId = lease.TenantId;
-                viewModel.SpaceId = lease.SpaceId;
+                if (lease.Spaces.Count == 1)
+                    viewModel.SpaceId = lease.Spaces[0].Id;
             }
         }
 

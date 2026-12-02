@@ -74,7 +74,6 @@ public sealed record ExtendLeaseGroupInput(
     decimal VatRate,
     decimal? InflationRate,
     string? Description,
-    bool UpdateRate,
     bool CanOverrideRate,
     IReadOnlyCollection<ExtendLeaseGroupMemberInput> Members,
     string ActorUserId,

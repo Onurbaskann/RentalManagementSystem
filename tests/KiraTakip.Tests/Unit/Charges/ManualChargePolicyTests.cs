@@ -12,7 +12,7 @@ public class ManualChargePolicyTests
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseSpaceId: 20,
+            leaseSpaceIds: [20],
             targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.Valid, result);
@@ -25,7 +25,7 @@ public class ManualChargePolicyTests
             LeaseStatus.Terminated,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseSpaceId: 20,
+            leaseSpaceIds: [20],
             targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.Terminated, result);
@@ -41,7 +41,7 @@ public class ManualChargePolicyTests
             status,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseSpaceId: 20,
+            leaseSpaceIds: [20],
             targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.NotActive, result);
@@ -54,7 +54,7 @@ public class ManualChargePolicyTests
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 11,
-            leaseSpaceId: 20,
+            leaseSpaceIds: [20],
             targetSpaceId: 20);
 
         Assert.Equal(ManualChargeLeaseValidationResult.TenantMismatch, result);
@@ -67,10 +67,23 @@ public class ManualChargePolicyTests
             LeaseStatus.Active,
             leaseTenantId: 10,
             targetTenantId: 10,
-            leaseSpaceId: 20,
+            leaseSpaceIds: [20],
             targetSpaceId: 21);
 
         Assert.Equal(ManualChargeLeaseValidationResult.SpaceMismatch, result);
+    }
+
+    [Fact]
+    public void ValidateLease_WhenTargetIsAnyOfLeaseSpaces_ShouldReturnValid()
+    {
+        var result = ManualChargePolicy.ValidateLease(
+            LeaseStatus.Active,
+            leaseTenantId: 10,
+            targetTenantId: 10,
+            leaseSpaceIds: [20, 22],
+            targetSpaceId: 22);
+
+        Assert.Equal(ManualChargeLeaseValidationResult.Valid, result);
     }
 
     [Fact]

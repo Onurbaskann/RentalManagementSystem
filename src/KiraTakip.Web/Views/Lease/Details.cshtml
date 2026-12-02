@@ -91,12 +91,10 @@
     tufeOrani: 25,
     kdvOrani: @Model.EffectiveVatRate.ToString(CultureInfo.InvariantCulture),
     currentBedel: @aylikBedel.ToString(CultureInfo.InvariantCulture),
-    get tufeArtisTutari() { return this.tufeEnabled ? Math.round(this.currentBedel * this.tufeOrani / 100) : 0; },
-    get tufeSonrasiBedel() { return this.currentBedel + this.tufeArtisTutari; },
-    get yeniKiraBedeli() { return this.tufeEnabled ? this.tufeSonrasiBedel : this.currentBedel; },
-    get kdvTutari() { return this.kdvEnabled ? Math.round(this.yeniKiraBedeli * this.kdvOrani / 100) : 0; },
-    get kdvDahilToplam() { return this.yeniKiraBedeli + this.kdvTutari; },
-    formatTl(v) { return new Intl.NumberFormat('tr-TR').format(v) + ' ₺'; },
+    yeniKiraBedeli: null,
+    get kdvTutari() { return this.yeniKiraBedeli === null ? null : (this.kdvEnabled ? Math.round(this.yeniKiraBedeli * this.kdvOrani / 100) : 0); },
+    get kdvDahilToplam() { return this.yeniKiraBedeli === null ? null : this.yeniKiraBedeli + this.kdvTutari; },
+    formatTl(v) { return v === null ? '—' : new Intl.NumberFormat('tr-TR').format(v) + ' ₺'; },
     formatDate(iso) {
     if (!iso) return '—';
     const p = iso.split('-');
@@ -108,8 +106,8 @@
     const eski = new Date(this.mevcutBitisTarihi);
     return (yeni.getFullYear() - eski.getFullYear()) * 12 + (yeni.getMonth() - eski.getMonth());
     },
-    get yillikBrut() { return this.kdvDahilToplam * 12; },
-    get toplamUzatmaTutari() { return this.kdvDahilToplam * Math.max(this.uzatmaAy, 0); }
+    get yillikBrut() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * 12; },
+    get toplamUzatmaTutari() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * Math.max(this.uzatmaAy, 0); }
     }">
 
     <!-- Breadcrumb + Butonlar -->
@@ -943,6 +941,7 @@
             <form method="post" action="/Lease/Extend/@s.Id.ToHashId()"
                   x-data="leaseRatePreview({ url: '/Lease/ExtensionPreview', openFlag: 'showUzat', idName: 'leaseId', id: @s.Id, dateName: 'newEndDate', date: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' })"
                   @@datechanged="if ($event.detail.field === 'yeniBitisTarihi') { yeniBitisTarihi = $event.detail.value; setDate($event.detail.value); }"
+                  x-effect="yeniKiraBedeli = newRent()"
                   @@preview-loaded="if (tufeEnabled) suggest(tufeOrani)"
                   x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
                 @Html.AntiForgeryToken()
@@ -962,11 +961,11 @@
                 <div class="form-group">
                     <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
                         <input type="checkbox" name="ApplyInflation" value="true"
-                               x-model="tufeEnabled" @@change="if (tufeEnabled) updateRate = true; suggest(tufeEnabled ? tufeOrani : null)"
+                               x-model="tufeEnabled" @@change="suggest(tufeEnabled ? tufeOrani : null)"
                                class="w-4 h-4 cursor-pointer" />
                         <span>TÜFE Artışı Uygula</span>
                         <span x-show="tufeEnabled" x-cloak class="text-[12px] font-normal text-muted">
-                            · %<span x-text="tufeOrani"></span> → +<span x-text="formatTl(tufeArtisTutari)"></span>
+                            · %<span x-text="tufeOrani"></span>
                         </span>
                     </label>
                 </div>
@@ -977,8 +976,7 @@
                                x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
                     </div>
                     <div class="text-[13px] flex flex-col gap-1">
-                        <div>Artış tutarı: <strong x-text="formatTl(tufeArtisTutari)"></strong></div>
-                        <div>TÜFE sonrası kira: <strong x-text="formatTl(tufeSonrasiBedel)"></strong></div>
+                        <div class="text-muted">TÜFE, tarife tablosundaki satırlara fiyat önerisi olarak yansır; özet bu fiyatlardan hesaplanır.</div>
                     </div>
                 </div>
 
@@ -1011,17 +1009,6 @@
                     <textarea name="Description" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
                 </div>
 
-                @if (await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate))
-                {
-                    <div class="form-group mt-3">
-                        <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                            <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
-                            Tarifeyi de güncelle
-                        </label>
-                    </div>
-                    <input type="hidden" name="UpdateRate" :value="updateRate">
-                }
-
                 <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
                     <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
                     @await Html.PartialAsync("_LeaseRatePreviewArea")
@@ -1048,13 +1035,6 @@
                             <span class="text-muted mx-1">→</span>
                             <span x-text="formatTl(yeniKiraBedeli)" class="font-semibold text-primary"></span>
                         </div>
-
-                        <template x-if="tufeEnabled">
-                            <div class="contents">
-                                <div class="text-muted pl-3 text-[12px]">TÜFE artışı</div>
-                                <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(tufeArtisTutari)"></span></div>
-                            </div>
-                        </template>
 
                         <template x-if="kdvEnabled">
                             <div class="contents">
@@ -1222,17 +1202,6 @@
                 })
                     <div class="form-hint">Bu tarihten (dahil) itibaren ödenmemiş tahakkuklar etkilenir.</div>
                 </div>
-
-                @if (await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate))
-                {
-                    <div class="form-group mt-3">
-                        <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                            <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
-                            Tarifeyi de güncelle
-                        </label>
-                    </div>
-                    <input type="hidden" name="UpdateRate" :value="updateRate">
-                }
 
                 <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
                     <div class="text-sm font-semibold mb-2">Tahakkuk etki önizlemesi</div>

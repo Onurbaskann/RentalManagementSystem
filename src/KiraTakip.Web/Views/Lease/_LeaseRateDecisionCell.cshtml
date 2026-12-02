@@ -5,15 +5,18 @@
     var config = System.Text.Json.JsonSerializer.Serialize(
         Model.ToConfig(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 }
-<div data-rate-row x-data="leaseRateRow(@config)" x-effect="$dispatch('rate-choice', { key: key, mode: mode, required: required })" @@rate-suggest="suggest($event.detail.rate)">
+<div data-rate-row x-data="leaseRateRow(@config)" x-effect="$dispatch('rate-choice', { key: key, mode: mode, required: required, rent: rent, amount: rentAmount() })" @@rate-suggest="suggest($event.detail.rate)">
     <div class="flex flex-wrap gap-2 mb-2">
-        <button type="button" class="btn btn-sm" :disabled="!updateRate" :class="mode === 'price' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'price'" @@click="choose('price')">@(Model.NeedsDecision ? "Fiyat gir" : "Özel fiyat")</button>
+        @if (Model.CanOverride)
+        {
+            <button type="button" class="btn btn-sm" :class="mode === 'price' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'price'" @@click="choose('price')">@(Model.NeedsDecision ? "Fiyat gir" : "Özel fiyat")</button>
+        }
         @if (Model.NeedsDecision && !Model.BlocksNotCharged)
         {
-            <button type="button" class="btn btn-sm" :disabled="!updateRate" :class="mode === 'notcharged' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'notcharged'" @@click="choose('notcharged')">@LeaseRateSourceDisplay.NotCharged</button>
+            <button type="button" class="btn btn-sm" :class="mode === 'notcharged' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="mode === 'notcharged'" @@click="choose('notcharged')">@LeaseRateSourceDisplay.NotCharged</button>
         }
     </div>
-    <fieldset class="contents" :disabled="!(updateRate && mode)">
+    <fieldset class="contents" :disabled="!mode">
         <input type="hidden" name="RateDecisions.index" value="@Model.Key" />
         <input type="hidden" name="RateDecisions[@Model.Key].LeaseId" value="@Model.LeaseId" />
         <input type="hidden" name="RateDecisions[@Model.Key].LeaseAreaId" value="@Model.LeaseAreaId" />
@@ -21,8 +24,15 @@
         <input type="hidden" name="RateDecisions[@Model.Key].NotCharged" :value="mode === 'notcharged' ? 'true' : 'false'" />
         @if (Model.NeedsDecision)
         {
-            <div x-show="mode === ''" class="text-warning-strong font-normal">@(Model.BlocksNotCharged ? "Kira bedeli için fiyat girin." : "Fiyat girin ya da kesilmeyecek olarak işaretleyin.")</div>
-            @if (Model.UnitValue != null)
+            @if (!Model.CanOverride && Model.BlocksNotCharged)
+            {
+                <div class="text-warning-strong font-normal">Kira tarifesi bulunamadı; özel fiyat girme yetkisi olan bir kullanıcı uzatmalı/yeniden üretmeli.</div>
+            }
+            else
+            {
+                <div x-show="mode === ''" class="text-warning-strong font-normal">@(Model.BlocksNotCharged ? "Kira bedeli için fiyat girin." : Model.CanOverride ? "Fiyat girin ya da kesilmeyecek olarak işaretleyin." : "Kesilmeyecek olarak işaretleyin.")</div>
+            }
+            @if (Model.CanOverride && Model.UnitValue != null)
             {
                 <div class="text-xs text-muted font-normal">Önceki özel fiyat öneri olarak dolduruldu.</div>
             }

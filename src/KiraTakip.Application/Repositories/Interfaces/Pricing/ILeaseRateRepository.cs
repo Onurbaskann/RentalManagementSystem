@@ -21,7 +21,4 @@ public interface ILeaseRateRepository : IRepositoryBase<LeaseRate>
     Task<List<LeaseRate>> GetFrozenForLeaseAsync(int leaseId);
     // Gösterilen aylık tutar için toplu okuma: verilen sözleşmelerin dondurulmuş satırları, tek sorgu, izlenmeyen.
     Task<List<LeaseRate>> GetFrozenForLeasesAsync(IReadOnlyCollection<int> leaseIds);
-    // Uzatma (K38/K54): şablonlar her alan için effectiveFrom ayından geçerli LeaseSpecific, dondurulmuş satır olarak yazılır; aynı ay satırı güncellenir. Kaydetme çağırana aittir.
-    Task UpsertFrozenFromMonthAsync(
-        int leaseId, int tenantId, DateTime effectiveFrom, DateTime frozenAt, IReadOnlyCollection<LeaseRate> rates);
 }

@@ -31,7 +31,7 @@ public static class ManualChargePolicy
         LeaseStatus leaseStatus,
         int leaseTenantId,
         int targetTenantId,
-        int leaseSpaceId,
+        IReadOnlyCollection<int> leaseSpaceIds,
         int targetSpaceId)
     {
         if (leaseStatus == LeaseStatus.Terminated)
@@ -43,7 +43,7 @@ public static class ManualChargePolicy
         if (leaseTenantId != targetTenantId)
             return ManualChargeLeaseValidationResult.TenantMismatch;
 
-        if (leaseSpaceId != targetSpaceId)
+        if (!leaseSpaceIds.Contains(targetSpaceId))
             return ManualChargeLeaseValidationResult.SpaceMismatch;
 
         return ManualChargeLeaseValidationResult.Valid;

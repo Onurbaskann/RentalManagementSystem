@@ -8,9 +8,9 @@
     var leasesJson = JsonSerializer.Serialize(Model.ActiveLeases.Select(lease => new {
         id = lease.Id,
         tenantId = lease.TenantId,
-        spaceId = lease.SpaceId,
+        spaceIds = lease.Spaces.Select(space => space.Id),
         tenantName = lease.TenantDisplayName,
-        spaceName = lease.SpacePath
+        spaceName = string.Join(" + ", lease.Spaces.Select(space => space.Path))
     }));
 }
 
@@ -57,7 +57,7 @@
                             <option :value="s.id" x-text="s.spaceName"></option>
                         </template>
                     </select>
-                    <div class="form-hint">Sözleşme seçilirse alan otomatik dolar.</div>
+                    <div class="form-hint">Tek alanlı sözleşmede alan otomatik seçilir. Birden fazla alan varsa borcun ait olduğu alanı seçin.</div>
                 </div>
             </template>
             <template x-if="tenantId > 0 && filtreliSozlesmeler.length === 0">
@@ -78,9 +78,10 @@
                     <option value="0">— Alan seçin —</option>
                     @foreach (var space in Model.Spaces)
                     {
-                        <option value="@space.Id">@space.NamePath</option>
+                        <option value="@space.Id" x-show="alanSecilebilir(@space.Id)" :disabled="!alanSecilebilir(@space.Id)">@space.NamePath</option>
                     }
                 </select>
+                <div class="form-hint" x-show="leaseId > 0">Alan, seçilen sözleşmenin alanlarından biri olmalıdır.</div>
                 <span asp-validation-for="SpaceId" class="form-error"></span>
             </div>
         </div>
@@ -226,9 +227,16 @@
                     const s = sozlesmeler.find(x => x.id == this.leaseId);
                     if (s) {
                         this.tenantId = s.tenantId;
-                        this.spaceId = s.spaceId;
+                        if (!s.spaceIds.includes(this.spaceId))
+                            this.spaceId = s.spaceIds.length === 1 ? s.spaceIds[0] : 0;
                     }
                 }
+            },
+
+            alanSecilebilir(id) {
+                if (!this.leaseId || this.leaseId == 0) return true;
+                const s = sozlesmeler.find(x => x.id == this.leaseId);
+                return !s || s.spaceIds.includes(id);
             },
 
             hesapla() {

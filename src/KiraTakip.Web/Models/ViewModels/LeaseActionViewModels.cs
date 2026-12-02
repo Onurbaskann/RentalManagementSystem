@@ -12,7 +12,6 @@ public class UpdateLeaseDueDateViewModel
 public class RegenerateLeaseViewModel
 {
     public DateTime StartDate { get; set; }
-    public bool UpdateRate { get; set; }
     public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 
     [System.ComponentModel.DataAnnotations.DisplayFormat(ConvertEmptyStringToNull = false)]

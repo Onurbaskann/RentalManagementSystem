@@ -9,6 +9,5 @@ public class ExtendLeaseViewModel
     public bool ApplyVat { get; set; }
     public decimal? VatRate { get; set; }
     public string? Description { get; set; }
-    public bool UpdateRate { get; set; }
     public List<LeaseRateDecisionFormModel> RateDecisions { get; set; } = [];
 }

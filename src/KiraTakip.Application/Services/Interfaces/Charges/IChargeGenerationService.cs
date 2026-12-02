@@ -8,8 +8,7 @@ public interface IChargeGenerationService
     Task GenerateForLeaseAsync(GenerateLeaseChargesInput input);
     Task RegenerateAsync(RegenerateLeaseChargesInput input);
     // I: kapsam çağıranda (LeaseService). Kilit almaz; yalnız okur.
-    Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(
-        int leaseId, DateTime startDate, IReadOnlyCollection<LeaseRateFreezeDecision>? rateDecisions);
+    Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(int leaseId, DateTime startDate);
     // Ödemesi/bekleyen kartı olan ay iptal edilmez; iptal edilmeyenler döner.
     Task<IReadOnlyList<RetainedChargeDto>> CancelFutureChargesAsync(CancelFutureLeaseChargesInput input);
     Task RecalculatePendingDueDatesAsync(RecalculateLeaseDueDatesInput input);

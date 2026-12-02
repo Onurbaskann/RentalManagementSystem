@@ -17,7 +17,6 @@ public static class LeaseErrorCodes
     public const string RatePreviewChanged = "Lease.RatePreviewChanged";
     public const string RateDecisionRequired = "Lease.RateDecisionRequired";
     public const string RateDecisionInvalid = "Lease.RateDecisionInvalid";
-    public const string RateDecisionsWithoutRateUpdate = "Lease.RateDecisionsWithoutRateUpdate";
     public const string RentNotChargedForbidden = "Lease.RentNotChargedForbidden";
     public const string RateCoverageIncomplete = "Lease.RateCoverageIncomplete";
     public const string StoreMismatch = "Lease.PaymentStoreMismatch";

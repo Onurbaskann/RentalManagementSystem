@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos;
@@ -23,6 +24,7 @@ public class ManualChargeService(
     ISpaceRepository spaceRepository,
     ITenantRepository tenantRepository,
     IPermissionScopeReader scopeReader,
+    ISpaceLockRepository lockRepository,
     IUnitOfWork unitOfWork) : IManualChargeService, ITransactionalService
 {
     public Task<PagedResult<ManualChargeListItemDto>> GetPageAsync(GetManualChargesPageInput input)
@@ -48,6 +50,14 @@ public class ManualChargeService(
     public async Task CreateAsync(CreateManualChargeInput input)
     {
         var scope = scopeReader.SpaceScope;
+
+        if (input.LeaseId.HasValue && input.LeaseId.Value > 0)
+        {
+            var leasePaths = await leaseRepository.GetSpacePathsByLeaseAsync(input.LeaseId.Value, scope);
+            ThrowIfLeaseNotVisible(leasePaths);
+            await lockRepository.AcquireRootLockAsync(leasePaths.Select(SpaceTreePolicy.GetRootId));
+            ThrowIfLeaseNotVisible(await leaseRepository.GetSpacePathsByLeaseAsync(input.LeaseId.Value, scope));
+        }
 
         var space = await spaceRepository.GetNoTrackingAsync(input.SpaceId);
         Guard.InvalidField(
@@ -81,21 +91,21 @@ public class ManualChargeService(
             "MANUAL_CHARGE_TENANT_FORBIDDEN");
 
         int? leaseId = null;
+        int? leaseAreaId = null;
         if (input.LeaseId.HasValue && input.LeaseId.Value > 0)
         {
-            var lease = await leaseRepository.GetByIdAsync(input.LeaseId.Value);
+            var lease = await leaseRepository.GetWithAreasAsync(input.LeaseId.Value);
             Guard.InvalidField(
                 lease == null,
                 nameof(input.LeaseId),
                 "Sözleşme bulunamadı.",
                 "MANUAL_CHARGE_LEASE_NOT_FOUND");
             var selectedLease = lease!;
-            var leaseSpace = await leaseRepository.GetSpaceAndCategoryAsync(selectedLease.Id);
             var leaseValidation = ManualChargePolicy.ValidateLease(
                 selectedLease.Status,
                 selectedLease.TenantId,
                 input.TenantId,
-                leaseSpace?.SpaceId ?? 0,
+                selectedLease.Areas.Select(area => area.SpaceId).ToList(),
                 input.SpaceId);
 
             Guard.InvalidField(
@@ -119,6 +129,7 @@ public class ManualChargeService(
                 "Seçilen alan, sözleşmenin alanıyla eşleşmiyor.",
                 "MANUAL_CHARGE_LEASE_SPACE_MISMATCH");
             leaseId = selectedLease.Id;
+            leaseAreaId = selectedLease.Areas.First(area => area.SpaceId == input.SpaceId).Id;
         }
 
         var chargeType = await chargeTypeRepository.GetActiveManualByIdAsync(input.ChargeTypeId);
@@ -149,12 +160,25 @@ public class ManualChargeService(
             TotalAmount = totalAmount,
             SourceType = LineItemSourceType.ManualInput
         };
+        if (leaseAreaId.HasValue)
+        {
+            lineItem.Details.Add(new ChargeLineItemDetail
+            {
+                LeaseAreaId = leaseAreaId.Value,
+                CalculationMethod = CalculationMethod.Fixed,
+                UnitValue = input.Amount,
+                Multiplier = 1m,
+                KdvRate = vatRate,
+                Amount = input.Amount,
+                KdvAmount = vatAmount
+            });
+        }
 
         var charge = new Charge
         {
             ChargeNo = await GenerateChargeNoAsync(),
             TenantId = input.TenantId,
-            SpaceId = input.SpaceId,
+            SpaceId = leaseId.HasValue ? null : input.SpaceId,
             LeaseId = leaseId,
             PeriodStart = input.DueDate,
             PeriodEnd = input.DueDate.AddDays(1),
@@ -205,6 +229,13 @@ public class ManualChargeService(
 
         await unitOfWork.SaveChangesAsync();
     }
+
+    private static void ThrowIfLeaseNotVisible(IReadOnlyList<string> leasePaths)
+        => Guard.InvalidField(
+            leasePaths.Count == 0,
+            nameof(CreateManualChargeInput.LeaseId),
+            "Sözleşme bulunamadı.",
+            "MANUAL_CHARGE_LEASE_NOT_FOUND");
 
     private async Task<string> GenerateChargeNoAsync()
     {

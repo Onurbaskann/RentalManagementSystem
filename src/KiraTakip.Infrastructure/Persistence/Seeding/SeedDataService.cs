@@ -1572,7 +1572,7 @@ public class SeedDataService(
                 {
                     ChargeNo = ChargeNumberPolicy.FormatChargeNo(900000 + seq),
                     TenantId = tenant.Id,
-                    SpaceId = lease.Areas[0].SpaceId,
+                    SpaceId = null,
                     LeaseId = lease.Id,
                     PeriodStart = pStart,
                     PeriodEnd = pEnd,
@@ -1597,7 +1597,20 @@ public class SeedDataService(
                             KdvAmount = kdv,
                             TotalAmount = total,
                             PaidAmount = 0m,
-                            SourceType = LineItemSourceType.ManualInput
+                            SourceType = LineItemSourceType.ManualInput,
+                            Details =
+                            {
+                                new ChargeLineItemDetail
+                                {
+                                    LeaseArea = lease.Areas[0],
+                                    CalculationMethod = CalculationMethod.Fixed,
+                                    UnitValue = netAmount,
+                                    Multiplier = 1m,
+                                    KdvRate = 20m,
+                                    Amount = netAmount,
+                                    KdvAmount = kdv
+                                }
+                            }
                         }
                     }
                 };

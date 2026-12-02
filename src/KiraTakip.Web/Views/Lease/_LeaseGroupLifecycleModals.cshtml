@@ -63,17 +63,6 @@
                 <textarea name="Description" maxlength="1000" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
             </div>
 
-            @if (Model.CanOverrideRate)
-            {
-                <div class="form-group">
-                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" x-model="updateRate" class="w-4 h-4 cursor-pointer" />
-                        Tarifeyi de güncelle
-                    </label>
-                </div>
-                <input type="hidden" name="UpdateRate" :value="updateRate" />
-            }
-
             <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
                 <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
                 @await Html.PartialAsync("_LeaseRatePreviewArea")

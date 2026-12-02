@@ -7,7 +7,9 @@ using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Payments;
 using KiraTakip.Repositories.Pricing;
+using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
+using KiraTakip.Services.Charges;
 using KiraTakip.Services.Leases;
 using KiraTakip.Services.Pricing;
 using Microsoft.EntityFrameworkCore;
@@ -72,10 +74,9 @@ public sealed class LeaseExtensionTests : IDisposable
     private static ExtendLeaseInput Extend(
         Setup setup,
         DateTime newEnd,
-        bool updateRate = true,
         bool canOverride = false,
         params LeaseRateFreezeDecision[] decisions)
-        => new(setup.Lease.Id, newEnd, false, 0, null, null, updateRate, canOverride, [], decisions);
+        => new(setup.Lease.Id, newEnd, false, 0, null, null, canOverride, [], decisions);
 
     private async Task ExtendWithDecisionsAsync(
         Setup setup, DateTime newEnd, bool canOverride = false, params LeaseRateFreezeDecision[] explicitDecisions)
@@ -83,7 +84,7 @@ public sealed class LeaseExtensionTests : IDisposable
         var decisions = await ExtensionDecisions.ForLeaseAsync(
             _ctx, setup.Lease.Id, newEnd, null, explicitDecisions);
         await _harness.CreateService(setup.Seed.ReviewerId)
-            .ExtendAsync(Extend(setup, newEnd, true, canOverride, decisions.ToArray()));
+            .ExtendAsync(Extend(setup, newEnd, canOverride, decisions.ToArray()));
     }
 
     private static LeaseRateFreezeDecision Specific(int areaId, int typeId, decimal value)
@@ -283,7 +284,7 @@ public sealed class LeaseExtensionTests : IDisposable
     }
 
     [Fact]
-    public async Task Extend_WithoutTreeRate_ShouldRequireRentDecisionWhenRateUpdateAndWriteNothingWhenNot()
+    public async Task Extend_WithoutTreeRate_ShouldRequireRentDecisionAndWriteNothing()
     {
         var setup = await ActiveMultiAreaLeaseAsync(MidMarch);
         var service = _harness.CreateService(setup.Seed.ReviewerId);
@@ -291,29 +292,9 @@ public sealed class LeaseExtensionTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             service.ExtendAsync(Extend(setup, new DateTime(2026, 6, 30))));
         Assert.Equal(LeaseErrorCodes.PositiveRentRateRequired, exception.Code);
-        Assert.Equal(MidMarch, await EndDateAsync(setup));
-
-        await service.ExtendAsync(Extend(setup, new DateTime(2026, 6, 30), updateRate: false));
-
-        Assert.All(await RentRowsAsync(setup), row => Assert.Equal(Jan, row.EffectiveFrom));
-    }
-
-    [Fact]
-    public async Task Extend_DecisionWithoutRateUpdate_ShouldBeRejectedAndWriteNothing()
-    {
-        var setup = await ActiveMultiAreaLeaseAsync(MidMarch);
-        await AddTreeRatesAsync(setup, 1200m, 1300m);
-        var rowsBefore = (await RentRowsAsync(setup)).Count;
-
-        var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(Extend(
-                setup, new DateTime(2026, 6, 30), updateRate: false, canOverride: true,
-                decisions: new LeaseRateFreezeDecision(setup.AreaA, setup.Seed.RentChargeTypeId, false, CalculationMethod.Fixed, 1700m, 20m))));
-
-        Assert.Equal(LeaseErrorCodes.RateDecisionsWithoutRateUpdate, exception.Code);
         _ctx.ChangeTracker.Clear();
         Assert.Equal(MidMarch, await EndDateAsync(setup));
-        Assert.Equal(rowsBefore, (await RentRowsAsync(setup)).Count);
+        Assert.All(await RentRowsAsync(setup), row => Assert.Equal(Jan, row.EffectiveFrom));
     }
 
     [Fact]
@@ -350,6 +331,78 @@ public sealed class LeaseExtensionTests : IDisposable
         Assert.All(await RentRowsAsync(setup), row => Assert.Equal(Jan, row.EffectiveFrom));
         Assert.Equal(MidMarch, await EndDateAsync(setup));
     }
+
+    [Fact]
+    public async Task Extend_WithoutOverridePermission_ShouldFreezeCurrentTreeRateFromExtensionStartAndKeepOldRow()
+    {
+        var seed = await _harness.SeedAsync(area: 80);
+        var space = await _ctx.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        var categoryId = await _ctx.Tenants.Where(tenant => tenant.Id == seed.TenantId)
+            .Select(tenant => tenant.TenantCategoryId).SingleAsync();
+        var treeRate = await SpaceTestSeed.AddRateAsync(
+            _ctx, space, categoryId, seed.RentChargeTypeId, 400m, CalculationMethod.M2);
+        var lease = new Lease
+        {
+            LeaseNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = seed.TenantId,
+            StartDate = Jan,
+            EndDate = new DateTime(2026, 12, 31),
+            Status = LeaseStatus.Active
+        };
+        _ctx.Leases.Add(lease);
+        await _ctx.SaveChangesAsync();
+        _ctx.LeaseAreas.Add(new LeaseArea
+        {
+            LeaseId = lease.Id,
+            SpaceId = space.Id,
+            RentedArea = 80m,
+            SnapshotArea = space.Area,
+            SnapshotPath = space.Path
+        });
+        await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
+        await CreateChargeGeneration().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
+        treeRate.UnitValue = 500m;
+        await _ctx.SaveChangesAsync();
+        var newEnd = new DateTime(2027, 1, 31);
+        var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, lease.Id, newEnd);
+        Assert.DoesNotContain(decisions, decision => decision.ChargeTypeId == seed.RentChargeTypeId);
+
+        await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
+            lease.Id, newEnd, false, 0, null, null, false, [], decisions.ToList()));
+
+        _ctx.ChangeTracker.Clear();
+        var rows = await _ctx.SozlesmeTarifeler.AsNoTracking()
+            .Where(rate => rate.LeaseId == lease.Id && rate.ChargeTypeId == seed.RentChargeTypeId)
+            .OrderBy(rate => rate.EffectiveFrom).ToListAsync();
+        Assert.Equal([Jan, new DateTime(2027, 1, 1)], rows.Select(row => row.EffectiveFrom));
+        Assert.Equal(400m, rows[0].UnitValue);
+        Assert.Equal(500m, rows[1].UnitValue);
+        Assert.Equal(LeaseRateSource.SpaceRate, rows[1].Source);
+        var charges = await _ctx.Charges.AsNoTracking()
+            .Where(charge => charge.LeaseId == lease.Id && !charge.IsReplacedByRegeneration)
+            .ToListAsync();
+        Assert.Equal(32000m, charges.Single(charge => charge.PeriodStart == new DateTime(2026, 12, 1)).ExpectedAmount);
+        Assert.Equal(40000m, charges.Single(charge => charge.PeriodStart == new DateTime(2027, 1, 1)).ExpectedAmount);
+    }
+
+    private ChargeGenerationService CreateChargeGeneration() => new(
+        new ChargeRepository(_ctx),
+        new ChargeTypeRepository(_ctx),
+        new UnitOfWork(_ctx),
+        new RateResolverService(
+            new LeaseRateRepository(_ctx),
+            new SpaceRateResolver(
+                new SpaceRepository(_ctx, TestBusinessClock.Create()),
+                new SpaceRateRepository(_ctx),
+                new RateScheduleRepository(_ctx)),
+            new LeaseRepository(_ctx, TestBusinessClock.Create()),
+            new TenantRepository(_ctx, TestBusinessClock.Create())),
+        new LeaseRepository(_ctx, TestBusinessClock.Create()),
+        new LeaseRateRepository(_ctx),
+        new SpaceRepository(_ctx, TestBusinessClock.Create()),
+        new TenantRepository(_ctx, TestBusinessClock.Create()),
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
 
     [Fact]
     public async Task Extend_RentNotChargedDecision_ShouldBeRejected()

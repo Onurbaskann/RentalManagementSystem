@@ -208,6 +208,10 @@
                                     <span class="inline-block text-slate-300 transition-transform duration-200 mr-1" :class="open[@lineItem.Id] ? 'rotate-180' : ''">▼</span>
                                 }
                                 @lineItem.Description
+                                @if (lineItem.ShowsSingleArea)
+                                {
+                                    <span class="block text-[10px] text-muted font-normal">@lineItem.Details[0].SpaceName · @lineItem.Details[0].SpacePath</span>
+                                }
                             </td>
                             <td class="p-2 px-3 text-slate-400">@(lineItem.CalculationMethod == null && multiArea ? ChargeSpaceText.AreaCountLabel(lineItem.Details.Count) : lineItem.CalculationMethod == CalculationMethod.M2 ? "m² Bazlı" : "Sabit")</td>
                             <td class="p-2 px-3 text-right text-slate-500">@(lineItem.UnitValue == null && multiArea ? ChargeSpaceText.AreaCountLabel(lineItem.Details.Count) : lineItem.UnitValue.Tl() + (lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : ""))</td>

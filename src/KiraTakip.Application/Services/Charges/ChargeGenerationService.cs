@@ -5,7 +5,6 @@ using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
-using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Enums;
@@ -227,15 +226,13 @@ public class ChargeGenerationService(
     }
 
     public async Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(
-        int leaseId, DateTime startDate, IReadOnlyCollection<LeaseRateFreezeDecision>? rateDecisions)
+        int leaseId, DateTime startDate)
     {
         var lease = await LoadRegenerableLeaseAsync(leaseId);
         var startMonth = MonthStart(startDate);
         var classified = ChargeRegenerationPolicy.ClassifyAll(
             await chargeRepository.GetRegenerationCandidatesAsync(leaseId, startMonth));
         var (rates, chargeTypes) = await LoadFrozenRatesAsync(lease);
-        var decisions = rateDecisions ?? [];
-        EnsureDecisionsValid(lease, rates, chargeTypes, decisions);
 
         var rateRows = ToRateRows(rates);
         var keys = DistinctKeys(rates);
@@ -243,7 +240,6 @@ public class ChargeGenerationService(
             .ToDictionary(window => new RateKey(window.LeaseAreaId, window.ChargeTypeId));
         var ratesById = rates.ToDictionary(rate => rate.Id);
         var areas = lease.Areas.ToDictionary(area => area.Id);
-        var decisionMap = decisions.ToDictionary(d => new RateKey(d.LeaseAreaId, d.ChargeTypeId));
 
         var lines = keys.Select(key =>
         {
@@ -252,7 +248,12 @@ public class ChargeGenerationService(
                 rateRows, key.LeaseAreaId, key.ChargeTypeId, startMonth, type.Behavior, lease.StartDate);
             var old = selection.Row == null ? null : ratesById[selection.Row.Id];
             var window = windows[key];
-            decisionMap.TryGetValue(key, out var decision);
+            var next = window.UntilExclusive == null
+                ? null
+                : rates.FirstOrDefault(rate =>
+                    rate.LeaseAreaId == key.LeaseAreaId
+                    && rate.ChargeTypeId == key.ChargeTypeId
+                    && rate.EffectiveFrom == window.UntilExclusive.Value);
             return new RegenerationRateLineDto(
                 key.LeaseAreaId,
                 areas[key.LeaseAreaId].SpaceId,
@@ -262,14 +263,13 @@ public class ChargeGenerationService(
                 old?.CalculationMethod,
                 old?.UnitValue,
                 old?.KdvRate,
-                decision != null,
-                decision?.NotCharged ?? false,
-                decision?.CalculationMethod,
-                decision?.UnitValue,
-                decision?.KdvRate,
                 window.From,
                 window.UntilExclusive,
-                window.ExistingRowIdAtFrom != null);
+                window.ExistingRowIdAtFrom != null,
+                NextSource: next?.Source,
+                NextMethod: next?.CalculationMethod,
+                NextUnitValue: next?.UnitValue,
+                NextKdvRate: next?.KdvRate);
         }).ToList();
 
         return new RegenerationPreviewDto(
@@ -373,53 +373,6 @@ public class ChargeGenerationService(
             .ToList();
 
     private static DateTime MonthStart(DateTime date) => new(date.Year, date.Month, 1);
-
-    private static void EnsureDecisionsValid(
-        Lease lease,
-        IReadOnlyCollection<LeaseRate> rates,
-        IReadOnlyDictionary<int, ChargeType> chargeTypes,
-        IReadOnlyCollection<LeaseRateFreezeDecision> decisions)
-    {
-        if (decisions.Count == 0) return;
-
-        Guard.Conflict(
-            decisions.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).Distinct().Count() != decisions.Count,
-            "Aynı alan ve borç tipi için birden fazla karar verilemez.",
-            LeaseErrorCodes.RateDecisionInvalid);
-        var keys = rates.Select(rate => (rate.LeaseAreaId, rate.ChargeTypeId)).ToHashSet();
-        var areas = lease.Areas.ToDictionary(area => area.Id);
-        foreach (var decision in decisions)
-        {
-            Guard.Conflict(
-                !keys.Contains((decision.LeaseAreaId, decision.ChargeTypeId)),
-                "Karar, sözleşmenin dondurulmuş tarifesinde olmayan bir alan veya borç tipine ait.",
-                LeaseErrorCodes.RateDecisionInvalid);
-            var type = chargeTypes[decision.ChargeTypeId];
-            var chargedRent = !lease.IsRentFree
-                && string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
-            if (decision.NotCharged)
-            {
-                Guard.Conflict(
-                    chargedRent,
-                    "Kira bedeli kesilmeyecek olarak işaretlenemez.",
-                    LeaseErrorCodes.RentNotChargedForbidden);
-                continue;
-            }
-
-            Guard.Conflict(
-                decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
-                    || !RateValuePolicy.IsValid(
-                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value, type.Behavior)
-                    || !LeaseRatePolicy.CanUseCalculationMethod(
-                        areas[decision.LeaseAreaId].RentedArea, decision.CalculationMethod.Value),
-                $"{type.Name} özel fiyat değerleri geçersiz.",
-                LeaseErrorCodes.RateDecisionInvalid);
-            Guard.Conflict(
-                chargedRent && decision.UnitValue <= 0,
-                "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.",
-                LeaseErrorCodes.PositiveRentRateRequired);
-        }
-    }
 
     public async Task RecalculatePendingDueDatesAsync(RecalculateLeaseDueDatesInput input)
     {

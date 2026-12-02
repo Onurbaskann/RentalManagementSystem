@@ -9,7 +9,9 @@ public sealed record LeaseExtensionRateLineDto(
     decimal? OldUnitValue,
     decimal? OldKdvRate,
     bool UpdatesExistingRowAtEffectiveFrom,
-    bool NeedsDecision)
+    bool NeedsDecision,
+    decimal RentedArea,
+    decimal CurrentMonthlyAmount)
 {
     public bool HasOldRate => OldSource != null;
 

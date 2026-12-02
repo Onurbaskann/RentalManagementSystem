@@ -15,8 +15,33 @@ Spec: [`refactor-alan-hiyerarsisi.md`](refactor-alan-hiyerarsisi.md) §4.2–4.3
 | R5a | Yeniden üretim motoru (korunan / izli iptal / silinecek, B05 zinciri, S-4 sırası, kilitler, fiyatlı yeniden üretim K64 pencereleri) ve fesih K63; önizleme servisi | ✅ opus ONAY (1 RED turu), 1820/1820 |
 | R5b | Uzatma: alan × borç tipi önizleme (eski donmuş / güncel ağaç), satır bazında özel fiyat, `EffectiveMonthForExtension`, çok alanlı kilit kalkar, kural "alanlar aktif ve Kiralanabilir", grup | ✅ opus ONAY (2 düzeltme turu), 1843/1843 |
 | R5c | Ekranlar: uzatma/yeniden üretim önizleme modalları, fesih sonucu listesi; form önizlemesi canlı çözümden çıkar | ✅ opus ONAY, 1857/1857 |
-| R6 | Elle borç (K57), izinler | |
-| R7 | Kabul testleri, tam paket, son denetim, doküman | |
+| R6 | Elle borç (K57): sözleşmeliyse alan sözleşme alanlarından biri, `AlanId` boş + tek detay (`SozlesmeTarifeId` boş), kök kilit; sözleşmesizse bugünkü gibi; form alanları sözleşmeye göre sınırlı; seed uyarlandı; `GetDefaultLineItems` 7 form izninden biriyle açık | ✅ opus ONAY, 1879/1879 |
+| R7 | Kabul testleri (`F3AcceptanceTests`: Firma C 400/500, Failed kartlı ayda yeni fiyatlı tahakkuk + Σ detay = kalem; diğer maddeler R4a–R5a testlerinde), yeniden üretim önizlemesi karar almaz (Onur kararı), `UpsertFrozenFromMonthAsync` silindi, doküman | ✅ opus ONAY ×2 + birleşik son denetim ONAY, 1886/1886; Codex R7 düzeltmeleri sonrası 1888/1888 |
+
+## R7 ve F3 kapanışı (2026-12-02)
+
+- Kabul eşlemesi: Firma C → `F3AcceptanceTests` (yeni); çok alanlı 34.500 → `FrozenRateChargeGenerationTests.MultiArea_ShouldComposeSingleLineWithTwoDetails`; K64 → `RegenerationEngineTests.Regenerate_WithPriceFromJune_ShouldKeepForwardAugustRow`; Failed/Pending/kısmen ödenmiş ay → `RegenerationEngineTests` (:163, :187, :204) + `F3AcceptanceTests`; Σ detay = kalem → `FrozenRateChargeGenerationTests`, `ChargeCompositionPolicyTests`, `F3AcceptanceTests`.
+- R5 notu (a) kapandı: yeniden üretim önizlemesi fiyat kararı almaz (ekran hiç göndermiyordu); `EnsureDecisionsValid` ve `RegenerationRateLineDto` New* alanları silindi. Karar doğrulaması yalnız asıl yeniden üretimde (`LeaseRateFreezeService.ValidateExtensionDecisions`). R5 notu (b) kapandı: `UpsertFrozenFromMonthAsync` silindi.
+- Açık (F4/tarayıcı): R6 notundaki liste gösterimi; ekranlar tarayıcıda denenmedi (Onur tüm fazlar bitince). Canlı veri taşıma F6 sonrası ayrı betik (K62).
+
+## Codex R7 / F3 kapanış denetimi (2026-12-02)
+
+- F3R7-01 (Yüksek, K38/K51): varsayılan uzatmada değişmiş tarife uygulanmıyordu ("Tarifeyi güncelle" kutusu; izinsiz kullanıcı hep eski fiyatla uzatıyordu). Düzeltme (Onur onayı): `UpdateRate` uzatma (tekil+grup) ve yeniden üretimden tamamen kalktı; güncel ağaç tarifesi her zaman yazılır; özel fiyat yine `Lease.OverrideRate` ister (`OverrideRateForbidden`); `RateDecisionsWithoutRateUpdate` silindi. Arayüz: karar hücresi herkese görünür; izinsiz kullanıcı yalnız "Kesilmeyecek" seçer; ağaçta kira tarifesi yoksa izinsize uyarı, gönderim kapalı. Testler: izinsiz tekil uzatma 400→500 (Aralık 32.000, Ocak 2027 40.000), grup uzatması. Bir RED turu (izinsiz kullanıcıya Kesilmeyecek).
+- F3R7-02 (Orta, K64): yeniden üretim önizlemesi korunan sonraki dönemi gösterir (`RegenerationRateLineDto.Next*`, "{Ay} ayından itibaren … korunur" / "kesilmeyecek (korunur)"); K64 testi 500'ü önizlemede doğrular; Kesilmeyecek ileri satır testi.
+- Ek (denetimde bulundu, Onur "şimdi düzeltelim"): uzatma penceresi Özet'i yeni aylık kirayı tarife tablosundan alır (sunucu satır başına `CurrentMonthlyAmount`; girilen özel fiyat/Kesilmeyecek istemcide; tablo yüklenmediyse "—"); TÜFE özete ayrıca eklenmez.
+- Her iş opus ONAY + birleşik son denetim ONAY; tam paket 1888/1888. Tarayıcıda denenmeli: izinsiz kullanıcıyla uzatma/yeniden üretim, Özet'in tablo ile değişmesi.
+
+## Codex R6 denetimi (2026-12-02)
+
+- F3R6-01 (Orta): kapsam dışı sözleşmede elle borç POST'u statü/varlık sızdırıyordu → kapsamlı kök listesi boşsa kilitten önce ve sonra `MANUAL_CHARGE_LEASE_NOT_FOUND`; iş kuralı hataları ancak sonra. Test: kapsam dışı feshedilmiş ve olmayan sözleşme aynı yanıt, sıfır yazım.
+- F3R6-02 (Orta): yönetici/kiracı tahakkuk detayında sözleşmeli elle borcun alanı görünmüyordu → `ChargeLineItemDto.ShowsSingleArea` (ManualInput + tek detay), iki detay sayfasında alan adı/yolu.
+- F3R6-03 (Düşük): elle borç formu yardım metni düzeltildi.
+- opus ONAY, 1885/1885.
+
+## R6 notları
+
+- Düşük (R7/F4): sözleşmeli elle borç listede sözleşmenin en küçük Id'li alanıyla görünür (ör. B'ye yazılan borç "A (+1 alan)"), detaydaki alanla değil; K57 "sözleşme faturası gibi" ile tutarlı. Tarayıcı denemesinde bakılacak.
+- Kilit için `ILeaseApplicationRules` yerine doğrudan `ISpaceLockRepository` + `SpaceTreePolicy.GetRootId` (LeaseService.cs:770 ile aynı yol).
 
 ## R2 notları (R3+ için)
 
@@ -28,8 +53,8 @@ Spec: [`refactor-alan-hiyerarsisi.md`](refactor-alan-hiyerarsisi.md) §4.2–4.3
 
 ## Codex R5 denetimi (2026-12-01)
 
-- F3R5-01 (Orta): `UpdateRate=false` iken karar/`RateOverrides` gelirse yeniden üretim, uzatma ve grup uzatması `LeaseErrorCodes.RateDecisionsWithoutRateUpdate` ile reddeder; engine'deki doğrulamasız karar yazma yolu silindi. Fiyat yazan tek yol `LeaseRateFreezeService.WriteRowAsync` (onay, uzatma, yeniden üretim) + taslak şablonu + seed.
-- F3R5-02 (Orta): karar düğmeleri disabled fieldset dışına alındı (yalnız `updateRate` ile etkin). Tarayıcıda denenmeli.
+- [GEÇERSİZ — Codex R7, UpdateRate kalktı] F3R5-01 (Orta): `UpdateRate=false` iken karar/`RateOverrides` gelirse yeniden üretim, uzatma ve grup uzatması `LeaseErrorCodes.RateDecisionsWithoutRateUpdate` ile reddeder; engine'deki doğrulamasız karar yazma yolu silindi. Fiyat yazan tek yol `LeaseRateFreezeService.WriteRowAsync` (onay, uzatma, yeniden üretim) + taslak şablonu + seed.
+- [GEÇERSİZ — Codex R7] F3R5-02 (Orta): karar düğmeleri disabled fieldset dışına alındı (yalnız `updateRate` ile etkin). Tarayıcıda denenmeli.
 - F3R5-03 (Düşük): önceki kaynak LeaseSpecific ise özel fiyat girişi güncel tarife olsa da eski özel fiyatla dolu gelir (K38/K54).
 - opus ONAY, 1865/1865. R7'ye düşük notlar: (a) yeniden üretim önizlemesindeki `EnsureDecisionsValid` (`ChargeGenerationService.cs:~377-422`) ortak plan doğrulamasıyla ayrışıyor (ekran önizlemeye karar göndermiyor; yalnız doğrudan servis çağrısı) — önizleme ortak plan doğrulamasını kullanmalı ya da karar almamalı; (b) `ILeaseRateRepository.UpsertFrozenFromMonthAsync` artık çağrılmıyor, silinmeli.
 
@@ -38,7 +63,7 @@ Spec: [`refactor-alan-hiyerarsisi.md`](refactor-alan-hiyerarsisi.md) §4.2–4.3
 - GET önizlemeler (partial): `Lease/ExtensionPreview` (`Lease.Extend`), `Lease/GroupExtensionPreview` (`Lease.ExtendGroup`), `Lease/RegenerationPreview` (`Charge.Regenerate`); hepsi `Lease.Module` altında. Özel fiyat alanı yalnız `Lease.OverrideRate` ile görünür; sunucu `CanOverrideRate`'i izin servisinden alır.
 - Yeniden üretim imzası zorunlu (null → `RegenerationPreviewChanged`; boş string = korunan yok, kilit altında yeniden hesaplanıp karşılaştırılır).
 - Fesih / grup feshi / yeniden yapılandırma sonrası korunan aylar uyarı bandında (dönem + tutar, K63).
-- Düşük (R5c öncesinden): `GetDefaultLineItems` yalnız `Lease.Create`/`Lease.RestructureGroup` ile açık; UpdateDraft/ResubmitRevision/EditGroup formları da çağırıyor. Yalnız UpdateDraft verilen özel rolde kalemler gelmez; seed'de pratikte kırılmıyor. R6 izin işinde ele alınabilir.
+- [KAPANDI — R6] Düşük (R5c öncesinden): `GetDefaultLineItems` yalnız `Lease.Create`/`Lease.RestructureGroup` ile açık; UpdateDraft/ResubmitRevision/EditGroup formları da çağırıyor. Yalnız UpdateDraft verilen özel rolde kalemler gelmez; seed'de pratikte kırılmıyor. R6 izin işinde ele alınabilir.
 - Tarayıcıda denenmedi: uzatma (tekil/grup, tarifesiz satırda seçim zorunlu, özel fiyat, TÜFE), yeniden üretim (üç grup, fiyatlı akış, önizleme değişti uyarısı), ödemeli aylı fesih/grup feshi/yeniden yapılandırma uyarısı.
 
 ## R5b notları

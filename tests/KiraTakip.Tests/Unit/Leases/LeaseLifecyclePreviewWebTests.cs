@@ -136,7 +136,7 @@ public class LeaseLifecyclePreviewWebTests
     {
         var line = new RegenerationRateLineDto(
             11, 3, 22, "Kira", LeaseRateSource.LeaseSpecific, CalculationMethod.Fixed, 500m, 20m,
-            false, false, null, null, null, new DateTime(2027, 1, 1), null, false,
+            new DateTime(2027, 1, 1), null, false,
             NeedsDecision: true, BlocksNotCharged: true);
 
         var cell = LeaseRateDecisionCellViewModel.FromRegeneration(7, line);
@@ -191,7 +191,7 @@ public class LeaseLifecyclePreviewWebTests
         LeaseRateSource oldSource, decimal? currentUnit, bool needsDecision)
         => new(
             11, 3, 22, "Aidat", oldSource, CalculationMethod.Fixed, 800m, 20m,
-            false, false, null, null, null, new DateTime(2027, 1, 1), null, false,
+            new DateTime(2027, 1, 1), null, false,
             currentUnit == null ? null : LeaseRateSource.SpaceRate,
             currentUnit == null ? null : CalculationMethod.Fixed,
             currentUnit,
@@ -233,5 +233,28 @@ public class LeaseLifecyclePreviewWebTests
             oldUnit,
             oldUnit == null ? null : 20m,
             false,
-            isMissing);
+            isMissing,
+            22m,
+            isMissing ? 0m : 900m);
+
+    [Fact]
+    public void DecisionCell_ForRentExtensionLine_CarriesServerMonthlyAmountAndArea()
+    {
+        var line = new LeaseExtensionRateLineDto(
+            new LeaseRateFreezeLine(
+                11, 3, "Ofis", "Kök/Ofis", 22, "Kira", KiraTakip.Models.Constants.BorcTipiConsts.Kira,
+                ChargeTypeBehavior.MonthlyFixed, LeaseRateSource.SpaceRate, CalculationMethod.M2, 500m, 20m,
+                null, null, null, false, false),
+            LeaseRateSource.SpaceRate, CalculationMethod.M2, 400m, 20m, false, false,
+            80m, 40000m);
+
+        var cell = LeaseRateDecisionCellViewModel.FromExtension(7, line);
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            cell.ToConfig(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        Assert.True(cell.IsRent);
+        Assert.Contains("\"rent\":true", json);
+        Assert.Contains("\"area\":\"80\"", json);
+        Assert.Contains("\"amount\":\"40000\"", json);
+    }
 }

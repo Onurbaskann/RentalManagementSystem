@@ -336,10 +336,12 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .Select(s => new LeaseDropdownDto
             {
                 Id = s.Id,
-                SpaceId = s.Areas.OrderBy(area => area.Id).Select(area => area.SpaceId).FirstOrDefault(),
                 TenantId = s.TenantId,
                 TenantDisplayName = s.Tenant.DisplayName,
-                SpacePath = s.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty
+                Spaces = s.Areas
+                    .OrderBy(area => area.Id)
+                    .Select(area => new LeaseDropdownSpaceDto(area.SpaceId, area.SnapshotPath))
+                    .ToList()
             })
             .ToListAsync();
     }

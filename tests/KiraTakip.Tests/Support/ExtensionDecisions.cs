@@ -23,6 +23,21 @@ internal static class ExtensionDecisions
         return Complete(preview.Lines, coveredChargeTypeIds, explicitDecisions);
     }
 
+    public static async Task<IReadOnlyDictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>> ForGroupAsync(
+        ApplicationDbContext context,
+        int groupId,
+        DateTime newEndDate)
+    {
+        var leaseIds = await context.Leases.AsNoTracking()
+            .Where(item => item.LeaseGroupId == groupId)
+            .Select(item => item.Id)
+            .ToListAsync();
+        var result = new Dictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>();
+        foreach (var leaseId in leaseIds)
+            result[leaseId] = await ForLeaseAsync(context, leaseId, newEndDate);
+        return result;
+    }
+
     public static async Task<IReadOnlyList<LeaseRateFreezeDecision>> ForRegenerationAsync(
         ApplicationDbContext context,
         int leaseId,

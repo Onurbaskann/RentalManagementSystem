@@ -42,14 +42,12 @@
     }
     @if (Model.ProtectedMonths.Count > 0)
     {
-        <div x-show="updateRate" class="alert-warning text-sm">Korunan aylar yeni fiyata geçmeyecek; fark gerekiyorsa elle borç ekleyin.</div>
+        <div class="alert-warning text-sm">Korunan aylar yeni fiyata geçmeyecek; fark gerekiyorsa elle borç ekleyin.</div>
     }
 </div>
 
-@if (Model.CanOverrideRate)
-{
-    <div x-show="updateRate" x-cloak>
-        <div class="text-xs text-muted mb-2">Güncel ağaç tarifesi seçilen aydan itibaren yeni fiyat olarak yazılır; satır bazında özel fiyat girebilirsiniz.</div>
+<div>
+        <div class="text-xs text-muted mb-2">Güncel ağaç tarifesi seçilen aydan itibaren yeni fiyat olarak yazılır@(Model.CanOverrideRate ? "; satır bazında özel fiyat girebilirsiniz." : ".")</div>
         <div class="overflow-x-auto">
             <table class="w-full text-[12.5px]">
                 <thead>
@@ -59,7 +57,7 @@
                         <th class="p-2 px-3">Eski fiyat</th>
                         <th class="p-2 px-3">Güncel tarife</th>
                         <th class="p-2 px-3">Geçerlilik</th>
-                        <th class="p-2 px-3">Yeni fiyat</th>
+                        <th class="p-2 px-3">@(Model.CanOverrideRate ? "Yeni fiyat" : "Karar")</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -95,6 +93,10 @@
                                 @if (line.WindowUntilExclusive != null)
                                 {
                                     <div class="text-xs text-muted">@LeaseRateSourceDisplay.Month(line.WindowUntilExclusive.Value) ayına kadar (o ay dahil değil)</div>
+                                    @if (line.NextSource != null)
+                                    {
+                                        <div class="text-xs text-muted">@LeaseRateSourceDisplay.Month(line.WindowUntilExclusive.Value) ayından itibaren @(line.NextNotCharged ? "kesilmeyecek (korunur)" : LeaseRateSourceDisplay.Price(line.NextSource, line.NextMethod, line.NextUnitValue, line.NextKdvRate) + " korunur")</div>
+                                    }
                                 }
                                 @if (line.UpdatesExistingRowAtFrom)
                                 {
@@ -102,7 +104,7 @@
                                 }
                             </td>
                             <td class="p-2 px-3">
-                                @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromRegeneration(preview.LeaseId, line))
+                                @await Html.PartialAsync("_LeaseRateDecisionCell", LeaseRateDecisionCellViewModel.FromRegeneration(preview.LeaseId, line, Model.CanOverrideRate))
                             </td>
                         </tr>
                     }
@@ -110,4 +112,3 @@
             </table>
         </div>
     </div>
-}

@@ -131,56 +131,6 @@ public class LeaseRateRepository(
             .ToListAsync();
     }
 
-    public async Task UpsertFrozenFromMonthAsync(
-        int leaseId, int tenantId, DateTime effectiveFrom, DateTime frozenAt, IReadOnlyCollection<LeaseRate> rates)
-    {
-        if (rates.Count == 0) return;
-
-        var tenantCategoryId = await ctx.Tenants
-            .Where(tenant => tenant.Id == tenantId)
-            .Select(tenant => tenant.TenantCategoryId)
-            .FirstAsync();
-        var areaIds = await ctx.LeaseAreas
-            .Where(area => area.LeaseId == leaseId)
-            .OrderBy(area => area.Id)
-            .Select(area => area.Id)
-            .ToListAsync();
-        var existing = await _dbSet
-            .Where(rate => rate.LeaseId == leaseId && rate.EffectiveFrom == effectiveFrom)
-            .ToListAsync();
-
-        foreach (var template in rates)
-        {
-            foreach (var areaId in areaIds)
-            {
-                var row = existing.FirstOrDefault(rate =>
-                    rate.LeaseAreaId == areaId && rate.ChargeTypeId == template.ChargeTypeId);
-                if (row == null)
-                {
-                    row = new LeaseRate
-                    {
-                        LeaseId = leaseId,
-                        LeaseAreaId = areaId,
-                        ChargeTypeId = template.ChargeTypeId,
-                        EffectiveFrom = effectiveFrom
-                    };
-                    await _dbSet.AddAsync(row);
-                    existing.Add(row);
-                }
-
-                row.TenantCategoryId = tenantCategoryId;
-                row.Source = LeaseRateSource.LeaseSpecific;
-                row.SourceSpaceId = null;
-                row.SourceSpaceRateId = null;
-                row.SourceRateScheduleId = null;
-                row.CalculationMethod = template.CalculationMethod;
-                row.UnitValue = template.UnitValue;
-                row.KdvRate = template.KdvRate;
-                row.FrozenAt = frozenAt;
-            }
-        }
-    }
-
     public async Task SoftDeleteByLeaseIdAsync(int leaseId)
     {
         var rates = await _dbSet.Where(rate => rate.LeaseId == leaseId && rate.FrozenAt == null).ToListAsync();

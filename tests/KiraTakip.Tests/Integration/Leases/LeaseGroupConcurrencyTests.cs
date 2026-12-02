@@ -110,7 +110,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, stale, End.AddYears(1), false, 0, null, null, false, false, [],
+                    group.Id, stale, End.AddYears(1), false, 0, null, null, false, [],
                     seed.ReviewerId)));
         _context.ChangeTracker.Clear();
 
@@ -235,8 +235,9 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
             new ExtendLeaseGroupInput(
-                group.Id, before, End.AddYears(1), false, 0, null, null, false, false, [],
-                seed.ReviewerId));
+                group.Id, before, End.AddYears(1), false, 0, null, null, true, [],
+                seed.ReviewerId,
+                await ExtensionDecisions.ForGroupAsync(_context, group.Id, End.AddYears(1))));
         _context.ChangeTracker.Clear();
 
         Assert.NotEqual(before, await VersionAsync(group.Id));
@@ -253,10 +254,10 @@ public class LeaseGroupConcurrencyTests : IDisposable
         await _harness.CreateService(seed.ReviewerId).RegenerateAsync(new RegenerateLeaseInput(
             member.Id,
             Start,
-            UpdateRate: false,
-            CanOverrideRate: false,
+            CanOverrideRate: true,
             [],
-            ProtectedSignature: string.Empty));
+            await ExtensionDecisions.ForRegenerationAsync(_context, member.Id, Start),
+            string.Empty));
         _context.ChangeTracker.Clear();
         Assert.NotEqual(stale, await VersionAsync(group.Id));
 
@@ -264,7 +265,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, stale, End.AddYears(1), false, 0, null, null, true, true,
+                    group.Id, stale, End.AddYears(1), false, 0, null, null, true,
                     [new ExtendLeaseGroupMemberInput(member.Id, oldRates)],
                     seed.ReviewerId)));
         _context.ChangeTracker.Clear();

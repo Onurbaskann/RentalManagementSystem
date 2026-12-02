@@ -302,7 +302,7 @@ public class LeaseGroupServiceTests : IDisposable
         var extend = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).ExtendAsync(
                 new ExtendLeaseInput(
-                    lease.Id, End.AddYears(1), false, 0, null, null, false, false, [])));
+                    lease.Id, End.AddYears(1), false, 0, null, null, false, [])));
         var terminate = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).TerminateAsync(
                 new TerminateLeaseInput(lease.Id, Start.AddMonths(3), "Test", null)));
