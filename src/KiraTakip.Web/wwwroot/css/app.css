@@ -134,6 +134,10 @@ html.sidebar-anim .main-content { transition: margin-left 0.2s ease; }
 .badge-gecmis { background: #fef2f2; color: #991b1b; }
 .badge-bireysel { background: #f0f9ff; color: #0369a1; }
 .badge-kurumsal { background: #f5f3ff; color: #6d28d9; }
+.badge-doluluk-bos { background: color-mix(in srgb, var(--color-success) 14%, white); color: color-mix(in srgb, var(--color-success) 60%, black); }
+.badge-doluluk-on-tahsis { background: color-mix(in srgb, var(--color-info) 14%, white); color: color-mix(in srgb, var(--color-info) 80%, black); }
+.badge-doluluk-kismen { background: color-mix(in srgb, var(--color-warning) 16%, white); color: var(--color-warning-strong); }
+.badge-doluluk-dolu { background: color-mix(in srgb, var(--color-danger) 12%, white); color: color-mix(in srgb, var(--color-danger) 75%, black); }
 
 /* Tables */
 .table-wrapper { overflow-x: auto; }

@@ -3,6 +3,7 @@ using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Tenants;
@@ -24,6 +25,7 @@ public class SpaceController(
     IChargeTypeService chargeTypeService) : Controller
 {
     private const string NodeQuery = "node";
+    private const string TabQuery = "tab";
 
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Space.Module)]
@@ -32,11 +34,15 @@ public class SpaceController(
 
     [HttpGet("{id}")]
     [Authorize(Policy = PermissionCatalog.Space.Module)]
-    public async Task<IActionResult> Tree(int id, [FromQuery(Name = NodeQuery)] int? nodeId)
+    public async Task<IActionResult> Tree(
+        int id,
+        [FromQuery(Name = NodeQuery)] int? nodeId,
+        [FromQuery(Name = TabQuery)] string? tab)
     {
         var tree = await spaceService.GetTreeAsync(id);
         var selectedId = nodeId ?? id;
-        if (!Contains(tree, selectedId)) return NotFound();
+        var selectedNode = Find(tree, selectedId);
+        if (selectedNode == null) return NotFound();
 
         var selected = await spaceService.GetDetailAsync(selectedId);
         var attributes = await spaceAttributeService.GetListAsync();
@@ -47,6 +53,9 @@ public class SpaceController(
         var model = new SpaceTreeViewModel
         {
             Tree = tree,
+            SelectedNode = selectedNode,
+            ActiveTab = SpaceTabs.Resolve(tab, selected.ParentId == null),
+            ReservationRule = await spaceService.GetReservationRuleAsync(selectedId),
             Selected = selected,
             Types = (await spaceTypeService.GetListAsync()).Where(t => t.IsActive || t.Id == selected.SpaceTypeId).ToList(),
             History = await spaceService.GetHistoryAsync(selectedId),
@@ -76,7 +85,7 @@ public class SpaceController(
                 model.Area, model.Usage, model.IsPreAllocatable, model.IsShared, address));
             SetSuccess("Alan eklendi.", result.Warnings);
             var rootId = model.ParentId == null ? result.Id : model.RootId;
-            return RedirectToTree(rootId, result.Id);
+            return RedirectToTree(rootId, result.Id, model.ParentId == null ? SpaceTabs.General : SpaceTabs.Children);
         }
         catch (BusinessValidationException exception) when (model.ParentId == null)
         {
@@ -94,7 +103,7 @@ public class SpaceController(
             id, model.ParentId, model.SpaceTypeId, model.Name, model.SortOrder, model.Description,
             model.Area, model.Usage, model.IsPreAllocatable, model.IsShared));
         SetSuccess("Alan güncellendi.", result.Warnings);
-        return RedirectToTree(model.RootId, id);
+        return RedirectToTree(model.RootId, id, SpaceTabs.General);
     }
 
     [HttpPost("Deactivate/{id}")]
@@ -104,7 +113,7 @@ public class SpaceController(
     {
         await spaceService.DeactivateAsync(id);
         SetSuccess("Alan ve alt alanları pasifleştirildi.");
-        return RedirectToTree(rootId, id);
+        return RedirectToTree(rootId, id, SpaceTabs.General);
     }
 
     [HttpPost("Activate/{id}")]
@@ -114,7 +123,7 @@ public class SpaceController(
     {
         await spaceService.ActivateAsync(id);
         SetSuccess("Alan etkinleştirildi. Alt alanlar tek tek etkinleştirilmelidir.");
-        return RedirectToTree(rootId, id);
+        return RedirectToTree(rootId, id, SpaceTabs.General);
     }
 
     [HttpGet("Delete/{id}")]
@@ -155,7 +164,7 @@ public class SpaceController(
                 id, model.TenantCategoryId, model.ChargeTypeId, model.CalculationMethod, model.UnitValue, model.KdvRate));
             SetSuccess("Tarife kaydedildi.");
         }
-        return RedirectToTree(model.RootId, id);
+        return RedirectToTree(model.RootId, id, SpaceTabs.Rates);
     }
 
     [HttpPost("EditAddress/{id}")]
@@ -165,7 +174,7 @@ public class SpaceController(
     {
         await spaceService.UpdateAddressAsync(id, new SpaceAddressInput(model.City, model.District, model.Neighborhood, model.Address));
         SetSuccess("Adres güncellendi.");
-        return RedirectToTree(model.RootId, id);
+        return RedirectToTree(model.RootId, id, SpaceTabs.Address);
     }
 
     [HttpPost("EditAttributes/{id}")]
@@ -176,19 +185,35 @@ public class SpaceController(
         await spaceAttributeService.SaveValuesAsync(
             id, model.Values.Select(v => new SpaceAttributeValueInput(v.AttributeDefinitionId, v.Value)).ToList());
         SetSuccess("Özellikler kaydedildi.");
-        return RedirectToTree(model.RootId, id);
+        return RedirectToTree(model.RootId, id, SpaceTabs.Attributes);
     }
 
     private async Task<SpaceIndexViewModel> BuildIndexAsync(SpaceFormViewModel form)
         => new()
         {
             Roots = await spaceService.GetRootsAsync(),
+            Occupancy = SummarizeOccupancy(await spaceService.GetOccupancyNodesAsync()),
             Types = (await spaceTypeService.GetListAsync()).Where(t => t.IsActive).ToList(),
             Form = form
         };
 
-    private RedirectToActionResult RedirectToTree(int rootId, int nodeId)
-        => RedirectToAction(nameof(Tree), new { id = rootId.ToHashId(), node = nodeId.ToHashId() });
+    private RedirectToActionResult RedirectToTree(int rootId, int nodeId, string tab)
+        => RedirectToAction(nameof(Tree), new { id = rootId.ToHashId(), node = nodeId.ToHashId(), tab });
+
+    private static Dictionary<int, SpaceRootOccupancy> SummarizeOccupancy(IEnumerable<SpaceOccupancyNodeDto> nodes)
+        => nodes.GroupBy(n => n.VisibleRootId).ToDictionary(
+            g => g.Key,
+            g =>
+            {
+                var rentable = g.Where(n => n.IsActive && n.Usage == SpaceUsage.Rentable).ToList();
+                int Count(SpaceOccupancyState state) => rentable.Count(n => n.State == state);
+                return new SpaceRootOccupancy(
+                    g.Single(n => n.Id == g.Key).State,
+                    Count(SpaceOccupancyState.Empty),
+                    Count(SpaceOccupancyState.PreAllocated),
+                    Count(SpaceOccupancyState.PartiallyOccupied),
+                    Count(SpaceOccupancyState.Occupied));
+            });
 
     private void SetSuccess(string message, IReadOnlyList<SpaceChangeWarning>? warnings = null)
     {
@@ -197,6 +222,6 @@ public class SpaceController(
             TempData[FeedbackTempDataKeys.WarningMessage] = string.Join(" ", warnings.Select(SpaceDisplay.Warning));
     }
 
-    private static bool Contains(SpaceTreeNodeDto node, int id)
-        => node.Id == id || node.Children.Any(c => Contains(c, id));
+    private static SpaceTreeNodeDto? Find(SpaceTreeNodeDto node, int id)
+        => node.Id == id ? node : node.Children.Select(c => Find(c, id)).FirstOrDefault(found => found != null);
 }

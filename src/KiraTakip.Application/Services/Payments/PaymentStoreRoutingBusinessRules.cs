@@ -19,6 +19,7 @@ public class PaymentStoreRoutingBusinessRules(
     IBusinessClock clock) : IPaymentStoreRoutingBusinessRules
 {
     private const int MaxListedLeases = 10;
+    private const string GeneralForbiddenMessage = "Genel yönlendirmeyi yalnız tüm alanlara yetkili kullanıcılar değiştirebilir.";
 
     public async Task EnsureUpsertAllowedAsync(UpsertPaymentStoreRoutingInput input)
     {
@@ -28,11 +29,16 @@ public class PaymentStoreRoutingBusinessRules(
             "PAYMENT_ROUTING_CHARGE_TYPE_NOT_FOUND");
 
         ValidateScope(input);
+        Guard.Forbidden(
+            !input.SpaceId.HasValue && !scopeReader.GlobalAccess,
+            GeneralForbiddenMessage,
+            PaymentRoutingErrorCodes.GeneralRequiresGlobalAccess);
 
         if (input.SpaceId.HasValue)
         {
+            var found = await spaceRepository.GetNoTrackingAsync(input.SpaceId.Value);
             var space = Guard.NotFound(
-                await spaceRepository.GetNoTrackingAsync(input.SpaceId.Value),
+                found != null && scopeReader.IsSpaceInScope(found.Path) ? found : null,
                 "Alan bulunamadı.",
                 "PAYMENT_ROUTING_SPACE_NOT_FOUND");
             Guard.InvalidField(
@@ -71,6 +77,7 @@ public class PaymentStoreRoutingBusinessRules(
             await routingRepository.GetTrackedByIdAsync(id),
             "Ödeme yönlendirmesi bulunamadı.",
             "PAYMENT_ROUTING_NOT_FOUND");
+        await EnsureManageableAsync(routing);
         Guard.Conflict(
             !routing.IsActive,
             "Ödeme yönlendirmesi zaten pasif.",
@@ -80,6 +87,35 @@ public class PaymentStoreRoutingBusinessRules(
             "Genel mağaza yönlendirmesi pasifleştirilemez; yalnız başka mağazaya güncellenebilir.",
             "PAYMENT_ROUTING_DEFAULT_CANNOT_DEACTIVATE");
         return routing;
+    }
+
+    public async Task<int?> GetVisibleChargeTypeIdAsync(int id)
+    {
+        var routing = await routingRepository.GetTrackedByIdAsync(id);
+        if (routing == null) return null;
+        if (routing.SpaceId is int spaceId && !await IsSpaceVisibleAsync(spaceId)) return null;
+        return routing.ChargeTypeId;
+    }
+
+    private async Task EnsureManageableAsync(PaymentStoreRouting routing)
+    {
+        if (routing.SpaceId is int spaceId)
+        {
+            if (!await IsSpaceVisibleAsync(spaceId))
+                throw new BusinessException(
+                    "Ödeme yönlendirmesi bulunamadı.",
+                    ErrorType.NotFound,
+                    "PAYMENT_ROUTING_NOT_FOUND");
+            return;
+        }
+
+        Guard.Forbidden(!scopeReader.GlobalAccess, GeneralForbiddenMessage, PaymentRoutingErrorCodes.GeneralRequiresGlobalAccess);
+    }
+
+    private async Task<bool> IsSpaceVisibleAsync(int spaceId)
+    {
+        var space = await spaceRepository.GetNoTrackingAsync(spaceId);
+        return space != null && scopeReader.IsSpaceInScope(space.Path);
     }
 
     public async Task EnsureNoLeaseSplitAsync(int chargeTypeId, int? spaceId, int? newStoreId)

@@ -20,6 +20,9 @@ public static class SpaceTreePolicy
     public static bool IsAncestorOrSelf(string ancestorPath, string path)
         => path.StartsWith(ancestorPath, StringComparison.Ordinal);
 
+    public static IReadOnlyList<int> GetCoveringIds(string path, IReadOnlySet<int> candidateIds)
+        => ParseIds(path).Where(candidateIds.Contains).ToList();
+
     public static bool CanAddChild(int parentDepth)
         => parentDepth >= 0 && parentDepth < MaxDepth;
 

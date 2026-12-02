@@ -7,9 +7,11 @@ namespace KiraTakip.Services.Interfaces.Spaces;
 public interface ISpaceService
 {
     Task<List<SpaceTreeRow>> GetRootsAsync();
+    Task<List<SpaceOccupancyNodeDto>> GetOccupancyNodesAsync();
     Task<List<SpaceOptionDto>> GetActiveOptionsAsync();
     Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId);
     Task<SpaceDetailDto> GetDetailAsync(int spaceId);
+    Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId);
     Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId);
     Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input);
     Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input);

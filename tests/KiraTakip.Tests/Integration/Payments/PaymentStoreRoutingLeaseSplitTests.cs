@@ -216,7 +216,7 @@ public sealed class PaymentStoreRoutingLeaseSplitTests : IDisposable
         await AddRoutingAsync(seed.TypeId, seed.A, seed.StoreX);
         await AddRoutingAsync(seed.TypeId, seed.B, seed.StoreY);
         var lease = await AddLeaseAsync(seed, LeaseStatus.Active, seed.A, seed.B);
-        var service = CreateService(TestScopes.For(seed.OtherRoot.Path));
+        var service = CreateService(TestScopes.For(seed.B.Path));
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             service.UpsertAsync(new(seed.TypeId, seed.B.Id, seed.StoreZ)));
@@ -258,7 +258,9 @@ public sealed class PaymentStoreRoutingLeaseSplitTests : IDisposable
             TestScopes.Global(),
             unitOfWork,
             new PaymentTestUserContext(),
-            TestBusinessClock.Create());
+            TestBusinessClock.Create(),
+            SpaceTestServices.Occupancy(_context),
+            new KiraTakip.Repositories.Reservations.ReservationRateOverrideRepository(_context));
         var rules = new PaymentStoreRoutingBusinessRules(
             chargeTypeRepository,
             spaceRepository,
@@ -274,7 +276,8 @@ public sealed class PaymentStoreRoutingLeaseSplitTests : IDisposable
             rules,
             lockRepository,
             unitOfWork,
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(),
+            scope ?? TestScopes.Global());
     }
 
     private async Task<Seed> SeedAsync()

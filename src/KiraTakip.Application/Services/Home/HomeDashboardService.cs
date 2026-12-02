@@ -4,7 +4,7 @@ using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Home;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Payment;
-using KiraTakip.Models.Dtos.Space;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Banking;
 using KiraTakip.Services.Interfaces.Charges;
@@ -34,7 +34,7 @@ public class HomeDashboardService(
         var today = clock.Today;
         var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");
 
-        var roots = await spaceService.GetRootsAsync();
+        var nodes = await spaceService.GetOccupancyNodesAsync();
         var leases = await leaseService.GetAllAsync(new GetLeasesInput());
 
         var activeLeases = leases.Where(lease => lease.IsActive).ToList();
@@ -42,60 +42,61 @@ public class HomeDashboardService(
         foreach (var lease in activeLeases)
             totalMonthlyRevenue += lease.MonthlyAmount;
 
+        var rootNamesById = nodes
+            .Where(node => node.Id == node.VisibleRootId)
+            .ToDictionary(node => node.Id, node => node.Name);
+
         var viewModel = new HomeDashboardDto
         {
             DateLabel = today.ToString("d MMMM yyyy, dddd", turkishCulture),
-            TotalRootSpaces = roots.Count,
+            TotalRootSpaces = rootNamesById.Count,
             ActiveLeases = activeLeases.Count,
             ActiveTenantCount = activeLeases.Select(lease => lease.TenantId).Distinct().Count(),
             TotalMonthlyRevenue = totalMonthlyRevenue,
             ProjectedAnnualRevenue = totalMonthlyRevenue * 12,
         };
 
-        // Doluluk Dağılımı — kök alan başına kiralanabilir alan sayısı / aktif sözleşmeli alan sayısı
-        var leasedSpaceIds = activeLeases
-            .Where(lease => lease.SpaceId > 0)
-            .Select(lease => lease.SpaceId)
-            .ToHashSet();
-        var openApplicationSpaceIds = leases
-            .Where(lease => lease.Status is LeaseStatus.Draft or LeaseStatus.RevisionRequested && lease.SpaceId > 0)
-            .Select(lease => lease.SpaceId)
-            .ToHashSet();
-        var vacantSpaces = new List<VacantSpaceSummary>();
+        // Doluluk Dağılımı — görünür kök başına aktif kiralanabilir alanların durum dağılımı
+        var rentableNodes = nodes
+            .Where(node => node.IsActive && node.Usage == SpaceUsage.Rentable)
+            .ToList();
+        var rentableByRoot = rentableNodes.ToLookup(node => node.VisibleRootId);
         var rentableCountsByRoot = new Dictionary<int, int>();
-        foreach (var root in roots)
+        foreach (var (rootId, rootName) in rootNamesById)
         {
-            var tree = await spaceService.GetTreeAsync(root.Id);
-            var rentableNodes = FlattenTree(tree)
-                .Where(node => node.IsActive && node.Usage == SpaceUsage.Rentable)
-                .ToList();
-            var leasedCount = rentableNodes.Count(node => leasedSpaceIds.Contains(node.Id));
-            rentableCountsByRoot[root.Id] = rentableNodes.Count;
+            var rootNodes = rentableByRoot[rootId].ToList();
+            rentableCountsByRoot[rootId] = rootNodes.Count;
             viewModel.SpaceOccupancies.Add(new DashboardSpaceOccupancy
             {
-                RootSpaceId = root.Id,
-                RootSpaceName = root.Name,
-                RentableSpaceCount = rentableNodes.Count,
-                LeasedSpaceCount = leasedCount
+                RootSpaceId = rootId,
+                RootSpaceName = rootName,
+                RentableSpaceCount = rootNodes.Count,
+                OccupiedSpaceCount = rootNodes.Count(node => node.State == SpaceOccupancyState.Occupied),
+                EmptySpaceCount = rootNodes.Count(node => node.State == SpaceOccupancyState.Empty),
+                PreAllocatedSpaceCount = rootNodes.Count(node => node.State == SpaceOccupancyState.PreAllocated),
+                PartiallyOccupiedSpaceCount = rootNodes.Count(node => node.State == SpaceOccupancyState.PartiallyOccupied)
             });
-            vacantSpaces.AddRange(rentableNodes
-                .Where(node => !leasedSpaceIds.Contains(node.Id) && !openApplicationSpaceIds.Contains(node.Id))
-                .Select(node => new VacantSpaceSummary
-                {
-                    SpaceId = node.Id,
-                    RootSpaceName = root.Name,
-                    SpaceName = node.Name,
-                    Area = node.Area
-                }));
         }
         viewModel.SpaceOccupancies = viewModel.SpaceOccupancies
             .OrderByDescending(occupancy => occupancy.RentableSpaceCount)
             .ToList();
+        var vacantSpaces = rentableNodes
+            .Where(node => node.State == SpaceOccupancyState.Empty)
+            .Select(node => new VacantSpaceSummary
+            {
+                SpaceId = node.Id,
+                RootSpaceName = rootNamesById[node.VisibleRootId],
+                SpaceName = node.Name,
+                Area = node.Area
+            })
+            .ToList();
         viewModel.RentableSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.RentableSpaceCount);
-        viewModel.LeasedSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.LeasedSpaceCount);
-        viewModel.VacantSpaces = viewModel.RentableSpaces - viewModel.LeasedSpaces;
+        viewModel.OccupiedSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.OccupiedSpaceCount);
+        viewModel.VacantSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.EmptySpaceCount);
+        viewModel.PreAllocatedSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.PreAllocatedSpaceCount);
+        viewModel.PartiallyOccupiedSpaces = viewModel.SpaceOccupancies.Sum(occupancy => occupancy.PartiallyOccupiedSpaceCount);
         viewModel.OccupancyCountRate = viewModel.RentableSpaces > 0
-            ? Math.Round((decimal)viewModel.LeasedSpaces / viewModel.RentableSpaces * 100m, 1)
+            ? Math.Round((decimal)viewModel.OccupiedSpaces / viewModel.RentableSpaces * 100m, 1)
             : 0m;
 
         // Süresi Dolmak Üzere — durum özeti + ortalama süre özeti
@@ -266,11 +267,9 @@ public class HomeDashboardService(
 
             // Top 5 gelir getiren kök alan (son 12 ay charge dönemleri, ödenen tutara göre)
             var lastYear = today.AddYears(-1);
-            var rootNamesById = roots.ToDictionary(root => root.Id, root => root.Name);
             viewModel.TopRevenueRootSpaces = charges
                 .Where(charge => charge.PeriodStart >= lastYear && charge.PaidAmount > 0 && !string.IsNullOrEmpty(charge.SpacePath))
-                .Select(charge => (Charge: charge, RootId: roots
-                    .Select(root => root.Id)
+                .Select(charge => (Charge: charge, RootId: rootNamesById.Keys
                     .FirstOrDefault(rootId => charge.SpacePath!.Contains($"/{rootId}/"))))
                 .Where(item => item.RootId != 0)
                 .GroupBy(item => item.RootId)
@@ -333,13 +332,5 @@ public class HomeDashboardService(
         }
 
         return viewModel;
-    }
-
-    private static IEnumerable<SpaceTreeNodeDto> FlattenTree(SpaceTreeNodeDto node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-            foreach (var descendant in FlattenTree(child))
-                yield return descendant;
     }
 }

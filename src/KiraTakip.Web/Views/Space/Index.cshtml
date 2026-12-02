@@ -23,6 +23,7 @@
                     <th>Kullanım</th>
                     <th class="text-right">m²</th>
                     <th class="w-24">Durum</th>
+                    <th>Doluluk</th>
                 </tr>
             </thead>
             <tbody>
@@ -40,11 +41,29 @@
                             else
                             { <span class="badge badge-gecmis">Pasif</span> }
                         </td>
+                        <td>
+                            @if (!root.IsActive)
+                            {
+                                <span class="badge badge-gecmis">Pasif</span>
+                            }
+                            else if (Model.Occupancy.TryGetValue(root.Id, out var occupancy))
+                            {
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="badge @SpaceDisplay.OccupancyBadge(occupancy.State)">@SpaceDisplay.OccupancyText(occupancy.State)</span>
+                                    @if (occupancy.RentableCount > 0)
+                                    {
+                                        <span class="text-xs text-muted">
+                                            Kiralanabilir @occupancy.RentableCount: Boş @occupancy.Empty · Ön tahsisli @occupancy.PreAllocated · Kısmen dolu @occupancy.PartiallyOccupied · Dolu @occupancy.Occupied
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </td>
                     </tr>
                 }
                 @if (!Model.Roots.Any())
                 {
-                    <tr><td colspan="6" class="text-center py-8 text-muted">Henüz kök alan tanımlanmamış.</td></tr>
+                    <tr><td colspan="7" class="text-center py-8 text-muted">Henüz kök alan tanımlanmamış.</td></tr>
                 }
             </tbody>
         </table>

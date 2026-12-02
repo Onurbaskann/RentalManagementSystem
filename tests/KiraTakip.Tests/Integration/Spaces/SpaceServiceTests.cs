@@ -1,7 +1,9 @@
 using KiraTakip.Models.Entities;
 using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
+using KiraTakip.Tests.Integration.PreAllocations;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -277,5 +279,99 @@ public class SpaceServiceTests : IDisposable
         await AddChildAsync(r1, typeId, Code("C"));
         await AssertBusinessErrorAsync(() => AddChildAsync(r1, typeId, Code("C")), "Space.CodeExists");
         await AddChildAsync(r2, typeId, Code("C"));
+    }
+
+    [Fact]
+    public async Task GetTree_FillsOccupancyState_ForEachNode()
+    {
+        var data = new PreAllocationTestContext(_ctx);
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var held = await AddChildAsync(root, typeId, Code("A"));
+        var free = await AddChildAsync(root, typeId, Code("B"));
+        var tenant = await data.NewTenantAsync();
+        await data.AddAsync(held, tenant.Id, TestBusinessClock.Create().Now.AddDays(1));
+
+        var tree = await _svc.Spaces.GetTreeAsync(root);
+
+        Assert.Equal(SpaceOccupancyState.PartiallyOccupied, tree.OccupancyState);
+        Assert.Equal(SpaceOccupancyState.PreAllocated, tree.Children.Single(c => c.Id == held).OccupancyState);
+        Assert.Equal(SpaceOccupancyState.Empty, tree.Children.Single(c => c.Id == free).OccupancyState);
+    }
+
+    [Fact]
+    public async Task GetReservationRule_ReturnsOwnRule_WithoutSourceLabel()
+    {
+        var (_, child, _) = await NewRuleTreeAsync();
+
+        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(child));
+
+        Assert.Equal(250m, rule.PeriodRate);
+        Assert.Equal(30, rule.BillingPeriodMinutes);
+        Assert.Equal(10, rule.FreeDurationMinutes);
+        Assert.Equal(20m, rule.KdvRate);
+        Assert.StartsWith("Rez Borc", rule.ChargeTypeName);
+        Assert.Null(rule.InheritedFromName);
+    }
+
+    [Fact]
+    public async Task GetReservationRule_UsesNearestAncestor_AndExposesOnlyItsName()
+    {
+        var (_, _, grandChild) = await NewRuleTreeAsync();
+
+        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(grandChild));
+
+        Assert.Equal($"Ad {Code("A")}", rule.InheritedFromName);
+        Assert.Equal(250m, rule.PeriodRate);
+        Assert.Empty(typeof(SpaceReservationRuleDto).GetProperties().Where(p => p.Name.EndsWith("Id", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task GetReservationRule_ReturnsNull_WhenNoRuleInChain()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+
+        Assert.Null(await _svc.Spaces.GetReservationRuleAsync(root));
+    }
+
+    [Fact]
+    public async Task GetReservationRule_OutOfScopeSpace_IsForbidden_AndMissingSpace_IsNotFound()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var other = (await _svc.Spaces.CreateAsync(Root(typeId, Code("O")))).Id;
+        var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(root)).Path));
+
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetReservationRuleAsync(other), "Space.Forbidden");
+        var missing = await Assert.ThrowsAsync<BusinessException>(() => _svc.Spaces.GetReservationRuleAsync(int.MaxValue));
+        Assert.Equal(ErrorType.NotFound, missing.ErrorType);
+    }
+
+    private async Task<(int Root, int Child, int GrandChild)> NewRuleTreeAsync()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var child = await AddChildAsync(root, typeId, Code("A"), usage: SpaceUsage.Reservable);
+        var grandChild = await AddChildAsync(child, typeId, Code("B"), usage: SpaceUsage.NotRentable);
+        var chargeType = new ChargeType
+        {
+            Name = $"Rez Borc {_uid}",
+            Code = $"RZB_{_uid}",
+            Behavior = ChargeTypeBehavior.ReservationSpecific
+        };
+        _ctx.ChargeTypes.Add(chargeType);
+        await _ctx.SaveChangesAsync();
+        _ctx.RezervasyonTarifeler.Add(new ReservationRateOverride
+        {
+            SpaceId = child,
+            ChargeTypeId = chargeType.Id,
+            FreeDurationMinutes = 10,
+            BillingPeriodMinutes = 30,
+            PeriodRate = 250m,
+            KdvRate = 20m
+        });
+        await _ctx.SaveChangesAsync();
+        return (root, child, grandChild);
     }
 }

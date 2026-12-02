@@ -10,6 +10,7 @@ public interface ISpaceRepository : IRepositoryBase<Space>
     Task<Space?> GetNoTrackingAsync(int id);
     Task<List<SpaceTreeRow>> GetRootRowsAsync(SpaceAccessScope scope);
     Task<List<SpaceTreeRow>> GetTreeRowsAsync(string rootPath);
+    Task<List<SpaceOccupancyRow>> GetOccupancyRowsAsync(IReadOnlyCollection<string> rootPaths);
     Task<List<Space>> GetAncestorsAsync(string path);
     Task<List<Space>> GetSubtreeForUpdateAsync(string path);
     Task<List<Space>> GetChildrenAsync(int parentId);

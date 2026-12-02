@@ -36,6 +36,7 @@ public interface IChargeRepository : IRepositoryBase<Charge>
     Task<int> GetCancelledManualChargeCountAsync(SpaceAccessScope scope);
     // Düz liste: aktif alanlar (kapsamdakiler), ad zinciriyle.
     Task<List<ChargeSpaceOptionDto>> GetManualChargeSpaceOptionsAsync(SpaceAccessScope scope);
+    Task<List<ChargeSpaceOptionDto>> GetReportSpaceOptionsAsync(SpaceAccessScope scope);
 
     // Business logic — entity döner (tracked)
     Task<List<Charge>> GetChargesToMarkOverdueAsync(DateTime today);

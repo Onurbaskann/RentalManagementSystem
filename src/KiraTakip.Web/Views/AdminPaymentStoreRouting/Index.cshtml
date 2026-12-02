@@ -81,8 +81,15 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
 
             <div class="form-group">
                 <label class="form-label">Alan</label>
-                <select asp-for="Form.SpaceId" name="SpaceId" class="form-control">
-                    <option value="">Genel — tüm alanlar</option>
+                <select asp-for="Form.SpaceId" name="SpaceId" class="form-control" required="@(!Model.Data.CanManageGeneral)">
+                    @if (Model.Data.CanManageGeneral)
+                    {
+                        <option value="">Genel — tüm alanlar</option>
+                    }
+                    else
+                    {
+                        <option value="">Alan seçiniz</option>
+                    }
                     @foreach (var item in Model.Data.Spaces)
                     {
                         <option value="@item.Id" selected="@(Model.Form.SpaceId == item.Id)">@item.NamePath</option>

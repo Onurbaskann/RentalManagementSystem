@@ -114,6 +114,11 @@ public class AdminUserService(
             .GetScopeIdsAsync(managedUser.Id, ScopeType.Space);
         await EnsureTargetWithinActorScopeAsync(managedUser, selectedSpaceIds);
         var roleId = await userRoleRepository.GetFirstRoleIdAsync(managedUser.Id) ?? 0;
+        var options = await GetFormOptionsAsync();
+        var preservedCount = SpaceAssignmentPolicy.GetPreservedIds(
+            scopeReader.SpaceScope,
+            selectedSpaceIds,
+            options.Spaces.ToDictionary(space => space.Id, space => space.Path)).Count;
 
         return new AdminUserEditDataDto(
             managedUser.Id,
@@ -124,7 +129,8 @@ public class AdminUserService(
             managedUser.Id == input.CurrentUserId,
             managedUser.HasAccessToAllSpaces,
             selectedSpaceIds,
-            await GetFormOptionsAsync());
+            options,
+            preservedCount);
     }
 
     [Transactional]

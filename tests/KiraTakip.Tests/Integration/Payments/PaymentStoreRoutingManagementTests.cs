@@ -156,6 +156,100 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         Assert.False(missing.IsChargeTypeActive);
     }
 
+    [Fact]
+    public async Task GetManagementDataAsync_ScopedActor_SeesOnlyInScopeSpacesAndRoutingsPlusGeneral()
+    {
+        var seed = await SeedAsync();
+        var other = await SpaceTestSeed.AddRootAsync(_context, Unique("Diğer"));
+        var global = CreateService();
+        await global.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreAId));
+        await global.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreBId));
+        await global.UpsertAsync(new(seed.ChargeTypeId, other.Id, seed.StoreBId));
+        var rootPath = (await _context.Spaces.AsNoTracking().SingleAsync(item => item.Id == seed.ParentSpaceId)).Path;
+        var chargeTypeName = (await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == seed.ChargeTypeId)).Name;
+        var query = new TableQuery { Q = chargeTypeName, Size = 100 };
+
+        var scoped = await CreateService(TestScopes.For(rootPath)).GetManagementDataAsync(query);
+        var full = await global.GetManagementDataAsync(query);
+
+        Assert.Contains(scoped.Spaces, item => item.Id == seed.SpaceId);
+        Assert.DoesNotContain(scoped.Spaces, item => item.Id == other.Id);
+        Assert.Contains(scoped.Routings.Items, item => item.SpaceId == seed.SpaceId);
+        Assert.Contains(scoped.Routings.Items, item => item.SpaceId == null);
+        Assert.DoesNotContain(scoped.Routings.Items, item => item.SpaceId == other.Id);
+        Assert.False(scoped.CanManageGeneral);
+
+        Assert.Contains(full.Spaces, item => item.Id == other.Id);
+        Assert.Contains(full.Routings.Items, item => item.SpaceId == other.Id);
+        Assert.Contains(full.Routings.Items, item => item.SpaceId == null);
+        Assert.True(full.CanManageGeneral);
+    }
+
+    [Fact]
+    public async Task ScopedActor_SaveAndDeactivateOutOfScopeTarget_ReturnNotFound()
+    {
+        var seed = await SeedAsync();
+        var other = await SpaceTestSeed.AddRootAsync(_context, Unique("Diğer"));
+        var global = CreateService();
+        await global.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreAId));
+        await global.UpsertAsync(new(seed.ChargeTypeId, other.Id, seed.StoreBId));
+        var otherRouting = await _context.PaymentStoreRoutings.SingleAsync(item => item.SpaceId == other.Id);
+        var rootPath = (await _context.Spaces.AsNoTracking().SingleAsync(item => item.Id == seed.ParentSpaceId)).Path;
+        var scoped = CreateService(TestScopes.For(rootPath));
+
+        var save = await Assert.ThrowsAsync<BusinessException>(() =>
+            scoped.UpsertAsync(new(seed.ChargeTypeId, other.Id, seed.StoreAId)));
+        var missingSpace = await Assert.ThrowsAsync<BusinessException>(() =>
+            scoped.UpsertAsync(new(seed.ChargeTypeId, int.MaxValue, seed.StoreAId)));
+        var deactivate = await Assert.ThrowsAsync<BusinessException>(() =>
+            scoped.DeactivateOverrideAsync(otherRouting.Id));
+
+        Assert.Equal(ErrorType.NotFound, save.ErrorType);
+        Assert.Equal(missingSpace.Message, save.Message);
+        Assert.Equal(missingSpace.Code, save.Code);
+        Assert.Equal(ErrorType.NotFound, deactivate.ErrorType);
+        Assert.Null(await scoped.GetOverrideChargeTypeIdAsync(otherRouting.Id));
+        Assert.True((await _context.PaymentStoreRoutings.AsNoTracking().SingleAsync(item => item.Id == otherRouting.Id)).IsActive);
+    }
+
+    [Fact]
+    public async Task ScopedActor_GeneralRouting_IsReadOnlyForbiddenToChange_AndInScopeSaveWorks()
+    {
+        var seed = await SeedAsync();
+        var global = CreateService();
+        await global.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreAId));
+        var general = await _context.PaymentStoreRoutings.SingleAsync(item =>
+            item.ChargeTypeId == seed.ChargeTypeId && item.SpaceId == null);
+        var rootPath = (await _context.Spaces.AsNoTracking().SingleAsync(item => item.Id == seed.ParentSpaceId)).Path;
+        var scoped = CreateService(TestScopes.For(rootPath));
+
+        var save = await Assert.ThrowsAsync<BusinessException>(() =>
+            scoped.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreBId)));
+        var deactivate = await Assert.ThrowsAsync<BusinessException>(() =>
+            scoped.DeactivateOverrideAsync(general.Id));
+        await scoped.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreBId));
+
+        Assert.Equal(ErrorType.Forbidden, save.ErrorType);
+        Assert.Equal(PaymentRoutingErrorCodes.GeneralRequiresGlobalAccess, save.Code);
+        Assert.Equal(ErrorType.Forbidden, deactivate.ErrorType);
+        Assert.Equal(seed.ChargeTypeId, await scoped.GetOverrideChargeTypeIdAsync(general.Id));
+        Assert.Equal(seed.StoreAId, (await _context.PaymentStoreRoutings.AsNoTracking().SingleAsync(item => item.Id == general.Id)).StoreId);
+        Assert.Contains(await _context.PaymentStoreRoutings.AsNoTracking().ToListAsync(),
+            item => item.SpaceId == seed.SpaceId && item.IsActive && item.StoreId == seed.StoreBId);
+    }
+
+    [Fact]
+    public async Task DeactivateOverrideAsync_ReturnsChargeTypeIdOfDeactivatedRouting()
+    {
+        var seed = await SeedAsync();
+        var service = CreateService();
+        await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreAId));
+        var routing = await _context.PaymentStoreRoutings.SingleAsync(item => item.SpaceId == seed.SpaceId);
+
+        Assert.Equal(seed.ChargeTypeId, await service.GetOverrideChargeTypeIdAsync(routing.Id));
+        Assert.Equal(seed.ChargeTypeId, await service.DeactivateOverrideAsync(routing.Id));
+    }
+
     private sealed class NoOpScopeCacheInvalidator : IPermissionScopeCacheInvalidator
     {
         public void InvalidateAfterCommit(string userId)
@@ -167,7 +261,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         }
     }
 
-    private PaymentStoreRoutingService CreateService()
+    private PaymentStoreRoutingService CreateService(IPermissionScopeReader? scope = null)
     {
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var chargeTypeRepository = new ChargeTypeRepository(_context);
@@ -183,13 +277,15 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             TestScopes.Global(),
             unitOfWork,
             new PaymentTestUserContext(),
-            TestBusinessClock.Create());
+            TestBusinessClock.Create(),
+            KiraTakip.Tests.Integration.Spaces.SpaceTestServices.Occupancy(_context),
+            new KiraTakip.Repositories.Reservations.ReservationRateOverrideRepository(_context));
         var rules = new PaymentStoreRoutingBusinessRules(
             chargeTypeRepository,
             spaceRepository,
             storeRepository,
             routingRepository,
-            TestScopes.Global(),
+            scope ?? TestScopes.Global(),
             TestBusinessClock.Create());
         return new PaymentStoreRoutingService(
             routingRepository,
@@ -199,7 +295,8 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             rules,
             new SpaceLockRepository(_context),
             unitOfWork,
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(),
+            scope ?? TestScopes.Global());
     }
 
     private async Task<Seed> SeedAsync()

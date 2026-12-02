@@ -56,18 +56,22 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
     [Authorize(Policy = PermissionCatalog.PaymentRouting.Deactivate)]
     public async Task<IActionResult> Deactivate(int id)
     {
+        int chargeTypeId;
         try
         {
-            await routingService.DeactivateOverrideAsync(id);
+            chargeTypeId = await routingService.DeactivateOverrideAsync(id);
         }
         catch (BusinessException exception)
         {
             TempData["Error"] = exception.Message;
-            return RedirectToAction(nameof(Index));
+            var failedChargeTypeId = await routingService.GetOverrideChargeTypeIdAsync(id);
+            return failedChargeTypeId.HasValue
+                ? RedirectToAction(nameof(Index), new { chargeTypeId = failedChargeTypeId.Value })
+                : RedirectToAction(nameof(Index));
         }
 
         TempData["Success"] = "Yönlendirme kaldırıldı. Bu kapsamdaki yeni ödemeler bir üst kapsamın mağazasına yönlendirilecek.";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { chargeTypeId });
     }
 
     private async Task<PaymentStoreRoutingIndexViewModel> BuildViewModelAsync(

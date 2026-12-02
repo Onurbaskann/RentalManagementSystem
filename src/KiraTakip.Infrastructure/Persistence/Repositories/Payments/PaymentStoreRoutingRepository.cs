@@ -1,6 +1,7 @@
 using KiraTakip.Models.Common;
 using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Common;
@@ -12,9 +13,16 @@ namespace KiraTakip.Repositories.Payments;
 public class PaymentStoreRoutingRepository(ApplicationDbContext context)
     : RepositoryBase<PaymentStoreRouting>(context), IPaymentStoreRoutingRepository
 {
-    public Task<PagedResult<PaymentStoreRoutingListItemDto>> GetPagedListAsync(TableQuery tableQuery)
+    public Task<PagedResult<PaymentStoreRoutingListItemDto>> GetPagedListAsync(TableQuery tableQuery, SpaceAccessScope scope)
     {
         var query = _dbSet.AsNoTracking();
+        if (!scope.HasGlobalAccess)
+        {
+            var roots = scope.RootPaths.ToList();
+            query = query.Where(routing =>
+                routing.SpaceId == null || roots.Any(root => routing.Space!.Path.StartsWith(root)));
+        }
+
         if (!string.IsNullOrWhiteSpace(tableQuery.Q))
         {
             var search = tableQuery.Q.Trim();

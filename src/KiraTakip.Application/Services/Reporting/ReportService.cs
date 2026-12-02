@@ -54,8 +54,8 @@ public class ReportService(
             .OrderBy(chargeType => chargeType.Name)
             .Select(chargeType => new ReportChargeTypeOptionDto(chargeType.Id, chargeType.Name))
             .ToList();
-        report.Spaces = (await chargeRepository.GetManualChargeSpaceOptionsAsync(scope))
-            .Select(space => new ReportSpaceOptionDto(space.Id, space.NamePath))
+        report.Spaces = (await chargeRepository.GetReportSpaceOptionsAsync(scope))
+            .Select(space => new ReportSpaceOptionDto(space.Id, space.NamePath, space.IsActive))
             .ToList();
         report.SelectedSpaceId = input.SpaceId;
         report.SelectedStoreId = input.StoreId;

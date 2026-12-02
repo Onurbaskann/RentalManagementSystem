@@ -44,6 +44,23 @@ public class PreAllocationRepository(ApplicationDbContext ctx, IBusinessClock cl
             .ToList();
     }
 
+    public async Task<IReadOnlyList<OccupancyRecord>> GetActiveByPathsAsync(IReadOnlyCollection<string> paths, DateTime now)
+    {
+        var ancestorIds = paths.SelectMany(SpaceTreePolicy.GetAncestorIds).Distinct().ToList();
+
+        var rows = await _dbSet.AsNoTracking()
+            .Where(p => p.Status == PreAllocationStatus.Active && now < p.HoldUntil
+                        && (ancestorIds.Contains(p.SpaceId) || paths.Any(x => p.Space.Path.StartsWith(x))))
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.Id, p.SpaceId, p.Space.Path, p.TenantId, p.StartDate, p.EndDate })
+            .ToListAsync();
+
+        return rows
+            .Select(r => new OccupancyRecord(
+                OccupancyKind.PreAllocation, r.Id, r.SpaceId, r.Path, r.TenantId, null, r.StartDate, r.EndDate))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<int>> GetExpiredCandidateIdsAsync(DateTime now, int batchSize)
         => await _dbSet.AsNoTracking()
             .Where(p => p.Status == PreAllocationStatus.Active && p.HoldUntil <= now)

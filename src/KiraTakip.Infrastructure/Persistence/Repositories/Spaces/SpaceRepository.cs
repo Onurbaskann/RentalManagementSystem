@@ -29,6 +29,16 @@ public class SpaceRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
     public Task<List<SpaceTreeRow>> GetTreeRowsAsync(string rootPath)
         => ToRows(_dbSet.AsNoTracking().Where(s => s.Path.StartsWith(rootPath))).ToListAsync();
 
+    public Task<List<SpaceOccupancyRow>> GetOccupancyRowsAsync(IReadOnlyCollection<string> rootPaths)
+    {
+        var roots = rootPaths.ToList();
+        return _dbSet.AsNoTracking()
+            .Where(s => roots.Any(p => s.Path.StartsWith(p)))
+            .OrderBy(s => s.Depth).ThenBy(s => s.SortOrder).ThenBy(s => s.Name)
+            .Select(s => new SpaceOccupancyRow(s.Id, s.ParentId, s.Name, s.Path, s.Usage, s.Area, s.IsActive))
+            .ToListAsync();
+    }
+
     public Task<List<Space>> GetAncestorsAsync(string path)
     {
         var ids = SpaceTreePolicy.GetAncestorIds(path);

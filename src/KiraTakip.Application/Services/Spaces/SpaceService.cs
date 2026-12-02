@@ -6,6 +6,7 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Identity;
+using KiraTakip.Repositories.Interfaces.Reservations;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Spaces;
@@ -22,7 +23,9 @@ public class SpaceService(
     IPermissionScopeReader scopeReader,
     IUnitOfWork uow,
     ICurrentUserContext currentUser,
-    IBusinessClock clock) : ISpaceService
+    IBusinessClock clock,
+    ISpaceOccupancyService occupancyService,
+    IReservationRateOverrideRepository reservationRateRepository) : ISpaceService
 {
     private SpaceAccessScope Scope => scopeReader.SpaceScope;
 
@@ -37,6 +40,40 @@ public class SpaceService(
 
     public Task<List<SpaceTreeRow>> GetRootsAsync() => spaceRepository.GetRootRowsAsync(Scope);
 
+    public async Task<List<SpaceOccupancyNodeDto>> GetOccupancyNodesAsync()
+    {
+        var roots = await spaceRepository.GetRootRowsAsync(Scope);
+        if (roots.Count == 0)
+            return [];
+
+        var rootPaths = await spaceRepository.GetPathsAsync(roots.Select(r => r.Id).ToList());
+        var rows = await spaceRepository.GetOccupancyRowsAsync(rootPaths);
+        var states = await occupancyService.GetStatesAsync(rootPaths, rows);
+
+        var visibleRootIds = new Dictionary<int, int>(rows.Count);
+        var namePaths = new Dictionary<int, string>(rows.Count);
+        var result = new List<SpaceOccupancyNodeDto>(rows.Count);
+        foreach (var row in rows)
+        {
+            var hasVisibleParent = row.ParentId is int parentId && visibleRootIds.ContainsKey(parentId);
+            var visibleRootId = hasVisibleParent ? visibleRootIds[row.ParentId!.Value] : row.Id;
+            visibleRootIds[row.Id] = visibleRootId;
+            namePaths[row.Id] = hasVisibleParent ? $"{namePaths[row.ParentId!.Value]} / {row.Name}" : row.Name;
+            result.Add(new SpaceOccupancyNodeDto(
+                row.Id,
+                hasVisibleParent ? row.ParentId : null,
+                visibleRootId,
+                row.Name,
+                namePaths[row.Id],
+                row.Usage,
+                row.IsActive,
+                row.Area,
+                states[row.Id]));
+        }
+
+        return result;
+    }
+
     private async Task EnsureInScopeAsync(int spaceId)
         => EnsureInScope(Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound));
 
@@ -47,7 +84,8 @@ public class SpaceService(
         var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
         EnsureInScope(space);
         var rows = await spaceRepository.GetTreeRowsAsync(space.Path);
-        var nodes = rows.ToDictionary(r => r.Id, ToNode);
+        var states = await occupancyService.GetStatesAsync([space.Path]);
+        var nodes = rows.ToDictionary(r => r.Id, r => ToNode(r, states.GetValueOrDefault(r.Id)));
         foreach (var row in rows)
         {
             if (row.Id != spaceId && row.ParentId is int parentId && nodes.TryGetValue(parentId, out var parent))
@@ -63,6 +101,18 @@ public class SpaceService(
         return new SpaceDetailDto(
             s.Id, s.ParentId, s.SpaceTypeId, s.Code, s.Name, s.SortOrder, s.Description,
             s.Area, s.Usage, s.IsPreAllocatable, s.IsShared, s.IsActive, s.Depth);
+    }
+
+    public async Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId)
+    {
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        EnsureInScope(space);
+        var rule = await reservationRateRepository.GetActiveForSpaceAsync(space.Id, space.Path, includeSelf: true);
+        return rule == null
+            ? null
+            : new SpaceReservationRuleDto(
+                rule.PeriodRate, rule.BillingPeriodMinutes, rule.FreeDurationMinutes, rule.KdvRate,
+                rule.ChargeType.Name, rule.SpaceId == space.Id ? null : rule.Space.Name);
     }
 
     public async Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId)
@@ -408,7 +458,7 @@ public class SpaceService(
 
     private static string Format(bool value) => value ? bool.TrueString : bool.FalseString;
 
-    private static SpaceTreeNodeDto ToNode(SpaceTreeRow row) => new()
+    private static SpaceTreeNodeDto ToNode(SpaceTreeRow row, SpaceOccupancyState state) => new()
     {
         Id = row.Id,
         ParentId = row.ParentId,
@@ -418,6 +468,7 @@ public class SpaceService(
         Usage = row.Usage,
         Area = row.Area,
         IsActive = row.IsActive,
-        Depth = row.Depth
+        Depth = row.Depth,
+        OccupancyState = state
     };
 }

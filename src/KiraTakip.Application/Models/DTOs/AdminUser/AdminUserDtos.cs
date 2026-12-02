@@ -78,5 +78,6 @@ public record AdminUserEditDataDto(
     bool IsCurrentUser,
     bool HasAccessToAllSpaces,
     List<int> SelectedSpaceIds,
-    AdminUserFormOptionsDto Options);
+    AdminUserFormOptionsDto Options,
+    int PreservedAssignmentCount = 0);
 

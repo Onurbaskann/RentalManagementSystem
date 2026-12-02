@@ -1,5 +1,6 @@
 using KiraTakip.Authorization;
 using KiraTakip.Data;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Auditing;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -160,7 +161,7 @@ public class TenantUserService(
             visibleRoles,
             spaces,
             scopeReader.GlobalAccess,
-            await leaseRepository.GetTenantLeaseCoverageAsync(input.TenantId, scopeReader.SpaceScope));
+            await BuildLeaseCoverageAsync(input.TenantId, spaces.Select(space => space.Id)));
     }
 
     public async Task SendInvitationAsync(SendTenantInvitationInput input)
@@ -311,7 +312,9 @@ public class TenantUserService(
             leaseSpaces,
             reservableSpaces,
             scopeReader.GlobalAccess,
-            await leaseRepository.GetTenantLeaseCoverageAsync(input.TenantId, scopeReader.SpaceScope));
+            await BuildLeaseCoverageAsync(
+                input.TenantId,
+                leaseSpaces.Select(space => space.Id).Concat(reservableSpaces.Select(space => space.Id))));
     }
 
     public async Task EditTenantUserAsync(EditTenantUserInput input)
@@ -557,6 +560,17 @@ public class TenantUserService(
             or TimeoutException
             || exception.GetType().Namespace?.StartsWith("MailKit", StringComparison.Ordinal) == true
             || exception.GetType().Namespace?.StartsWith("MimeKit", StringComparison.Ordinal) == true;
+
+    private async Task<List<TenantLeaseCoverageDto>> BuildLeaseCoverageAsync(int tenantId, IEnumerable<int> optionIds)
+    {
+        var options = optionIds.ToHashSet();
+        var leases = await leaseRepository.GetTenantLeaseCoverageAsync(tenantId, scopeReader.SpaceScope);
+        return leases
+            .Select(lease => new TenantLeaseCoverageDto(
+                lease.LeaseNo,
+                lease.AreaPaths.Select(path => SpaceTreePolicy.GetCoveringIds(path, options)).ToList()))
+            .ToList();
+    }
 
     private async Task<(List<LeaseSpaceOptionDto> LeaseSpaces, List<ReservationSpaceOptionDto> ReservableSpaces)>
         GetAssignableSpacesAsync(int tenantId, SpaceAccessScope accessScope)

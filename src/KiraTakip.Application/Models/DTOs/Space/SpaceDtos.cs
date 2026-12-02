@@ -46,6 +46,26 @@ public record SpaceTreeRow(
     int Depth,
     int SortOrder);
 
+public record SpaceOccupancyRow(
+    int Id,
+    int? ParentId,
+    string Name,
+    string Path,
+    SpaceUsage Usage,
+    decimal Area,
+    bool IsActive);
+
+public record SpaceOccupancyNodeDto(
+    int Id,
+    int? ParentId,
+    int VisibleRootId,
+    string Name,
+    string NamePath,
+    SpaceUsage Usage,
+    bool IsActive,
+    decimal Area,
+    SpaceOccupancyState State);
+
 public class SpaceTreeNodeDto
 {
     public int Id { get; init; }
@@ -57,6 +77,7 @@ public class SpaceTreeNodeDto
     public decimal Area { get; init; }
     public bool IsActive { get; init; }
     public int Depth { get; init; }
+    public SpaceOccupancyState OccupancyState { get; init; }
     public List<SpaceTreeNodeDto> Children { get; } = new();
 }
 
@@ -74,6 +95,14 @@ public record SpaceDetailDto(
     bool IsShared,
     bool IsActive,
     int Depth);
+
+public record SpaceReservationRuleDto(
+    decimal PeriodRate,
+    int BillingPeriodMinutes,
+    int FreeDurationMinutes,
+    decimal KdvRate,
+    string ChargeTypeName,
+    string? InheritedFromName);
 
 public record SpaceHistoryDto(SpaceHistoryField Field, string? OldValue, string? NewValue, DateTime ChangedAt, string UserId);
 

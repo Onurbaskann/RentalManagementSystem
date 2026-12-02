@@ -62,9 +62,39 @@ public static class SpaceRateOperations
     public const string Delete = "Delete";
 }
 
+public static class SpaceTabs
+{
+    public const string General = "genel";
+    public const string Children = "alt-alan";
+    public const string Address = "adres";
+    public const string Attributes = "ozellikler";
+    public const string Rates = "tarifeler";
+    public const string ReservationRule = "rezervasyon";
+    public const string History = "tarihce";
+
+    private static readonly string[] All = [General, Children, Address, Attributes, Rates, ReservationRule, History];
+
+    public static string Resolve(string? tab, bool isRoot)
+    {
+        var key = All.FirstOrDefault(t => string.Equals(t, tab, StringComparison.OrdinalIgnoreCase)) ?? General;
+        return key == Address && !isRoot ? General : key;
+    }
+}
+
+public record SpaceRootOccupancy(
+    SpaceOccupancyState State,
+    int Empty,
+    int PreAllocated,
+    int PartiallyOccupied,
+    int Occupied)
+{
+    public int RentableCount => Empty + PreAllocated + PartiallyOccupied + Occupied;
+}
+
 public class SpaceIndexViewModel
 {
     public List<SpaceTreeRow> Roots { get; set; } = new();
+    public Dictionary<int, SpaceRootOccupancy> Occupancy { get; set; } = new();
     public List<SpaceTypeDto> Types { get; set; } = new();
     public SpaceFormViewModel Form { get; set; } = new();
 }
@@ -72,6 +102,9 @@ public class SpaceIndexViewModel
 public class SpaceTreeViewModel
 {
     public SpaceTreeNodeDto Tree { get; set; } = null!;
+    public SpaceTreeNodeDto SelectedNode { get; set; } = null!;
+    public string ActiveTab { get; set; } = SpaceTabs.General;
+    public SpaceReservationRuleDto? ReservationRule { get; set; }
     public SpaceDetailDto Selected { get; set; } = null!;
     public bool IsRoot => Selected.ParentId == null;
     public int RootId => Tree.Id;
@@ -128,6 +161,22 @@ public static class SpaceDisplay
         SpaceUsage.Rentable => "badge-kirali",
         SpaceUsage.Reservable => "badge-surek",
         _ => "badge-bos"
+    };
+
+    public static string OccupancyText(SpaceOccupancyState state) => state switch
+    {
+        SpaceOccupancyState.Empty => "Boş",
+        SpaceOccupancyState.PreAllocated => "Ön tahsisli",
+        SpaceOccupancyState.PartiallyOccupied => "Kısmen dolu",
+        _ => "Dolu"
+    };
+
+    public static string OccupancyBadge(SpaceOccupancyState state) => state switch
+    {
+        SpaceOccupancyState.Empty => "badge-doluluk-bos",
+        SpaceOccupancyState.PreAllocated => "badge-doluluk-on-tahsis",
+        SpaceOccupancyState.PartiallyOccupied => "badge-doluluk-kismen",
+        _ => "badge-doluluk-dolu"
     };
 
     public static string DataType(AttributeDataType type) => type switch

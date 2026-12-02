@@ -579,6 +579,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 
 - **İçerik:** ağaç seçicinin son hali, doluluk rozetleri (analiz §3.2), dashboard ve listelerde doluluk, alan detay sekmeleri, fatura kırılım ekranı son hali, menü düzeni.
 - **Kabul:** Onur'un tarayıcıda gezinti onayı.
+- **KOD TAMAM (2026-12-02, commit Onur'da), tarayıcı kabulü bekliyor:** H1–H5 uygulandı (kart `refactor-alan-f5-parcalar.md`); doluluk dört durumu (`SpaceOccupancyPolicy.DetermineStates`, bugüne göre, pasif alan dışarıda), alan ağacı rozetleri ve sekmeleri, rezervasyon kuralı sekmesi, kök liste ve ana sayfa doluluğu, rapor filtresinde pasif alanlar, ödeme yönlendirme yönetimi kapsamlı (Onur kararı), yetki kapsamı ağaç seçicisi (§6.8), menüde Rezervasyon Kuralları; migration yok; tam paket 2076/2076; her parça opus ONAY; Codex plan (F5P-01…05), kart (F5K-01…06) ve uygulama (F5-01…03) denetimleri karta işlendi.
 
 ### F6 — Temizlik ve doğrulama
 

@@ -51,7 +51,7 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
         CancellationToken ct = default);
 
     /// <summary>Kiracının, çağıranın görebildiği (tüm alanları kapsamda) birden çok alanlı sözleşmeleri; kısmi kapsam uyarısı kaynağı.</summary>
-    Task<List<TenantLeaseCoverageDto>> GetTenantLeaseCoverageAsync(int tenantId, SpaceAccessScope scope);
+    Task<List<TenantLeaseAreaPathsDto>> GetTenantLeaseCoverageAsync(int tenantId, SpaceAccessScope scope);
 
     /// <summary>Kiracı, kapsamdaki alanlarda en az bir sözleşmeye sahipse true. Global kapsamda kiracı varsa true.</summary>
     Task<bool> IsTenantInScopeAsync(int tenantId, SpaceAccessScope scope);

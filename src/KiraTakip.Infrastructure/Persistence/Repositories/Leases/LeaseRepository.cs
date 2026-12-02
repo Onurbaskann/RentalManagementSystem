@@ -392,15 +392,15 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .ToList();
     }
 
-    public async Task<List<TenantLeaseCoverageDto>> GetTenantLeaseCoverageAsync(int tenantId, SpaceAccessScope scope)
+    public async Task<List<TenantLeaseAreaPathsDto>> GetTenantLeaseCoverageAsync(int tenantId, SpaceAccessScope scope)
     {
         var rows = await ApplyScope(
                 _dbSet.AsNoTracking().Where(lease => lease.TenantId == tenantId && lease.Areas.Count() > 1),
                 scope)
             .OrderBy(lease => lease.LeaseNo)
-            .Select(lease => new { lease.LeaseNo, SpaceIds = lease.Areas.Select(area => area.SpaceId).ToList() })
+            .Select(lease => new { lease.LeaseNo, AreaPaths = lease.Areas.Select(area => area.Space.Path).ToList() })
             .ToListAsync();
-        return rows.Select(row => new TenantLeaseCoverageDto(row.LeaseNo, row.SpaceIds)).ToList();
+        return rows.Select(row => new TenantLeaseAreaPathsDto(row.LeaseNo, row.AreaPaths)).ToList();
     }
 
     public Task<bool> IsTenantInScopeAsync(int tenantId, SpaceAccessScope scope)

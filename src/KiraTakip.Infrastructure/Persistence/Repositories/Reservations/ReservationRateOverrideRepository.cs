@@ -58,6 +58,7 @@ public class ReservationRateOverrideRepository(ApplicationDbContext ctx) : Repos
 
         var rules = await _dbSet
             .Include(rate => rate.Space)
+            .Include(rate => rate.ChargeType)
             .Where(rate => rate.IsActive && ids.Contains(rate.SpaceId))
             .ToListAsync();
 

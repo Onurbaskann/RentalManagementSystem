@@ -6,6 +6,8 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Catalog;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Identity;
+using KiraTakip.Repositories.Leases;
+using KiraTakip.Repositories.Reservations;
 using KiraTakip.Repositories.Spaces;
 using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Identity;
@@ -29,6 +31,13 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
 {
     private readonly PermissionScopeContext _scope = scope ?? TestScopes.Global();
 
+    public static SpaceOccupancyService Occupancy(ApplicationDbContext ctx)
+        => new(
+            new SpaceRepository(ctx, TestBusinessClock.Create()),
+            new LeaseRepository(ctx, TestBusinessClock.Create()),
+            new PreAllocationRepository(ctx, TestBusinessClock.Create()),
+            TestBusinessClock.Create());
+
     public SpaceService Spaces => new(
         new SpaceRepository(ctx, TestBusinessClock.Create()),
         new SpaceTypeRepository(ctx),
@@ -38,7 +47,9 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
         _scope,
         new UnitOfWork(ctx),
         new DummyCurrentUserContext(),
-        TestBusinessClock.Create());
+        TestBusinessClock.Create(),
+        Occupancy(ctx),
+        new ReservationRateOverrideRepository(ctx));
 
     public SpaceTypeService Types { get; } = new(
         new SpaceTypeRepository(ctx),

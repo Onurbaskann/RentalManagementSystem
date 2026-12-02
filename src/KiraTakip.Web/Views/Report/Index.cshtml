@@ -30,7 +30,7 @@
         <option value="" selected="@(!Model.SelectedSpaceId.HasValue ? "selected" : null)">Tüm Alanlar</option>
         @foreach (var space in Model.Spaces)
         {
-            <option value="@space.Id" selected="@(Model.SelectedSpaceId == space.Id ? "selected" : null)">@space.Name</option>
+            <option value="@space.Id" selected="@(Model.SelectedSpaceId == space.Id ? "selected" : null)">@(space.IsActive ? space.Name : $"{space.Name} (pasif)")</option>
         }
     </select>
     <select name="storeId" class="form-control w-52" onchange="this.form.submit()">

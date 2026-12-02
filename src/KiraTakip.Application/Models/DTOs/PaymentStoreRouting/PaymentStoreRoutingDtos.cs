@@ -81,4 +81,5 @@ public class PaymentStoreRoutingIndexDataDto
     public List<ChargeTypeRoutingOptionDto> ChargeTypes { get; set; } = [];
     public List<SpaceOptionDto> Spaces { get; set; } = [];
     public List<StoreRoutingOptionDto> Stores { get; set; } = [];
+    public bool CanManageGeneral { get; set; }
 }

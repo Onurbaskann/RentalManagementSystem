@@ -407,9 +407,48 @@ public sealed class LeaseAllAreasVisibilityTests(DatabaseFixture fixture) : Scop
             data.LeaseCoverage.Select(item => item.LeaseNo).Order());
         Assert.All(
             data.LeaseCoverage,
-            item => Assert.Equal(new[] { matrix.ChildA1.Id, matrix.ChildA2.Id }.Order(), item.SpaceIds.Order()));
+            item => Assert.Equal(
+                new[] { matrix.ChildA1.Id, matrix.ChildA2.Id },
+                item.AreaCoveredBy.Select(covered => Assert.Single(covered)).Order()));
         Assert.DoesNotContain(data.LeaseCoverage, item => item.LeaseNo == hiddenFromActor.Lease.LeaseNo);
         Assert.DoesNotContain(data.LeaseCoverage, item => item.LeaseNo == singleArea.Lease.LeaseNo);
         Assert.Contains(data.Spaces, space => space.Id == matrix.ChildA1.Id);
+    }
+
+    [Fact]
+    public async Task InviteData_LeaseCoverage_AncestorOptionIsListedAsCoveringItsDescendantArea()
+    {
+        var matrix = await SeedAsync();
+        var tenant = await AddTenantAsync();
+        var target = await AddLeaseAsync(matrix, tenant, [matrix.ChildA1, matrix.ChildA2]);
+        await AddLeaseAsync(matrix, tenant, [matrix.RootA]);
+
+        var data = await TenantUserSvc(matrix.ScopeA()).GetInviteDataAsync(new GetInviteDataInput(tenant.Id));
+
+        Assert.Contains(data.Spaces, space => space.Id == matrix.RootA.Id);
+        var coverage = Assert.Single(data.LeaseCoverage, item => item.LeaseNo == target.Lease.LeaseNo);
+        Assert.Equal(2, coverage.AreaCoveredBy.Count);
+        Assert.Contains(coverage.AreaCoveredBy, covered => covered.Order().SequenceEqual(new[] { matrix.RootA.Id, matrix.ChildA1.Id }.Order()));
+        Assert.Contains(coverage.AreaCoveredBy, covered => covered.Order().SequenceEqual(new[] { matrix.RootA.Id, matrix.ChildA2.Id }.Order()));
+    }
+
+    [Fact]
+    public async Task LeaseCoverage_AncestorScopeCoversDescendantLease_SiblingBranchAndOtherRootDoNot()
+    {
+        var matrix = await SeedAsync();
+        var tenant = await AddTenantAsync();
+        var descendants = await AddLeaseAsync(matrix, tenant, [matrix.ChildA1, matrix.ChildA2]);
+        var repository = new LeaseRepository(Ctx, TestBusinessClock.Create());
+
+        var ancestorView = await repository.GetTenantLeaseCoverageAsync(tenant.Id, matrix.ScopeA().SpaceScope);
+        Assert.Equal(
+            new[] { descendants.Lease.LeaseNo },
+            ancestorView.Select(item => item.LeaseNo));
+
+        var siblingView = await repository.GetTenantLeaseCoverageAsync(tenant.Id, matrix.ScopeA1().SpaceScope);
+        Assert.Empty(siblingView);
+
+        var otherRootView = await repository.GetTenantLeaseCoverageAsync(tenant.Id, matrix.ScopeB().SpaceScope);
+        Assert.Empty(otherRootView);
     }
 }

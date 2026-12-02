@@ -13,6 +13,18 @@ public class AdminUserEditViewModel
     public bool CanGrantAllSpaces { get; set; }
     public List<int> SelectedSpaceIds { get; set; } = [];
     public List<AdminUserSpaceOptionViewModel> Spaces { get; set; } = [];
+    public int PreservedAssignmentCount { get; set; }
+}
+
+public record SpaceScopeTreeViewModel(IReadOnlyList<AdminUserSpaceOptionViewModel> Spaces, int PreservedCount = 0)
+{
+    public string ConfigJson => System.Text.Json.JsonSerializer.Serialize(
+        new
+        {
+            nodes = Spaces.Select(space => new { id = space.SpaceId, parentId = space.ParentId }),
+            selected = Spaces.Where(space => space.Selected).Select(space => space.SpaceId)
+        },
+        new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 }
 
 public class AdminUserRoleOptionViewModel
@@ -24,6 +36,10 @@ public class AdminUserRoleOptionViewModel
 public class AdminUserSpaceOptionViewModel
 {
     public int SpaceId { get; set; }
+    public string Name { get; set; } = string.Empty;
     public string NamePath { get; set; } = string.Empty;
+    public int? ParentId { get; set; }
+    public int Depth { get; set; }
+    public bool HasChildren { get; set; }
     public bool Selected { get; set; }
 }

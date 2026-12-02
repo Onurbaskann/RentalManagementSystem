@@ -2,8 +2,7 @@
 @{
     ViewData["Title"] = "Ana Sayfa";
     ViewData["UseCentralFeedback"] = true;
-    double leasedPercentage = Model.RentableSpaces > 0 ? (double)Model.LeasedSpaces / Model.RentableSpaces * 100 : 0;
-    double vacantPercentage = Model.RentableSpaces > 0 ? (double)Model.VacantSpaces / Model.RentableSpaces * 100 : 0;
+    double OccupancyPercentage(int count) => Model.RentableSpaces > 0 ? (double)count / Model.RentableSpaces * 100 : 0;
 
     bool hasSpaceAccess = await PermissionService.HasModuleAccessAsync(PermissionCatalog.Space.Module);
     bool hasLeaseAccess = await PermissionService.HasModuleAccessAsync(PermissionCatalog.Lease.Module);
@@ -107,47 +106,50 @@
 
             @if (Model.SpaceOccupancies.Any())
             {
-                var propertyPages = Model.SpaceOccupancies.Chunk(4).ToList();
-                <div class="mt-4" x-data="{ propertySayfa: 0 }">
-                    @for (int pageIndex = 0; pageIndex < propertyPages.Count; pageIndex++)
+                var rootOccupancyPages = Model.SpaceOccupancies.Chunk(4).ToList();
+                <div class="mt-4" x-data="{ rootOccupancyPage: 0 }">
+                    @for (int pageIndex = 0; pageIndex < rootOccupancyPages.Count; pageIndex++)
                     {
-                        <div class="space-y-2" x-show="propertySayfa === @pageIndex" x-cloak>
-                            @foreach (var spaceOccupancy in propertyPages[pageIndex])
+                        <div class="space-y-2" x-show="rootOccupancyPage === @pageIndex" x-cloak>
+                            @foreach (var spaceOccupancy in rootOccupancyPages[pageIndex])
                             {
-                                var spaceLeasedPct = spaceOccupancy.RentableSpaceCount > 0 ? (double)spaceOccupancy.LeasedSpaceCount / spaceOccupancy.RentableSpaceCount * 100 : 0;
+                                double RootPercentage(int count) => spaceOccupancy.RentableSpaceCount > 0 ? (double)count / spaceOccupancy.RentableSpaceCount * 100 : 0;
                                 <div>
                                     <div class="flex items-center justify-between text-[11px] text-slate-600 mb-1">
                                         <span class="truncate">@spaceOccupancy.RootSpaceName</span>
-                                        <span class="text-muted shrink-0 ml-2">@spaceOccupancy.LeasedSpaceCount / @spaceOccupancy.RentableSpaceCount alan</span>
+                                        <span class="text-muted shrink-0 ml-2">@spaceOccupancy.OccupiedSpaceCount dolu / @spaceOccupancy.RentableSpaceCount kiralanabilir alan</span>
                                     </div>
                                     <div class="h-1.5 rounded-full overflow-hidden bg-slate-100 flex">
-                                        <div class="h-full bg-emerald-500" style="width:@spaceLeasedPct.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-emerald-500" style="width:@RootPercentage(spaceOccupancy.OccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-amber-400" style="width:@RootPercentage(spaceOccupancy.PartiallyOccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-sky-400" style="width:@RootPercentage(spaceOccupancy.PreAllocatedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
                                     </div>
+                                    <div class="text-[10px] text-muted mt-1">@spaceOccupancy.EmptySpaceCount boş · @spaceOccupancy.PreAllocatedSpaceCount ön tahsisli · @spaceOccupancy.PartiallyOccupiedSpaceCount kısmen dolu</div>
                                 </div>
                             }
                         </div>
                     }
-                    @if (propertyPages.Count > 1)
+                    @if (rootOccupancyPages.Count > 1)
                     {
                         <div class="flex items-center justify-end gap-0.5 mt-2">
                             <button type="button" aria-label="Önceki"
                                     class="w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                                    @@click="propertySayfa = Math.max(0, propertySayfa - 1)" :disabled="propertySayfa === 0">
+                                    @@click="rootOccupancyPage = Math.max(0, rootOccupancyPage - 1)" :disabled="rootOccupancyPage === 0">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                             </button>
                             <button type="button" aria-label="Sonraki"
                                     class="w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                                    @@click="propertySayfa = Math.min(@(propertyPages.Count - 1), propertySayfa + 1)" :disabled="propertySayfa === @(propertyPages.Count - 1)">
+                                    @@click="rootOccupancyPage = Math.min(@(rootOccupancyPages.Count - 1), rootOccupancyPage + 1)" :disabled="rootOccupancyPage === @(rootOccupancyPages.Count - 1)">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
                             </button>
-                            <span class="text-[10px] text-muted ml-0.5" x-text="(propertySayfa + 1) + ' / @propertyPages.Count'"></span>
+                            <span class="text-[10px] text-muted ml-0.5" x-text="(rootOccupancyPage + 1) + ' / @rootOccupancyPages.Count'"></span>
                         </div>
                     }
                 </div>
             }
 
             <div class="mt-3 pt-2 border-t border-[var(--color-border)] flex items-center justify-between text-[11px] text-slate-500">
-                <span>Kiralanabilir @Model.RentableSpaces alan</span>
+                <span>@Model.RentableSpaces kiralanabilir alan</span>
                 <span class="font-semibold text-slate-700">Doluluk %@Model.OccupancyCountRate.ToString("F0")</span>
             </div>
         </div>
@@ -358,18 +360,26 @@
     {
     <div class="card lg:col-span-1">
         <div class="section-title mb-1">Doluluk Dağılımı</div>
-        <div class="text-xs text-muted mb-4">Kiralanabilir alan bazında</div>
+        <div class="text-xs text-muted mb-4">Kiralanabilir alan adedi bazında</div>
         @if (Model.RentableSpaces > 0)
         {
             <div id="chart-doluluk"></div>
             <div class="mt-4 space-y-2">
                 <div class="flex items-center justify-between">
-                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>Kiralı</span>
-                    <span class="text-sm font-semibold tabular-nums">@Model.LeasedSpaces <span class="text-xs font-normal text-muted">%@leasedPercentage.ToString("F0")</span></span>
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>Dolu</span>
+                    <span class="text-sm font-semibold tabular-nums">@Model.OccupiedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.OccupiedSpaces).ToString("F0")</span></span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>Kısmen dolu</span>
+                    <span class="text-sm font-semibold tabular-nums">@Model.PartiallyOccupiedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.PartiallyOccupiedSpaces).ToString("F0")</span></span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>Ön tahsisli</span>
+                    <span class="text-sm font-semibold tabular-nums">@Model.PreAllocatedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.PreAllocatedSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>Boş</span>
-                    <span class="text-sm font-semibold tabular-nums">@Model.VacantSpaces <span class="text-xs font-normal text-muted">%@vacantPercentage.ToString("F0")</span></span>
+                    <span class="text-sm font-semibold tabular-nums">@Model.VacantSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.VacantSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between border-t border-[var(--color-border)] pt-2">
                     <span class="text-xs text-muted">Toplam</span>
@@ -621,7 +631,7 @@
         </div>
         @if (!Model.VacantSpaceSummaries.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Tüm alanlar kiralı</div>
+            <div class="text-center py-8 text-slate-400 text-sm">Boş kiralanabilir alan yok</div>
         }
         else
         {
@@ -873,18 +883,18 @@
                 }
             }
 
-            // §4.B — Doluluk Donut (legend HTML'de; renkler legend noktalarıyla aynı: emerald/slate)
+            // §4.B — Doluluk Donut (legend HTML'de; renkler legend noktalarıyla aynı: emerald/amber/sky/slate)
             var dolulukEl = document.querySelector('#chart-doluluk');
             if (dolulukEl) {
-                var dolulukData   = [@Model.LeasedSpaces, @Model.VacantSpaces];
-                var dolulukLabels = ['Kiralı', 'Boş'];
+                var dolulukData   = [@Model.OccupiedSpaces, @Model.PartiallyOccupiedSpaces, @Model.PreAllocatedSpaces, @Model.VacantSpaces];
+                var dolulukLabels = ['Dolu', 'Kısmen dolu', 'Ön tahsisli', 'Boş'];
 
                 if (dolulukData.reduce(function (a, b) { return a + b; }, 0) > 0) {
                     new ApexCharts(dolulukEl, {
                         chart: { type: 'donut', height: 200, animations: { enabled: true, speed: 600 } },
                         series: dolulukData,
                         labels: dolulukLabels,
-                        colors: ['#10b981', '#94a3b8'],
+                        colors: ['#10b981', '#fbbf24', '#38bdf8', '#94a3b8'],
                         plotOptions: {
                             pie: {
                                 donut: {

@@ -58,6 +58,7 @@ public static class ApplicationModule
 
         // Spaces
         services.AddScoped<ISpaceService, SpaceService>();
+        services.AddScoped<ISpaceOccupancyService, SpaceOccupancyService>();
         services.AddScoped<ISpaceScopeService, SpaceScopeService>();
         services.AddScoped<ISpaceTypeService, SpaceTypeService>();
         services.AddScoped<ISpaceAttributeService, SpaceAttributeService>();

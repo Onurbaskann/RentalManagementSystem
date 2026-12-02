@@ -188,7 +188,7 @@ public class PermissionScopeArchitectureTests
         var seed = InfrastructureAssembly.GetTypes()
             .Where(t => t.Namespace == "KiraTakip.Infrastructure.Seeding")
             .ToList();
-        var internalOperations = new[] { typeof(LeaseExpirationService), typeof(ReservationCompletionService), typeof(PreAllocationExpirationService) };
+        var internalOperations = new[] { typeof(LeaseExpirationService), typeof(ReservationCompletionService), typeof(PreAllocationExpirationService), typeof(KiraTakip.Services.Spaces.SpaceOccupancyService) };
 
         Assert.NotEmpty(hosted);
         Assert.NotEmpty(seed);

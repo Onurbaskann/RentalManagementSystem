@@ -45,6 +45,6 @@ public class MonthlyCollectionReportViewModel
     public decimal PriorYearsOverdueAmount { get; set; }
 }
 
-public record ReportOptionViewModel(int Id, string Name);
+public record ReportOptionViewModel(int Id, string Name, bool IsActive = true);
 public record ReportYearCountViewModel(int Year, int Count);
 public record ReportYearAmountViewModel(int Year, int Count, decimal Amount);

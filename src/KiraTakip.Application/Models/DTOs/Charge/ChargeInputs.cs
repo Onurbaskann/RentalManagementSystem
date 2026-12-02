@@ -17,7 +17,7 @@ public record UpdateChargePaidAmountInput(int ChargeId, int ChargeLineItemId);
 
 public record GetChargeIndexOptionsInput(string? Status);
 
-public record ChargeSpaceOptionDto(int Id, string Name, string NamePath);
+public record ChargeSpaceOptionDto(int Id, string Name, string NamePath, bool IsActive = true);
 
 public record ChargeTenantFilterDto(int Id, string DisplayName);
 

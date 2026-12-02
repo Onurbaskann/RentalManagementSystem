@@ -194,13 +194,15 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
         var spaceService = new SpaceService(
             spaceRepository, new SpaceTypeRepository(Ctx), lockRepository, new UserPermissionScopeRepository(Ctx),
             new NoOpScopeCacheInvalidator(), TestScopes.Global(), unitOfWork, new PaymentTestUserContext(),
-            TestBusinessClock.Create());
+            TestBusinessClock.Create(),
+            SpaceTestServices.Occupancy(Ctx),
+            new KiraTakip.Repositories.Reservations.ReservationRateOverrideRepository(Ctx));
         var rules = new PaymentStoreRoutingBusinessRules(
             chargeTypeRepository, spaceRepository, storeRepository, routingRepository, TestScopes.Global(),
             TestBusinessClock.Create());
         return new PaymentStoreRoutingService(
             routingRepository, chargeTypeRepository, spaceService, storeRepository, rules, lockRepository, unitOfWork,
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(), TestScopes.Global());
     }
 
     private async Task<int> AddStoreAsync(string tag)

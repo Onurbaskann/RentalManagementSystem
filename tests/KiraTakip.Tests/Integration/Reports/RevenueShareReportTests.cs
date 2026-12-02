@@ -147,6 +147,22 @@ public class RevenueShareReportTests : IDisposable
     }
 
     [Fact]
+    public async Task SpaceOptions_ShouldIncludeInScopePassiveSpaceFlaggedInactiveAndExcludeOutOfScope()
+    {
+        var seed = await SeedAsync();
+        seed.AreaA.IsActive = false;
+        seed.AreaB.IsActive = false;
+        await _context.SaveChangesAsync();
+
+        var report = await RunAsync(seed.ScopeA, Input(spaceId: seed.AreaA.Id));
+
+        var passive = Assert.Single(report.Spaces, space => space.Id == seed.AreaA.Id);
+        Assert.False(passive.IsActive);
+        Assert.Equal(seed.AreaA.Id, report.SelectedSpaceId);
+        Assert.DoesNotContain(report.Spaces, space => space.Id == seed.AreaB.Id);
+    }
+
+    [Fact]
     public async Task DecemberDebtPaidInJanuary_ShouldAppearInNextYearCashBasisWithShare()
     {
         var seed = await SeedAsync();

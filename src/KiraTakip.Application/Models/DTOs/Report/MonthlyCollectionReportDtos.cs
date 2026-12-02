@@ -50,7 +50,7 @@ public class MonthlyCollectionReportDto
 
 public record ReportStoreOptionDto(int Id, string Name);
 public record ReportChargeTypeOptionDto(int Id, string Name);
-public record ReportSpaceOptionDto(int Id, string NamePath);
+public record ReportSpaceOptionDto(int Id, string NamePath, bool IsActive = true);
 
 public record PriorYearsOverdueSummary(int OverdueChargeCount, decimal OverdueAmount);
 

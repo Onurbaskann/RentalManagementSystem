@@ -8,8 +8,10 @@ public class HomeDashboardDto
 
     public int TotalRootSpaces { get; set; }
     public int RentableSpaces { get; set; }
-    public int LeasedSpaces { get; set; }
+    public int OccupiedSpaces { get; set; }
     public int VacantSpaces { get; set; }
+    public int PreAllocatedSpaces { get; set; }
+    public int PartiallyOccupiedSpaces { get; set; }
     public int ActiveLeases { get; set; }
     public int RenewalsThisMonth { get; set; }
     public decimal TotalMonthlyRevenue { get; set; }
@@ -48,7 +50,7 @@ public class HomeDashboardDto
     public DashboardRevenueTrendSet RevenueTrendManual { get; set; } = new();
     public DashboardRevenueTrendSet RevenueTrendReservation { get; set; } = new();
 
-    // Doluluk Dağılımı — kök alan bazlı: kiralanabilir alan / aktif sözleşmeli alan
+    // Doluluk Dağılımı — kök alan bazlı: kiralanabilir alan adedi ve durum dağılımı
     public List<DashboardSpaceOccupancy> SpaceOccupancies { get; set; } = [];
     public decimal OccupancyCountRate { get; set; }
 
@@ -115,7 +117,10 @@ public class DashboardSpaceOccupancy
     public int RootSpaceId { get; set; }
     public string RootSpaceName { get; set; } = string.Empty;
     public int RentableSpaceCount { get; set; }
-    public int LeasedSpaceCount { get; set; }
+    public int OccupiedSpaceCount { get; set; }
+    public int EmptySpaceCount { get; set; }
+    public int PreAllocatedSpaceCount { get; set; }
+    public int PartiallyOccupiedSpaceCount { get; set; }
 }
 
 public class ExpiringLeaseSummary

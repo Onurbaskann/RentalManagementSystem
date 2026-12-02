@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Repositories.Interfaces.Common;
 
@@ -5,7 +6,7 @@ namespace KiraTakip.Repositories.Interfaces.Payments;
 
 public interface IPaymentStoreRoutingRepository : IRepositoryBase<PaymentStoreRouting>
 {
-    Task<PagedResult<PaymentStoreRoutingListItemDto>> GetPagedListAsync(TableQuery query);
+    Task<PagedResult<PaymentStoreRoutingListItemDto>> GetPagedListAsync(TableQuery query, SpaceAccessScope scope);
     Task<int> GetHistoryCountAsync();
     Task<List<MissingDefaultRoutingDto>> GetMissingDefaultsAsync();
     Task<PaymentStoreRouting?> FindActiveAsync(

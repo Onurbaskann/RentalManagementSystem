@@ -1,6 +1,8 @@
 ﻿using KiraTakip.Authorization;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Web.Models.ViewModels;
 using KiraTakip.Services.Interfaces.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -75,6 +77,7 @@ public class AdminUserController(
         model.Id = data.Id;
         model.Email = data.Email;
         model.IsCurrentUser = data.IsCurrentUser;
+        model.PreservedAssignmentCount = data.PreservedAssignmentCount;
 
         if (!ModelState.IsValid)
         {
@@ -183,7 +186,8 @@ public class AdminUserController(
             IsActive = data.IsActive,
             IsCurrentUser = data.IsCurrentUser,
             HasAccessToAllSpaces = data.HasAccessToAllSpaces,
-            SelectedSpaceIds = data.SelectedSpaceIds
+            SelectedSpaceIds = data.SelectedSpaceIds,
+            PreservedAssignmentCount = data.PreservedAssignmentCount
         };
         ApplyFormOptions(model, data.Options);
 
@@ -196,13 +200,7 @@ public class AdminUserController(
         model.Roles = options.Roles
             .Select(role => new AdminUserRoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();
-        model.Spaces = options.Spaces
-            .Select(space => new AdminUserSpaceOptionViewModel
-            {
-                SpaceId = space.Id,
-                NamePath = space.NamePath,
-                Selected = model.SelectedSpaceIds?.Contains(space.Id) ?? false
-            }).ToList();
+        model.Spaces = BuildSpaceTree(options.Spaces, model.SelectedSpaceIds);
     }
 
     private static void ApplyFormOptions(AdminUserInviteViewModel model, AdminUserFormOptionsDto options)
@@ -211,13 +209,44 @@ public class AdminUserController(
         model.Roles = options.Roles
             .Select(role => new AdminUserRoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();
-        model.Spaces = options.Spaces
-            .Select(space => new AdminUserSpaceOptionViewModel
+        model.Spaces = BuildSpaceTree(options.Spaces, model.SelectedSpaceIds);
+    }
+
+    public static List<AdminUserSpaceOptionViewModel> BuildSpaceTree(
+        IReadOnlyList<SpaceOptionDto> spaces,
+        IReadOnlyCollection<int>? selectedIds)
+    {
+        var ids = spaces.Select(space => space.Id).ToHashSet();
+        var parentById = spaces.ToDictionary(
+            space => space.Id,
+            space => SpaceTreePolicy.GetAncestorIds(space.Path)
+                .Where(ids.Contains)
+                .Select(id => (int?)id)
+                .LastOrDefault());
+        var childrenByParent = spaces
+            .OrderBy(space => space.Name, StringComparer.CurrentCulture)
+            .ToLookup(space => parentById[space.Id]);
+
+        var result = new List<AdminUserSpaceOptionViewModel>(spaces.Count);
+        void Visit(int? parentId, int depth)
+        {
+            foreach (var space in childrenByParent[parentId])
             {
-                SpaceId = space.Id,
-                NamePath = space.NamePath,
-                Selected = model.SelectedSpaceIds?.Contains(space.Id) ?? false
-            }).ToList();
+                result.Add(new AdminUserSpaceOptionViewModel
+                {
+                    SpaceId = space.Id,
+                    Name = space.Name,
+                    NamePath = space.NamePath,
+                    ParentId = parentId,
+                    Depth = depth,
+                    HasChildren = childrenByParent[space.Id].Any(),
+                    Selected = selectedIds?.Contains(space.Id) ?? false
+                });
+                Visit(space.Id, depth + 1);
+            }
+        }
+        Visit(null, 0);
+        return result;
     }
 
     private static PagedResult<TOutput> MapPage<TInput, TOutput>(

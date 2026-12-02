@@ -5,6 +5,7 @@ using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Spaces;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Payments;
 
@@ -18,13 +19,16 @@ public class PaymentStoreRoutingService(
     IPaymentStoreRoutingBusinessRules businessRules,
     ISpaceLockRepository lockRepository,
     IUnitOfWork unitOfWork,
-    IUniqueConstraintViolationDetector uniqueConstraintDetector) : IPaymentStoreRoutingService, ITransactionalService
+    IUniqueConstraintViolationDetector uniqueConstraintDetector,
+    IPermissionScopeReader scopeReader) : IPaymentStoreRoutingService, ITransactionalService
 {
     public async Task<PaymentStoreRoutingIndexDataDto> GetManagementDataAsync(TableQuery query)
     {
         var chargeTypes = await chargeTypeRepository.GetListAsync();
-        var spaces = await spaceService.GetActiveOptionsAsync();
-        var routings = await routingRepository.GetPagedListAsync(query);
+        var spaces = (await spaceService.GetActiveOptionsAsync())
+            .Where(item => scopeReader.IsSpaceInScope(item.Path))
+            .ToList();
+        var routings = await routingRepository.GetPagedListAsync(query, scopeReader.SpaceScope);
         var chains = spaces.ToDictionary(item => item.Id, item => item.NamePath);
         foreach (var routing in routings.Items)
         {
@@ -41,7 +45,8 @@ public class PaymentStoreRoutingService(
                 .Select(item => new ChargeTypeRoutingOptionDto(item.Id, item.Name, item.IsActive))
                 .ToList(),
             Spaces = spaces,
-            Stores = await storeRepository.GetRoutingOptionsAsync()
+            Stores = await storeRepository.GetRoutingOptionsAsync(),
+            CanManageGeneral = scopeReader.GlobalAccess
         };
     }
 
@@ -70,14 +75,18 @@ public class PaymentStoreRoutingService(
         await SaveWithDuplicateConflictAsync();
     }
 
-    public async Task DeactivateOverrideAsync(int id)
+    public async Task<int> DeactivateOverrideAsync(int id)
     {
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
         var routing = await businessRules.GetActiveOverrideAsync(id);
         await businessRules.EnsureNoLeaseSplitAsync(routing.ChargeTypeId, routing.SpaceId, null);
         routing.IsActive = false;
         await unitOfWork.SaveChangesAsync();
+        return routing.ChargeTypeId;
     }
+
+    public Task<int?> GetOverrideChargeTypeIdAsync(int id)
+        => businessRules.GetVisibleChargeTypeIdAsync(id);
 
     public Task<int?> GetDefaultStoreIdAsync(int chargeTypeId)
         => routingRepository.GetDefaultStoreIdAsync(chargeTypeId);

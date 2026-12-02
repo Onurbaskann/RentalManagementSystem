@@ -64,7 +64,7 @@ public class LockOrderArchitectureTests
     public void PaymentRoutingWrites_TakeExclusiveRoutingLockFirstAndNoOtherLock(string method)
     {
         var path = Path.Combine(FindApplicationRoot(), "Services", "Payments", "PaymentStoreRoutingService.cs");
-        var body = Methods(File.ReadAllLines(path)).Single(m => m.Name.Contains($"Task {method}")).Body;
+        var body = Methods(File.ReadAllLines(path)).Single(m => m.Name.Contains($" {method}")).Body;
 
         var lockIndex = AllIndexesOf(body, $"{RoutingLock}SpaceLockMode.Exclusive").Single();
         Assert.True(lockIndex < body.IndexOf("routingRepository.", StringComparison.Ordinal) || !body.Contains("routingRepository."));

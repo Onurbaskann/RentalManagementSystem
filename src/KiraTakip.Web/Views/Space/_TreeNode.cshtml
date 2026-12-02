@@ -15,6 +15,10 @@
         {
             <span class="badge badge-gecmis">Pasif</span>
         }
+        else
+        {
+            <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState)">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
+        }
     </a>
     @if (node.Children.Count > 0)
     {

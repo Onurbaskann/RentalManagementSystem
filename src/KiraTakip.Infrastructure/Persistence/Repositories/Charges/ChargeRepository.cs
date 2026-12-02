@@ -988,6 +988,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     public Task<List<ChargeSpaceOptionDto>> GetManualChargeSpaceOptionsAsync(SpaceAccessScope scope)
         => LoadSpaceOptionsAsync(scope, activeOnly: true);
 
+    public Task<List<ChargeSpaceOptionDto>> GetReportSpaceOptionsAsync(SpaceAccessScope scope)
+        => LoadSpaceOptionsAsync(scope, activeOnly: false);
+
     private async Task<List<ChargeSpaceOptionDto>> LoadSpaceOptionsAsync(SpaceAccessScope scope, bool activeOnly)
     {
         var query = _ctx.Spaces.AsNoTracking().Where(space => !space.IsDeleted);
@@ -1002,7 +1005,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
 
         var rows = await query
             .OrderBy(space => space.Path)
-            .Select(space => new { space.Id, space.Name, space.Path })
+            .Select(space => new { space.Id, space.Name, space.Path, space.IsActive })
             .ToListAsync();
 
         var ancestorIds = rows
@@ -1022,7 +1025,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 string.Join(" / ", SpaceTreePolicy.GetAncestorIds(row.Path)
                     .Where(ancestorNames.ContainsKey)
                     .Select(id => ancestorNames[id])
-                    .Append(row.Name))))
+                    .Append(row.Name)),
+                row.IsActive))
             .ToList();
     }
 }
