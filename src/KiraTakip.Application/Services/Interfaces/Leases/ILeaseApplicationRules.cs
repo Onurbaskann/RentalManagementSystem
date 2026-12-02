@@ -91,6 +91,10 @@ public interface ILeaseApplicationRules
 
     Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(Lease lease, DateTime startMonth);
 
+    /// <summary>K34: yeni dönemin kesilen alanları farklı ödeme mağazalarına gidiyorsa mesajlar (önizleme için).</summary>
+    Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
+        Lease lease, DateTime effectiveFrom, DateTime endDate, IReadOnlyList<LeaseExtensionRateLineDto> lines);
+
     /// <summary>Fiyat güncellemeli yeniden üretim (K51/K64): startMonth ayından satırlar yazılır; kaydetme çağırana aittir.</summary>
     Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
         Lease lease,
@@ -104,6 +108,7 @@ public interface ILeaseApplicationRules
     /// </summary>
     Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
         Lease lease,
+        DateTime newEndDate,
         bool canOverrideRate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions);
 

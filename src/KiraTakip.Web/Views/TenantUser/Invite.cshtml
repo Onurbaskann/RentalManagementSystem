@@ -27,6 +27,7 @@
             </div>
         </div>
     }
+    @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
     <div class="flex gap-2.5 mt-6"><button type="submit" class="btn btn-primary px-6">Davet Gönder</button><a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Index)" class="btn btn-secondary px-6">İptal</a></div>
 </form>
 </div>

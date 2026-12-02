@@ -188,13 +188,16 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             chargeTypeRepository,
             spaceRepository,
             storeRepository,
-            routingRepository);
+            routingRepository,
+            TestScopes.Global(),
+            TestBusinessClock.Create());
         return new PaymentStoreRoutingService(
             routingRepository,
             chargeTypeRepository,
             spaceService,
             storeRepository,
             rules,
+            new SpaceLockRepository(_context),
             unitOfWork,
             new SqlServerUniqueConstraintViolationDetector());
     }

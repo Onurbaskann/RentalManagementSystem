@@ -18,6 +18,10 @@ else
         {
             <div class="text-sm font-bold mb-2">@member.Title</div>
         }
+        @foreach (var message in preview.StoreMessages ?? [])
+        {
+            <div class="alert-warning mb-3 text-sm">@message</div>
+        }
         <div class="overflow-x-auto">
             <table class="w-full text-[12.5px]">
                 <thead>

@@ -4,7 +4,8 @@ public record GetMonthlyCollectionReportInput(
     int Year,
     DateTime Today,
     int? StoreId = null,
-    int? ChargeTypeId = null);
+    int? ChargeTypeId = null,
+    int? SpaceId = null);
 
 public class MonthlyCollectionReportRowDto
 {
@@ -27,6 +28,10 @@ public class MonthlyCollectionReportDto
     public int? SelectedStoreId { get; set; }
     public int? SelectedChargeTypeId { get; set; }
 
+    // Alan payı filtresi (K33): seçenekler kullanıcının kapsamıyla sınırlıdır.
+    public List<ReportSpaceOptionDto> Spaces { get; set; } = [];
+    public int? SelectedSpaceId { get; set; }
+
     // Tahakkuk kartı alt yazısı — kaynak tipi kırılımı (yıl boyunca, distinct tahakkuk).
     public int LeaseChargeCount { get; set; }
     public int ManualChargeCount { get; set; }
@@ -45,6 +50,7 @@ public class MonthlyCollectionReportDto
 
 public record ReportStoreOptionDto(int Id, string Name);
 public record ReportChargeTypeOptionDto(int Id, string Name);
+public record ReportSpaceOptionDto(int Id, string NamePath);
 
 public record PriorYearsOverdueSummary(int OverdueChargeCount, decimal OverdueAmount);
 

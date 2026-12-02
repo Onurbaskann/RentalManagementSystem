@@ -20,4 +20,13 @@ public interface IPaymentStoreRoutingRepository : IRepositoryBase<PaymentStoreRo
         int? spaceId,
         CancellationToken cancellationToken = default);
     Task<bool> HasActiveRoutingForStoreAsync(int storeId);
+
+    /// <summary>K35 simülasyonu: borç tipinin aktif kayıtları (alan yolu ile; genel kayıtta yol null). Kapsam süzgeci yoktur (iç çözüm).</summary>
+    Task<List<RoutingEntryDto>> GetActiveEntriesAsync(int chargeTypeId);
+
+    /// <summary>
+    /// K35 taranan sözleşmeler: açık (S-16) ya da bu borç tipinde ödenmemiş kalemi olan, en az iki alanlı sözleşmeler;
+    /// her biri için bu tipte kesilen alanlar. Kapsam süzgeci yoktur (iç çözüm).
+    /// </summary>
+    Task<List<RoutingScanLeaseDto>> GetLeaseScanCandidatesAsync(int chargeTypeId, DateTime today);
 }

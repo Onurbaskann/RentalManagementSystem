@@ -83,6 +83,8 @@
     }
 </div>
 
+@await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
+
 <script>
     (() => {
         const allUnits = document.getElementById('@Html.IdFor(model => model.HasAccessToAllSpaces)');

@@ -16,6 +16,10 @@ public static class MonthlyCollectionReportViewModelMapper
             AvailableYears = dto.AvailableYears,
             SelectedStoreId = dto.SelectedStoreId,
             SelectedChargeTypeId = dto.SelectedChargeTypeId,
+            SelectedSpaceId = dto.SelectedSpaceId,
+            Spaces = dto.Spaces
+                .Select(space => new ReportOptionViewModel(space.Id, space.NamePath))
+                .ToList(),
             Stores = dto.Stores
                 .Select(store => new ReportOptionViewModel(store.Id, store.Name))
                 .ToList(),

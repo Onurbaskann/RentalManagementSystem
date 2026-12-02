@@ -56,6 +56,54 @@ public class LockOrderArchitectureTests
         Assert.True(tenant[^1] < root[0], "PlaceAsync'te kiracı kilidi kök kilidinden önce gelmeli.");
     }
 
+    private const string RoutingLock = "AcquirePaymentRoutingLockAsync(";
+
+    [Theory]
+    [InlineData("UpsertAsync(")]
+    [InlineData("DeactivateOverrideAsync(")]
+    public void PaymentRoutingWrites_TakeExclusiveRoutingLockFirstAndNoOtherLock(string method)
+    {
+        var path = Path.Combine(FindApplicationRoot(), "Services", "Payments", "PaymentStoreRoutingService.cs");
+        var body = Methods(File.ReadAllLines(path)).Single(m => m.Name.Contains($"Task {method}")).Body;
+
+        var lockIndex = AllIndexesOf(body, $"{RoutingLock}SpaceLockMode.Exclusive").Single();
+        Assert.True(lockIndex < body.IndexOf("routingRepository.", StringComparison.Ordinal) || !body.Contains("routingRepository."));
+        Assert.True(lockIndex < body.IndexOf("businessRules.", StringComparison.Ordinal));
+        Assert.DoesNotContain(RootLock, body);
+        Assert.DoesNotContain(TenantLock, body);
+    }
+
+    [Theory]
+    [InlineData("LeaseApplicationRules.cs", "Task ActivateAsync(", "rateFreezeService.EnsurePaymentStoresAsync(")]
+    [InlineData("LeaseApplicationRules.cs", "ApplyExtensionRatesAsync(", "rateFreezeService.ApplyExtensionAsync(")]
+    [InlineData("LeaseApplicationRules.cs", "ApplyRegenerationRatesAsync(", "rateFreezeService.ApplyRegenerationAsync(")]
+    public void StoreChecks_TakeSharedRoutingLockBeforeTheCheck(string file, string method, string check)
+    {
+        var path = Path.Combine(FindApplicationRoot(), "Services", "Leases", file);
+        var body = Methods(File.ReadAllLines(path)).Single(m => m.Name.Contains(method)).Body;
+
+        var shared = AllIndexesOf(body, $"{RoutingLock}SpaceLockMode.Shared");
+        Assert.Single(shared);
+        Assert.True(shared[0] < body.IndexOf(check, StringComparison.Ordinal));
+        Assert.DoesNotContain(RootLock, body);
+    }
+
+    [Theory]
+    [InlineData("LeaseService.cs", "Task ApproveAsync(", "LockLeaseRootsAsync(", "rules.ActivateAsync(")]
+    [InlineData("LeaseService.cs", "Task ExtendAsync(", "LockLeaseRootsAsync(", "rules.ApplyExtensionRatesAsync(")]
+    [InlineData("LeaseService.cs", "Task RegenerateAsync(", "LockLeaseRootsAsync(", "rules.ApplyRegenerationRatesAsync(")]
+    [InlineData("LeaseGroupService.cs", "Task ApproveGroupAsync(", "LockGroupRootsAsync(", "rules.ActivateAsync(")]
+    [InlineData("LeaseGroupService.cs", "Task ExtendGroupAsync(", "LockGroupRootsAsync(", "rules.ApplyExtensionRatesAsync(")]
+    public void RootLocksPrecedeRoutingSharedLockingCalls(string file, string method, string rootLock, string call)
+    {
+        var path = Path.Combine(FindApplicationRoot(), "Services", "Leases", file);
+        var body = Methods(File.ReadAllLines(path)).Single(m => m.Name.Contains(method)).Body;
+
+        var root = body.IndexOf(rootLock, StringComparison.Ordinal);
+        var callIndex = body.IndexOf(call, StringComparison.Ordinal);
+        Assert.True(root >= 0 && callIndex >= 0 && root < callIndex);
+    }
+
     private static readonly Regex MemberStart = new(
         @"^ {4}(public|private|protected|internal)\b[^=;]*\(", RegexOptions.Compiled);
 

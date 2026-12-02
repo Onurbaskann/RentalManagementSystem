@@ -168,13 +168,91 @@ public class LeaseRateFreezeService(
         LeaseRateFreezePlan plan,
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
     {
-        var messages = new List<string>();
-        var charged = GetEffectiveLines(plan, decisions)
+        return await GetStoreMismatchesAsync(GetEffectiveLines(plan, decisions)
             .Where(item => item.Source != LeaseRateSource.NotCharged)
-            .GroupBy(item => item.Line.ChargeTypeId);
-        foreach (var group in charged)
+            .Select(item => item.Line));
+    }
+
+    public Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
+        Lease lease, DateTime effectiveFrom, DateTime endDate, IReadOnlyList<LeaseExtensionRateLineDto> lines)
+        => GetPeriodStoreMismatchesAsync(
+            lease, effectiveFrom, endDate, lines, new Dictionary<(int, int), LeaseRateFreezeDecision>());
+
+    private async Task EnsureStoresForPeriodAsync(
+        Lease lease,
+        DateTime effectiveFrom,
+        DateTime endDate,
+        IReadOnlyList<LeaseExtensionRateLineDto> lines,
+        IReadOnlyDictionary<(int LeaseAreaId, int ChargeTypeId), LeaseRateFreezeDecision> decisionMap)
+    {
+        var mismatches = await GetPeriodStoreMismatchesAsync(lease, effectiveFrom, endDate, lines, decisionMap);
+        Guard.Conflict(mismatches.Count > 0, string.Join(" ", mismatches), LeaseErrorCodes.StoreMismatch);
+    }
+
+    // Yazılacak satırlar mevcut frozen satırlarla birleştirilir (aynı alan × tip × EffectiveFrom'daki satırın yerini alır,
+    // WriteRowAsync gibi); yazım başlangıcı ve sonraki her farklı EffectiveFrom ayı için, sözleşme bitiş ayına kadar
+    // (uzatmada yeni bitiş) kesilen alan kümesi denetlenir.
+    private async Task<IReadOnlyList<string>> GetPeriodStoreMismatchesAsync(
+        Lease lease,
+        DateTime effectiveFrom,
+        DateTime endDate,
+        IReadOnlyList<LeaseExtensionRateLineDto> lines,
+        IReadOnlyDictionary<(int LeaseAreaId, int ChargeTypeId), LeaseRateFreezeDecision> decisionMap)
+    {
+        var written = new List<LeaseRateRow>();
+        var nextId = -1;
+        foreach (var item in lines)
         {
-            var lines = group.Select(item => item.Line).ToList();
+            var line = item.Current;
+            LeaseRateSource source;
+            if (decisionMap.TryGetValue((line.LeaseAreaId, line.ChargeTypeId), out var decision))
+                source = decision.NotCharged ? LeaseRateSource.NotCharged : LeaseRateSource.LeaseSpecific;
+            else if (!line.IsMissing)
+                source = line.Source!.Value;
+            else
+                continue;
+            written.Add(new LeaseRateRow(nextId--, line.LeaseAreaId, line.ChargeTypeId, effectiveFrom, source));
+        }
+
+        var frozen = await leaseRateRepository.GetFrozenForLeaseAsync(lease.Id);
+        var writtenKeys = written.Select(row => (row.LeaseAreaId, row.ChargeTypeId)).ToHashSet();
+        var rows = frozen
+            .Where(rate => !(rate.EffectiveFrom == effectiveFrom && writtenKeys.Contains((rate.LeaseAreaId, rate.ChargeTypeId))))
+            .Select(rate => new LeaseRateRow(
+                rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
+            .Concat(written)
+            .ToList();
+        var endMonth = new DateTime(endDate.Year, endDate.Month, 1);
+        var months = frozen
+            .Select(rate => rate.EffectiveFrom)
+            .Where(start => start > effectiveFrom)
+            .Append(effectiveFrom)
+            .Where(month => month <= endMonth)
+            .Distinct()
+            .OrderBy(month => month)
+            .ToList();
+
+        var messages = new List<string>();
+        foreach (var month in months)
+        {
+            var charged = lines
+                .Select(item => item.Current)
+                .Where(line => LeaseRateSelectionPolicy.SelectForMonth(
+                        rows, line.LeaseAreaId, line.ChargeTypeId, month, line.Behavior, lease.StartDate).Kind
+                    == LeaseRateSelectionKind.Selected);
+            messages.AddRange(await GetStoreMismatchesAsync(charged, month));
+        }
+
+        return messages.Distinct().ToList();
+    }
+
+    private async Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
+        IEnumerable<LeaseRateFreezeLine> chargedLines, DateTime? month = null)
+    {
+        var messages = new List<string>();
+        foreach (var group in chargedLines.GroupBy(line => line.ChargeTypeId))
+        {
+            var lines = group.ToList();
             if (lines.Count < 2) continue;
 
             var stores = new HashSet<int?>();
@@ -184,7 +262,8 @@ public class LeaseRateFreezeService(
 
             messages.Add(
                 $"Alanlar bu borç tipi için farklı ödeme mağazalarına gidiyor; ayrı sözleşme yapın. "
-                + $"Borç tipi: {lines[0].ChargeTypeName}; alanlar: {string.Join(", ", lines.Select(line => line.AreaName))}.");
+                + $"Borç tipi: {lines[0].ChargeTypeName}; alanlar: {string.Join(", ", lines.Select(line => line.AreaName))}"
+                + (month == null ? "." : $"; dönem: {month.Value.ToString("MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}."));
         }
 
         return messages;
@@ -286,16 +365,18 @@ public class LeaseRateFreezeService(
         var (effectiveFrom, oldMonth) = ExtensionMonths(lease);
         var (plan, lines) = await BuildRatesAsync(lease, effectiveFrom, oldMonth);
         return new LeaseExtensionPreviewDto(
-            lease.Id, lease.EndDate, newEndDate, plan.EffectiveFrom, plan.FreezeYear, lines);
+            lease.Id, lease.EndDate, newEndDate, plan.EffectiveFrom, plan.FreezeYear, lines,
+            await GetStoreMismatchesAsync(lease, plan.EffectiveFrom, newEndDate, lines));
     }
 
     public Task<IReadOnlyList<LeaseRate>> ApplyExtensionAsync(
         Lease lease,
+        DateTime newEndDate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions,
         bool canOverrideRate)
     {
         var (effectiveFrom, oldMonth) = ExtensionMonths(lease);
-        return ApplyRatesAsync(lease, effectiveFrom, oldMonth, decisions, canOverrideRate);
+        return ApplyRatesAsync(lease, effectiveFrom, oldMonth, newEndDate, decisions, canOverrideRate);
     }
 
     public async Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(
@@ -307,7 +388,7 @@ public class LeaseRateFreezeService(
         DateTime startMonth,
         IReadOnlyList<LeaseRateFreezeDecision> decisions,
         bool canOverrideRate)
-        => ApplyRatesAsync(lease, startMonth, startMonth, decisions, canOverrideRate);
+        => ApplyRatesAsync(lease, startMonth, startMonth, lease.EndDate, decisions, canOverrideRate);
 
     private static (DateTime EffectiveFrom, DateTime OldMonth) ExtensionMonths(Lease lease)
         => (LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)),
@@ -317,12 +398,14 @@ public class LeaseRateFreezeService(
         Lease lease,
         DateTime effectiveFrom,
         DateTime oldMonth,
+        DateTime endDate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions,
         bool canOverrideRate)
     {
         var (plan, lines) = await BuildRatesAsync(lease, effectiveFrom, oldMonth);
         ValidateExtensionDecisions(plan, lines, decisions, canOverrideRate);
         var decisionMap = decisions.ToDictionary(d => (d.LeaseAreaId, d.ChargeTypeId));
+        await EnsureStoresForPeriodAsync(lease, effectiveFrom, endDate, lines, decisionMap);
         var rows = await leaseRateRepository.GetAllForLeaseAsync(lease.Id);
         var now = clock.Now;
         var written = new List<LeaseRate>();

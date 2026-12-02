@@ -64,6 +64,8 @@ public record LeaseSpaceOptionDto(
     decimal Area,
     bool IsShared);
 
+public record TenantLeaseCoverageDto(string LeaseNo, IReadOnlyList<int> SpaceIds);
+
 public record LeaseOwnerContextDto(int TenantId, IReadOnlyList<string> SpacePaths);
 
 public record LeasePricingIdentityDto(int SpaceId, int TenantId);

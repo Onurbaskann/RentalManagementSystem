@@ -158,6 +158,85 @@ public sealed class ChargeGenerationScopeTests(DatabaseFixture fixture) : ScopeT
             ErrorType.NotFound, "Lease.NotFound");
     }
 
+    private async Task<(Lease Lease, ChargeType RateType)> SeedMultiAreaLeaseWithSpecificRateAsync(ScopeMatrix matrix)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var rateType = new ChargeType
+        {
+            Name = $"K32 Aidat {suffix}",
+            Code = $"K32_{suffix}",
+            IsActive = true,
+            Behavior = ChargeTypeBehavior.MonthlyFixed
+        };
+        Ctx.ChargeTypes.Add(rateType);
+        var lease = new Lease
+        {
+            LeaseNo = $"K32-{suffix}",
+            TenantId = matrix.A1.Tenant.Id,
+            StartDate = new DateTime(2026, 1, 1),
+            EndDate = new DateTime(2026, 12, 31),
+            Status = LeaseStatus.Active,
+            Areas =
+            [
+                new LeaseArea { SpaceId = matrix.ChildA1.Id, RentedArea = 50m, SnapshotPath = matrix.ChildA1.Path },
+                new LeaseArea { SpaceId = matrix.RootB.Id, RentedArea = 50m, SnapshotPath = matrix.RootB.Path }
+            ]
+        };
+        Ctx.Leases.Add(lease);
+        await Ctx.SaveChangesAsync();
+        Ctx.SozlesmeTarifeler.Add(new LeaseRate
+        {
+            LeaseId = lease.Id,
+            LeaseAreaId = lease.Areas.OrderBy(area => area.Id).First().Id,
+            ChargeTypeId = rateType.Id,
+            EffectiveFrom = new DateTime(2026, 1, 1),
+            TenantCategoryId = matrix.A1.Tenant.TenantCategoryId,
+            Source = LeaseRateSource.LeaseSpecific,
+            CalculationMethod = CalculationMethod.Fixed,
+            UnitValue = 250m,
+            KdvRate = 0m,
+            FrozenAt = new DateTime(2026, 1, 1)
+        });
+        await Ctx.SaveChangesAsync();
+        return (lease, rateType);
+    }
+
+    [Fact]
+    public async Task Compose_LeaseWithAreaOutsideScope_FailsLikeNonexistentLease()
+    {
+        var matrix = await SeedAsync();
+        var (lease, _) = await SeedMultiAreaLeaseWithSpecificRateAsync(matrix);
+        var missingLeaseId = (await Ctx.Leases.IgnoreQueryFilters().MaxAsync(item => item.Id)) + 100_000;
+
+        var outOfScope = await ScopeAssert.RejectsAsync(
+            () => Service(matrix.ScopeA1()).ComposeLineItemsAsync(
+                new ComposeLeaseLineItemsInput(matrix.ChildA1.Id, matrix.A1.Tenant.Id, Period, lease.Id)),
+            ErrorType.NotFound, "Lease.NotFound");
+        var missing = await ScopeAssert.RejectsAsync(
+            () => Service(matrix.ScopeA1()).ComposeLineItemsAsync(
+                new ComposeLeaseLineItemsInput(matrix.ChildA1.Id, matrix.A1.Tenant.Id, Period, missingLeaseId)),
+            ErrorType.NotFound, "Lease.NotFound");
+
+        Assert.Equal(missing.GetType(), outOfScope.GetType());
+        Assert.Equal(
+            missing.Message.Replace(missingLeaseId.ToString(), "#"),
+            outOfScope.Message.Replace(lease.Id.ToString(), "#"));
+    }
+
+    [Fact]
+    public async Task Compose_LeaseWithAllAreasInScope_ReturnsLeaseSpecificRate()
+    {
+        var matrix = await SeedAsync();
+        var (lease, rateType) = await SeedMultiAreaLeaseWithSpecificRateAsync(matrix);
+
+        var previews = await Service(TestScopes.For(matrix.ChildA1.Path, matrix.RootB.Path)).ComposeLineItemsAsync(
+            new ComposeLeaseLineItemsInput(matrix.ChildA1.Id, matrix.A1.Tenant.Id, Period, lease.Id));
+
+        var preview = Assert.Single(previews, item => item.ChargeTypeId == rateType.Id);
+        Assert.Equal(250m, preview.UnitValue);
+        Assert.Equal(LineItemSourceType.LeaseRateOverride, preview.SourceType);
+    }
+
     [Fact]
     public async Task ComposeCore_UninitializedReader_DoesNotReadScope()
     {

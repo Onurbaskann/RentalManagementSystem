@@ -28,6 +28,16 @@ public class PaymentStoreRoutingListItemDto
 
 public record ChargeTypeRoutingOptionDto(int Id, string Name, bool IsActive);
 
+public sealed record RoutingEntryDto(int? SpaceId, string? SpacePath, int StoreId);
+
+// K35: her grup ayrı değerlendirilir. Gruplar: ödenmemiş her kalemin gerçek detay alanları + güncel/gelecek tarife kümesi.
+public sealed record RoutingScanLeaseDto(
+    int LeaseId,
+    string LeaseNo,
+    string TenantName,
+    IReadOnlyList<IReadOnlyList<string>> ChargedPathGroups,
+    IReadOnlyList<string> AllAreaPaths);
+
 public record StoreRoutingOptionDto(
     int Id,
     string Name,

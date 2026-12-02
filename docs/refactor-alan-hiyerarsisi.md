@@ -464,7 +464,7 @@ Kural (`CLAUDE.md`): state değiştiren her POST endpoint'in kendi 3. seviye izn
 | `Internal.SpaceAttribute` | `Module`; POST `Create`, `Edit`, `ToggleStatus` |
 | `Internal.PreAllocation` | `Module`; POST `Create`, `Extend`, `Cancel` |
 | `Internal.ReservationRateRule` (mevcut, `:209`) | `Module`, `Create`, `Edit` kalır; ekran alana bağlanır. Bugün `ToggleStatus` (`AdminReservationRateRuleController.cs:133-135`) `Edit` ile korunuyor → yeni `ToggleStatus` izni. Bugün `Unit` controller'daki `SaveReservationRule`/`ClearReservationRule` (`UnitController.cs:54-57`, `:96-99`, `Unit.OverrideRate`) → alan ekranında `Create`/`Edit` ve yeni `Delete` |
-| `Internal.PaymentRouting` (mevcut, `:100`) | `Save` (`AdminPaymentStoreRoutingController.cs:31-33`, bugün `Create`) ve `Deactivate` (`:58-60`, bugün `Edit`) kalır; kapsam seçimi alana iner. İzin adlarını endpoint adına çekmek (S-10) F4'te |
+| `Internal.PaymentRouting` (mevcut, `:100`) | `Save` (`AdminPaymentStoreRoutingController.cs:31-33`, bugün `Create`) ve `Deactivate` (`:58-60`, bugün `Edit`) kalır; kapsam seçimi alana iner. İzin adlarını endpoint adına çekmek (S-10) F4'te — kodda tamam (`RenameEndpointPermissions`, F4'ten önce) |
 | `Internal.Lease` (mevcut, `:47`) | Eylemler kalır; `UpdateAllocatedArea` (`:66`) kalkar |
 | `Internal.Charge` (mevcut, `:165`) | `Regenerate` kalır; önizleme GET, kayıt aynı POST |
 
@@ -573,6 +573,7 @@ Analiz §8'deki F1–F6 omurgası korunur, ama içerik kayar (S-12, S-13): F2, `
 
 - **İçerik:** K32/K47 "tüm alanlar" görünürlüğü (iç ve kiracı kullanıcı), kiracı kullanıcı kısmi kapsam uyarısı, K35 yönlendirme kaydı kontrolü (borçlu kapanmış sözleşmeler dahil, B06) ve `KiraTakip.PaymentRouting` kilidi (§6.1, B03), K33/K49/K56 gelir raporu alan payı, `PaymentRouting` izin adları (S-10).
 - **Kabul:** analiz §5.5 Firma X / Ayşe örneği (görmez; raporda 17.297,30); K35 reddi ve listelenen sözleşmeler.
+- **✅ TAMAM (2026-12-02, commit Onur'da):** G1–G4 uygulandı (kart `refactor-alan-f4-parcalar.md`); şema değişmedi, migration yok; K34 uzatma ve fiyatlı yeniden üretime genişledi (Codex F4P-02); kabul testli (`F4AcceptanceTests`); tam paket 1979/1979; her parça ve birleşik son denetim opus ONAY; Codex uygulama denetimi F4-01…05 düzeltildi (K35 borçlu kalem detayları, K34 ileri satır birleşimi, tarife önizlemesi kapsamı, rapor payı ağırlık sınırı). Not: sıra 4 sözleşme tahakkuk kilidi kodda yok, F3 akışları kök kilidiyle seri; `PaymentRouting` Shared onay, uzatma ve fiyatlı yeniden üretimde kökten sonra alınır.
 
 ### F5 — Ekranlar
 

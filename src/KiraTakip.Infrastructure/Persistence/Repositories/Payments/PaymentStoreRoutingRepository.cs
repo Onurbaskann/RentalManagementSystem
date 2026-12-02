@@ -171,4 +171,103 @@ public class PaymentStoreRoutingRepository(ApplicationDbContext context)
 
     public Task<bool> HasActiveRoutingForStoreAsync(int storeId)
         => _dbSet.AsNoTracking().AnyAsync(routing => routing.StoreId == storeId && routing.IsActive);
+
+    public Task<List<RoutingEntryDto>> GetActiveEntriesAsync(int chargeTypeId)
+        => _dbSet.AsNoTracking()
+            .Where(routing => routing.IsActive && routing.ChargeTypeId == chargeTypeId)
+            .Select(routing => new RoutingEntryDto(
+                routing.SpaceId,
+                routing.Space != null ? routing.Space.Path : null,
+                routing.StoreId))
+            .ToListAsync();
+
+    public async Task<List<RoutingScanLeaseDto>> GetLeaseScanCandidatesAsync(int chargeTypeId, DateTime today)
+    {
+        var rows = await _ctx.Leases.AsNoTracking()
+            .Where(lease => !lease.IsDeleted
+                && lease.Areas.Count(area => !area.IsDeleted) >= 2
+                && (lease.Status == LeaseStatus.Active
+                    || lease.Status == LeaseStatus.Draft
+                    || lease.Status == LeaseStatus.RevisionRequested
+                    || (lease.Status == LeaseStatus.Terminated && lease.TerminationDate > today)
+                    || _ctx.ChargeLineItems.Any(item => !item.IsDeleted
+                        && item.ChargeTypeId == chargeTypeId
+                        && item.TotalAmount > item.PaidAmount
+                        && !item.Charge.IsDeleted
+                        && item.Charge.LeaseId == lease.Id
+                        && item.Charge.Status != ChargeStatus.Cancelled)))
+            .Select(lease => new
+            {
+                lease.Id,
+                lease.LeaseNo,
+                TenantName = lease.Tenant.Name,
+                IsFrozen = lease.LeaseRates.Any(rate => !rate.IsDeleted && rate.FrozenAt != null),
+                Areas = lease.Areas
+                    .Where(area => !area.IsDeleted)
+                    .Select(area => new { area.Id, area.SpaceId, area.Space.Path, area.SnapshotName })
+                    .ToList(),
+                Rates = lease.LeaseRates
+                    .Where(rate => !rate.IsDeleted && rate.ChargeTypeId == chargeTypeId)
+                    .Select(rate => new { rate.LeaseAreaId, rate.EffectiveFrom, rate.Source })
+                    .ToList()
+            })
+            .ToListAsync();
+
+        var leaseIds = rows.Select(row => row.Id).ToList();
+        var debtItems = await _ctx.ChargeLineItems.AsNoTracking()
+            .Where(item => !item.IsDeleted
+                && item.ChargeTypeId == chargeTypeId
+                && item.TotalAmount > item.PaidAmount
+                && !item.Charge.IsDeleted
+                && item.Charge.Status != ChargeStatus.Cancelled
+                && item.Charge.LeaseId != null
+                && leaseIds.Contains(item.Charge.LeaseId.Value))
+            .Select(item => new
+            {
+                LeaseId = item.Charge.LeaseId!.Value,
+                Paths = item.Details
+                    .Where(detail => !detail.IsDeleted)
+                    .Select(detail => detail.LeaseArea.Space.Path)
+                    .ToList()
+            })
+            .ToListAsync();
+        var debtGroupsByLease = debtItems
+            .GroupBy(item => item.LeaseId)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.Paths));
+
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        return rows
+            .Select(row =>
+            {
+                var tariffPaths = row.Areas
+                    .Where(area => !row.IsFrozen || IsChargedFromNow(
+                        row.Rates.Where(rate => rate.LeaseAreaId == area.Id)
+                            .Select(rate => (rate.EffectiveFrom, rate.Source)),
+                        monthStart))
+                    .Select(area => area.Path)
+                    .ToList();
+                var groups = new List<IReadOnlyList<string>> { tariffPaths };
+                if (debtGroupsByLease.TryGetValue(row.Id, out var debtGroups))
+                    groups.AddRange(debtGroups.Select(paths => (IReadOnlyList<string>)paths.Distinct().ToList()));
+                return new RoutingScanLeaseDto(
+                    row.Id,
+                    row.LeaseNo,
+                    row.TenantName,
+                    groups.Where(group => group.Count >= 2).ToList(),
+                    row.Areas.Select(area => area.Path).ToList());
+            })
+            .Where(lease => lease.ChargedPathGroups.Count > 0)
+            .ToList();
+    }
+
+    private static bool IsChargedFromNow(IEnumerable<(DateTime EffectiveFrom, LeaseRateSource Source)> rates, DateTime monthStart)
+    {
+        var list = rates.ToList();
+        var current = list.Where(rate => rate.EffectiveFrom <= monthStart)
+            .OrderByDescending(rate => rate.EffectiveFrom)
+            .Select(rate => (DateTime?)rate.EffectiveFrom)
+            .FirstOrDefault();
+        return list.Any(rate => rate.Source != LeaseRateSource.NotCharged
+            && (rate.EffectiveFrom > monthStart || rate.EffectiveFrom == current));
+    }
 }

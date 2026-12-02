@@ -159,7 +159,8 @@ public class TenantUserService(
             tenant.DisplayName,
             visibleRoles,
             spaces,
-            scopeReader.GlobalAccess);
+            scopeReader.GlobalAccess,
+            await leaseRepository.GetTenantLeaseCoverageAsync(input.TenantId, scopeReader.SpaceScope));
     }
 
     public async Task SendInvitationAsync(SendTenantInvitationInput input)
@@ -309,7 +310,8 @@ public class TenantUserService(
             roles,
             leaseSpaces,
             reservableSpaces,
-            scopeReader.GlobalAccess);
+            scopeReader.GlobalAccess,
+            await leaseRepository.GetTenantLeaseCoverageAsync(input.TenantId, scopeReader.SpaceScope));
     }
 
     public async Task EditTenantUserAsync(EditTenantUserInput input)

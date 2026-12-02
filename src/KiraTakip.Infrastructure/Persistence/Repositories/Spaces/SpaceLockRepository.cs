@@ -10,6 +10,8 @@ public class SpaceLockRepository(ApplicationDbContext ctx) : ISpaceLockRepositor
 
     private const string TenantPreAllocationResourcePrefix = "KiraTakip.PreAllocation.Tenant.";
 
+    private const string PaymentRoutingResource = "KiraTakip.PaymentRouting";
+
     public async Task AcquireRootLockAsync(IEnumerable<int> rootIds, SpaceLockMode mode = SpaceLockMode.Exclusive)
     {
         EnsureTransaction();
@@ -25,6 +27,14 @@ public class SpaceLockRepository(ApplicationDbContext ctx) : ISpaceLockRepositor
 
         foreach (var tenantId in tenantIds.Distinct().Order())
             await AcquireAppLockAsync($"{TenantPreAllocationResourcePrefix}{tenantId}", nameof(SpaceLockMode.Exclusive));
+    }
+
+    public Task AcquirePaymentRoutingLockAsync(SpaceLockMode mode)
+    {
+        EnsureTransaction();
+
+        var lockMode = mode == SpaceLockMode.Shared ? nameof(SpaceLockMode.Shared) : nameof(SpaceLockMode.Exclusive);
+        return AcquireAppLockAsync(PaymentRoutingResource, lockMode);
     }
 
     private void EnsureTransaction()

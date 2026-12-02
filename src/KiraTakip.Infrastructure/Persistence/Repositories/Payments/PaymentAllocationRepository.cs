@@ -2,9 +2,11 @@ using KiraTakip.Models.Common;
 using KiraTakip.Data;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
+using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Payments;
+using KiraTakip.Repositories.Reports;
 using Microsoft.EntityFrameworkCore;
 using KiraTakip.Models.Dtos.TenantPanel;
 using KiraTakip.Models.Dtos.BankTransaction;
@@ -344,103 +346,27 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
         SpaceAccessScope scope)
         => scope.HasGlobalAccess ? query : query.Where(InScope(scope));
 
-    // Ödeme kapsam predicate'i: tek kaynak (ödeme listesi ve banka hareketi görünürlüğü, S1/D7).
-    // Global kapsam çağıran tarafından ayrıca ele alınır; burada her zaman kök yoluna bakar.
+    // Ödeme kapsam predicate'i: tek kaynak (ödeme listesi ve banka hareketi görünürlüğü, S1/D7); K32/K47 "tüm alanlar" kuralı
+    // ChargeSpaceQueries.InScope'tan gelir. Global kapsam çağıran tarafından ayrıca ele alınır.
     internal static System.Linq.Expressions.Expression<Func<PaymentAllocation, bool>> InScope(SpaceAccessScope scope)
-    {
-        var roots = scope.RootPaths.ToList();
-        return payment => payment.Charge.LeaseId != null
-            ? payment.Charge.Lease!.Areas.Any(area => roots.Any(root => area.Space.Path.StartsWith(root)))
-            : payment.Charge.Space != null && roots.Any(root => payment.Charge.Space.Path.StartsWith(root));
-    }
+        => ChargeSpaceQueries.PaymentInScope(scope);
 
-    // Dönem Bazlı blok — yalnız onaylanmış ödemeler, tahakkukun ait olduğu DÖNEM (Charge.PeriodStart)
-    // eksenli (ödemenin ne zaman yapıldığına bakılmaz) — "bu yılın tahakkukundan ne kadarı ödendi".
-    // Mağaza/kalem tipi filtresi burada uygulanır (Tahsilat Raporu mağaza öncelikli görünümü).
-    public async Task<List<MonthlyCollectionReportRowDto>> GetCollectedByMonthAsync(
+    // Gelir raporu (K33): tahsilat blokları alan payı yolundan gelir (RevenueShareReportQueries); ödeme listesi kapsamı InScope'tur.
+    // Dönem Bazlı blok — yalnız onaylanmış ödemeler, tahakkuk DÖNEMİ (Charge.PeriodStart) eksenli.
+    public Task<List<MonthlyCollectionReportRowDto>> GetCollectedByMonthAsync(
         GetMonthlyCollectionReportInput input,
         SpaceAccessScope scope)
-    {
-        IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
-            .Where(payment => payment.Status == PaymentStatus.Approved
-                && payment.Charge.PeriodStart.Year == input.Year);
+        => new RevenueShareReportQueries(_ctx).GetCollectedByMonthAsync(input, scope);
 
-        query = ApplyScope(query, scope);
-
-        if (input.StoreId.HasValue)
-            query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
-
-        if (input.ChargeTypeId.HasValue)
-            query = query.Where(payment => payment.ChargeLineItem.ChargeTypeId == input.ChargeTypeId.Value);
-
-        return await query
-            .GroupBy(payment => payment.Charge.PeriodStart.Month)
-            .Select(group => new MonthlyCollectionReportRowDto
-            {
-                Month = group.Key,
-                CollectedAmount = group.Sum(payment => payment.Amount),
-                CollectedPaymentCount = group.Count()
-            })
-            .ToListAsync();
-    }
-
-    // Ödenen kartı kırılımı — GetCollectedByMonthAsync ile birebir aynı taban (o yılın
-    // tahakkukuna yapılan tüm ödemeler, ödeme tarihi ne olursa olsun), ama ödeme tarihinin
-    // YILINA göre gruplanır — "bu yılın borcu hangi yıllarda ödenmiş" sorusuna cevap verir.
-    public async Task<List<ReportYearCountDto>> GetPaymentYearBreakdownForChargeYearAsync(
+    // Ödenen kartı kırılımı — o yılın tahakkukuna yapılan ödemeler, ödeme tarihinin YILINA göre.
+    public Task<List<ReportYearCountDto>> GetPaymentYearBreakdownForChargeYearAsync(
         GetMonthlyCollectionReportInput input,
         SpaceAccessScope scope)
-    {
-        IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
-            .Where(payment => payment.Status == PaymentStatus.Approved
-                && payment.Charge.PeriodStart.Year == input.Year);
+        => new RevenueShareReportQueries(_ctx).GetPaymentYearBreakdownAsync(input, scope);
 
-        query = ApplyScope(query, scope);
-
-        if (input.StoreId.HasValue)
-            query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
-
-        if (input.ChargeTypeId.HasValue)
-            query = query.Where(payment => payment.ChargeLineItem.ChargeTypeId == input.ChargeTypeId.Value);
-
-        var grouped = await query
-            .GroupBy(payment => payment.PaymentDate.Year)
-            .Select(group => new { Year = group.Key, Count = group.Count() })
-            .ToListAsync();
-
-        return grouped
-            .OrderBy(item => item.Year)
-            .Select(item => new ReportYearCountDto(item.Year, item.Count))
-            .ToList();
-    }
-
-    // Nakit Bazlı blok kırılımı — yalnız onaylanmış ödemeler, ÖDEME TARİHİ (PaymentDate) yılı
-    // seçili yıla eşit olanlar ("bu yıl yapılan tüm tahsilat"), ait oldukları tahakkukun
-    // YILINA göre gruplanır — "bu yıl yapılan ödeme hangi yılların borcuna gitti" sorusuna cevap verir.
-    public async Task<List<ReportYearAmountDto>> GetCashBasisByChargeYearAsync(
+    // Nakit Bazlı blok — ödeme tarihi yılı seçili yıl olan onaylı ödemeler, tahakkuk YILINA göre.
+    public Task<List<ReportYearAmountDto>> GetCashBasisByChargeYearAsync(
         GetMonthlyCollectionReportInput input,
         SpaceAccessScope scope)
-    {
-        IQueryable<PaymentAllocation> query = _dbSet.AsNoTracking()
-            .Where(payment => payment.Status == PaymentStatus.Approved
-                && payment.PaymentDate.Year == input.Year);
-
-        query = ApplyScope(query, scope);
-
-        if (input.StoreId.HasValue)
-            query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
-
-        if (input.ChargeTypeId.HasValue)
-            query = query.Where(payment => payment.ChargeLineItem.ChargeTypeId == input.ChargeTypeId.Value);
-
-        var grouped = await query
-            .GroupBy(payment => payment.Charge.PeriodStart.Year)
-            .Select(group => new { Year = group.Key, Count = group.Count(), Amount = group.Sum(payment => payment.Amount) })
-            .ToListAsync();
-
-        return grouped
-            .OrderBy(item => item.Year)
-            .Select(item => new ReportYearAmountDto(item.Year, item.Count, item.Amount))
-            .ToList();
-    }
+        => new RevenueShareReportQueries(_ctx).GetCashBasisByChargeYearAsync(input, scope);
 }

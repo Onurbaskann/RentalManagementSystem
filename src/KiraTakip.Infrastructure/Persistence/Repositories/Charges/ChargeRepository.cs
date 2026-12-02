@@ -8,6 +8,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Charges;
+using KiraTakip.Repositories.Reports;
 using Microsoft.EntityFrameworkCore;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Report;
@@ -490,100 +491,18 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             overdueRemainingAmount,
             availableYears);
     }
-    // Beklenen + gecikme tarafı — tahakkuk kalemi (ChargeLineItem) bazında, dönem (PeriodStart) eksenli.
+    // Gelir raporu beklenen + gecikme bloğu: alan payı (K33/K49/K56) hesabı RevenueShareReportQueries'te.
     // Mağaza kavramı burada yok (yalnız gerçekleşen ödemeler mağazaya bağlanır, bkz. PaymentAllocationRepository).
-    public async Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
+    public Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
         GetMonthlyCollectionReportInput input,
         SpaceAccessScope scope)
-    {
-        IQueryable<ChargeLineItem> query = _ctx.ChargeLineItems
-            .AsNoTracking()
-            .Where(lineItem => lineItem.Charge.Status != ChargeStatus.Cancelled);
+        => new RevenueShareReportQueries(_ctx).GetMonthlyAsync(input, scope);
 
-        query = ApplyLineItemScope(query, scope);
-
-        if (input.ChargeTypeId.HasValue)
-            query = query.Where(lineItem => lineItem.ChargeTypeId == input.ChargeTypeId.Value);
-
-        var availableYears = await query
-            .Select(lineItem => lineItem.Charge.PeriodStart.Year)
-            .Distinct()
-            .OrderByDescending(year => year)
-            .ToListAsync();
-
-        var rows = await query
-            .Where(lineItem => lineItem.Charge.PeriodStart.Year == input.Year)
-            .GroupBy(lineItem => lineItem.Charge.PeriodStart.Month)
-            .Select(group => new MonthlyCollectionReportRowDto
-            {
-                Month = group.Key,
-                ChargeCount = group.Select(lineItem => lineItem.ChargeId).Distinct().Count(),
-                ExpectedAmount = group.Sum(lineItem => lineItem.TotalAmount),
-                OverdueChargeCount = group
-                    .Where(lineItem => lineItem.Charge.DueDate < input.Today && lineItem.TotalAmount > lineItem.PaidAmount)
-                    .Select(lineItem => lineItem.ChargeId)
-                    .Distinct()
-                    .Count(),
-                OverdueAmount = group.Sum(lineItem =>
-                    lineItem.Charge.DueDate < input.Today
-                    && lineItem.TotalAmount > lineItem.PaidAmount
-                        ? lineItem.TotalAmount - lineItem.PaidAmount
-                        : 0m)
-            })
-            .ToListAsync();
-
-        // Tahakkuk kartındaki "... tahakkuk kaydı" alt yazısı için kaynak tipi kırılımı
-        // (Sözleşme/Manuel/Rezervasyon) — distinct tahakkuk bazında, yıl boyunca.
-        var sourceTypeCounts = await query
-            .Where(lineItem => lineItem.Charge.PeriodStart.Year == input.Year)
-            .Select(lineItem => new { lineItem.ChargeId, lineItem.Charge.SourceType })
-            .Distinct()
-            .GroupBy(x => x.SourceType)
-            .Select(group => new { SourceType = group.Key, Count = group.Count() })
-            .ToListAsync();
-
-        return new MonthlyCollectionReportDto
-        {
-            Year = input.Year,
-            Rows = rows,
-            AvailableYears = availableYears,
-            LeaseChargeCount = sourceTypeCounts.FirstOrDefault(x => x.SourceType == ChargeSourceType.Lease)?.Count ?? 0,
-            ManualChargeCount = sourceTypeCounts.FirstOrDefault(x => x.SourceType == ChargeSourceType.Manual)?.Count ?? 0,
-            ReservationChargeCount = sourceTypeCounts.FirstOrDefault(x => x.SourceType == ChargeSourceType.Reservation)?.Count ?? 0
-        };
-    }
-
-    // Gecikme bloğu — geçmiş yıllardan (input.Year'dan önceki) kalan, hâlâ vadesi geçmiş ve
-    // ödenmemiş tahakkuklar. GetMonthlyCollectionReportAsync'in dönem-yıl filtresi bunu dışarıda
-    // bıraktığı için (Charge.PeriodStart.Year == input.Year), ayrı bir sorgu gerekir.
-    public async Task<PriorYearsOverdueSummary> GetPriorYearsOverdueAsync(
+    // Gecikme bloğu — seçilen yıldan önceki, vadesi geçmiş ve açık bakiyeli kalemlerin kapsam payı (beklenen - tahsil).
+    public Task<PriorYearsOverdueSummary> GetPriorYearsOverdueAsync(
         GetMonthlyCollectionReportInput input,
         SpaceAccessScope scope)
-    {
-        IQueryable<ChargeLineItem> query = _ctx.ChargeLineItems
-            .AsNoTracking()
-            .Where(lineItem => lineItem.Charge.Status != ChargeStatus.Cancelled
-                && lineItem.Charge.PeriodStart.Year < input.Year
-                && lineItem.Charge.DueDate < input.Today
-                && lineItem.TotalAmount > lineItem.PaidAmount);
-
-        query = ApplyLineItemScope(query, scope);
-
-        if (input.ChargeTypeId.HasValue)
-            query = query.Where(lineItem => lineItem.ChargeTypeId == input.ChargeTypeId.Value);
-
-        var overdueChargeCount = await query.Select(lineItem => lineItem.ChargeId).Distinct().CountAsync();
-        var overdueAmount = await query.SumAsync(lineItem => (decimal?)(lineItem.TotalAmount - lineItem.PaidAmount)) ?? 0m;
-
-        return new PriorYearsOverdueSummary(overdueChargeCount, overdueAmount);
-    }
-
-    private static IQueryable<ChargeLineItem> ApplyLineItemScope(
-        IQueryable<ChargeLineItem> query,
-        SpaceAccessScope scope)
-    {
-        return scope.HasGlobalAccess ? query : query.Where(ChargeSpaceQueries.LineItemInScope(scope));
-    }
+        => new RevenueShareReportQueries(_ctx).GetPriorYearsOverdueAsync(input, scope);
 
     // ── Manuel Borç — DTO ─────────────────────────────────────────────────
     public async Task<int> GetCancelledManualChargeCountAsync(
@@ -1010,8 +929,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             .Select(charge => charge.ChargeNo)
             .ToListAsync();
 
-    // Kapsam (fail-closed): tahakkukun alanı (Charge.Space ya da sözleşme alanları) kapsam köklerinden birinin
-    // altında olmalı (D13). Kuralın tek ifadesi ChargeSpaceQueries.AnySpace.
+    // Kapsam (fail-closed): sözleşmeli tahakkukta sözleşmenin tüm alanları, sözleşmesizde Charge.Space kapsam
+    // köklerinden birinin altında olmalı (K32/K47). Kuralın tek ifadesi ChargeSpaceQueries.InScope.
     private static IQueryable<Charge> ApplyScope(IQueryable<Charge> query, SpaceAccessScope scope)
         => scope.HasGlobalAccess ? query : query.Where(ChargeSpaceQueries.InScope(scope));
 

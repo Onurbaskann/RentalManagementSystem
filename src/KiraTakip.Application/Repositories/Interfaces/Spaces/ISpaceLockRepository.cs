@@ -11,4 +11,6 @@ public interface ISpaceLockRepository
     Task AcquireRootLockAsync(IEnumerable<int> rootIds, SpaceLockMode mode = SpaceLockMode.Exclusive);
 
     Task AcquireTenantPreAllocationLockAsync(IEnumerable<int> tenantIds);
+
+    Task AcquirePaymentRoutingLockAsync(SpaceLockMode mode);
 }

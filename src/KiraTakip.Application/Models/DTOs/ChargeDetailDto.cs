@@ -16,12 +16,13 @@ public class ChargeDetailDto : IChargeSpaceDisplay
     public int AreaCount { get; set; }
     public string SpaceDisplay => ChargeSpaceText.Format(SpaceName, AreaCount);
     public List<ChargeSpaceRefDto> Spaces { get; set; } = [];
-    // Kapsam denetimi için: sözleşmeli tahakkukta sözleşme alanları, değilse tahakkuk alanı.
-    public IEnumerable<string> SpacePaths => Spaces
-        .Select(space => space.Path)
-        .Append(SpacePath)
+    // Kapsam denetimi için: sözleşmeli tahakkukta yalnız sözleşme alanları, değilse tahakkuk alanı.
+    public IReadOnlyList<string> ScopePaths => (LeaseId != null
+            ? Spaces.Select(space => space.Path)
+            : new[] { SpacePath }.AsEnumerable())
         .Where(path => !string.IsNullOrEmpty(path))
-        .Distinct()!;
+        .Distinct()
+        .ToList()!;
     public DateTime PeriodStart { get; set; }
     public DateTime PeriodEnd { get; set; }
     public DateTime DueDate { get; set; }

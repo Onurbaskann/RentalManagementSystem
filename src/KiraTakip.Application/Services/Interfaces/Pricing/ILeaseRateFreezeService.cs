@@ -22,6 +22,10 @@ public interface ILeaseRateFreezeService
         LeaseRateFreezePlan plan,
         IReadOnlyList<LeaseRateFreezeDecision> decisions);
 
+    // K34 uzatma/yeniden üretim: yazılacak satırlar ile mevcut (ileri tarihli dahil) frozen satırların her sınır ayındaki kesilen alan × tip birleşimi mağaza ayrışması mesajları.
+    Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
+        Lease lease, DateTime effectiveFrom, DateTime endDate, IReadOnlyList<LeaseExtensionRateLineDto> lines);
+
     LeaseApprovalSummary CalculateSummary(LeaseRateFreezePlan plan, IReadOnlyList<LeaseRateFreezeDecision> decisions);
 
     // Kaydetme çağırana aittir. Aynı (alan, tip, EffectiveFrom) satırı güncellenir, yoksa eklenir.
@@ -45,6 +49,7 @@ public interface ILeaseRateFreezeService
 
     Task<IReadOnlyList<LeaseRate>> ApplyExtensionAsync(
         Lease lease,
+        DateTime newEndDate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions,
         bool canOverrideRate);
 }

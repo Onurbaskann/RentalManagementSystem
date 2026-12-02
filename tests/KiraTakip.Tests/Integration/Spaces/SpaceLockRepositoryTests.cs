@@ -83,6 +83,52 @@ public class SpaceLockRepositoryTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task PaymentRoutingLock_WithoutTransaction_Throws()
+    {
+        await using var ctx = fixture.CreateContext();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new SpaceLockRepository(ctx).AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared));
+    }
+
+    [Fact]
+    public async Task PaymentRoutingLock_ApprovalSharedWaitsForRoutingExclusiveHolder()
+    {
+        await using var routing = fixture.CreateContext();
+        await using var approval = fixture.CreateContext();
+        await using var routingTx = await routing.Database.BeginTransactionAsync();
+        await using var approvalTx = await approval.Database.BeginTransactionAsync();
+
+        await new SpaceLockRepository(routing).AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
+        var shared = new SpaceLockRepository(approval).AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
+
+        Assert.False(await CompletesWithinAsync(shared, BlockedProbe));
+        await routingTx.CommitAsync();
+        Assert.True(await CompletesWithinAsync(shared, CompletionLimit));
+    }
+
+    [Fact]
+    public async Task PaymentRoutingLock_RoutingExclusiveWaitsForApprovalSharedHolder_SharedHoldersDoNotBlock()
+    {
+        await using var approval = fixture.CreateContext();
+        await using var otherApproval = fixture.CreateContext();
+        await using var routing = fixture.CreateContext();
+        await using var approvalTx = await approval.Database.BeginTransactionAsync();
+        await using var otherTx = await otherApproval.Database.BeginTransactionAsync();
+        await using var routingTx = await routing.Database.BeginTransactionAsync();
+
+        await new SpaceLockRepository(approval).AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
+        var otherShared = new SpaceLockRepository(otherApproval).AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
+        Assert.True(await CompletesWithinAsync(otherShared, CompletionLimit));
+
+        var exclusive = new SpaceLockRepository(routing).AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
+        Assert.False(await CompletesWithinAsync(exclusive, BlockedProbe));
+        await approvalTx.CommitAsync();
+        await otherTx.CommitAsync();
+        Assert.True(await CompletesWithinAsync(exclusive, CompletionLimit));
+    }
+
+    [Fact]
     public async Task TenantPreAllocationLock_SameTenantWaits_OtherTenantDoesNot()
     {
         var tenantId = NewResourceId();

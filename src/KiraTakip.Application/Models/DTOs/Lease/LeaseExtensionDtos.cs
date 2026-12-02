@@ -26,7 +26,8 @@ public sealed record LeaseExtensionPreviewDto(
     DateTime NewEndDate,
     DateTime EffectiveFrom,
     int FreezeYear,
-    IReadOnlyList<LeaseExtensionRateLineDto> Lines);
+    IReadOnlyList<LeaseExtensionRateLineDto> Lines,
+    IReadOnlyList<string>? StoreMessages = null);
 
 public sealed record LeaseGroupExtensionPreviewDto(
     int GroupId,

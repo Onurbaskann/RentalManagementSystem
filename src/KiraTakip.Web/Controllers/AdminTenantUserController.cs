@@ -28,6 +28,7 @@ public class AdminTenantUserController(
         model.Roles = data.Roles.Select(r => new RoleOptionViewModel { Id = r.Id, Name = r.Name }).ToList();
         model.Spaces = data.Spaces;
         model.CanGrantAllSpaces = data.CanGrantAllSpaces;
+        model.LeaseCoverage = data.LeaseCoverage;
         ViewBag.TenantId = tenantId;
         ViewBag.TenantName = data.TenantDisplayName;
     }
@@ -234,6 +235,7 @@ public class AdminTenantUserController(
         model.LeaseSpaces = data.LeaseSpaces;
         model.ReservableSpaces = data.ReservableSpaces;
         model.CanGrantAllSpaces = data.CanGrantAllSpaces;
+        model.LeaseCoverage = data.LeaseCoverage;
         await PopulateEditContextAsync(tenantId);
     }
 
@@ -260,6 +262,7 @@ public class AdminTenantUserController(
                 .ToList(),
             LeaseSpaces = data.LeaseSpaces,
             ReservableSpaces = data.ReservableSpaces,
-            CanGrantAllSpaces = data.CanGrantAllSpaces
+            CanGrantAllSpaces = data.CanGrantAllSpaces,
+            LeaseCoverage = data.LeaseCoverage
         };
 }

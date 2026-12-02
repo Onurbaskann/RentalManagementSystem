@@ -101,7 +101,7 @@ public class DocumentService(
         {
             var draft = await leaseRepository.GetDraftUploadContextAsync(input.OwnerId);
             var inScope = draft != null
-                && (scopeReader.GlobalAccess || draft.SpacePaths.Any(scopeReader.IsSpaceInScope));
+                && scopeReader.AreAllSpacesInScope(draft.SpacePaths);
             Guard.NotFound(
                 inScope ? draft : null,
                 "Belge sahibi kayıt bulunamadı.",
@@ -315,7 +315,6 @@ public class DocumentService(
             return access.TenantId.HasValue
                 || await tenantRepository.IsInScopeAsync(ownerId, scopeReader.SpaceScope);
 
-        return scopeReader.GlobalAccess
-            || ownerContext.SpacePaths.Any(scopeReader.IsSpaceInScope);
+        return scopeReader.AreAllSpacesInScope(ownerContext.SpacePaths);
     }
 }

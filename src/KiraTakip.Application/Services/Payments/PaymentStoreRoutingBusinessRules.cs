@@ -4,7 +4,9 @@ using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Spaces;
+using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
+using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Payments;
 
@@ -12,8 +14,12 @@ public class PaymentStoreRoutingBusinessRules(
     IChargeTypeRepository chargeTypeRepository,
     ISpaceRepository spaceRepository,
     IStoreRepository storeRepository,
-    IPaymentStoreRoutingRepository routingRepository) : IPaymentStoreRoutingBusinessRules
+    IPaymentStoreRoutingRepository routingRepository,
+    IPermissionScopeReader scopeReader,
+    IBusinessClock clock) : IPaymentStoreRoutingBusinessRules
 {
+    private const int MaxListedLeases = 10;
+
     public async Task EnsureUpsertAllowedAsync(UpsertPaymentStoreRoutingInput input)
     {
         Guard.NotFound(
@@ -74,6 +80,50 @@ public class PaymentStoreRoutingBusinessRules(
             "Genel mağaza yönlendirmesi pasifleştirilemez; yalnız başka mağazaya güncellenebilir.",
             "PAYMENT_ROUTING_DEFAULT_CANNOT_DEACTIVATE");
         return routing;
+    }
+
+    public async Task EnsureNoLeaseSplitAsync(int chargeTypeId, int? spaceId, int? newStoreId)
+    {
+        var entries = await routingRepository.GetActiveEntriesAsync(chargeTypeId);
+        var before = entries.Select(entry => new PaymentRoutingRecord(entry.SpacePath, entry.StoreId)).ToList();
+        var after = entries
+            .Where(entry => entry.SpaceId != spaceId)
+            .Select(entry => new PaymentRoutingRecord(entry.SpacePath, entry.StoreId))
+            .ToList();
+        if (newStoreId.HasValue)
+        {
+            string? changedPath = null;
+            if (spaceId.HasValue)
+                changedPath = (await spaceRepository.GetNoTrackingAsync(spaceId.Value))?.Path;
+            after.Add(new PaymentRoutingRecord(changedPath, newStoreId.Value));
+        }
+
+        var affected = (await routingRepository.GetLeaseScanCandidatesAsync(chargeTypeId, clock.Today))
+            .Where(lease => lease.ChargedPathGroups.Any(group =>
+                PaymentStoreUniquenessPolicy.ShouldReject(group, before, after)))
+            .OrderBy(lease => lease.LeaseNo, StringComparer.Ordinal)
+            .ToList();
+        if (affected.Count == 0) return;
+
+        var visible = affected.Where(lease => scopeReader.AreAllSpacesInScope(lease.AllAreaPaths)).ToList();
+        var hidden = affected.Count - visible.Count;
+        var listed = visible.Take(MaxListedLeases)
+            .Select(lease => $"{lease.LeaseNo} ({lease.TenantName})")
+            .ToList();
+        var message = "Bu değişiklik, bir sözleşmenin alanlarını aynı borç tipi için farklı ödeme mağazalarına ayırıyor; "
+            + "kayıt yapılamaz.";
+        if (listed.Count > 0)
+            message += $" Etkilenen sözleşmeler: {string.Join(", ", listed)}";
+        if (visible.Count > MaxListedLeases)
+            message += $" ve {visible.Count - MaxListedLeases} sözleşme daha";
+        if (hidden > 0)
+            message += $"{(listed.Count > 0 ? " ve" : " Ayrıca")} kapsamınız dışında {hidden} sözleşme";
+        message += ".";
+
+        throw new BusinessValidationException(
+            nameof(UpsertPaymentStoreRoutingInput.StoreId),
+            message,
+            PaymentRoutingErrorCodes.SplitsLeases);
     }
 
     private static void ValidateScope(UpsertPaymentStoreRoutingInput input)

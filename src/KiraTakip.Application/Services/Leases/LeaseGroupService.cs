@@ -386,7 +386,7 @@ public class LeaseGroupService(
         {
             var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
             var written = await rules.ApplyExtensionRatesAsync(
-                lease, input.CanOverrideRate, DecisionsOf(lease));
+                lease, input.NewEndDate, input.CanOverrideRate, DecisionsOf(lease));
             if (written.Count > 0) await uow.SaveChangesAsync();
             var newAmount = await statisticsService.GetMonthlyAmountAsync(
                 lease,

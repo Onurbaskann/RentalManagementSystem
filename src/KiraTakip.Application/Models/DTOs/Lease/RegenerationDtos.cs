@@ -46,7 +46,8 @@ public sealed record RegenerationPreviewDto(
     DateTime StartMonth,
     IReadOnlyList<RegenerationMonthDto> Months,
     IReadOnlyList<RegenerationRateLineDto> Rates,
-    string ProtectedSignature);
+    string ProtectedSignature,
+    IReadOnlyList<string>? StoreMessages = null);
 
 public sealed record RetainedChargeDto(
     int ChargeId,

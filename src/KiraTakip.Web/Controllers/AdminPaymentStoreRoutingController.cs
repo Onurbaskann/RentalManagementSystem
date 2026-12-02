@@ -56,7 +56,16 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
     [Authorize(Policy = PermissionCatalog.PaymentRouting.Deactivate)]
     public async Task<IActionResult> Deactivate(int id)
     {
-        await routingService.DeactivateOverrideAsync(id);
+        try
+        {
+            await routingService.DeactivateOverrideAsync(id);
+        }
+        catch (BusinessException exception)
+        {
+            TempData["Error"] = exception.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
         TempData["Success"] = "Yönlendirme kaldırıldı. Bu kapsamdaki yeni ödemeler bir üst kapsamın mağazasına yönlendirilecek.";
         return RedirectToAction(nameof(Index));
     }

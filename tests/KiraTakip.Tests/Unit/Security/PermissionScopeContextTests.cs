@@ -88,4 +88,18 @@ public class PermissionScopeContextTests
         Assert.Throws<InvalidOperationException>(() => service.CanCreate());
         Assert.Throws<InvalidOperationException>(() => { _ = service.GetAllAsync(); });
     }
+
+    [Fact]
+    public void AreAllSpacesInScope_RequiresEveryPath_AndEmptyListIsOnlyForGlobal()
+    {
+        var scoped = TestScopes.For("/1/", "/5/");
+
+        Assert.True(scoped.AreAllSpacesInScope(["/1/2/", "/5/"]));
+        Assert.False(scoped.AreAllSpacesInScope(["/1/2/", "/9/"]));
+        Assert.False(scoped.AreAllSpacesInScope(["/50/"]));
+        Assert.False(scoped.AreAllSpacesInScope([]));
+        Assert.True(TestScopes.Global().AreAllSpacesInScope([]));
+        Assert.True(TestScopes.Global().AreAllSpacesInScope(["/9/"]));
+        Assert.Throws<InvalidOperationException>(() => TestScopes.Uninitialized().AreAllSpacesInScope(["/1/"]));
+    }
 }

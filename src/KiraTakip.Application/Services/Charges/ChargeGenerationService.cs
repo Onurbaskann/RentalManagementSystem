@@ -452,6 +452,11 @@ public class ChargeGenerationService(
         // Kapsam dışı kiracı, var olmayan kiracıyla aynı yanıtı alır (varlık sızmasın).
         if (!await tenantRepository.IsInScopeAsync(input.TenantId, scopeReader.SpaceScope))
             throw new BusinessException("Kiracı bulunamadı.", ErrorType.NotFound, "Tenant.NotFound");
+        // K32: sözleşmeye özel tarife yalnız sözleşmenin tüm alanları kapsamdaysa görünür; kapsam dışı ve olmayan sözleşme aynı yanıtı alır.
+        if (input.LeaseId.HasValue
+            && (await leaseRepository.GetSpacePathsByLeaseAsync(input.LeaseId.Value, scopeReader.SpaceScope)).Count == 0)
+            throw new BusinessException(
+                $"Sözleşme {input.LeaseId.Value} bulunamadı.", ErrorType.NotFound, "Lease.NotFound");
 
         return await ComposeLineItemsCoreAsync(input);
     }

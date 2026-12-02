@@ -13,7 +13,7 @@ public class ReportService(
     IChargeTypeRepository chargeTypeRepository,
     IPermissionScopeReader scopeReader) : IReportService
 {
-    // K: rakamlar kullanıcı kapsamıyla sınırlı; mağaza ve borç tipi filtre seçenekleri G (katalog).
+    // K33: rakamlar kullanıcının alan payıdır (kapsam detay düzeyinde); alan, mağaza ve borç tipi filtre seçenekleri kapsamla sınırlıdır.
     public async Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
         GetMonthlyCollectionReportInput input)
     {
@@ -54,6 +54,10 @@ public class ReportService(
             .OrderBy(chargeType => chargeType.Name)
             .Select(chargeType => new ReportChargeTypeOptionDto(chargeType.Id, chargeType.Name))
             .ToList();
+        report.Spaces = (await chargeRepository.GetManualChargeSpaceOptionsAsync(scope))
+            .Select(space => new ReportSpaceOptionDto(space.Id, space.NamePath))
+            .ToList();
+        report.SelectedSpaceId = input.SpaceId;
         report.SelectedStoreId = input.StoreId;
         report.SelectedChargeTypeId = input.ChargeTypeId;
 

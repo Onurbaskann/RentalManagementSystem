@@ -1,0 +1,13 @@
+﻿@model List<KiraTakip.Models.Dtos.Lease.TenantLeaseCoverageDto>
+@if (Model.Count > 0)
+{
+    var leases = System.Text.Json.JsonSerializer.Serialize(
+        Model.Select(lease => new { no = lease.LeaseNo, spaces = lease.SpaceIds }));
+    <div x-data="{ leases: @leases, partial: [], refresh() { const all = document.querySelector('input[type=checkbox][name=HasAccessToAllSpaces]'); const picked = [...document.querySelectorAll('input[type=checkbox][name=SpaceIds]:checked')].map(item => +item.value); if ((all && all.checked) || picked.length === 0) { this.partial = []; return; } this.partial = this.leases.filter(lease => lease.spaces.some(id => picked.includes(id)) && lease.spaces.some(id => !picked.includes(id))).map(lease => lease.no); } }"
+         x-init="refresh()"
+         @@change.document="refresh()"
+         x-show="partial.length > 0" x-cloak
+         class="alert-warning mb-4 text-[13.5px]" data-lease-coverage-warning>
+        Bu kullanıcı şu sözleşmeleri göremeyecek: <span class="font-semibold" x-text="partial.join(', ')"></span>
+    </div>
+}

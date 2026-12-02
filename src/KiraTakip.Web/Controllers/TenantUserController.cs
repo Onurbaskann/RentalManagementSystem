@@ -196,6 +196,7 @@ public class TenantUserController(
             .ToList();
         model.Spaces = data.Spaces;
         model.CanGrantAllSpaces = data.CanGrantAllSpaces;
+        model.LeaseCoverage = data.LeaseCoverage;
     }
 
     private async Task PopulateEditOptionsAsync(TenantUserEditViewModel model, string userId)
@@ -213,6 +214,7 @@ public class TenantUserController(
         model.LeaseSpaces = data.LeaseSpaces;
         model.ReservableSpaces = data.ReservableSpaces;
         model.CanGrantAllSpaces = data.CanGrantAllSpaces;
+        model.LeaseCoverage = data.LeaseCoverage;
     }
 
     private static TenantUserEditViewModel ToEditViewModel(TenantUserEditDataDto data)
@@ -230,6 +232,7 @@ public class TenantUserController(
                 .ToList(),
             LeaseSpaces = data.LeaseSpaces,
             ReservableSpaces = data.ReservableSpaces,
-            CanGrantAllSpaces = data.CanGrantAllSpaces
+            CanGrantAllSpaces = data.CanGrantAllSpaces,
+            LeaseCoverage = data.LeaseCoverage
         };
 }

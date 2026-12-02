@@ -144,7 +144,7 @@ public sealed class ManualChargeLeaseDetailTests(DatabaseFixture fixture) : Scop
     }
 
     [Fact]
-    public async Task Visibility_OnlyScopeCoveringALeaseAreaSeesTheChargeInListAndCanCancel()
+    public async Task Visibility_OnlyScopeCoveringAllLeaseAreasSeesTheChargeInListAndCanCancel()
     {
         var matrix = await SeedAsync();
         var data = await AddTwoAreaLeaseAsync(matrix);
@@ -153,12 +153,14 @@ public sealed class ManualChargeLeaseDetailTests(DatabaseFixture fixture) : Scop
         var chargeId = (await LoadManualChargeAsync(data.Lease.Id, matrix.A1.Tenant.Id)).Id;
         var query = new GetManualChargesPageInput(new TableQuery { Size = 1000 }, LeaseId: data.Lease.Id);
 
-        var visible = await Service(matrix.ScopeB()).GetPageAsync(query);
+        var bothRoots = TestScopes.For(matrix.RootA.Path, matrix.RootB.Path);
+        var visible = await Service(bothRoots).GetPageAsync(query);
         var row = visible.Items.Single(item => item.Id == chargeId);
         Assert.Equal(matrix.ChildA1.Name, row.SpaceName);
         Assert.Equal(2, row.AreaCount);
         Assert.EndsWith("(+1 alan)", row.SpaceDisplay);
 
+        Assert.DoesNotContain(chargeId, (await Service(matrix.ScopeB()).GetPageAsync(query)).Items.Select(item => item.Id));
         var hidden = Service(TestScopes.For(matrix.ChildA2.Path));
         Assert.DoesNotContain(chargeId, (await hidden.GetPageAsync(query)).Items.Select(item => item.Id));
         await ScopeAssert.RejectsAsync(
@@ -166,7 +168,7 @@ public sealed class ManualChargeLeaseDetailTests(DatabaseFixture fixture) : Scop
             ErrorType.NotFound,
             "MANUAL_CHARGE_NOT_FOUND");
 
-        await Service(matrix.ScopeB()).CancelAsync(new CancelManualChargeInput(chargeId, "Kapsamda"));
+        await Service(bothRoots).CancelAsync(new CancelManualChargeInput(chargeId, "Kapsamda"));
         Assert.Equal(ChargeStatus.Cancelled, (await LoadManualChargeAsync(data.Lease.Id, matrix.A1.Tenant.Id)).Status);
     }
 

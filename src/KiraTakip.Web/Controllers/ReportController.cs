@@ -28,7 +28,8 @@ public class ReportController(
                 selectedYear,
                 clock.Today,
                 query.StoreId,
-                query.ChargeTypeId));
+                query.ChargeTypeId,
+                query.SpaceId));
 
         return View(report.ToViewModel());
     }

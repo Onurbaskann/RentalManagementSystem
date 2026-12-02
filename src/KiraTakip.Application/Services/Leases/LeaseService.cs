@@ -466,6 +466,7 @@ public class LeaseService(
         var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
         var written = await rules.ApplyExtensionRatesAsync(
             lease,
+            input.NewEndDate,
             input.CanOverrideRate,
             BuildExtensionDecisions(lease, input.RateDecisions, input.RateOverrides));
         if (written.Count > 0) await uow.SaveChangesAsync();
@@ -646,6 +647,7 @@ public class LeaseService(
         var preview = await chargeGenerationService.GetRegenerationPreviewAsync(
             input.LeaseId, input.StartDate);
         var current = await rules.GetRegenerationRatesAsync(lease, preview.StartMonth);
+        preview = preview with { StoreMessages = await rules.GetStoreMismatchesAsync(lease, preview.StartMonth, lease.EndDate, current) };
         var lines = preview.Rates
             .Select(rate =>
             {
@@ -808,10 +810,10 @@ public class LeaseService(
         return plan;
     }
 
-    /// <summary>Sözleşmenin alanı kapsamdaysa görünür (F2a ara kuralı). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>
+    /// <summary>Sözleşme yalnız tüm alanları kapsamdaysa görünür (K32). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>
     private void EnsureLeaseInScope(Lease lease)
         => Guard.Forbidden(
-            !lease.Areas.Any(area => scopeReader.IsSpaceInScope(area.Space.Path)),
+            !scopeReader.AreAllSpacesInScope(lease.Areas.Select(area => area.Space.Path).ToList()),
             "Bu sözleşme yetki kapsamınızın dışındadır.",
             "Lease.OutOfScope");
 

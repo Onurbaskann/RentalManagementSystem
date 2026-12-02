@@ -30,6 +30,9 @@ public class PermissionScopeContext : IPermissionScopeReader, IPermissionScopeIn
 
     public bool IsSpaceInScope(string spacePath) => SpaceScope.Includes(spacePath);
 
+    public bool AreAllSpacesInScope(IReadOnlyCollection<string> spacePaths)
+        => GlobalAccess || (spacePaths.Count > 0 && spacePaths.All(SpaceScope.Includes));
+
     public void InitializeUser(string userId, UserScopeDto dto)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);

@@ -43,7 +43,8 @@ public record TenantInviteDataDto(
     string TenantDisplayName,
     List<RoleLookupDto> Roles,
     List<LeaseSpaceOptionDto> Spaces,
-    bool CanGrantAllSpaces);
+    bool CanGrantAllSpaces,
+    List<TenantLeaseCoverageDto> LeaseCoverage);
 
 public record RoleLookupDto(int Id, string Name);
 
@@ -88,7 +89,8 @@ public record TenantUserEditDataDto(
     List<RoleLookupDto> Roles,
     List<LeaseSpaceOptionDto> LeaseSpaces,
     List<ReservationSpaceOptionDto> ReservableSpaces,
-    bool CanGrantAllSpaces);
+    bool CanGrantAllSpaces,
+    List<TenantLeaseCoverageDto> LeaseCoverage);
 
 public record EditTenantUserInput(
     int TenantId,

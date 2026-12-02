@@ -9,6 +9,11 @@ public class MonthlyCollectionReportViewModel
     public List<ReportOptionViewModel> ChargeTypes { get; set; } = [];
     public int? SelectedStoreId { get; set; }
     public int? SelectedChargeTypeId { get; set; }
+    public List<ReportOptionViewModel> Spaces { get; set; } = [];
+    public int? SelectedSpaceId { get; set; }
+    public string? SelectedSpaceName => SelectedSpaceId.HasValue
+        ? Spaces.FirstOrDefault(space => space.Id == SelectedSpaceId.Value)?.Name
+        : null;
     public string? SelectedStoreName => SelectedStoreId.HasValue
         ? Stores.FirstOrDefault(store => store.Id == SelectedStoreId.Value)?.Name
         : null;

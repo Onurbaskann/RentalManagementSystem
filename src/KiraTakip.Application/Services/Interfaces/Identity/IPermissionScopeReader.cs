@@ -7,4 +7,5 @@ public interface IPermissionScopeReader
     bool GlobalAccess { get; }
     SpaceAccessScope SpaceScope { get; }
     bool IsSpaceInScope(string spacePath);
+    bool AreAllSpacesInScope(IReadOnlyCollection<string> spacePaths);
 }

@@ -4,6 +4,7 @@ using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
+using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Payments;
 
@@ -15,6 +16,7 @@ public class PaymentStoreRoutingService(
     ISpaceService spaceService,
     IStoreRepository storeRepository,
     IPaymentStoreRoutingBusinessRules businessRules,
+    ISpaceLockRepository lockRepository,
     IUnitOfWork unitOfWork,
     IUniqueConstraintViolationDetector uniqueConstraintDetector) : IPaymentStoreRoutingService, ITransactionalService
 {
@@ -45,7 +47,9 @@ public class PaymentStoreRoutingService(
 
     public async Task UpsertAsync(UpsertPaymentStoreRoutingInput input)
     {
+        await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
         await businessRules.EnsureUpsertAllowedAsync(input);
+        await businessRules.EnsureNoLeaseSplitAsync(input.ChargeTypeId, input.SpaceId, input.StoreId);
 
         var existing = await routingRepository.FindActiveAsync(input.ChargeTypeId, input.SpaceId);
         if (existing != null)
@@ -68,7 +72,9 @@ public class PaymentStoreRoutingService(
 
     public async Task DeactivateOverrideAsync(int id)
     {
+        await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
         var routing = await businessRules.GetActiveOverrideAsync(id);
+        await businessRules.EnsureNoLeaseSplitAsync(routing.ChargeTypeId, routing.SpaceId, null);
         routing.IsActive = false;
         await unitOfWork.SaveChangesAsync();
     }

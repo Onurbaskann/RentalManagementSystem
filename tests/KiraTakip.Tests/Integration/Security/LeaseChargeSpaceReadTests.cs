@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KiraTakip.Tests.Integration.Security;
 
 // F3 R4b: sözleşmeli tahakkukta Charge.SpaceId boştur; kapsam, filtre, mağaza ve silme koruması sözleşme alanlarından okunur.
+// F4 G1: kapsam "sözleşmenin tüm alanları" kuralıdır; liste alan filtresi "herhangi bir alan" olarak kalır.
 [Collection("Database collection")]
 public sealed class LeaseChargeSpaceReadTests(DatabaseFixture fixture) : ScopeTestBase(fixture)
 {
@@ -95,11 +96,12 @@ public sealed class LeaseChargeSpaceReadTests(DatabaseFixture fixture) : ScopeTe
     }
 
     [Fact]
-    public async Task Scope_AnyLeaseAreaInScope_SeesLeaseChargeInListPageAndDetails()
+    public async Task Scope_AllLeaseAreasInScope_SeesLeaseChargeInListPageAndDetails()
     {
         var matrix = await SeedAsync();
         var multi = await AddMultiAreaChargeAsync(matrix);
-        var service = Service(matrix.ScopeA());
+        var scope = TestScopes.For(matrix.RootA.Path, matrix.RootB.Path);
+        var service = Service(scope);
 
         Assert.Contains(multi.Charge.Id, (await service.GetListAsync(new GetChargesInput())).Select(item => item.Id));
         var page = await service.GetPagedAsync(new GetChargesPageInput(new TableQuery { Size = 1000 }));
@@ -109,8 +111,26 @@ public sealed class LeaseChargeSpaceReadTests(DatabaseFixture fixture) : ScopeTe
         Assert.Equal(2, details.Spaces.Count);
 
         var debt = await new ChargeLineItemRepository(Ctx)
+            .GetTenantDebtDistributionAsync(matrix.A1.Tenant.Id, scope.SpaceScope);
+        Assert.Equal(1300m, debt.Sum(slice => slice.Amount));
+    }
+
+    [Fact]
+    public async Task Scope_OnlySomeLeaseAreasInScope_HidesLeaseCharge()
+    {
+        var matrix = await SeedAsync();
+        var multi = await AddMultiAreaChargeAsync(matrix);
+        var service = Service(matrix.ScopeA());
+
+        Assert.DoesNotContain(multi.Charge.Id, (await service.GetListAsync(new GetChargesInput())).Select(item => item.Id));
+        var page = await service.GetPagedAsync(new GetChargesPageInput(new TableQuery { Size = 1000 }));
+        Assert.DoesNotContain(multi.Charge.Id, page.Items.Select(item => item.Id));
+        await ScopeAssert.RejectsAsync(
+            () => service.GetDetailsAsync(new GetChargeDetailsInput(multi.Charge.Id)), ErrorType.Forbidden, "CHARGE_FORBIDDEN");
+
+        var debt = await new ChargeLineItemRepository(Ctx)
             .GetTenantDebtDistributionAsync(matrix.A1.Tenant.Id, matrix.ScopeA().SpaceScope);
-        Assert.Contains(debt, slice => slice.Amount >= 300m);
+        Assert.Equal(1000m, debt.Sum(slice => slice.Amount));
     }
 
     [Fact]

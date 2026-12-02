@@ -62,6 +62,8 @@
             </div>
         }
 
+        @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
+
         <div class="flex gap-2.5 mt-6">
             <button type="submit" class="btn btn-primary px-6">Davet Gönder</button>
             <a href="/Admin/Tenants/@tenantId.ToHashId()/Users" class="btn btn-secondary px-6">İptal</a>

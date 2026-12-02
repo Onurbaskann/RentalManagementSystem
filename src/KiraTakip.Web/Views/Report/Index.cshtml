@@ -13,6 +13,7 @@
         <div class="page-subtitle">
             @Model.Year yılı
             @(isStoreSelected ? $"— {Model.SelectedStoreName}" : "— tüm mağazalar")
+            @(Model.SelectedSpaceId.HasValue ? $"— {Model.SelectedSpaceName} alan payı" : "")
         </div>
     </div>
 </div>
@@ -23,6 +24,13 @@
         @foreach (var availableYear in availableYears)
         {
             <option value="@availableYear" selected="@(availableYear == Model.Year ? "selected" : null)">@availableYear Yılı</option>
+        }
+    </select>
+    <select name="spaceId" class="form-control w-56" onchange="this.form.submit()">
+        <option value="" selected="@(!Model.SelectedSpaceId.HasValue ? "selected" : null)">Tüm Alanlar</option>
+        @foreach (var space in Model.Spaces)
+        {
+            <option value="@space.Id" selected="@(Model.SelectedSpaceId == space.Id ? "selected" : null)">@space.Name</option>
         }
     </select>
     <select name="storeId" class="form-control w-52" onchange="this.form.submit()">

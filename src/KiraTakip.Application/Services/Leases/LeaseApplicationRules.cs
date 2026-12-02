@@ -407,18 +407,29 @@ public class LeaseApplicationRules(
     public Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(Lease lease, DateTime startMonth)
         => rateFreezeService.GetRegenerationRatesAsync(lease, startMonth);
 
-    public Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
+    public Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
+        Lease lease, DateTime effectiveFrom, DateTime endDate, IReadOnlyList<LeaseExtensionRateLineDto> lines)
+        => rateFreezeService.GetStoreMismatchesAsync(lease, effectiveFrom, endDate, lines);
+
+    public async Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
         Lease lease,
         DateTime startMonth,
         bool canOverrideRate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
-        => rateFreezeService.ApplyRegenerationAsync(lease, startMonth, decisions, canOverrideRate);
+    {
+        await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
+        return await rateFreezeService.ApplyRegenerationAsync(lease, startMonth, decisions, canOverrideRate);
+    }
 
-    public Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
+    public async Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
         Lease lease,
+        DateTime newEndDate,
         bool canOverrideRate,
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
-        => rateFreezeService.ApplyExtensionAsync(lease, decisions, canOverrideRate);
+    {
+        await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
+        return await rateFreezeService.ApplyExtensionAsync(lease, newEndDate, decisions, canOverrideRate);
+    }
 
     public async Task EnsureRateOverridesAsync(
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
@@ -520,6 +531,7 @@ public class LeaseApplicationRules(
             new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1),
             clock.Today.Year);
         rateFreezeService.ValidateDecisions(plan, decisions);
+        await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
         await rateFreezeService.EnsurePaymentStoresAsync(plan, decisions);
         var summary = rateFreezeService.CalculateSummary(plan, decisions);
         Guard.Conflict(
