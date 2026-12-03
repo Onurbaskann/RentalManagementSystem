@@ -44,7 +44,7 @@ Tam metin analizde (§0). Uygulayıcının sık bakacağı kısa hali:
 | K9, K51 | Tarife onay günü dondurulur; yalnız uzatma ve yeniden üretimde yeniden bulunur |
 | K11 | Kullanım: Kiralanabilir / Rezerve edilebilir / Kiralanamaz |
 | K12, K26, K27, K46 | Paylaşımlı alan grup sözleşmeyle; pay toplamı = alan m²; grup sözleşmesi yalnız o alanı içerir; fiyat her üyede ayrı dondurulur |
-| K13, K29 | Adres `AlanAdresleri` (kökte zorunlu); tek `Yuzolcumu`; kat sayısı kalkar |
+| K13, K29 | Adres `AlanAdresleri` (her alanda opsiyonel, kökte zorunlu; alt alanda ya dört alan dolu ya hepsi boş, boşaltılınca adres kaldırılır); tek `Yuzolcumu`; kat sayısı kalkar |
 | K14 | Yetki kapsamı alt alanlara geçer, üste geçmez |
 | K15 | İlk sürümde taşıma yok |
 | K16, K60 | Geçmişi olan alan silinmez, pasifleşir; "geçmiş" = sözleşme/ön tahsis/rezervasyon/fatura; alt alanı olan silinmez; bağlı tanımlar listelenip birlikte silinir |
@@ -125,7 +125,7 @@ Check `CK_Alanlar_Bayraklar` (analiz §2.2): `(([OnTahsiseAcik] = 0 AND [Paylasi
 
 `Yol` ve `Derinlik` ekleme sonrası **aynı transaction ve kök kilidi altında** yazılır: satır geçici `Yol` ile eklenir, `SaveChanges` ile Id alınır, sonra `Yol = ustYol + Id + "/"` güncellenir (K43). Ara durum dışarıdan görünmez.
 
-Servis kuralları (DB'de değil): kullanım geçişleri (§5.4), K68 iç içe Rezerve edilebilir yasağı, pasif üstün altında aktif alan olmaması, kökte adres zorunluluğu.
+Servis kuralları (DB'de değil): kullanım geçişleri (§5.4), K68 iç içe Rezerve edilebilir yasağı, pasif üstün altında aktif alan olmaması, kökte adres zorunluluğu (alt alanda opsiyonel; kısmi adres yok).
 
 ### 4.2 Diğer yeni tablolar
 
@@ -302,7 +302,7 @@ Kök kümesi: işlemin dokunduğu alanların ve etkilenen ön tahsislerin alanla
 
 ### 6.2 Alan yönetimi (`SpaceService`, yeni; `PropertyService`, `UnitService`, `PropertyTypeService`, `UnitTypeService`, `CapacityPlanService` yerine)
 
-- **Ekle:** kök kilidi (yeni kökte kilit gerekmez, S-6) → üst alan aktif mi, derinlik, K68 (kullanım Rezerve edilebilirse ata/torun kontrolü) → ekle → `Yol`/`Derinlik` yaz → `AlanTarihcesi(Created)` → kökse adres zorunlu (K13). Tür varsayılanları yalnız formu doldurur (K6).
+- **Ekle:** kök kilidi (yeni kökte kilit gerekmez, S-6) → üst alan aktif mi, derinlik, K68 (kullanım Rezerve edilebilirse ata/torun kontrolü) → ekle → `Yol`/`Derinlik` yaz → `AlanTarihcesi(Created)` → kökse adres zorunlu, alt alanda opsiyonel (K13). Tür varsayılanları yalnız formu doldurur (K6).
 - **Düzenle:** `SpaceChangePolicy` (§5.4) → değişen her alan için `AlanTarihcesi` satırı.
 - **Pasifleştir:** alt ağaçla birlikte. **Etkinleştir:** yalnız seçilen alan, üstü aktifse; alt alanlar tek tek açılır (Codex B09, Onur 2026-11-26).
 - **Sil:** K60 — geçmiş (sözleşme alanı, ön tahsis, rezervasyon, tahakkuk `AlanId`) yok ve alt alan yok; bağlı tanımlar (alan tarifesi, rezervasyon kuralı, ödeme yönlendirmesi, yetki kapsamı, özellik değerleri, adres) önizlemede listelenir, onayla birlikte silinir. Alan silme **soft delete**'tir (`BaseEntity.IsDeleted`); FK Cascade'leri soft delete'te çalışmadığı için bağlı tanımları servis aynı transaction'da kendisi siler (soft delete'li tablolarda soft, diğerlerinde gerçek silme). Şemadaki Cascade'ler yalnız gerçek silme için güvencedir.

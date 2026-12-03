@@ -67,29 +67,115 @@ public class SpaceServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateAddress_RootOnly_UpdatesAndRejectsChild()
+    public async Task UpdateAddress_Root_Updates()
     {
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
-        var child = await AddChildAsync(root, typeId, Code("A"));
 
         await _svc.Spaces.UpdateAddressAsync(root, new SpaceAddressInput("Izmir", "Konak", "Yeni Mah.", "Yeni Sk. 2"));
 
         var saved = await _svc.Spaces.GetAddressAsync(root);
         Assert.Equal("Izmir", saved!.City);
         Assert.Equal("Yeni Sk. 2", saved.Address);
-        await AssertBusinessErrorAsync(
-            () => _svc.Spaces.UpdateAddressAsync(child, Address),
-            "Space.AddressRootOnly");
     }
 
     [Fact]
-    public async Task Create_RootWithoutAddress_IsRejected()
+    public async Task Create_RootWithoutOrEmptyAddress_IsRejected()
     {
         var typeId = await NewTypeAsync();
         await AssertBusinessErrorAsync(
             () => _svc.Spaces.CreateAsync(Root(typeId, Code("R")) with { Address = null }),
             "Space.AddressRequired");
+        await AssertBusinessErrorAsync(
+            () => _svc.Spaces.CreateAsync(Root(typeId, Code("S")) with { Address = Blank }),
+            "Space.AddressRequired");
+    }
+
+    [Fact]
+    public async Task UpdateAddress_RootEmptyOrPartial_IsRejected()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+
+        await AssertBusinessErrorAsync(() => _svc.Spaces.UpdateAddressAsync(root, Blank), "Space.AddressRequired");
+        await AssertBusinessErrorAsync(
+            () => _svc.Spaces.UpdateAddressAsync(root, Address with { District = " " }), "Space.AddressRequired");
+        Assert.NotNull(await _svc.Spaces.GetAddressAsync(root));
+    }
+
+    [Fact]
+    public async Task Create_ChildWithAddress_SavesIt()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+
+        var child = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("A")) with { Address = Address })).Id;
+
+        var saved = await _svc.Spaces.GetAddressAsync(child);
+        Assert.Equal(Address, saved);
+    }
+
+    [Fact]
+    public async Task Create_ChildWithoutOrBlankAddress_SavesNoAddress()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+
+        var none = await AddChildAsync(root, typeId, Code("A"));
+        var blank = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("B")) with { Address = Blank })).Id;
+
+        Assert.Null(await _svc.Spaces.GetAddressAsync(none));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(blank));
+        Assert.False(await _ctx.SpaceAddresses.IgnoreQueryFilters().AnyAsync(a => a.SpaceId == none || a.SpaceId == blank));
+    }
+
+    [Fact]
+    public async Task Create_ChildWithPartialAddress_IsRejected()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+
+        await AssertBusinessErrorAsync(
+            () => _svc.Spaces.CreateAsync(Child(root, typeId, Code("A")) with { Address = Address with { Neighborhood = "" } }),
+            "Space.AddressIncomplete");
+    }
+
+    [Fact]
+    public async Task UpdateAddress_Child_CreatesUpdatesAndRemoves()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var child = await AddChildAsync(root, typeId, Code("A"));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(child));
+
+        await _svc.Spaces.UpdateAddressAsync(child, Address);
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
+
+        var changed = new SpaceAddressInput("Izmir", "Konak", "Yeni Mah.", "Yeni Sk. 2");
+        await _svc.Spaces.UpdateAddressAsync(child, changed);
+        Assert.Equal(changed, await _svc.Spaces.GetAddressAsync(child));
+        Assert.Equal(1, await _ctx.SpaceAddresses.CountAsync(a => a.SpaceId == child));
+
+        await _svc.Spaces.UpdateAddressAsync(child, Blank);
+        Assert.Null(await _svc.Spaces.GetAddressAsync(child));
+        Assert.True((await _ctx.SpaceAddresses.IgnoreQueryFilters().SingleAsync(a => a.SpaceId == child)).IsDeleted);
+        Assert.NotNull(await _svc.Spaces.GetAddressAsync(root));
+
+        await _svc.Spaces.UpdateAddressAsync(child, Blank);
+        await _svc.Spaces.UpdateAddressAsync(child, Address);
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
+    }
+
+    [Fact]
+    public async Task UpdateAddress_ChildPartial_IsRejectedAndKeepsExisting()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var child = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("A")) with { Address = Address })).Id;
+
+        await AssertBusinessErrorAsync(
+            () => _svc.Spaces.UpdateAddressAsync(child, Address with { City = "" }), "Space.AddressIncomplete");
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
     }
 
     [Fact]

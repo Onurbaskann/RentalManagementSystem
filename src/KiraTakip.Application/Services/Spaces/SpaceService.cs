@@ -36,6 +36,8 @@ public class SpaceService(
     private const string CodeField = "Code";
     private const string NameField = "Name";
     private const string AddressField = "Address";
+    private const string AddressIncompleteMessage = "Adres girilecekse il, ilçe, mahalle ve açık adres birlikte doldurulmalıdır.";
+    private const string AddressIncompleteCode = "Space.AddressIncomplete";
     private const string SpaceTypeField = "SpaceTypeId";
 
     public Task<List<SpaceTreeRow>> GetRootsAsync() => spaceRepository.GetRootRowsAsync(Scope);
@@ -183,18 +185,24 @@ public class SpaceService(
             Guard.Conflict(!SpaceTreePolicy.CanAddChild(parent.Depth),
                 $"Alan ağacı en fazla {SpaceTreePolicy.MaxDepth + 1} seviye olabilir.", "Space.MaxDepth");
         }
-        else
+        var newAddress = input.Address;
+        if (input.ParentId == null)
         {
-            var address = input.Address;
             Guard.InvalidField(
-                address == null
-                || string.IsNullOrWhiteSpace(address.City)
-                || string.IsNullOrWhiteSpace(address.District)
-                || string.IsNullOrWhiteSpace(address.Neighborhood)
-                || string.IsNullOrWhiteSpace(address.Address),
+                newAddress == null || !IsAddressComplete(newAddress),
                 AddressField,
                 "Kök alan için adres zorunludur.",
                 "Space.AddressRequired");
+        }
+        else
+        {
+            Guard.InvalidField(
+                newAddress != null && !IsAddressBlank(newAddress) && !IsAddressComplete(newAddress),
+                AddressField,
+                AddressIncompleteMessage,
+                AddressIncompleteCode);
+            if (newAddress != null && IsAddressBlank(newAddress))
+                newAddress = null;
         }
 
         Guard.InvalidField(
@@ -234,18 +242,8 @@ public class SpaceService(
 
         space.Path = SpaceTreePolicy.BuildPath(parent?.Path, space.Id);
         AddHistory(space.Id, SpaceHistoryField.Created, null, space.Name);
-        if (parent == null)
-        {
-            var address = input.Address!;
-            spaceRepository.AddAddress(new SpaceAddress
-            {
-                SpaceId = space.Id,
-                City = address.City.Trim(),
-                District = address.District.Trim(),
-                Neighborhood = address.Neighborhood.Trim(),
-                Address = address.Address.Trim()
-            });
-        }
+        if (newAddress != null)
+            spaceRepository.AddAddress(NewAddress(space.Id, newAddress));
         await uow.SaveChangesAsync();
 
         return new SpaceSaveResult(space.Id, await GetWarningsAsync(space));
@@ -310,27 +308,55 @@ public class SpaceService(
 
     private async Task UpdateAddressCoreAsync(int spaceId, SpaceAddressInput input)
     {
-        Guard.InvalidField(
-            string.IsNullOrWhiteSpace(input.City)
-            || string.IsNullOrWhiteSpace(input.District)
-            || string.IsNullOrWhiteSpace(input.Neighborhood)
-            || string.IsNullOrWhiteSpace(input.Address),
-            AddressField,
-            "Kök alan için adres zorunludur.",
-            "Space.AddressRequired");
-
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
         EnsureInScope(hint);
-        Guard.Conflict(hint.ParentId != null, "Adres yalnız kök alanda düzenlenebilir.", "Space.AddressRootOnly");
-        await lockRepository.AcquireRootLockAsync([spaceId]);
 
-        var address = Guard.NotFound((await spaceRepository.GetLinkedDefinitionsAsync(spaceId)).Address, "Alan adresi bulunamadı.");
-        address.City = input.City.Trim();
-        address.District = input.District.Trim();
-        address.Neighborhood = input.Neighborhood.Trim();
-        address.Address = input.Address.Trim();
+        var isRoot = hint.ParentId == null;
+        var blank = IsAddressBlank(input);
+        var complete = IsAddressComplete(input);
+        if (isRoot)
+            Guard.InvalidField(!complete, AddressField, "Kök alan için adres zorunludur.", "Space.AddressRequired");
+        else
+            Guard.InvalidField(!blank && !complete, AddressField, AddressIncompleteMessage, AddressIncompleteCode);
+
+        await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
+
+        var address = (await spaceRepository.GetLinkedDefinitionsAsync(spaceId)).Address;
+        if (blank)
+        {
+            if (address != null)
+                SoftDelete(address);
+        }
+        else if (address == null)
+        {
+            spaceRepository.AddAddress(NewAddress(spaceId, input));
+        }
+        else
+        {
+            address.City = input.City.Trim();
+            address.District = input.District.Trim();
+            address.Neighborhood = input.Neighborhood.Trim();
+            address.Address = input.Address.Trim();
+        }
         await uow.SaveChangesAsync();
     }
+
+    private static bool IsAddressBlank(SpaceAddressInput a)
+        => string.IsNullOrWhiteSpace(a.City) && string.IsNullOrWhiteSpace(a.District)
+            && string.IsNullOrWhiteSpace(a.Neighborhood) && string.IsNullOrWhiteSpace(a.Address);
+
+    private static bool IsAddressComplete(SpaceAddressInput a)
+        => !string.IsNullOrWhiteSpace(a.City) && !string.IsNullOrWhiteSpace(a.District)
+            && !string.IsNullOrWhiteSpace(a.Neighborhood) && !string.IsNullOrWhiteSpace(a.Address);
+
+    private static SpaceAddress NewAddress(int spaceId, SpaceAddressInput a) => new()
+    {
+        SpaceId = spaceId,
+        City = a.City.Trim(),
+        District = a.District.Trim(),
+        Neighborhood = a.Neighborhood.Trim(),
+        Address = a.Address.Trim()
+    };
 
     private async Task DeactivateCoreAsync(int spaceId)
     {

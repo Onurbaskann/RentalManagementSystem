@@ -165,15 +165,14 @@ public class SpaceControllerTabRedirectTests
     }
 
     [Theory]
-    [InlineData(null, true, SpaceTabs.General)]
-    [InlineData("", true, SpaceTabs.General)]
-    [InlineData("bilinmeyen", true, SpaceTabs.General)]
-    [InlineData("TARIFELER", false, SpaceTabs.Rates)]
-    [InlineData(SpaceTabs.Address, true, SpaceTabs.Address)]
-    [InlineData(SpaceTabs.Address, false, SpaceTabs.General)]
-    [InlineData(SpaceTabs.ReservationRule, false, SpaceTabs.ReservationRule)]
-    public void ResolveTab_FallsBackToGeneral(string? tab, bool isRoot, string expected)
-        => Assert.Equal(expected, SpaceTabs.Resolve(tab, isRoot));
+    [InlineData(null, SpaceTabs.General)]
+    [InlineData("", SpaceTabs.General)]
+    [InlineData("bilinmeyen", SpaceTabs.General)]
+    [InlineData("TARIFELER", SpaceTabs.Rates)]
+    [InlineData(SpaceTabs.Address, SpaceTabs.Address)]
+    [InlineData(SpaceTabs.ReservationRule, SpaceTabs.ReservationRule)]
+    public void ResolveTab_FallsBackToGeneral(string? tab, string expected)
+        => Assert.Equal(expected, SpaceTabs.Resolve(tab));
 
     [Fact]
     public void Controller_AddsNoNewPostEndpoint()

@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\KiraTakip.Web\KiraTakip.Web.csproj" />
+    <ProjectReference Include="..\..\tools\KiraTakip.ExcelAktarim\KiraTakip.ExcelAktarim.csproj" />
   </ItemGroup>
 
 </Project>

@@ -74,11 +74,8 @@ public static class SpaceTabs
 
     private static readonly string[] All = [General, Children, Address, Attributes, Rates, ReservationRule, History];
 
-    public static string Resolve(string? tab, bool isRoot)
-    {
-        var key = All.FirstOrDefault(t => string.Equals(t, tab, StringComparison.OrdinalIgnoreCase)) ?? General;
-        return key == Address && !isRoot ? General : key;
-    }
+    public static string Resolve(string? tab)
+        => All.FirstOrDefault(t => string.Equals(t, tab, StringComparison.OrdinalIgnoreCase)) ?? General;
 }
 
 public record SpaceRootOccupancy(

@@ -4,4 +4,5 @@
   <Project Path="src/KiraTakip.Domain/KiraTakip.Domain.csproj" />
   <Project Path="src/KiraTakip.Infrastructure/KiraTakip.Infrastructure.csproj" />
   <Project Path="tests/KiraTakip.Tests/KiraTakip.Tests.csproj" />
+  <Project Path="tools/KiraTakip.ExcelAktarim/KiraTakip.ExcelAktarim.csproj" />
 </Solution>

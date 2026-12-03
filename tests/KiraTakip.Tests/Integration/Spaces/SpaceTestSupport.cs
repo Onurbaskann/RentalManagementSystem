@@ -76,6 +76,8 @@ internal static class SpaceTestData
 {
     public static SpaceAddressInput Address { get; } = new("Ankara", "Cankaya", "Test Mah.", "Test Sk. 1");
 
+    public static SpaceAddressInput Blank { get; } = new("", " ", "", "");
+
     public static SpaceTypeInput TypeInput(string code, string name = "Test Turu")
         => new(code, name, 1, SpaceUsage.Rentable, false, null);
 
