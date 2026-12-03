@@ -8,6 +8,11 @@ public static class FieldRules
     public static bool IsWithinMaxLength(string? value, int maxLength)
         => value == null || value.Length <= maxLength;
 
+    private static readonly System.ComponentModel.DataAnnotations.EmailAddressAttribute EmailFormat = new();
+
+    public static bool IsEmail(string? value)
+        => value != null && EmailFormat.IsValid(value);
+
     public static bool HasAtMostDecimals(decimal value, int decimals)
         => decimal.Round(value, decimals) == value;
 

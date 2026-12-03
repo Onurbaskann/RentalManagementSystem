@@ -189,6 +189,11 @@ public class AccountController(
                 return RedirectToAction(nameof(TenantPanelController.Index), "TenantPanel");
             return RedirectToAction(nameof(HomeController.Index), "Home");
         }
+        catch (BusinessValidationException ex) when (ex.Field == nameof(InviteAcceptViewModel.FullName))
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return View(model);
+        }
         catch (BusinessException ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);

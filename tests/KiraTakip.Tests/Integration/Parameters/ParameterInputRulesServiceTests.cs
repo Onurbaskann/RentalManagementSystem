@@ -1,0 +1,566 @@
+using KiraTakip.Data;
+using KiraTakip.Domain.Charges;
+using KiraTakip.Domain.Documents;
+using KiraTakip.Domain.Payments;
+using KiraTakip.Domain.Tenants;
+using KiraTakip.Helpers;
+using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Infrastructure.Persistence;
+using KiraTakip.Models.Constants;
+using ChargeCreate = KiraTakip.Models.Dtos.ChargeType.CreateInput;
+using ChargeEdit = KiraTakip.Models.Dtos.ChargeType.EditInput;
+using DocCreate = KiraTakip.Models.Dtos.DocumentType.CreateInput;
+using DocEdit = KiraTakip.Models.Dtos.DocumentType.EditInput;
+using KiraTakip.Models.Dtos.Sector;
+using KiraTakip.Models.Dtos.Store;
+using KiraTakip.Models.Dtos.TenantCategory;
+using KiraTakip.Models.Enums;
+using KiraTakip.Repositories;
+using KiraTakip.Repositories.Catalog;
+using KiraTakip.Repositories.Charges;
+using KiraTakip.Repositories.Documents;
+using KiraTakip.Repositories.Payments;
+using KiraTakip.Repositories.Reservations;
+using KiraTakip.Services.Charges;
+using KiraTakip.Services.Documents;
+using KiraTakip.Services.Payments;
+using KiraTakip.Services.Tenants;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace KiraTakip.Tests.Integration.Parameters;
+
+[Collection("Database collection")]
+public sealed class ParameterInputRulesServiceTests : IDisposable
+{
+    private readonly ApplicationDbContext _context;
+    private readonly IDbContextTransaction _transaction;
+    private readonly StoreAccountCredentialProtector _protector = new(new EphemeralDataProtectionProvider());
+
+    public ParameterInputRulesServiceTests(DatabaseFixture fixture)
+    {
+        _context = fixture.CreateContext();
+        _transaction = _context.Database.BeginTransaction();
+    }
+
+    public void Dispose()
+    {
+        _transaction.Rollback();
+        _transaction.Dispose();
+        _context.Dispose();
+    }
+
+    private static string Unique(string prefix = "P") => $"{prefix}{Guid.NewGuid():N}".ToUpperInvariant();
+
+    private static string UniqueOfLength(int length)
+    {
+        var guid = Guid.NewGuid().ToString("N").ToUpperInvariant();
+        return guid + new string('A', length - guid.Length);
+    }
+
+    private TenantCategoryService NewCategoryService()
+        => new(new CategoryRepository(_context), new UnitOfWork(_context), TestBusinessClock.Create());
+
+    private SectorService NewSectorService()
+        => new(new CategoryRepository(_context), new UnitOfWork(_context), TestBusinessClock.Create());
+
+    private ChargeTypeService NewChargeTypeService()
+        => new(
+            new ChargeTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
+            new PaymentStoreRoutingRepository(_context),
+            new UnitOfWork(_context));
+
+    private DocumentTypeService NewDocumentTypeService()
+        => new(new DocumentTypeRepository(_context), new UnitOfWork(_context));
+
+    private StoreService NewStoreService()
+    {
+        var storeRepository = new StoreRepository(_context);
+        var accountRepository = new StoreAccountRepository(_context);
+        return new StoreService(
+            storeRepository,
+            accountRepository,
+            new StoreBusinessRules(storeRepository, accountRepository),
+            _protector,
+            new UnitOfWork(_context),
+            TestBusinessClock.Create(),
+            new SqlServerUniqueConstraintViolationDetector());
+    }
+
+    private async Task AssertRejectsAsync(Func<Task> action, string code, string field, Func<Task<int>> count)
+    {
+        var before = await count();
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(action);
+        Assert.Equal(code, exception.Code);
+        Assert.Equal(field, exception.Field);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(before, await count());
+    }
+
+    private Task<int> CategoryCount() => _context.Kategoriler.CountAsync();
+    private Task<int> ChargeTypeCount() => _context.ChargeTypes.CountAsync();
+    private Task<int> DocumentTypeCount() => _context.DocumentTypes.CountAsync();
+    private Task<int> StoreCount() => _context.Stores.CountAsync();
+
+    // ---- Z6: TenantCategory / Sector ----
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task TenantCategory_NameBlank_Rejected(string name)
+        => await AssertRejectsAsync(
+            () => NewCategoryService().CreateAsync(new CreateTenantCategoryInput(name, 1, true)),
+            "TenantCategory.NameRequired", "Name", CategoryCount);
+
+    [Fact]
+    public async Task TenantCategory_NameBoundary()
+    {
+        await NewCategoryService().CreateAsync(
+            new CreateTenantCategoryInput(UniqueOfLength(TenantCategoryInputRules.NameMaxLength), 1, true));
+
+        await AssertRejectsAsync(
+            () => NewCategoryService().CreateAsync(
+                new CreateTenantCategoryInput(UniqueOfLength(TenantCategoryInputRules.NameMaxLength + 1), 1, true)),
+            "TenantCategory.NameTooLong", "Name", CategoryCount);
+    }
+
+    [Fact]
+    public async Task TenantCategory_OrderBoundary()
+    {
+        await NewCategoryService().CreateAsync(
+            new CreateTenantCategoryInput(Unique("K"), TenantCategoryInputRules.OrderMin, true));
+
+        await AssertRejectsAsync(
+            () => NewCategoryService().CreateAsync(
+                new CreateTenantCategoryInput(Unique("K"), TenantCategoryInputRules.OrderMin - 1, true)),
+            "TenantCategory.OrderTooSmall", "Order", CategoryCount);
+    }
+
+    [Fact]
+    public async Task TenantCategory_Update_RulesApplied_NoWrite()
+    {
+        var name = Unique("K");
+        await NewCategoryService().CreateAsync(new CreateTenantCategoryInput(name, 1, true));
+        var entity = await _context.Kategoriler.SingleAsync(c => c.Name == name);
+        _context.ChangeTracker.Clear();
+
+        var service = NewCategoryService();
+        await Assert.ThrowsAsync<BusinessValidationException>(
+            () => service.UpdateAsync(new EditTenantCategoryInput(entity.Id, new string('x', 101), 1, true)));
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => service.UpdateAsync(new EditTenantCategoryInput(entity.Id, name, 0, true)));
+        Assert.Equal("TenantCategory.OrderTooSmall", exception.Code);
+        Assert.Equal("Order", exception.Field);
+
+        _context.ChangeTracker.Clear();
+        var reloaded = await _context.Kategoriler.SingleAsync(c => c.Id == entity.Id);
+        Assert.Equal(name, reloaded.Name);
+        Assert.Equal(1, reloaded.Order);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Sector_NameBlank_Rejected(string name)
+        => await AssertRejectsAsync(
+            () => NewSectorService().CreateAsync(new CreateSectorInput(name, 1, true)),
+            "Sector.NameRequired", "Name", CategoryCount);
+
+    [Fact]
+    public async Task Sector_NameBoundary()
+    {
+        await NewSectorService().CreateAsync(
+            new CreateSectorInput(UniqueOfLength(SectorInputRules.NameMaxLength), 1, true));
+
+        await AssertRejectsAsync(
+            () => NewSectorService().CreateAsync(
+                new CreateSectorInput(UniqueOfLength(SectorInputRules.NameMaxLength + 1), 1, true)),
+            "Sector.NameTooLong", "Name", CategoryCount);
+    }
+
+    [Fact]
+    public async Task Sector_OrderBoundary()
+    {
+        await NewSectorService().CreateAsync(new CreateSectorInput(Unique("S"), SectorInputRules.OrderMin, true));
+
+        await AssertRejectsAsync(
+            () => NewSectorService().CreateAsync(new CreateSectorInput(Unique("S"), 0, true)),
+            "Sector.OrderTooSmall", "Order", CategoryCount);
+    }
+
+    // ---- Z7: ChargeType ----
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ChargeType_NameBlank_Rejected(string name)
+        => await AssertRejectsAsync(
+            () => NewChargeTypeService().CreateAsync(new ChargeCreate(name, ChargeTypeBehavior.UserManual, 900)),
+            "ChargeType.NameRequired", "Name", ChargeTypeCount);
+
+    [Fact]
+    public async Task ChargeType_NameBoundary_AndCodeFitsColumn()
+    {
+        var name = UniqueOfLength(ChargeTypeInputRules.NameMaxLength);
+        var id = await NewChargeTypeService().CreateAsync(new ChargeCreate(name, ChargeTypeBehavior.UserManual, 900));
+        var entity = await _context.ChargeTypes.SingleAsync(c => c.Id == id);
+        Assert.True(entity.Code.Length <= ChargeTypeInputRules.CodeMaxLength);
+
+        await AssertRejectsAsync(
+            () => NewChargeTypeService().CreateAsync(new ChargeCreate(
+                UniqueOfLength(ChargeTypeInputRules.NameMaxLength + 1), ChargeTypeBehavior.UserManual, 901)),
+            "ChargeType.NameTooLong", "Name", ChargeTypeCount);
+    }
+
+    [Fact]
+    public async Task ChargeType_SortOrderBoundary()
+    {
+        await NewChargeTypeService().CreateAsync(
+            new ChargeCreate(Unique("B"), ChargeTypeBehavior.UserManual, ChargeTypeInputRules.SortOrderMin));
+
+        await AssertRejectsAsync(
+            () => NewChargeTypeService().CreateAsync(
+                new ChargeCreate(Unique("B"), ChargeTypeBehavior.UserManual, ChargeTypeInputRules.SortOrderMin - 1)),
+            "ChargeType.SortOrderTooSmall", "SortOrder", ChargeTypeCount);
+    }
+
+    [Fact]
+    public async Task ChargeType_Update_NameRules_NoWrite()
+    {
+        var name = Unique("B");
+        var id = await NewChargeTypeService().CreateAsync(new ChargeCreate(name, ChargeTypeBehavior.UserManual, 902));
+        _context.ChangeTracker.Clear();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewChargeTypeService().UpdateAsync(id, new ChargeEdit(new string('x', 101), ChargeTypeBehavior.UserManual, 902, false)));
+        Assert.Equal("ChargeType.NameTooLong", exception.Code);
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(name, (await _context.ChargeTypes.SingleAsync(c => c.Id == id)).Name);
+    }
+
+    // ---- Z8: DocumentType ----
+
+    private static DocCreate DocInput(
+        string? name = null,
+        string? description = null,
+        string extensions = "pdf,png",
+        int maxSizeMb = 5,
+        int sortOrder = 1)
+        => new DocCreate(name ?? Unique("B"), description, DocumentOwnerType.Tenant, false, extensions, maxSizeMb, sortOrder, true);
+
+    private static Task CreateDocType(DocumentTypeService service, DocCreate input)
+        => service.CreateAsync(input);
+
+    [Theory]
+    [InlineData("", "DocumentType.NameRequired", "Name")]
+    [InlineData("  ", "DocumentType.NameRequired", "Name")]
+    public async Task DocumentType_NameBlank_Rejected(string name, string code, string field)
+        => await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(name)), code, field, DocumentTypeCount);
+
+    [Fact]
+    public async Task DocumentType_NameBoundary()
+    {
+        await CreateDocType(NewDocumentTypeService(), DocInput(UniqueOfLength(DocumentTypeInputRules.NameMaxLength)));
+
+        await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(UniqueOfLength(DocumentTypeInputRules.NameMaxLength + 1))),
+            "DocumentType.NameTooLong", "Name", DocumentTypeCount);
+    }
+
+    [Fact]
+    public async Task DocumentType_DescriptionBoundary()
+    {
+        await CreateDocType(NewDocumentTypeService(),
+            DocInput(description: new string('a', DocumentTypeInputRules.DescriptionMaxLength)));
+
+        await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(),
+                DocInput(description: new string('a', DocumentTypeInputRules.DescriptionMaxLength + 1))),
+            "DocumentType.DescriptionTooLong", "Description", DocumentTypeCount);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task DocumentType_ExtensionsBlank_Rejected(string extensions)
+        => await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(extensions: extensions)),
+            "DocumentType.AllowedExtensionsRequired", "AllowedExtensions", DocumentTypeCount);
+
+    [Fact]
+    public async Task DocumentType_ExtensionsBoundary()
+    {
+        var atLimit = string.Join(",", Enumerable.Repeat("pdf", 60)).Substring(0, DocumentTypeInputRules.AllowedExtensionsMaxLength);
+        await CreateDocType(NewDocumentTypeService(), DocInput(extensions: atLimit));
+
+        await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(extensions: atLimit + "x")),
+            "DocumentType.AllowedExtensionsTooLong", "AllowedExtensions", DocumentTypeCount);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task DocumentType_MaxSizeOutOfRange_Rejected(int size)
+        => await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(maxSizeMb: size)),
+            "DocumentType.MaxSizeMbOutOfRange", "MaxSizeMb", DocumentTypeCount);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public async Task DocumentType_MaxSizeBoundaries_Accepted(int size)
+    {
+        var before = await DocumentTypeCount();
+        await CreateDocType(NewDocumentTypeService(), DocInput(maxSizeMb: size));
+        Assert.Equal(before + 1, await DocumentTypeCount());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10000)]
+    public async Task DocumentType_SortOrderOutOfRange_Rejected(int order)
+        => await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(sortOrder: order)),
+            "DocumentType.SortOrderOutOfRange", "SortOrder", DocumentTypeCount);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(9999)]
+    public async Task DocumentType_SortOrderBoundaries_Accepted(int order)
+    {
+        var before = await DocumentTypeCount();
+        await CreateDocType(NewDocumentTypeService(), DocInput(sortOrder: order));
+        Assert.Equal(before + 1, await DocumentTypeCount());
+    }
+
+    [Fact]
+    public async Task DocumentType_Update_RulesApplied_NoWrite()
+    {
+        var name = Unique("B");
+        await CreateDocType(NewDocumentTypeService(), DocInput(name));
+        var entity = await _context.DocumentTypes.SingleAsync(d => d.Name == name);
+        _context.ChangeTracker.Clear();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewDocumentTypeService().UpdateAsync(entity.Id, new DocEdit(
+                name, null, DocumentOwnerType.Tenant, false, "pdf", 101, 1, true)));
+        Assert.Equal("DocumentType.MaxSizeMbOutOfRange", exception.Code);
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(5, (await _context.DocumentTypes.SingleAsync(d => d.Id == entity.Id)).MaxSizeMb);
+    }
+
+    // ---- Z10: Store / StoreAccount ----
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Store_NameBlank_Rejected(string name)
+        => await AssertRejectsAsync(
+            () => NewStoreService().CreateAsync(new CreateStoreInput(name, null, true)),
+            "Store.NameRequired", "Name", StoreCount);
+
+    [Fact]
+    public async Task Store_NameBoundary_TrimmedLength()
+    {
+        await NewStoreService().CreateAsync(new CreateStoreInput(
+            "  " + UniqueOfLength(StoreInputRules.NameMaxLength) + "  ", null, true));
+
+        await AssertRejectsAsync(
+            () => NewStoreService().CreateAsync(new CreateStoreInput(
+                UniqueOfLength(StoreInputRules.NameMaxLength + 1), null, true)),
+            "Store.NameTooLong", "Name", StoreCount);
+    }
+
+    [Fact]
+    public async Task Store_DescriptionBoundary()
+    {
+        await NewStoreService().CreateAsync(new CreateStoreInput(
+            Unique("M"), new string('d', StoreInputRules.DescriptionMaxLength), true));
+
+        await AssertRejectsAsync(
+            () => NewStoreService().CreateAsync(new CreateStoreInput(
+                Unique("M"), new string('d', StoreInputRules.DescriptionMaxLength + 1), true)),
+            "Store.DescriptionTooLong", "Description", StoreCount);
+    }
+
+    [Fact]
+    public async Task Store_Update_RulesApplied_NoWrite()
+    {
+        var name = Unique("M");
+        var id = await NewStoreService().CreateAsync(new CreateStoreInput(name, null, true));
+        _context.ChangeTracker.Clear();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewStoreService().UpdateAsync(id, new UpdateStoreInput(
+                name, new string('d', StoreInputRules.DescriptionMaxLength + 1), true)));
+        Assert.Equal("Store.DescriptionTooLong", exception.Code);
+
+        _context.ChangeTracker.Clear();
+        Assert.Null((await _context.Stores.SingleAsync(s => s.Id == id)).Description);
+    }
+
+    private static CreateStoreAccountVersionInput Account(
+        int storeId,
+        string merchantId = "merchant-1",
+        string merchantUser = "merchant-user",
+        string password = "secret")
+        => new(storeId, PaymentProviderCodes.Paratika, CurrencyCodes.Try, merchantId, merchantUser, password);
+
+    [Theory]
+    [InlineData("", "merchant-user", "secret", "StoreAccount.MerchantIdRequired", "MerchantId")]
+    [InlineData("merchant-1", "  ", "secret", "StoreAccount.MerchantUserRequired", "MerchantUser")]
+    [InlineData("merchant-1", "merchant-user", "", "StoreAccount.MerchantPasswordRequired", "MerchantPassword")]
+    public async Task StoreAccount_RequiredFields_RejectedWithoutWrite(
+        string merchantId, string merchantUser, string password, string code, string field)
+    {
+        var storeId = await NewStoreService().CreateAsync(new CreateStoreInput(Unique("M"), null, true));
+
+        await AssertRejectsAsync(
+            () => NewStoreService().ReplaceAccountAsync(Account(storeId, merchantId, merchantUser, password)),
+            code, field, () => _context.StoreAccounts.CountAsync());
+    }
+
+    [Fact]
+    public async Task StoreAccount_LengthBoundaries()
+    {
+        var storeId = await NewStoreService().CreateAsync(new CreateStoreInput(Unique("M"), null, true));
+
+        await NewStoreService().ReplaceAccountAsync(Account(
+            storeId,
+            new string('i', StoreInputRules.MerchantIdMaxLength),
+            new string('u', StoreInputRules.MerchantUserMaxLength),
+            new string('p', StoreInputRules.MerchantPasswordMaxLength)));
+
+        Func<Task<int>> accounts = () => _context.StoreAccounts.CountAsync();
+        await AssertRejectsAsync(
+            () => NewStoreService().ReplaceAccountAsync(Account(storeId, new string('i', StoreInputRules.MerchantIdMaxLength + 1))),
+            "StoreAccount.MerchantIdTooLong", "MerchantId", accounts);
+        await AssertRejectsAsync(
+            () => NewStoreService().ReplaceAccountAsync(Account(storeId, merchantUser: new string('u', StoreInputRules.MerchantUserMaxLength + 1))),
+            "StoreAccount.MerchantUserTooLong", "MerchantUser", accounts);
+        await AssertRejectsAsync(
+            () => NewStoreService().ReplaceAccountAsync(Account(storeId, password: new string('p', StoreInputRules.MerchantPasswordMaxLength + 1))),
+            "StoreAccount.MerchantPasswordTooLong", "MerchantPassword", accounts);
+    }
+
+    // ---- F17 ----
+
+    [Fact]
+    public async Task ReplaceAccount_InvalidNewAccount_KeepsOldAccountActive_AndWritesNothing()
+    {
+        var service = NewStoreService();
+        var storeId = await service.CreateAsync(new CreateStoreInput(Unique("M"), null, true));
+        await service.ReplaceAccountAsync(Account(storeId, "old-merchant"));
+        _context.ChangeTracker.Clear();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewStoreService().ReplaceAccountAsync(Account(storeId, merchantUser: new string('u', 201))));
+        Assert.Equal("StoreAccount.MerchantUserTooLong", exception.Code);
+
+        _context.ChangeTracker.Clear();
+        var accounts = await _context.StoreAccounts.Where(a => a.StoreId == storeId).ToListAsync();
+        var only = Assert.Single(accounts);
+        Assert.Equal("old-merchant", only.MerchantId);
+        Assert.True(only.IsActive);
+        Assert.Null(only.ValidUntil);
+    }
+
+    // ---- D1: kod üretimi ----
+
+    private static string LongNameWithSpaceAtBoundary(int codeMax)
+    {
+        var guid = Guid.NewGuid().ToString("N").ToUpperInvariant();
+        return guid + new string('A', codeMax - guid.Length - 1) + " BBBBBBBB";
+    }
+
+    [Fact]
+    public async Task TenantCategory_LongName_CodeTruncatedToColumnLimit()
+    {
+        var name = UniqueOfLength(TenantCategoryInputRules.NameMaxLength);
+        await NewCategoryService().CreateAsync(new CreateTenantCategoryInput(name, 1, true));
+
+        var saved = await _context.Kategoriler.SingleAsync(c => c.Name == name);
+        Assert.Equal(TenantCategoryInputRules.CodeMaxLength, saved.Code.Length);
+        Assert.Equal(CodeSlugger.ToCode(name, TenantCategoryInputRules.CodeMaxLength), saved.Code);
+    }
+
+    [Fact]
+    public async Task TenantCategory_TruncationDropsTrailingUnderscore()
+    {
+        var name = LongNameWithSpaceAtBoundary(TenantCategoryInputRules.CodeMaxLength + 1);
+        await NewCategoryService().CreateAsync(new CreateTenantCategoryInput(name, 1, true));
+
+        var saved = await _context.Kategoriler.SingleAsync(c => c.Name == name);
+        Assert.False(saved.Code.EndsWith('_'));
+        Assert.True(saved.Code.Length <= TenantCategoryInputRules.CodeMaxLength);
+    }
+
+    [Fact]
+    public async Task TenantCategory_TruncatedCodeCollision_RejectedAsDuplicateName()
+    {
+        var prefix = UniqueOfLength(TenantCategoryInputRules.CodeMaxLength);
+        await NewCategoryService().CreateAsync(new CreateTenantCategoryInput(prefix + "X", 1, true));
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewCategoryService().CreateAsync(new CreateTenantCategoryInput(prefix + "Y", 1, true)));
+        Assert.Equal("Name", exception.Field);
+    }
+
+    [Fact]
+    public async Task Sector_LongName_CodeTruncated_AndSymbolOnlyNameRejected()
+    {
+        var name = UniqueOfLength(SectorInputRules.NameMaxLength);
+        await NewSectorService().CreateAsync(new CreateSectorInput(name, 1, true));
+        var saved = await _context.Kategoriler.SingleAsync(c => c.Name == name);
+        Assert.Equal(SectorInputRules.CodeMaxLength, saved.Code.Length);
+
+        await AssertRejectsAsync(
+            () => NewSectorService().CreateAsync(new CreateSectorInput("!!! ---", 1, true)),
+            "Sector.NameProducesEmptyCode", "Name", CategoryCount);
+    }
+
+    [Fact]
+    public async Task TenantCategory_SymbolOnlyName_Rejected()
+        => await AssertRejectsAsync(
+            () => NewCategoryService().CreateAsync(new CreateTenantCategoryInput("*** ???", 1, true)),
+            "TenantCategory.NameProducesEmptyCode", "Name", CategoryCount);
+
+    [Fact]
+    public async Task ChargeType_SymbolOnlyName_Rejected()
+        => await AssertRejectsAsync(
+            () => NewChargeTypeService().CreateAsync(new ChargeCreate("@@@", ChargeTypeBehavior.UserManual, 903)),
+            "ChargeType.NameProducesEmptyCode", "Name", ChargeTypeCount);
+
+    [Fact]
+    public async Task DocumentType_LongName_CodeTruncated_AndSymbolOnlyNameRejected()
+    {
+        var name = UniqueOfLength(DocumentTypeInputRules.NameMaxLength);
+        await CreateDocType(NewDocumentTypeService(), DocInput(name));
+        var saved = await _context.DocumentTypes.SingleAsync(d => d.Name == name);
+        Assert.Equal(DocumentTypeInputRules.CodeMaxLength, saved.Code.Length);
+
+        await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput("--- !!!")),
+            "DocumentType.NameProducesEmptyCode", "Name", DocumentTypeCount);
+    }
+
+    [Fact]
+    public async Task Store_LongName_CodeTruncated_AndSymbolOnlyNameRejected()
+    {
+        var name = UniqueOfLength(StoreInputRules.NameMaxLength);
+        var id = await NewStoreService().CreateAsync(new CreateStoreInput(name, null, true));
+        var saved = await _context.Stores.SingleAsync(s => s.Id == id);
+        Assert.Equal(StoreInputRules.CodeMaxLength, saved.Code.Length);
+        Assert.Equal(CodeSlugger.ToCode(name, StoreInputRules.CodeMaxLength), saved.Code);
+
+        await AssertRejectsAsync(
+            () => NewStoreService().CreateAsync(new CreateStoreInput("... ,,,", null, true)),
+            "Store.NameProducesEmptyCode", "Name", StoreCount);
+    }
+}

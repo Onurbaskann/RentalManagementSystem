@@ -141,7 +141,7 @@ public static class ServiceImporter
                 await service.CreateAsync(ServiceInputMapper.ToCategoryInput(def, nextOrder++));
                 found = await ctx.Kategoriler.IgnoreQueryFilters().AsNoTracking()
                     .Where(c => c.Type == CategoryType.Tenant)
-                    .FirstAsync(c => c.Code == CodeSlugger.ToCode(def.Name), ct);
+                    .FirstAsync(c => c.Code == CodeSlugger.ToCode(def.Name, KiraTakip.Domain.Tenants.TenantCategoryInputRules.CodeMaxLength), ct);
                 created++;
             }
             else if (found.IsDeleted || !found.IsActive)
@@ -162,7 +162,7 @@ public static class ServiceImporter
     private static async Task<int> EnsureMissingSectorAsync(
         ISectorService service, ApplicationDbContext ctx, ImportPlan plan, CancellationToken ct)
     {
-        var code = CodeSlugger.ToCode(ImportConstants.MissingMarker);
+        var code = CodeSlugger.ToCode(ImportConstants.MissingMarker, KiraTakip.Domain.Tenants.SectorInputRules.CodeMaxLength);
         var sectors = await ctx.Kategoriler.IgnoreQueryFilters().AsNoTracking()
             .Where(c => c.Type == CategoryType.Sector).ToListAsync(ct);
         var found = sectors.FirstOrDefault(c =>

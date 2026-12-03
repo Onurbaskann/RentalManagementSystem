@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,8 +12,8 @@ internal sealed class StoreAccountConfiguration : IEntityTypeConfiguration<Store
     {
         entity.Property(account => account.ProviderCode).IsRequired().HasMaxLength(50);
         entity.Property(account => account.Currency).IsRequired().HasColumnType("char(3)");
-        entity.Property(account => account.MerchantId).IsRequired().HasMaxLength(200);
-        entity.Property(account => account.MerchantUser).IsRequired().HasMaxLength(200);
+        entity.Property(account => account.MerchantId).IsRequired().HasMaxLength(StoreInputRules.MerchantIdMaxLength);
+        entity.Property(account => account.MerchantUser).IsRequired().HasMaxLength(StoreInputRules.MerchantUserMaxLength);
         entity.Property(account => account.ProtectedMerchantPassword).IsRequired();
         entity.HasIndex(account => account.StoreId)
             .IsUnique()

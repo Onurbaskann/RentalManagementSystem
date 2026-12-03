@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Tenants;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -43,7 +44,12 @@ public class SectorService(
 
     public async Task CreateAsync(CreateSectorInput input)
     {
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Order);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            SectorInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "Sector.NameProducesEmptyCode");
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod),
             nameof(input.Name),
@@ -69,7 +75,12 @@ public class SectorService(
             await categoryRepository.GetByIdAndTipiAsync(input.Id, Type),
             "Sektör bulunamadı.");
 
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Order);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            SectorInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "Sector.NameProducesEmptyCode");
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod, input.Id),
             nameof(input.Name),
@@ -81,6 +92,25 @@ public class SectorService(
         entity.IsActive = input.IsActive;
 
         await uow.SaveChangesAsync();
+    }
+
+    private static void ValidateInput(string? name, int order)
+    {
+        Guard.InvalidField(
+            !SectorInputRules.IsNameProvided(name),
+            "Name",
+            "Ad zorunludur.",
+            "Sector.NameRequired");
+        Guard.InvalidField(
+            !SectorInputRules.IsNameWithinLimit(name),
+            "Name",
+            $"Ad en fazla {SectorInputRules.NameMaxLength} karakter olabilir.",
+            "Sector.NameTooLong");
+        Guard.InvalidField(
+            !SectorInputRules.IsValidOrder(order),
+            "Order",
+            $"Sıra en az {SectorInputRules.OrderMin} olmalıdır.",
+            "Sector.OrderTooSmall");
     }
 
     public async Task<bool> ToggleStatusAsync(ToggleSectorStatusInput input)

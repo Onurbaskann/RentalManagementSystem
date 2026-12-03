@@ -27,7 +27,12 @@ public class DocumentTypeService(
 
     public async Task CreateAsync(CreateInput input)
     {
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            DocumentTypeInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "DocumentType.NameProducesEmptyCode");
         Guard.InvalidField(
             await documentTypeRepository.KodExistsAsync(kod),
             nameof(input.Name),
@@ -68,7 +73,12 @@ public class DocumentTypeService(
                 input.IsActive),
             "Sistem kaydı pasif yapılamaz.");
 
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            DocumentTypeInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "DocumentType.NameProducesEmptyCode");
         Guard.InvalidField(
             await documentTypeRepository.KodExistsAsync(kod, excludeId: id),
             nameof(input.Name),
@@ -91,6 +101,50 @@ public class DocumentTypeService(
         entity.IsActive = input.IsActive;
 
         await uow.SaveChangesAsync();
+    }
+
+    private static void ValidateInput(
+        string? name,
+        string? description,
+        string? allowedExtensions,
+        int maxSizeMb,
+        int sortOrder)
+    {
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsNameProvided(name),
+            "Name",
+            "Ad zorunludur.",
+            "DocumentType.NameRequired");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsNameWithinLimit(name),
+            "Name",
+            $"Ad en fazla {DocumentTypeInputRules.NameMaxLength} karakter olabilir.",
+            "DocumentType.NameTooLong");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsDescriptionWithinLimit(description),
+            "Description",
+            $"Açıklama en fazla {DocumentTypeInputRules.DescriptionMaxLength} karakter olabilir.",
+            "DocumentType.DescriptionTooLong");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.AreAllowedExtensionsProvided(allowedExtensions),
+            "AllowedExtensions",
+            "İzin verilen uzantılar zorunludur.",
+            "DocumentType.AllowedExtensionsRequired");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.AreAllowedExtensionsWithinLimit(allowedExtensions),
+            "AllowedExtensions",
+            $"İzin verilen uzantılar en fazla {DocumentTypeInputRules.AllowedExtensionsMaxLength} karakter olabilir.",
+            "DocumentType.AllowedExtensionsTooLong");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsMaxSizeMbInRange(maxSizeMb),
+            "MaxSizeMb",
+            $"Maksimum boyut {DocumentTypeInputRules.MaxSizeMbMin}-{DocumentTypeInputRules.MaxSizeMbMax} MB arasında olmalıdır.",
+            "DocumentType.MaxSizeMbOutOfRange");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsSortOrderInRange(sortOrder),
+            "SortOrder",
+            $"Sıra {DocumentTypeInputRules.SortOrderMin}-{DocumentTypeInputRules.SortOrderMax} arasında olmalıdır.",
+            "DocumentType.SortOrderOutOfRange");
     }
 
     public async Task<bool> ToggleStatusAsync(int id)

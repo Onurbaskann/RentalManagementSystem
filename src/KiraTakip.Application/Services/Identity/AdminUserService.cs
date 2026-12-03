@@ -198,6 +198,8 @@ public class AdminUserService(
 
     public async Task SendInvitationAsync(SendAdminUserInvitationInput input)
     {
+        InvitationInputGuards.EnsureSend(input.Email, input.FullName);
+
         var existingUser = await userManager.FindByEmailAsync(input.Email);
         Guard.InvalidField(
             existingUser != null,

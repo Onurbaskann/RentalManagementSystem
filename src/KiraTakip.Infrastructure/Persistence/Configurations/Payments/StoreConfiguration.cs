@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,9 +10,9 @@ internal sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
 {
     public void Configure(EntityTypeBuilder<Store> entity)
     {
-        entity.Property(store => store.Code).IsRequired().HasMaxLength(100);
-        entity.Property(store => store.Name).IsRequired().HasMaxLength(200);
-        entity.Property(store => store.Description).HasMaxLength(500);
+        entity.Property(store => store.Code).IsRequired().HasMaxLength(StoreInputRules.CodeMaxLength);
+        entity.Property(store => store.Name).IsRequired().HasMaxLength(StoreInputRules.NameMaxLength);
+        entity.Property(store => store.Description).HasMaxLength(StoreInputRules.DescriptionMaxLength);
         entity.HasIndex(store => store.Code)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0")

@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Identity;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,8 +10,8 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
 {
     public void Configure(EntityTypeBuilder<Invitation> entity)
     {
-        entity.Property(d => d.Email).IsRequired().HasMaxLength(256);
-        entity.Property(d => d.FullName).HasMaxLength(200);
+        entity.Property(d => d.Email).IsRequired().HasMaxLength(InvitationInputRules.EmailMaxLength);
+        entity.Property(d => d.FullName).HasMaxLength(InvitationInputRules.FullNameMaxLength);
         entity.Property(d => d.TokenHash).IsRequired().HasMaxLength(128);
         entity.HasIndex(d => new { d.Email, d.Status });
         entity.HasIndex(d => d.TenantId)

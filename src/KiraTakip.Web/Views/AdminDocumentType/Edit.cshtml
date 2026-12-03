@@ -1,4 +1,5 @@
 ﻿@model KiraTakip.Web.Models.ViewModels.DocumentTypeFormViewModel
+@using KiraTakip.Domain.Documents
 @using KiraTakip.Models.Enums
 @{
     ViewData["Title"] = "Belge Türü Düzenle";
@@ -24,13 +25,13 @@
 
             <div class="form-group mb-0">
                 <label class="form-label">Ad *</label>
-                <input asp-for="Name" class="form-control" />
+                <input asp-for="Name" maxlength="@DocumentTypeInputRules.NameMaxLength" class="form-control" />
                 <span asp-validation-for="Name" class="form-error"></span>
             </div>
 
             <div class="form-group mt-4 mb-0">
                 <label class="form-label">Açıklama</label>
-                <textarea asp-for="Description" class="form-control" rows="2"></textarea>
+                <textarea asp-for="Description" maxlength="@DocumentTypeInputRules.DescriptionMaxLength" class="form-control" rows="2"></textarea>
                 <span asp-validation-for="Description" class="form-error"></span>
             </div>
         </div>
@@ -79,13 +80,13 @@
                 </div>
                 <div class="form-group mb-0">
                     <label class="form-label">İzin Verilen Uzantılar *</label>
-                    <input asp-for="AllowedExtensions" class="form-control font-mono" />
+                    <input asp-for="AllowedExtensions" maxlength="@DocumentTypeInputRules.AllowedExtensionsMaxLength" class="form-control font-mono" />
                     <span asp-validation-for="AllowedExtensions" class="form-error"></span>
                     <div class="text-xs text-muted mt-1">Virgülle ayırın. Küçük harf.</div>
                 </div>
                 <div class="form-group mb-0">
                     <label class="form-label">Maks. Boyut (MB) *</label>
-                    <input asp-for="MaxSizeMb" type="number" min="1" max="100" class="form-control" />
+                    <input asp-for="MaxSizeMb" type="number" min="@DocumentTypeInputRules.MaxSizeMbMin" max="@DocumentTypeInputRules.MaxSizeMbMax" class="form-control" />
                     <span asp-validation-for="MaxSizeMb" class="form-error"></span>
                 </div>
             </div>
@@ -93,7 +94,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 mt-4">
                 <div class="form-group mb-0">
                     <label class="form-label">Sıra *</label>
-                    <input asp-for="SortOrder" type="number" min="1" class="form-control" />
+                    <input asp-for="SortOrder" type="number" min="@DocumentTypeInputRules.SortOrderMin" max="@DocumentTypeInputRules.SortOrderMax" class="form-control" />
                     <span asp-validation-for="SortOrder" class="form-error"></span>
                 </div>
                 <div class="flex flex-col gap-2 mt-auto pb-1">

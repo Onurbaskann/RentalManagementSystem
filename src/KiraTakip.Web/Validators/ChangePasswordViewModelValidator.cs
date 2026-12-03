@@ -14,8 +14,8 @@ public class ChangePasswordViewModelValidator : IValidator<ChangePasswordViewMod
 
         if (string.IsNullOrWhiteSpace(input.NewPassword))
             errors.Add(new ValidationError("Yeni şifre zorunludur.", nameof(input.NewPassword)));
-        else if (input.NewPassword.Length < 6)
-            errors.Add(new ValidationError("Şifre en az 6 karakter olmalıdır.", nameof(input.NewPassword)));
+        else
+            PasswordPolicyValidation.AddViolations(errors, input.NewPassword, nameof(input.NewPassword));
 
         if (string.IsNullOrWhiteSpace(input.NewPasswordConfirm))
             errors.Add(new ValidationError("Şifre tekrarı zorunludur.", nameof(input.NewPasswordConfirm)));

@@ -1,4 +1,5 @@
-﻿using KiraTakip.Infrastructure.Validation;
+﻿using KiraTakip.Domain.Identity;
+using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
@@ -11,11 +12,13 @@ public class InviteAcceptViewModelValidator : IValidator<InviteAcceptViewModel>
 
         if (string.IsNullOrWhiteSpace(input.FullName))
             errors.Add(new ValidationError("Ad soyad zorunludur.", nameof(input.FullName)));
+        else if (!InvitationInputRules.IsFullNameWithinLimit(input.FullName))
+            errors.Add(new ValidationError($"Ad soyad en fazla {InvitationInputRules.FullNameMaxLength} karakter olabilir.", nameof(input.FullName)));
 
         if (string.IsNullOrWhiteSpace(input.Password))
             errors.Add(new ValidationError("Şifre zorunludur.", nameof(input.Password)));
-        else if (input.Password.Length < 6)
-            errors.Add(new ValidationError("Şifre en az 6 karakter olmalıdır.", nameof(input.Password)));
+        else
+            PasswordPolicyValidation.AddViolations(errors, input.Password, nameof(input.Password));
 
         if (input.PasswordConfirm != input.Password)
             errors.Add(new ValidationError("Şifreler eşleşmiyor.", nameof(input.PasswordConfirm)));

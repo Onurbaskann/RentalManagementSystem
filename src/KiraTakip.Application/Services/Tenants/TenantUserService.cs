@@ -166,6 +166,7 @@ public class TenantUserService(
 
     public async Task SendInvitationAsync(SendTenantInvitationInput input)
     {
+        InvitationInputGuards.EnsureSend(input.Email, input.FullName);
         await EnsureTenantAccessAsync(input.TenantId);
         var tenant = Guard.NotFound(
             await tenantRepository.GetActiveByIdAsync(input.TenantId),

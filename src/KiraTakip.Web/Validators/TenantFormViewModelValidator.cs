@@ -1,4 +1,7 @@
-﻿using KiraTakip.Infrastructure.Validation;
+﻿using KiraTakip.Domain.Common;
+using KiraTakip.Domain.Identity;
+using KiraTakip.Domain.Tenants;
+using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
@@ -9,10 +12,8 @@ public class TenantFormViewModelValidator : IValidator<TenantFormViewModel>
     {
         var errors = new List<ValidationError>();
 
-        if (string.IsNullOrWhiteSpace(input.TenantNo))
-            errors.Add(new ValidationError("Kiracı No zorunludur.", nameof(input.TenantNo)));
-        else if (input.TenantNo.Length > 20)
-            errors.Add(new ValidationError("Kiracı No en fazla 20 karakter olabilir.", nameof(input.TenantNo)));
+        if (!TenantInputRules.IsTenantNoWithinLimit(input.TenantNo))
+            errors.Add(new ValidationError($"Kiracı No en fazla {TenantInputRules.TenantNoMaxLength} karakter olabilir.", nameof(input.TenantNo)));
 
         if (!input.TenantCategoryId.HasValue || input.TenantCategoryId <= 0)
             errors.Add(new ValidationError("Kiracı kategorisi seçilmelidir.", nameof(input.TenantCategoryId)));
@@ -20,49 +21,45 @@ public class TenantFormViewModelValidator : IValidator<TenantFormViewModel>
         if (!input.SectorId.HasValue || input.SectorId <= 0)
             errors.Add(new ValidationError("Sektör seçilmelidir.", nameof(input.SectorId)));
 
-        if (string.IsNullOrWhiteSpace(input.Name))
+        if (!FieldRules.IsRequired(input.Name))
             errors.Add(new ValidationError("Firma / Kurum Adı zorunludur.", nameof(input.Name)));
-        else if (input.Name.Length > 200)
-            errors.Add(new ValidationError("Firma / Kurum Adı en fazla 200 karakter olabilir.", nameof(input.Name)));
+        else if (!TenantInputRules.IsNameWithinLimit(input.Name))
+            errors.Add(new ValidationError($"Firma / Kurum Adı en fazla {TenantInputRules.NameMaxLength} karakter olabilir.", nameof(input.Name)));
 
-        if (string.IsNullOrWhiteSpace(input.TaxNo))
+        if (!FieldRules.IsRequired(input.TaxNo))
             errors.Add(new ValidationError("Vergi No zorunludur.", nameof(input.TaxNo)));
-        else if (input.TaxNo.Length != 10 || !input.TaxNo.All(char.IsDigit))
-            errors.Add(new ValidationError("Vergi No 10 haneli rakamdan oluşmalıdır.", nameof(input.TaxNo)));
+        else if (!TenantInputRules.IsTaxNoFormat(input.TaxNo))
+            errors.Add(new ValidationError($"Vergi No {TenantInputRules.TaxNoLength} haneli rakamdan oluşmalıdır.", nameof(input.TaxNo)));
 
-        if (string.IsNullOrWhiteSpace(input.TaxOffice))
+        if (!FieldRules.IsRequired(input.TaxOffice))
             errors.Add(new ValidationError("Vergi Dairesi zorunludur.", nameof(input.TaxOffice)));
 
-        if (string.IsNullOrWhiteSpace(input.Phone))
+        if (!FieldRules.IsRequired(input.Phone))
             errors.Add(new ValidationError("Telefon zorunludur.", nameof(input.Phone)));
-        else if (input.Phone.Length > 30)
-            errors.Add(new ValidationError("Telefon en fazla 30 karakter olabilir.", nameof(input.Phone)));
+        else if (!TenantInputRules.IsPhoneWithinLimit(input.Phone))
+            errors.Add(new ValidationError($"Telefon en fazla {TenantInputRules.PhoneMaxLength} karakter olabilir.", nameof(input.Phone)));
 
-        if (string.IsNullOrWhiteSpace(input.Email))
+        if (!FieldRules.IsRequired(input.Email))
             errors.Add(new ValidationError("E-posta zorunludur.", nameof(input.Email)));
-        else if (input.Email.Length > 200)
-            errors.Add(new ValidationError("E-posta en fazla 200 karakter olabilir.", nameof(input.Email)));
-        else if (!IsValidEmail(input.Email))
+        else if (!TenantInputRules.IsEmailWithinLimit(input.Email))
+            errors.Add(new ValidationError($"E-posta en fazla {TenantInputRules.EmailMaxLength} karakter olabilir.", nameof(input.Email)));
+        else if (!TenantInputRules.IsEmailFormat(input.Email))
             errors.Add(new ValidationError("Geçerli bir e-posta adresi giriniz.", nameof(input.Email)));
 
-        if (string.IsNullOrWhiteSpace(input.Address))
+        if (!FieldRules.IsRequired(input.Address))
             errors.Add(new ValidationError("Adres zorunludur.", nameof(input.Address)));
 
         if (!string.IsNullOrWhiteSpace(input.InitialRepresentativeEmail))
         {
-            if (input.InitialRepresentativeEmail.Length > 256)
-                errors.Add(new ValidationError("İlk firma yetkilisi e-postası en fazla 256 karakter olabilir.", nameof(input.InitialRepresentativeEmail)));
-            else if (!IsValidEmail(input.InitialRepresentativeEmail))
+            if (!InvitationInputRules.IsEmailWithinLimit(input.InitialRepresentativeEmail))
+                errors.Add(new ValidationError($"İlk firma yetkilisi e-postası en fazla {InvitationInputRules.EmailMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeEmail)));
+            else if (!InvitationInputRules.IsEmailFormat(input.InitialRepresentativeEmail))
                 errors.Add(new ValidationError("Geçerli bir e-posta adresi giriniz.", nameof(input.InitialRepresentativeEmail)));
         }
 
-        if (input.InitialRepresentativeFullName?.Length > 200)
-            errors.Add(new ValidationError("İlk firma yetkilisi adı en fazla 200 karakter olabilir.", nameof(input.InitialRepresentativeFullName)));
+        if (!InvitationInputRules.IsFullNameWithinLimit(input.InitialRepresentativeFullName))
+            errors.Add(new ValidationError($"İlk firma yetkilisi adı en fazla {InvitationInputRules.FullNameMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeFullName)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }
-
-    private static readonly System.ComponentModel.DataAnnotations.EmailAddressAttribute EmailFormat = new();
-
-    private static bool IsValidEmail(string email) => EmailFormat.IsValid(email);
 }

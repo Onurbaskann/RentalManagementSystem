@@ -1,4 +1,5 @@
 using System.Text;
+using KiraTakip.Infrastructure.Exceptions;
 
 namespace KiraTakip.Helpers;
 
@@ -37,5 +38,28 @@ public static class CodeSlugger
         var raw = sb.ToString();
         while (raw.Contains("__")) raw = raw.Replace("__", "_");
         return raw.Trim('_');
+    }
+
+    /// <summary>
+    /// Kodu DB sınırına göre kısaltır; kısaltma sonrası sondaki _ kırpılır.
+    /// </summary>
+    public static string ToCode(string? ad, int maxLength)
+    {
+        var code = ToCode(ad);
+        return code.Length > maxLength ? code[..maxLength].TrimEnd('_') : code;
+    }
+
+    /// <summary>
+    /// Sınırlı kod üretir; ad harf veya rakam içermiyorsa alan hatası verir.
+    /// </summary>
+    public static string ToRequiredCode(string? ad, int maxLength, string field, string errorCode)
+    {
+        var code = ToCode(ad, maxLength);
+        Guard.InvalidField(
+            code.Length == 0,
+            field,
+            "Ad en az bir harf veya rakam içermelidir.",
+            errorCode);
+        return code;
     }
 }

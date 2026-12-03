@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Tenants;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -43,7 +44,12 @@ public class TenantCategoryService(
 
     public async Task CreateAsync(CreateTenantCategoryInput input)
     {
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Order);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            TenantCategoryInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "TenantCategory.NameProducesEmptyCode");
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod),
             nameof(input.Name),
@@ -69,7 +75,12 @@ public class TenantCategoryService(
             await categoryRepository.GetByIdAndTipiAsync(input.Id, Type),
             "Kiracı kategorisi bulunamadı.");
 
-        var kod = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.Order);
+        var kod = CodeSlugger.ToRequiredCode(
+            input.Name,
+            TenantCategoryInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "TenantCategory.NameProducesEmptyCode");
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod, input.Id),
             nameof(input.Name),
@@ -81,6 +92,25 @@ public class TenantCategoryService(
         entity.IsActive = input.IsActive;
 
         await uow.SaveChangesAsync();
+    }
+
+    private static void ValidateInput(string? name, int order)
+    {
+        Guard.InvalidField(
+            !TenantCategoryInputRules.IsNameProvided(name),
+            "Name",
+            "Ad zorunludur.",
+            "TenantCategory.NameRequired");
+        Guard.InvalidField(
+            !TenantCategoryInputRules.IsNameWithinLimit(name),
+            "Name",
+            $"Ad en fazla {TenantCategoryInputRules.NameMaxLength} karakter olabilir.",
+            "TenantCategory.NameTooLong");
+        Guard.InvalidField(
+            !TenantCategoryInputRules.IsValidOrder(order),
+            "Order",
+            $"Sıra en az {TenantCategoryInputRules.OrderMin} olmalıdır.",
+            "TenantCategory.OrderTooSmall");
     }
 
     public async Task<bool> ToggleStatusAsync(ToggleTenantCategoryStatusInput input)

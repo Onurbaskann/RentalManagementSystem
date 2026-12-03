@@ -16,11 +16,11 @@ namespace KiraTakip.Web.DependencyInjection
 
             services.AddIdentityCore<ApplicationUser>(options =>
             {
-                options.Password.RequireDigit = true;
-                options.Password.RequiredLength = 6;
-                options.Password.RequireUppercase = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireNonAlphanumeric = true;
+                options.Password.RequireDigit = KiraTakip.Domain.Identity.PasswordInputRules.RequireDigit;
+                options.Password.RequiredLength = KiraTakip.Domain.Identity.PasswordInputRules.RequiredLength;
+                options.Password.RequireUppercase = KiraTakip.Domain.Identity.PasswordInputRules.RequireUppercase;
+                options.Password.RequireLowercase = KiraTakip.Domain.Identity.PasswordInputRules.RequireLowercase;
+                options.Password.RequireNonAlphanumeric = KiraTakip.Domain.Identity.PasswordInputRules.RequireNonAlphanumeric;
                 options.SignIn.RequireConfirmedAccount = false;
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;

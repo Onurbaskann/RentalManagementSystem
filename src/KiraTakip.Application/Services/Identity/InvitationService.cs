@@ -38,6 +38,8 @@ public class InvitationService(
 
     public async Task<Invitation> SendAsync(SendInvitationInput input, CancellationToken ct = default)
     {
+        InvitationInputGuards.EnsureSend(input.Email, input.FullName);
+
         var ttl = GetTtl();
         var userType = input.TenantId.HasValue ? UserType.Tenant : UserType.Internal;
         var invitation = new Invitation
@@ -108,6 +110,8 @@ public class InvitationService(
     [Transactional]
     public async Task<ApplicationUser> AcceptAsync(Invitation invitation, AcceptInput input, CancellationToken ct = default)
     {
+        InvitationInputGuards.EnsureAccept(input.FullName);
+
         var role = Guard.NotFound(
             await roleRepository.GetAsync(r => r.Id == invitation.RoleId && !r.IsDeleted && r.IsActive),
             "Davetiyedeki rol sistemde bulunamadı veya pasif.");

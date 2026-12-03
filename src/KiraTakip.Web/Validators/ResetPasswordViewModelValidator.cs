@@ -11,8 +11,8 @@ public class ResetPasswordViewModelValidator : IValidator<ResetPasswordViewModel
 
         if (string.IsNullOrWhiteSpace(input.Password))
             errors.Add(new ValidationError("Şifre zorunludur.", nameof(input.Password)));
-        else if (input.Password.Length < 6)
-            errors.Add(new ValidationError("Şifre en az 6 karakter olmalıdır.", nameof(input.Password)));
+        else
+            PasswordPolicyValidation.AddViolations(errors, input.Password, nameof(input.Password));
 
         if (input.PasswordConfirm != input.Password)
             errors.Add(new ValidationError("Şifreler eşleşmiyor.", nameof(input.PasswordConfirm)));

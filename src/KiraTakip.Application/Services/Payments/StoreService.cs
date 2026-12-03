@@ -1,5 +1,6 @@
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -27,8 +28,13 @@ public class StoreService(
 
     public async Task<int> CreateAsync(CreateStoreInput input)
     {
+        ValidateStoreInput(input.Name, input.Description);
         var name = input.Name.Trim();
-        var code = CodeSlugger.ToCode(name);
+        var code = CodeSlugger.ToRequiredCode(
+            name,
+            StoreInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "Store.NameProducesEmptyCode");
         await businessRules.EnsureCodeAvailableAsync(code);
 
         var store = new Store
@@ -47,8 +53,13 @@ public class StoreService(
     public async Task UpdateAsync(int id, UpdateStoreInput input)
     {
         var store = await businessRules.GetStoreAsync(id);
+        ValidateStoreInput(input.Name, input.Description);
         var name = input.Name.Trim();
-        var code = CodeSlugger.ToCode(name);
+        var code = CodeSlugger.ToRequiredCode(
+            name,
+            StoreInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "Store.NameProducesEmptyCode");
         await businessRules.EnsureCodeAvailableAsync(code, id);
 
         store.Name = name;
@@ -71,6 +82,7 @@ public class StoreService(
     {
         await businessRules.GetStoreAsync(input.StoreId);
         businessRules.EnsureProviderAndCurrencySupported(input.ProviderCode, input.Currency);
+        ValidateAccountInput(input);
 
         var now = clock.Now;
         var activeAccount = await storeAccountRepository.GetActiveByStoreIdAsync(input.StoreId);
@@ -110,6 +122,59 @@ public class StoreService(
         account.IsActive = false;
         account.ValidUntil = clock.Now;
         await unitOfWork.SaveChangesAsync();
+    }
+
+    private static void ValidateStoreInput(string? name, string? description)
+    {
+        Guard.InvalidField(
+            !StoreInputRules.IsNameProvided(name),
+            "Name",
+            "Ad zorunludur.",
+            "Store.NameRequired");
+        Guard.InvalidField(
+            !StoreInputRules.IsNameWithinLimit(name),
+            "Name",
+            $"Ad en fazla {StoreInputRules.NameMaxLength} karakter olabilir.",
+            "Store.NameTooLong");
+        Guard.InvalidField(
+            !StoreInputRules.IsDescriptionWithinLimit(description),
+            "Description",
+            $"Açıklama en fazla {StoreInputRules.DescriptionMaxLength} karakter olabilir.",
+            "Store.DescriptionTooLong");
+    }
+
+    private static void ValidateAccountInput(CreateStoreAccountVersionInput input)
+    {
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantIdProvided(input.MerchantId),
+            nameof(input.MerchantId),
+            "Merchant ID zorunludur.",
+            "StoreAccount.MerchantIdRequired");
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantIdWithinLimit(input.MerchantId),
+            nameof(input.MerchantId),
+            $"Merchant ID en fazla {StoreInputRules.MerchantIdMaxLength} karakter olabilir.",
+            "StoreAccount.MerchantIdTooLong");
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantUserProvided(input.MerchantUser),
+            nameof(input.MerchantUser),
+            "Merchant kullanıcı zorunludur.",
+            "StoreAccount.MerchantUserRequired");
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantUserWithinLimit(input.MerchantUser),
+            nameof(input.MerchantUser),
+            $"Merchant kullanıcı en fazla {StoreInputRules.MerchantUserMaxLength} karakter olabilir.",
+            "StoreAccount.MerchantUserTooLong");
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantPasswordProvided(input.MerchantPassword),
+            nameof(input.MerchantPassword),
+            "Merchant parola zorunludur.",
+            "StoreAccount.MerchantPasswordRequired");
+        Guard.InvalidField(
+            !StoreInputRules.IsMerchantPasswordWithinLimit(input.MerchantPassword),
+            nameof(input.MerchantPassword),
+            $"Merchant parola en fazla {StoreInputRules.MerchantPasswordMaxLength} karakter olabilir.",
+            "StoreAccount.MerchantPasswordTooLong");
     }
 
     private async Task SaveWithUniqueConflictAsync(string message, string code)

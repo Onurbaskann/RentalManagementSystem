@@ -1,4 +1,5 @@
 ﻿@model KiraTakip.Web.Models.ViewModels.StoreEditViewModel
+@using KiraTakip.Domain.Payments
 @using KiraTakip.Models.Constants
 @{
     ViewData["Title"] = "Mağaza Düzenle";
@@ -19,12 +20,12 @@
             <input type="hidden" name="Id" value="@Model.Store.Id" />
             <div class="form-group">
                 <label class="form-label">Ad <span class="text-red-500">*</span></label>
-                @Html.TextBox("Name", Model.Store.Name, new { @class = "form-control", maxlength = "200", required = "required" })
+                @Html.TextBox("Name", Model.Store.Name, new { @class = "form-control", maxlength = StoreInputRules.NameMaxLength, required = "required" })
                 @Html.ValidationMessage("Name", null, new { @class = "text-red-500 text-xs mt-1" })
             </div>
             <div class="form-group">
                 <label class="form-label">Açıklama</label>
-                @Html.TextArea("Description", Model.Store.Description, 3, 0, new { @class = "form-control", maxlength = "500" })
+                @Html.TextArea("Description", Model.Store.Description, 3, 0, new { @class = "form-control", maxlength = StoreInputRules.DescriptionMaxLength })
                 @Html.ValidationMessage("Description", null, new { @class = "text-red-500 text-xs mt-1" })
             </div>
             <label class="flex items-center gap-2 cursor-pointer">
@@ -124,18 +125,18 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Merchant ID <span class="text-red-500">*</span></label>
-                    <input name="MerchantId" value="@Model.AccountForm.MerchantId" class="form-control" maxlength="200" required />
+                    <input name="MerchantId" value="@Model.AccountForm.MerchantId" class="form-control" maxlength="@StoreInputRules.MerchantIdMaxLength" required />
                     @Html.ValidationMessage("MerchantId", null, new { @class = "text-red-500 text-xs mt-1" })
                 </div>
                 <div class="form-group">
                     <label class="form-label">Merchant Kullanıcı <span class="text-red-500">*</span></label>
-                    <input name="MerchantUser" value="@Model.AccountForm.MerchantUser" class="form-control" maxlength="200" required />
+                    <input name="MerchantUser" value="@Model.AccountForm.MerchantUser" class="form-control" maxlength="@StoreInputRules.MerchantUserMaxLength" required />
                     @Html.ValidationMessage("MerchantUser", null, new { @class = "text-red-500 text-xs mt-1" })
                 </div>
             </div>
             <div class="form-group">
                 <label class="form-label">Merchant Parola <span class="text-red-500">*</span></label>
-                <input name="MerchantPassword" value="" type="password" autocomplete="new-password" class="form-control" maxlength="1000" required />
+                <input name="MerchantPassword" value="" type="password" autocomplete="new-password" class="form-control" maxlength="@StoreInputRules.MerchantPasswordMaxLength" required />
                 @Html.ValidationMessage("MerchantPassword", null, new { @class = "text-red-500 text-xs mt-1" })
                 <div class="text-xs text-muted mt-1">Mevcut parola gösterilmez. Her hesap sürümü için parola yeniden girilir.</div>
             </div>

@@ -65,6 +65,8 @@ public class RoleService(
 
     public async Task<Role> CreateRoleAsync(CreateRoleInput input)
     {
+        RoleInputGuards.Ensure(input.Name, input.Description);
+
         Guard.InvalidField(
             input.Name == RoleNames.KiraciYoneticisi,
             nameof(input.Name),
@@ -95,6 +97,8 @@ public class RoleService(
 
     public async Task UpdateRoleAsync(UpdateRoleInput input)
     {
+        RoleInputGuards.Ensure(input.Name, input.Description);
+
         var rol = Guard.NotFound(
             await roleRepository.GetAsync(r =>
                 r.Id == input.Id &&
@@ -202,6 +206,7 @@ public class RoleService(
 
     public async Task CreateTenantRoleAsync(CreateTenantRoleInput input)
     {
+        RoleInputGuards.Ensure(input.Name, input.Description);
         EnsureValidTenantPermissions(input.SelectedPermissions);
 
         Guard.InvalidField(
@@ -233,6 +238,7 @@ public class RoleService(
 
     public async Task UpdateTenantRoleAsync(UpdateTenantRoleInput input)
     {
+        RoleInputGuards.Ensure(input.Name, input.Description);
         EnsureValidTenantPermissions(input.SelectedPermissions);
 
         var role = Guard.NotFound(

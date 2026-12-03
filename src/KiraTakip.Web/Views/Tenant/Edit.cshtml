@@ -39,8 +39,8 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3.5 gap-y-4">
                 <div class="form-group mb-0">
-                    <label class="form-label">Kiracı No *</label>
-                    <input asp-for="TenantNo" class="form-control font-mono" />
+                    <label class="form-label">Kiracı No</label>
+                    <input asp-for="TenantNo" class="form-control font-mono" placeholder="Boşsa mevcut numara korunur" />
                     <span x-show="errors.tenantNo" x-text="errors.tenantNo" class="form-error"></span>
                 </div>
                 <div class="form-group mb-0">

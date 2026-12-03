@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -27,7 +28,12 @@ public class ChargeTypeService(
 
     public async Task<int> CreateAsync(CreateInput input)
     {
-        var code = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.SortOrder);
+        var code = CodeSlugger.ToRequiredCode(
+            input.Name,
+            ChargeTypeInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "ChargeType.NameProducesEmptyCode");
         Guard.InvalidField(
             await chargeTypeRepository.CodeExistsAsync(code),
             nameof(input.Name),
@@ -52,7 +58,12 @@ public class ChargeTypeService(
     {
         var entity = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(id), $"Borç tipi {id} bulunamadı.");
 
-        var code = CodeSlugger.ToCode(input.Name);
+        ValidateInput(input.Name, input.SortOrder);
+        var code = CodeSlugger.ToRequiredCode(
+            input.Name,
+            ChargeTypeInputRules.CodeMaxLength,
+            nameof(input.Name),
+            "ChargeType.NameProducesEmptyCode");
         Guard.InvalidField(
             await chargeTypeRepository.CodeExistsAsync(code, excludeId: id),
             nameof(input.Name),
@@ -92,6 +103,25 @@ public class ChargeTypeService(
         // entity.IsSystem hiç değiştirilmez
 
         await uow.SaveChangesAsync();
+    }
+
+    private static void ValidateInput(string? name, int sortOrder)
+    {
+        Guard.InvalidField(
+            !ChargeTypeInputRules.IsNameProvided(name),
+            "Name",
+            "Ad zorunludur.",
+            "ChargeType.NameRequired");
+        Guard.InvalidField(
+            !ChargeTypeInputRules.IsNameWithinLimit(name),
+            "Name",
+            $"Ad en fazla {ChargeTypeInputRules.NameMaxLength} karakter olabilir.",
+            "ChargeType.NameTooLong");
+        Guard.InvalidField(
+            !ChargeTypeInputRules.IsValidSortOrder(sortOrder),
+            "SortOrder",
+            $"Sıra en az {ChargeTypeInputRules.SortOrderMin} olmalıdır.",
+            "ChargeType.SortOrderTooSmall");
     }
 
     public async Task<bool> ToggleStatusAsync(int id)

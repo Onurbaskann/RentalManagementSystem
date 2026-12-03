@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Tenants;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -9,14 +10,14 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> entity)
     {
-        entity.Property(k => k.TenantNo).HasMaxLength(20);
+        entity.Property(k => k.TenantNo).HasMaxLength(TenantInputRules.TenantNoMaxLength);
         entity.HasIndex(k => k.TenantNo)
               .IsUnique()
               .HasDatabaseName("UX_Kiraciler_KiraciNo_Silinmemis")
               .HasFilter("[IsDeleted] = 0");
-        entity.Property(k => k.Name).HasMaxLength(200);
-        entity.Property(k => k.Phone).HasMaxLength(30);
-        entity.Property(k => k.Email).HasMaxLength(200);
+        entity.Property(k => k.Name).HasMaxLength(TenantInputRules.NameMaxLength);
+        entity.Property(k => k.Phone).HasMaxLength(TenantInputRules.PhoneMaxLength);
+        entity.Property(k => k.Email).HasMaxLength(TenantInputRules.EmailMaxLength);
         entity.Property(k => k.TaxNo).HasMaxLength(20);
         entity.HasIndex(k => k.TaxNo)
               .IsUnique()
