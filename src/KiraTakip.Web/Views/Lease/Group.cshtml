@@ -155,7 +155,7 @@
                         decisionIndex += memberPreview.MissingCount;
                     }
                 }
-                <textarea name="Explanation" maxlength="1000" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
+                <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
                 <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
             </form>
         </div>
@@ -167,7 +167,7 @@
             <form asp-action="ResubmitGroup" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
                 @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold">Grubu Yeniden Gönder</div><p class="text-sm text-muted my-3">Revizyon istenen sözleşmeler onay bekleyen taslağa döner.</p>
-                <textarea name="Explanation" maxlength="1000" class="form-control" rows="3" placeholder="Açıklama (opsiyonel)"></textarea>
+                <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="3" placeholder="Açıklama (opsiyonel)"></textarea>
                 <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="resubmitOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Yeniden Gönder</button></div>
             </form>
         </div>
@@ -179,8 +179,8 @@
             <form asp-action="DeleteGroupDraft" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
                 @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <div class="text-lg font-bold text-red-700">Grup Taslağını Sil</div><p class="text-sm text-muted my-3">Gruptaki tüm taslak sözleşmeler pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.</p>
-                <textarea name="Explanation" x-model="reason" required maxlength="1000" class="form-control" rows="5" placeholder="Silme açıklaması (zorunlu)"></textarea>
-                <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/1000`"></div>
+                <textarea name="Explanation" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5" placeholder="Silme açıklaması (zorunlu)"></textarea>
+                <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
                 <span class="form-error">@Html.ValidationMessage("Explanation")</span>
                 <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button><button type="submit" class="btn btn-danger">Taslağı Sil</button></div>
             </form>

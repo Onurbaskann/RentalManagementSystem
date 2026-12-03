@@ -67,6 +67,32 @@ internal sealed class FakeOnlinePaymentProvider(bool succeeds = true, PaymentInq
         => $"https://fake-hosted-page.local/payment/{sessionToken}";
 }
 
+internal sealed class CountingOnlinePaymentProvider : IOnlinePaymentProvider
+{
+    private readonly FakeOnlinePaymentProvider _inner = new();
+
+    public int CreateSessionCalls { get; private set; }
+
+    public string ProviderCode => _inner.ProviderCode;
+
+    public Task<CreatePaymentSessionResult> CreateSessionAsync(
+        CreatePaymentSessionRequest request, PaymentProviderAccount account, CancellationToken cancellationToken)
+    {
+        CreateSessionCalls++;
+        return _inner.CreateSessionAsync(request, account, cancellationToken);
+    }
+
+    public Task<PaymentInquiryResult> QueryAsync(
+        PaymentInquiryRequest request, PaymentProviderAccount account, CancellationToken cancellationToken)
+        => _inner.QueryAsync(request, account, cancellationToken);
+
+    public Task<PaymentCallbackResult> ValidateCallbackAsync(
+        PaymentCallbackRequest request, PaymentProviderAccount account, CancellationToken cancellationToken)
+        => _inner.ValidateCallbackAsync(request, account, cancellationToken);
+
+    public string BuildHostedPaymentPageUrl(string sessionToken) => _inner.BuildHostedPaymentPageUrl(sessionToken);
+}
+
 [Collection("Database collection")]
 public class OnlinePaymentServiceTests : IDisposable
 {
@@ -134,6 +160,31 @@ public class OnlinePaymentServiceTests : IDisposable
 
         Assert.Equal("ONLINE_PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
         Assert.False(await _context.OnlinePaymentTransactions.AnyAsync(t => t.ChargeLineItemId == scenario.LineItemId));
+    }
+
+    [Theory]
+    [InlineData("0.001", "ONLINE_PAYMENT_AMOUNT_NOT_POSITIVE")]
+    [InlineData("1.001", "ONLINE_PAYMENT_AMOUNT_TOO_MANY_DECIMALS")]
+    public async Task InitiateAsync_ShouldRejectInvalidAmount_WithoutProviderSessionOrRows(string amount, string code)
+    {
+        var scenario = await SeedScenarioAsync();
+        var provider = new CountingOnlinePaymentProvider();
+        var transactionsBefore = await _context.OnlinePaymentTransactions.CountAsync();
+        var eventsBefore = await _context.OnlinePaymentEvents.CountAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
+            CreateService([provider]).InitiateAsync(
+                new InitiateOnlinePaymentInput(
+                    scenario.TenantId,
+                    scenario.ChargeId,
+                    scenario.LineItemId,
+                    decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture),
+                    scenario.ActorId)));
+
+        Assert.Equal(code, exception.Code);
+        Assert.Equal(0, provider.CreateSessionCalls);
+        Assert.Equal(transactionsBefore, await _context.OnlinePaymentTransactions.CountAsync());
+        Assert.Equal(eventsBefore, await _context.OnlinePaymentEvents.CountAsync());
     }
 
     [Fact]
@@ -669,6 +720,35 @@ public class OnlinePaymentBusinessRulesTests
             rules.EnsureAmountWithinAvailable(balance, 0m));
 
         Assert.Equal("ONLINE_PAYMENT_AMOUNT_NOT_POSITIVE", exception.Code);
+    }
+
+    [Theory]
+    [InlineData("0.001", "ONLINE_PAYMENT_AMOUNT_NOT_POSITIVE")]
+    [InlineData("1.001", "ONLINE_PAYMENT_AMOUNT_TOO_MANY_DECIMALS")]
+    public void EnsureAmountWithinAvailable_ShouldRejectBelowMinOrTooManyDecimals(string amount, string code)
+    {
+        var rules = new OnlinePaymentBusinessRules();
+        var balance = new ChargeLineItemPaymentBalanceDto(
+            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, SpaceIdForRouting: 7, TenantId: 3,
+            ChargeTypeName: "Kira Bedeli", Description: "Test kalemi",
+            TotalAmount: 1000m, ApprovedAmount: 0m, PendingAmount: 0m);
+
+        var exception = Assert.Throws<BusinessValidationException>(() =>
+            rules.EnsureAmountWithinAvailable(balance, decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture)));
+
+        Assert.Equal(code, exception.Code);
+    }
+
+    [Fact]
+    public void EnsureAmountWithinAvailable_ShouldAcceptMinAmount()
+    {
+        var rules = new OnlinePaymentBusinessRules();
+        var balance = new ChargeLineItemPaymentBalanceDto(
+            ChargeLineItemId: 1, ChargeId: 10, ChargeTypeId: 5, SpaceIdForRouting: 7, TenantId: 3,
+            ChargeTypeName: "Kira Bedeli", Description: "Test kalemi",
+            TotalAmount: 1000m, ApprovedAmount: 0m, PendingAmount: 0m);
+
+        Assert.Null(Record.Exception(() => rules.EnsureAmountWithinAvailable(balance, 0.01m)));
     }
 
     [Theory]

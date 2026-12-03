@@ -11,6 +11,12 @@ public static class PaymentInputRules
     public const int AmountDecimals = 2;
     public const decimal AmountStep = 0.01m;
 
+    public static readonly string AmountMinMessage
+        = $"Tutar en az {AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.";
+
+    public static readonly string AmountDecimalsMessage
+        = $"Tutar en fazla {AmountDecimals} ondalık basamak içerebilir.";
+
     public static bool IsAmountAtLeastMin(decimal amount) => amount >= AmountMin;
 
     public static bool HasValidAmountDecimals(decimal amount)

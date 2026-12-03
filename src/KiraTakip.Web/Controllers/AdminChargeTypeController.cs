@@ -118,7 +118,15 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
     {
         var entity = await chargeTypeService.GetByIdAsync(id);
         if (entity == null) return NotFound();
-        await chargeTypeService.ChangeSortOrderAsync(id, newSortOrder);
+        try
+        {
+            await chargeTypeService.ChangeSortOrderAsync(id, newSortOrder);
+        }
+        catch (BusinessValidationException exception)
+        {
+            TempData["Error"] = exception.Message;
+        }
+
         return RedirectToAction(nameof(Index));
     }
 

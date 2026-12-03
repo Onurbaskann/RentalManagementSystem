@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Data;
 using KiraTakip.Domain.Tenants;
 using KiraTakip.Helpers;
@@ -53,7 +54,7 @@ public class SectorService(
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         var entity = new Category
         {
@@ -84,7 +85,7 @@ public class SectorService(
         Guard.InvalidField(
             await categoryRepository.KodExistsByTipiAsync(Type, kod, input.Id),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         entity.Name = input.Name;
         entity.Code = kod;

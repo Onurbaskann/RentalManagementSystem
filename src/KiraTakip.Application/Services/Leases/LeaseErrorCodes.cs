@@ -23,6 +23,7 @@ public static class LeaseErrorCodes
     public const string RegenerationPreviewChanged = "Lease.RegenerationPreviewChanged";
     public const string InflationRateNegative = "Lease.InflationRateNegative";
     public const string InflationRateTooLarge = "Lease.InflationRateTooLarge";
+    public const string InflationRatePrecision = "Lease.InflationRatePrecision";
     public const string ActivityDescriptionTooLong = "LeaseActivityLog.DescriptionTooLong";
     public const string TerminationReasonRequired = "Lease.TerminationReasonRequired";
     public const string GroupTerminationReasonRequired = "LeaseGroup.TerminationReasonRequired";
@@ -34,6 +35,7 @@ public static class LeaseErrorCodes
     public const string RentIncreaseAmountTooLarge = "RentIncrease.CurrentAmountTooLarge";
     public const string RentIncreaseInflationRateNegative = "RentIncrease.InflationRateNegative";
     public const string RentIncreaseInflationRateTooLarge = "RentIncrease.InflationRateTooLarge";
+    public const string RentIncreaseInflationRatePrecision = "RentIncrease.InflationRatePrecision";
     public const string RentIncreaseInvalidVatRate = "RentIncrease.InvalidVatRate";
     public const string GroupConcurrencyConflict = "LeaseGroup.ConcurrencyConflict";
 }

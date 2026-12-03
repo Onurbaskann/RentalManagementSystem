@@ -15,6 +15,9 @@ internal static class LeaseInputValidationRules
         else if (!LeaseInputRules.IsInflationRateAtMostMax(rate))
             errors.Add(new ValidationError(
                 $"TÜFE oranı en fazla {LeaseInputRules.InflationRateMax:0.##} olabilir.", field));
+        else if (!LeaseInputRules.IsInflationRateWithinPrecision(rate))
+            errors.Add(new ValidationError(
+                $"TÜFE oranı en fazla {LeaseInputRules.InflationRateDecimals} ondalıklı olmalıdır.", field));
     }
 
     public static void AddVatRateErrors(

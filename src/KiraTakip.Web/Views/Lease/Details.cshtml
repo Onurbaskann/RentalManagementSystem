@@ -972,7 +972,7 @@
                 <div x-show="tufeEnabled" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 mb-3.5">
                     <div class="form-group mb-2.5">
                         <label class="form-label">TÜFE Oranı (%)</label>
-                        <input type="number" name="InflationRate" step="0.01" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
+                        <input type="number" name="InflationRate" step="@LeaseInputRules.InflationRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
                                x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
                     </div>
                     <div class="text-[13px] flex flex-col gap-1">
@@ -995,7 +995,7 @@
                 <div x-show="kdvEnabled" x-cloak class="bg-sky-50 border border-sky-200 rounded-lg p-3.5 mb-3.5">
                     <div class="form-group mb-2.5">
                         <label class="form-label">KDV Oranı (%)</label>
-                        <input type="number" name="VatRate" step="0.01" min="0" max="100" class="form-control"
+                        <input type="number" name="VatRate" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
                                x-model="kdvOrani" value="20" />
                     </div>
                     <div class="text-[13px] flex flex-col gap-1">

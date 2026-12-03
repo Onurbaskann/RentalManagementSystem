@@ -105,8 +105,8 @@ public static class LeaseRateDecisionValidation
         {
             if (form.CalculationMethod is not (CalculationMethod.Fixed or CalculationMethod.M2))
                 errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError("Özel fiyat için hesaplama yöntemi seçin.", Field));
-            if (form.UnitValue is null or < 0)
-                errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError("Özel fiyat için birim değer 0 veya daha büyük olmalıdır.", Field));
+            if (form.UnitValue is not { } unitValue || !KiraTakip.Domain.Pricing.RateValueInputRules.IsValidUnitValue(unitValue))
+                errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError(KiraTakip.Domain.Pricing.RateValueInputRules.InvalidUnitValueMessage, Field));
             if (form.KdvRate is null or < 0 or > 100)
                 errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError(KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage, Field));
         }

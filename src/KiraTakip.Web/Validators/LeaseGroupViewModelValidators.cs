@@ -84,8 +84,8 @@ internal static class LeaseGroupValidation
         var normalized = explanation?.Trim();
         if (required && string.IsNullOrEmpty(normalized))
             errors.Add(new ValidationError($"{label} zorunludur.", "Explanation"));
-        else if (normalized?.Length > 1000)
-            errors.Add(new ValidationError($"{label} en fazla 1000 karakter olabilir.", "Explanation"));
+        else if (normalized?.Length > KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)
+            errors.Add(new ValidationError($"{label} en fazla {KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength} karakter olabilir.", "Explanation"));
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }
 }

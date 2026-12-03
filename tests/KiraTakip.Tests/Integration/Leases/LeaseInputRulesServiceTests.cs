@@ -80,6 +80,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     [InlineData("-0.01", "Lease.InflationRateNegative")]
     [InlineData("1000", "Lease.InflationRateTooLarge")]
     [InlineData("999.991", "Lease.InflationRateTooLarge")]
+    [InlineData("12.345", "Lease.InflationRatePrecision")]
     public async Task Extend_InflationRateOutOfRange_RejectedWithoutWrite(string rate, string code)
     {
         var (seed, lease) = await ActiveLeaseAsync();
@@ -106,6 +107,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     [Theory]
     [InlineData("0")]
     [InlineData("999.99")]
+    [InlineData("12.34")]
     public async Task Extend_BoundaryRateAndDescription_AcceptedAndLogged(string rate)
     {
         var (seed, lease) = await ActiveLeaseAsync();
@@ -441,6 +443,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
     [Theory]
     [InlineData("-0.01", "Lease.InflationRateNegative")]
+    [InlineData("12.345", "Lease.InflationRatePrecision")]
     [InlineData("1000", "Lease.InflationRateTooLarge")]
     public async Task ExtendGroup_InflationRateOutOfRange_RejectedWithoutWrite(string rate, string code)
     {

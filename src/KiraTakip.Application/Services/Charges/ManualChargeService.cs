@@ -249,12 +249,12 @@ public class ManualChargeService(
         Guard.InvalidField(
             !ManualChargeInputRules.IsAmountAtLeastMin(input.Amount),
             nameof(input.Amount),
-            $"Tutar en az {ManualChargeInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.",
+            ManualChargeInputRules.AmountMinMessage,
             "ManualCharge.AmountTooSmall");
         Guard.InvalidField(
             !ManualChargeInputRules.HasValidAmountDecimals(input.Amount),
             nameof(input.Amount),
-            $"Tutar en fazla {ManualChargeInputRules.AmountDecimals} ondalık basamak içerebilir.",
+            ManualChargeInputRules.AmountDecimalsMessage,
             "ManualCharge.AmountTooManyDecimals");
         Guard.InvalidField(
             !ManualChargeInputRules.IsAmountAtMostMax(input.Amount),

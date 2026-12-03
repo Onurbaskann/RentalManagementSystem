@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Spaces;
 using System.Globalization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
@@ -168,8 +169,8 @@ public class SpaceAttributeService(
     {
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
-        Guard.InvalidField(code.Length is 0 or > 50, CodeField, "Kod zorunludur ve en fazla 50 karakter olabilir.");
-        Guard.InvalidField(name.Length is 0 or > 150, NameField, "Ad zorunludur ve en fazla 150 karakter olabilir.");
+        Guard.InvalidField(code.Length is 0 or > SpaceAttributeInputRules.CodeMaxLength, CodeField, $"Kod zorunludur ve en fazla {SpaceAttributeInputRules.CodeMaxLength} karakter olabilir.");
+        Guard.InvalidField(name.Length is 0 or > SpaceAttributeInputRules.NameMaxLength, NameField, $"Ad zorunludur ve en fazla {SpaceAttributeInputRules.NameMaxLength} karakter olabilir.");
         Guard.InvalidField(!Enum.IsDefined(input.DataType), nameof(input.DataType), "Veri tipi geçersiz.");
         Guard.InvalidField(
             await attributeRepository.CodeExistsAsync(code, excludeId),

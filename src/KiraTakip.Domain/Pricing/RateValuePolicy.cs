@@ -10,7 +10,7 @@ public static class RateValuePolicy
                                CalculationMethod calculationMethod,
                                ChargeTypeBehavior chargeTypeBehavior)
     {
-        return unitValue >= 0
+        return RateValueInputRules.IsValidUnitValue(unitValue)
                 && VatPolicy.IsValidRate(vatRate)
                 && calculationMethod is CalculationMethod.Fixed or CalculationMethod.M2
                 && (chargeTypeBehavior != ChargeTypeBehavior.FirstMonthOneTime
@@ -21,7 +21,7 @@ public static class RateValuePolicy
                                decimal? vatRate,
                                CalculationMethod calculationMethod)
     {
-        return (unitValue == null || unitValue >= 0)
+        return (unitValue == null || RateValueInputRules.IsValidUnitValue(unitValue.Value))
                 && (vatRate == null || VatPolicy.IsValidRate(vatRate.Value))
                 && Enum.IsDefined(calculationMethod);
     }

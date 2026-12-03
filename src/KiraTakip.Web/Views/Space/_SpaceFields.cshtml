@@ -9,12 +9,12 @@
     {
         <div class="form-group">
             <label class="form-label">Kod <span class="text-red-500">*</span></label>
-            <input name="Code" value="@f.Code" class="form-control" maxlength="50" />
+            <input name="Code" value="@f.Code" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceInputRules.CodeMaxLength" />
         </div>
     }
     <div class="form-group">
         <label class="form-label">Ad <span class="text-red-500">*</span></label>
-        <input name="Name" value="@f.Name" class="form-control" maxlength="200" />
+        <input name="Name" value="@f.Name" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceInputRules.NameMaxLength" />
     </div>
     <div class="form-group">
         <label class="form-label">Alan Türü <span class="text-red-500">*</span></label>
@@ -45,7 +45,7 @@
 </div>
 <div class="form-group">
     <label class="form-label">Açıklama</label>
-    <textarea name="Description" rows="2" class="form-control">@f.Description</textarea>
+    <textarea name="Description" rows="2" maxlength="@KiraTakip.Domain.Spaces.SpaceInputRules.DescriptionMaxLength" class="form-control">@f.Description</textarea>
 </div>
 <div class="flex flex-wrap gap-x-6 gap-y-2 mb-4">
     <label class="flex items-center gap-2 cursor-pointer">

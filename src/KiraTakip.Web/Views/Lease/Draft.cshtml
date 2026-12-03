@@ -177,7 +177,7 @@
             {
                 @await Html.PartialAsync("_LeaseApprovalTable", Model.ApprovalPreview)
             }
-            <textarea name="Explanation" maxlength="1000" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
+            <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
             <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
         </form>
     </div>
@@ -186,8 +186,8 @@
         <form asp-action="RequestRevision" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
             @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
             <div class="text-lg font-bold">Revizyon İste</div><p class="text-sm text-muted my-3">Başvuru sahibine yapılması gereken değişiklikleri açıkça belirtin.</p>
-            <textarea name="Reason" x-model="reason" required maxlength="1000" class="form-control" rows="5"></textarea>
-            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/1000`"></div>
+            <textarea name="Reason" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5"></textarea>
+            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
             <span class="form-error">@Html.ValidationMessage("Reason")</span>
             <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="revisionOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Gönder</button></div>
         </form>
@@ -197,8 +197,8 @@
         <form asp-action="DeleteDraft" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
             @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
             <div class="text-lg font-bold text-red-700">Başvuruyu Sil</div><p class="text-sm text-muted my-3">Başvuru ve bağlı taslak verileri pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.</p>
-            <textarea name="Reason" x-model="reason" required maxlength="1000" class="form-control" rows="5"></textarea>
-            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/1000`"></div>
+            <textarea name="Reason" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5"></textarea>
+            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
             <span class="form-error">@Html.ValidationMessage("Reason")</span>
             <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button><button type="submit" class="btn btn-danger">Başvuruyu Sil</button></div>
         </form>

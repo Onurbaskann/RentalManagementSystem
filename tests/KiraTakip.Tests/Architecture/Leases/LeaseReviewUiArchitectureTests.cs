@@ -28,7 +28,7 @@ public class LeaseReviewUiArchitectureTests
         Assert.Contains("Model.CanRequestRevision", draft);
         Assert.Contains("Model.CanDelete", draft);
         Assert.Contains("Model.CanEdit", draft);
-        Assert.Contains("maxlength=\"1000\"", draft);
+        Assert.Contains("maxlength=\"@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength\"", draft);
         Assert.Contains("required", draft);
         Assert.DoesNotContain("Html.Raw", timeline);
         Assert.Contains("OrderByDescending", timeline);

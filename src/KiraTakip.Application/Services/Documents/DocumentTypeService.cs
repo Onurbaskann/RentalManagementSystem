@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Data;
 using KiraTakip.Domain.Documents;
 using KiraTakip.Helpers;
@@ -36,7 +37,7 @@ public class DocumentTypeService(
         Guard.InvalidField(
             await documentTypeRepository.KodExistsAsync(kod),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         var entity = new DocumentType
         {
@@ -82,7 +83,7 @@ public class DocumentTypeService(
         Guard.InvalidField(
             await documentTypeRepository.KodExistsAsync(kod, excludeId: id),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         // Sistem tiplerinde HedefEntite değiştirilemez
         var targetEntity = DocumentTypeLifecyclePolicy.ResolveTargetEntity(

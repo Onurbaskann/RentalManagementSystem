@@ -631,8 +631,8 @@ public class LeaseApplicationRules(
     {
         var normalized = explanation?.Trim();
         Guard.Against(
-            string.IsNullOrEmpty(normalized) || normalized.Length > 1000,
-            "Açıklama zorunludur ve en fazla 1000 karakter olabilir.",
+            string.IsNullOrEmpty(normalized) || normalized.Length > LeaseInputRules.ExplanationMaxLength,
+            $"Açıklama zorunludur ve en fazla {LeaseInputRules.ExplanationMaxLength} karakter olabilir.",
             "Lease.InvalidExplanation");
         return normalized!;
     }
@@ -642,8 +642,8 @@ public class LeaseApplicationRules(
         var normalized = explanation?.Trim();
         if (string.IsNullOrEmpty(normalized)) return null;
         Guard.Against(
-            normalized.Length > 1000,
-            "Açıklama en fazla 1000 karakter olabilir.",
+            normalized.Length > LeaseInputRules.ExplanationMaxLength,
+            $"Açıklama en fazla {LeaseInputRules.ExplanationMaxLength} karakter olabilir.",
             "Lease.InvalidExplanation");
         return normalized;
     }

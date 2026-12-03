@@ -9,6 +9,12 @@ public static class ManualChargeInputRules
     public const decimal AmountMax = 999_999_999.99m;
     public const int AmountDecimals = 2;
     public const decimal AmountStep = 0.01m;
+
+    public static readonly string AmountMinMessage
+        = $"Tutar en az {AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.";
+
+    public static readonly string AmountDecimalsMessage
+        = $"Tutar en fazla {AmountDecimals} ondalık basamak içerebilir.";
     public const int DescriptionMaxLength = 200;
     public const int NoteMaxLength = 400;
     public const int CancellationNoteMaxLength = 500;

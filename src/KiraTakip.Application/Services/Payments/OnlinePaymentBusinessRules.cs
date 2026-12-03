@@ -12,10 +12,15 @@ public class OnlinePaymentBusinessRules : IOnlinePaymentBusinessRules
     public void EnsureAmountWithinAvailable(ChargeLineItemPaymentBalanceDto balance, decimal amount)
     {
         Guard.InvalidField(
-            !PaymentAmountPolicy.IsPositive(amount),
+            !PaymentInputRules.IsAmountAtLeastMin(amount),
             "Amount",
-            "Tutar 0'dan büyük olmalıdır.",
+            PaymentInputRules.AmountMinMessage,
             "ONLINE_PAYMENT_AMOUNT_NOT_POSITIVE");
+        Guard.InvalidField(
+            !PaymentInputRules.HasValidAmountDecimals(amount),
+            "Amount",
+            PaymentInputRules.AmountDecimalsMessage,
+            "ONLINE_PAYMENT_AMOUNT_TOO_MANY_DECIMALS");
         Guard.InvalidField(
             !PaymentAmountPolicy.DoesNotExceedAvailable(amount, balance.AvailableAmount),
             "Amount",

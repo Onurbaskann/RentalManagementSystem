@@ -8,14 +8,20 @@ public static class LeaseInputRules
 {
     public const decimal InflationRateMin = 0m;
     public const decimal InflationRateMax = 999.99m;
+    public const int InflationRateDecimals = 2;
+    public const decimal InflationRateStep = 0.01m;
     public const decimal RentAmountMin = 0m;
     public const decimal RentAmountMax = 999_999_999.99m;
     public const int ActivityDescriptionMaxLength = 1000;
     public const int TerminationReasonMaxLength = 500;
+    public const int ExplanationMaxLength = 1000;
 
     public static bool IsInflationRateNotNegative(decimal rate) => rate >= InflationRateMin;
 
     public static bool IsInflationRateAtMostMax(decimal rate) => rate <= InflationRateMax;
+
+    public static bool IsInflationRateWithinPrecision(decimal rate)
+        => FieldRules.HasAtMostDecimals(rate, InflationRateDecimals);
 
     public static bool IsValidInflationRate(decimal rate)
         => FieldRules.IsInRange(rate, InflationRateMin, InflationRateMax);

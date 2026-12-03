@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,8 +9,8 @@ internal sealed class SpaceTypeConfiguration : IEntityTypeConfiguration<SpaceTyp
 {
     public void Configure(EntityTypeBuilder<SpaceType> entity)
     {
-        entity.Property(t => t.Code).HasMaxLength(50);
-        entity.Property(t => t.Name).HasMaxLength(150);
+        entity.Property(t => t.Code).HasMaxLength(SpaceTypeInputRules.CodeMaxLength);
+        entity.Property(t => t.Name).HasMaxLength(SpaceTypeInputRules.NameMaxLength);
         entity.Property(t => t.DefaultUsage).HasComment(EnumComment.For<SpaceUsage>());
         entity.HasIndex(t => t.Code)
               .IsUnique()

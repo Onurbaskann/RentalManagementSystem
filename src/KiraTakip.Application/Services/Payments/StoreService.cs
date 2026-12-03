@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Payments;
@@ -46,7 +47,7 @@ public class StoreService(
         };
 
         await storeRepository.AddAsync(store);
-        await SaveWithUniqueConflictAsync("Bu mağaza adı zaten kullanılıyor.", "STORE_CODE_EXISTS");
+        await SaveWithUniqueConflictAsync(FieldRules.NameProducesExistingCodeMessage, "STORE_CODE_EXISTS");
         return store.Id;
     }
 
@@ -67,7 +68,7 @@ public class StoreService(
         store.Description = NormalizeOptional(input.Description);
         store.IsActive = input.IsActive;
 
-        await SaveWithUniqueConflictAsync("Bu mağaza adı zaten kullanılıyor.", "STORE_CODE_EXISTS");
+        await SaveWithUniqueConflictAsync(FieldRules.NameProducesExistingCodeMessage, "STORE_CODE_EXISTS");
     }
 
     public async Task<bool> ToggleStatusAsync(int id)

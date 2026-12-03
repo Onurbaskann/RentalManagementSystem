@@ -217,8 +217,16 @@ public class StatisticsService(
     public decimal CalculateInflationAdjustedAmount(CalculateInflationAdjustedAmountInput input)
     {
         Guard.Against(
-            input.InflationRate < 0,
+            !LeaseInputRules.IsInflationRateNotNegative(input.InflationRate),
             "TÜFE oranı negatif olamaz.",
+            "Lease.InvalidInflationRate");
+        Guard.Against(
+            !LeaseInputRules.IsInflationRateAtMostMax(input.InflationRate),
+            $"TÜFE oranı en fazla {LeaseInputRules.InflationRateMax:0.##} olabilir.",
+            "Lease.InvalidInflationRate");
+        Guard.Against(
+            !LeaseInputRules.IsInflationRateWithinPrecision(input.InflationRate),
+            $"TÜFE oranı en fazla {LeaseInputRules.InflationRateDecimals} ondalıklı olmalıdır.",
             "Lease.InvalidInflationRate");
         return RentIncreasePolicy.CalculateInflationAdjustedAmount(input.CurrentAmount, input.InflationRate);
     }
@@ -265,6 +273,11 @@ public class StatisticsService(
                 "InflationRate",
                 $"TÜFE oranı en fazla {LeaseInputRules.InflationRateMax:0.##} olabilir.",
                 LeaseErrorCodes.RentIncreaseInflationRateTooLarge);
+            Guard.InvalidField(
+                !LeaseInputRules.IsInflationRateWithinPrecision(inflationRate),
+                "InflationRate",
+                $"TÜFE oranı en fazla {LeaseInputRules.InflationRateDecimals} ondalıklı olmalıdır.",
+                LeaseErrorCodes.RentIncreaseInflationRatePrecision);
         }
         Guard.InvalidField(
             input.ApplyVat && input.VatRate is { } vatRate && !LeaseInputRules.IsValidVatRate(vatRate),

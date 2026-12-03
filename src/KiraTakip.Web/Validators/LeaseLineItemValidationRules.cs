@@ -25,9 +25,9 @@ internal static class LeaseLineItemValidationRules
                 errors.Add(new ValidationError(
                     "Geçerli bir hesaplama yöntemi seçilmelidir.",
                     $"{prefix}.{nameof(lineItem.CalculationMethod)}"));
-            if (lineItem.UnitValue < 0)
+            if (!KiraTakip.Domain.Pricing.RateValueInputRules.IsValidUnitValue(lineItem.UnitValue))
                 errors.Add(new ValidationError(
-                    "Birim değer 0'dan küçük olamaz.",
+                    KiraTakip.Domain.Pricing.RateValueInputRules.InvalidUnitValueMessage,
                     $"{prefix}.{nameof(lineItem.UnitValue)}"));
             if (lineItem.Amount < 0)
                 errors.Add(new ValidationError(

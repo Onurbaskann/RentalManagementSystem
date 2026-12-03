@@ -1,6 +1,8 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Entities;
+using KiraTakip.Models.Enums;
 using KiraTakip.Models.Dtos.RateSchedule;
 using KiraTakip.Repositories.Catalog;
 using KiraTakip.Repositories.Charges;
@@ -53,6 +55,43 @@ public sealed class RateScheduleInputRulesServiceTests : IDisposable
         Assert.Equal(nameof(CreateRateYearInput.Year), exception.Field);
         _context.ChangeTracker.Clear();
         Assert.Equal(before, await _context.GenelTarifeler.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("12.345", false)]
+    [InlineData("12.34", true)]
+    [InlineData("99999999999999.99", true)]
+    [InlineData("99999999999999.995", false)]
+    [InlineData("100000000000000", false)]
+    public async Task SaveMatrix_UnitValue_PrecisionAndMaxEnforcedBeforeWrite(string unit, bool accepted)
+    {
+        var uid = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Type = CategoryType.Tenant, Name = $"K{uid}", Code = $"ZK{uid}", Order = 1 };
+        var chargeType = new ChargeType { Name = $"B{uid}", Code = $"ZB{uid}", SortOrder = 1 };
+        _context.AddRange(category, chargeType);
+        await _context.SaveChangesAsync();
+        const int year = 2098;
+        _context.GenelTarifeler.Add(new RateSchedule
+        {
+            Year = year, TenantCategoryId = category.Id, ChargeTypeId = chargeType.Id,
+            CalculationMethod = CalculationMethod.Fixed, UnitValue = 10m, KdvRate = 0m
+        });
+        await _context.SaveChangesAsync();
+        var value = decimal.Parse(unit, System.Globalization.CultureInfo.InvariantCulture);
+        var input = new SaveRateMatrixInput(
+            [new SaveRateCellInput(0, category.Id, chargeType.Id, CalculationMethod.Fixed, value, 0m)]);
+
+        if (accepted)
+        {
+            await Service().SaveMatrixAsync(year, input);
+            _context.ChangeTracker.Clear();
+            Assert.Equal(value, (await _context.GenelTarifeler.SingleAsync(r => r.Year == year)).UnitValue);
+            return;
+        }
+
+        await Assert.ThrowsAsync<BusinessException>(() => Service().SaveMatrixAsync(year, input));
+        _context.ChangeTracker.Clear();
+        Assert.Equal(10m, (await _context.GenelTarifeler.SingleAsync(r => r.Year == year)).UnitValue);
     }
 
     [Theory]

@@ -48,4 +48,17 @@ public class ReservationSpaceInputRulesArchitectureTests
         Assert.Equal(SpaceAddressInputRules.NeighborhoodMaxLength, MaxLength<SpaceAddress>(context, nameof(SpaceAddress.Neighborhood)));
         Assert.Equal(SpaceAddressInputRules.AddressMaxLength, MaxLength<SpaceAddress>(context, nameof(SpaceAddress.Address)));
     }
+
+    [Fact]
+    public void SpaceColumns_UseInputRulesLengths()
+    {
+        using var context = ModelOnlyContext();
+        Assert.Equal(SpaceInputRules.CodeMaxLength, MaxLength<Space>(context, nameof(Space.Code)));
+        Assert.Equal(SpaceInputRules.NameMaxLength, MaxLength<Space>(context, nameof(Space.Name)));
+        Assert.Equal(SpaceInputRules.DescriptionMaxLength, MaxLength<Space>(context, nameof(Space.Description)));
+        Assert.Equal(SpaceTypeInputRules.CodeMaxLength, MaxLength<SpaceType>(context, nameof(SpaceType.Code)));
+        Assert.Equal(SpaceTypeInputRules.NameMaxLength, MaxLength<SpaceType>(context, nameof(SpaceType.Name)));
+        Assert.Equal(SpaceAttributeInputRules.CodeMaxLength, MaxLength<SpaceAttributeDefinition>(context, nameof(SpaceAttributeDefinition.Code)));
+        Assert.Equal(SpaceAttributeInputRules.NameMaxLength, MaxLength<SpaceAttributeDefinition>(context, nameof(SpaceAttributeDefinition.Name)));
+    }
 }

@@ -197,6 +197,33 @@ public class LeaseRateFreezeTests : IDisposable
         Assert.NotNull(row.FrozenAt);
     }
 
+    [Theory]
+    [InlineData("12.345", false)]
+    [InlineData("12.34", true)]
+    [InlineData("99999999999999.99", true)]
+    [InlineData("100000000000000", false)]
+    public async Task Approve_CustomPriceUnitValue_PrecisionAndMaxEnforcedBeforeWrite(string unit, bool accepted)
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var extra = await AddExtraTypeAsync(seed);
+        var lease = await DraftAsync(seed, [seed.SpaceId], _harness.Rates(seed));
+        var areaId = await AreaIdAsync(lease.Id);
+        var value = decimal.Parse(unit, System.Globalization.CultureInfo.InvariantCulture);
+        var decisions = new[] { new LeaseRateFreezeDecision(areaId, extra.Id, false, CalculationMethod.Fixed, value, 20) };
+
+        if (accepted)
+        {
+            await ApproveAsync(lease, seed, decisions);
+            Assert.Equal(value, (await RowsAsync(lease.Id)).Single(item => item.ChargeTypeId == extra.Id).UnitValue);
+            return;
+        }
+
+        var exception = await Assert.ThrowsAnyAsync<BusinessException>(() => ApproveAsync(lease, seed, decisions));
+        Assert.Equal(LeaseErrorCodes.RateDecisionInvalid, exception.Code);
+        Assert.Equal(LeaseStatus.Draft, lease.Status);
+        Assert.DoesNotContain(await RowsAsync(lease.Id), item => item.ChargeTypeId == extra.Id);
+    }
+
     [Fact]
     public async Task Approve_ShouldFailWhenMissingRowHasNoDecision()
     {

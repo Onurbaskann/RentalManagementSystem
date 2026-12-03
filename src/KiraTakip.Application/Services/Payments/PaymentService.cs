@@ -303,12 +303,12 @@ public class PaymentService(
         Guard.InvalidField(
             !PaymentInputRules.IsAmountAtLeastMin(amount),
             "Amount",
-            $"Tutar en az {PaymentInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.",
+            PaymentInputRules.AmountMinMessage,
             "Payment.AmountTooSmall");
         Guard.InvalidField(
             !PaymentInputRules.HasValidAmountDecimals(amount),
             "Amount",
-            $"Tutar en fazla {PaymentInputRules.AmountDecimals} ondalık basamak içerebilir.",
+            PaymentInputRules.AmountDecimalsMessage,
             "Payment.AmountTooManyDecimals");
         Guard.InvalidField(
             !PaymentInputRules.IsPaymentDateProvided(paymentDate),

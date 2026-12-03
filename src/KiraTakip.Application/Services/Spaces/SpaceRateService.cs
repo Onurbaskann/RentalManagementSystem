@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Financial;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
@@ -45,6 +46,16 @@ public class SpaceRateService(
         Guard.NotFound(await categoryRepository.GetByIdAsync(input.TenantCategoryId), "Kiracı kategorisi bulunamadı.");
         var chargeType = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId), "Borç tipi bulunamadı.");
 
+        Guard.InvalidField(
+            !VatPolicy.IsValidRate(input.KdvRate),
+            "KdvRate",
+            VatPolicy.InvalidRateMessage,
+            "SPACE_RATE_INVALID_KDV");
+        Guard.InvalidField(
+            !RateValueInputRules.IsValidUnitValue(input.UnitValue),
+            ValueField,
+            RateValueInputRules.InvalidUnitValueMessage,
+            "SPACE_RATE_INVALID_VALUE");
         Guard.InvalidField(
             !RateValuePolicy.IsValid(input.UnitValue, input.KdvRate, input.CalculationMethod, chargeType.Behavior),
             ValueField,

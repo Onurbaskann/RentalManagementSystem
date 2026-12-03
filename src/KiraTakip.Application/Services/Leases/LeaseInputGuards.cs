@@ -19,6 +19,11 @@ internal static class LeaseInputGuards
             field,
             $"TÜFE oranı en fazla {LeaseInputRules.InflationRateMax:0.##} olabilir.",
             LeaseErrorCodes.InflationRateTooLarge);
+        Guard.InvalidField(
+            !LeaseInputRules.IsInflationRateWithinPrecision(rate),
+            field,
+            $"TÜFE oranı en fazla {LeaseInputRules.InflationRateDecimals} ondalıklı olmalıdır.",
+            LeaseErrorCodes.InflationRatePrecision);
     }
 
     public static void EnsureActivityDescription(string? description, string field = "Description")

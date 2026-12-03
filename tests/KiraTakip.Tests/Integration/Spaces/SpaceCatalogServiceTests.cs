@@ -142,4 +142,36 @@ public class SpaceCatalogServiceTests : IDisposable
         Assert.Empty(await _svc.Rates.GetListAsync(rootId));
         Assert.True((await _ctx.SpaceRates.IgnoreQueryFilters().SingleAsync(r => r.Id == first)).IsDeleted);
     }
+
+    [Theory]
+    [InlineData("12.345", "UnitValue", "20", false)]
+    [InlineData("12.34", "UnitValue", "20", true)]
+    [InlineData("99999999999999.99", "UnitValue", "20", true)]
+    [InlineData("100000000000000", "UnitValue", "20", false)]
+    [InlineData("99999999999999.995", "UnitValue", "20", false)]
+    [InlineData("10", "KdvRate", "20.555", false)]
+    public async Task Rate_UnitValueAndKdv_ValidatedWithFieldBeforeWrite(string unit, string field, string kdv, bool accepted)
+    {
+        var rootId = await NewRootAsync();
+        var category = new Category { Type = CategoryType.Tenant, Name = $"K{_uid}", Code = $"ZK{_uid}", Order = 1 };
+        var chargeType = new ChargeType { Name = $"B{_uid}", Code = $"ZB{_uid}", SortOrder = 1 };
+        _ctx.AddRange(category, chargeType);
+        await _ctx.SaveChangesAsync();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var input = new SpaceRateInput(
+            rootId, category.Id, chargeType.Id, CalculationMethod.Fixed,
+            decimal.Parse(unit, inv), decimal.Parse(kdv, inv));
+
+        if (accepted)
+        {
+            await _svc.Rates.SaveAsync(input);
+            Assert.Equal(decimal.Parse(unit, inv), Assert.Single(await _svc.Rates.GetListAsync(rootId)).UnitValue);
+            return;
+        }
+
+        var exception = await Assert.ThrowsAsync<KiraTakip.Infrastructure.Exceptions.BusinessValidationException>(
+            () => _svc.Rates.SaveAsync(input));
+        Assert.Equal(field, exception.Field);
+        Assert.Empty(await _svc.Rates.GetListAsync(rootId));
+    }
 }

@@ -18,9 +18,9 @@ public class RateMatrixPostViewModelValidator : IValidator<RateMatrixPostViewMod
                 errors.Add(new ValidationError(
                     "Geçerli bir hesaplama yöntemi seçilmelidir.",
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.CalculationMethod)}"));
-            if (cell.UnitValue < 0)
+            if (!KiraTakip.Domain.Pricing.RateValueInputRules.IsValidUnitValue(cell.UnitValue))
                 errors.Add(new ValidationError(
-                    "Birim değer 0'dan küçük olamaz.",
+                    KiraTakip.Domain.Pricing.RateValueInputRules.InvalidUnitValueMessage,
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.UnitValue)}"));
             if (cell.KdvRate is < 0 or > 100)
                 errors.Add(new ValidationError(

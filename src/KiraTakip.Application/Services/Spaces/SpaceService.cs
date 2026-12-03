@@ -35,6 +35,7 @@ public class SpaceService(
     private const string SystemUserId = "system";
     private const string CodeField = "Code";
     private const string NameField = "Name";
+    private const string DescriptionField = "Description";
     private const string AddressField = "Address";
     private const string AddressIncompleteMessage = "Adres girilecekse il, ilçe, mahalle ve açık adres birlikte doldurulmalıdır.";
     private const string AddressIncompleteCode = "Space.AddressIncomplete";
@@ -167,8 +168,9 @@ public class SpaceService(
         Guard.Forbidden(input.ParentId == null && !Scope.HasGlobalAccess, RootCreateForbidden, ForbiddenCode);
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
-        Guard.InvalidField(code.Length is 0 or > 50, CodeField, "Kod zorunludur ve en fazla 50 karakter olabilir.");
-        Guard.InvalidField(name.Length is 0 or > 200, NameField, "Ad zorunludur ve en fazla 200 karakter olabilir.");
+        Guard.InvalidField(code.Length is 0 or > SpaceInputRules.CodeMaxLength, CodeField, $"Kod zorunludur ve en fazla {SpaceInputRules.CodeMaxLength} karakter olabilir.");
+        Guard.InvalidField(name.Length is 0 or > SpaceInputRules.NameMaxLength, NameField, $"Ad zorunludur ve en fazla {SpaceInputRules.NameMaxLength} karakter olabilir.");
+        EnsureDescriptionValid(input.Description);
 
         var type = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(input.SpaceTypeId), "Alan türü bulunamadı.");
         Guard.InvalidField(!type.IsActive, SpaceTypeField, "Pasif alan türüyle alan eklenemez.", "Space.TypeInactive");
@@ -250,10 +252,18 @@ public class SpaceService(
         return new SpaceSaveResult(space.Id, await GetWarningsAsync(space));
     }
 
+    private static void EnsureDescriptionValid(string? description)
+        => Guard.InvalidField(
+            !SpaceInputRules.IsValidDescription(description),
+            DescriptionField,
+            $"Açıklama en fazla {SpaceInputRules.DescriptionMaxLength} karakter olabilir.",
+            "Space.DescriptionTooLong");
+
     private async Task<SpaceSaveResult> UpdateCoreAsync(UpdateSpaceInput input)
     {
         var name = input.Name?.Trim() ?? string.Empty;
-        Guard.InvalidField(name.Length is 0 or > 200, NameField, "Ad zorunludur ve en fazla 200 karakter olabilir.");
+        Guard.InvalidField(name.Length is 0 or > SpaceInputRules.NameMaxLength, NameField, $"Ad zorunludur ve en fazla {SpaceInputRules.NameMaxLength} karakter olabilir.");
+        EnsureDescriptionValid(input.Description);
 
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.Id), SpaceNotFound);
         EnsureInScope(hint);

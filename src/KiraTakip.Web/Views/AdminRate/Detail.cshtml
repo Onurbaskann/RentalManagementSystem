@@ -74,7 +74,7 @@
                                             <label class="text-[10px] text-muted font-bold block mb-0.5">Birim Değer (₺)</label>
                                             <input type="number" name="@unitValueField"
                                                    value="@FieldValue(unitValueField, hucre.UnitValue.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))"
-                                                   class="form-control form-control-sm text-xs font-mono" step="0.01" />
+                                                   class="form-control form-control-sm text-xs font-mono" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
                                             @Html.ValidationMessage(unitValueField, null, new { @class = "text-danger text-[11px] mt-1 block" })
                                         </div>
                                         <div class="mb-2">

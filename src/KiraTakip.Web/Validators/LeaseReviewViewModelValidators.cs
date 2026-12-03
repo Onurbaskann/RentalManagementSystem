@@ -46,8 +46,8 @@ public sealed class ApproveLeaseViewModelValidator : IValidator<ApproveLeaseView
     public ValidationResult Validate(ApproveLeaseViewModel input)
     {
         var errors = LeaseReviewValidation.ValidateIdentity(input.LeaseId, input.RowVersion);
-        if (input.Explanation?.Trim().Length > 1000)
-            errors.Add(new ValidationError("Onay açıklaması en fazla 1000 karakter olabilir.", nameof(input.Explanation)));
+        if (input.Explanation?.Trim().Length > KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)
+            errors.Add(new ValidationError($"Onay açıklaması en fazla {KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength} karakter olabilir.", nameof(input.Explanation)));
         LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Spaces;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
@@ -94,8 +95,8 @@ public class SpaceTypeService(
     {
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
-        Guard.InvalidField(code.Length is 0 or > 50, CodeField, "Kod zorunludur ve en fazla 50 karakter olabilir.");
-        Guard.InvalidField(name.Length is 0 or > 150, NameField, "Ad zorunludur ve en fazla 150 karakter olabilir.");
+        Guard.InvalidField(code.Length is 0 or > SpaceTypeInputRules.CodeMaxLength, CodeField, $"Kod zorunludur ve en fazla {SpaceTypeInputRules.CodeMaxLength} karakter olabilir.");
+        Guard.InvalidField(name.Length is 0 or > SpaceTypeInputRules.NameMaxLength, NameField, $"Ad zorunludur ve en fazla {SpaceTypeInputRules.NameMaxLength} karakter olabilir.");
         Guard.InvalidField(
             await spaceTypeRepository.CodeExistsAsync(code, excludeId),
             CodeField,

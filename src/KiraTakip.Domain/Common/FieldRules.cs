@@ -2,6 +2,9 @@ namespace KiraTakip.Domain.Common;
 
 public static class FieldRules
 {
+    public const string NameProducesExistingCodeMessage
+        = "Bu ad, mevcut bir kayıtla aynı kodu üretiyor. Daha kısa ya da farklı bir ad girin.";
+
     public static bool IsRequired(string? value)
         => !string.IsNullOrWhiteSpace(value);
 

@@ -37,6 +37,15 @@ public class RentIncreaseInputServiceTests
             new(100m, LeaseInputRules.InflationRateMax + 0.01m, false, null),
             "RentIncrease.InflationRateTooLarge", "InflationRate");
 
+    [Fact]
+    public void InflationAdjustedAmount_MaxAccepted_AboveMaxRejected()
+    {
+        Assert.NotEqual(0m, Service().CalculateInflationAdjustedAmount(new(100m, LeaseInputRules.InflationRateMax)));
+        var exception = Assert.Throws<BusinessException>(() => Service().CalculateInflationAdjustedAmount(
+            new(100m, LeaseInputRules.InflationRateMax + 0.01m)));
+        Assert.Equal("Lease.InvalidInflationRate", exception.Code);
+    }
+
     [Theory]
     [InlineData("-1")]
     [InlineData("100.01")]

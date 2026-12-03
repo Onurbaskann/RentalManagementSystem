@@ -1,4 +1,5 @@
 using KiraTakip.Authorization;
+using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Web.Extensions;
 using KiraTakip.Web.Feedback;
@@ -613,8 +614,8 @@ public partial class LeaseController(
             Behavior = preview.Behavior,
             DefaultAmount = preview.Amount,
             Amount = preview.Amount,
-            UnitValue = preview.UnitValue,
-            DefaultUnitValue = preview.UnitValue,
+            UnitValue = RateValueInputRules.RoundForInput(preview.UnitValue),
+            DefaultUnitValue = RateValueInputRules.RoundForInput(preview.UnitValue),
             VatRate = preview.KdvRate,
             CalculationMethod = preview.CalculationMethod,
             SourceType = preview.SourceType.ToString(),
@@ -683,8 +684,8 @@ public partial class LeaseController(
             ChargeTypeCode = rate.ChargeTypeCode,
             ChargeTypeName = rate.ChargeTypeName,
             Behavior = rate.ChargeTypeBehavior,
-            UnitValue = rate.UnitValue,
-            DefaultUnitValue = rate.UnitValue,
+            UnitValue = RateValueInputRules.RoundForInput(rate.UnitValue),
+            DefaultUnitValue = RateValueInputRules.RoundForInput(rate.UnitValue),
             VatRate = rate.VatRate,
             CalculationMethod = rate.CalculationMethod,
             IsUserModified = true,

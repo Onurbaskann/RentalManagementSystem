@@ -148,6 +148,73 @@ public sealed class SpaceAddressInputRulesServiceTests : IDisposable
         Assert.Equal(MaxLength(field), length);
     }
 
+    [Fact]
+    public async Task Create_DescriptionBoundary()
+    {
+        var typeId = await NewTypeAsync();
+        var ok = await _svc.Spaces.CreateAsync(
+            Root(typeId, $"Z{_uid}Q") with { Description = new string('a', SpaceInputRules.DescriptionMaxLength) });
+        Assert.True(ok.Id > 0);
+
+        var before = await _ctx.Spaces.CountAsync();
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Spaces.CreateAsync(
+            Root(typeId, $"Z{_uid}R") with { Description = new string('a', SpaceInputRules.DescriptionMaxLength + 1) }));
+
+        Assert.Equal("Space.DescriptionTooLong", exception.Code);
+        Assert.Equal("Description", exception.Field);
+        _ctx.ChangeTracker.Clear();
+        Assert.Equal(before, await _ctx.Spaces.CountAsync());
+    }
+
+    [Fact]
+    public async Task Create_DescriptionWithTrailingWhitespaceOverRawLimit_RejectedWithoutWrite()
+    {
+        var typeId = await NewTypeAsync();
+        var before = await _ctx.Spaces.CountAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Spaces.CreateAsync(
+            Root(typeId, $"Z{_uid}T") with { Description = new string('a', SpaceInputRules.DescriptionMaxLength) + " " }));
+
+        Assert.Equal("Space.DescriptionTooLong", exception.Code);
+        Assert.Equal("Description", exception.Field);
+        _ctx.ChangeTracker.Clear();
+        Assert.Equal(before, await _ctx.Spaces.CountAsync());
+    }
+
+    [Fact]
+    public async Task Update_DescriptionWithTrailingWhitespaceOverRawLimit_RejectedWithoutWrite()
+    {
+        var typeId = await NewTypeAsync();
+        var id = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}U"))).Id;
+        var space = await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == id);
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Spaces.UpdateAsync(
+            Update(space) with { Description = "  " + new string('d', SpaceInputRules.DescriptionMaxLength) }));
+
+        Assert.Equal("Space.DescriptionTooLong", exception.Code);
+        _ctx.ChangeTracker.Clear();
+        Assert.Null((await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == id)).Description);
+    }
+
+    [Fact]
+    public async Task Update_DescriptionBoundary()
+    {
+        var typeId = await NewTypeAsync();
+        var id = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}S"))).Id;
+        var space = await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == id);
+
+        await _svc.Spaces.UpdateAsync(Update(space) with { Description = new string('b', SpaceInputRules.DescriptionMaxLength) });
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Spaces.UpdateAsync(
+            Update(space) with { Description = new string('c', SpaceInputRules.DescriptionMaxLength + 1) }));
+
+        Assert.Equal("Space.DescriptionTooLong", exception.Code);
+        Assert.Equal("Description", exception.Field);
+        _ctx.ChangeTracker.Clear();
+        var stored = await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == id);
+        Assert.Equal(new string('b', SpaceInputRules.DescriptionMaxLength), stored.Description);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("-1")]

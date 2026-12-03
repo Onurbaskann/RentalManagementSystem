@@ -68,4 +68,15 @@ public class LeaseInputRulesArchitectureTests
         Assert.True(reason.GetMaxLength() is null
             || reason.GetMaxLength() >= LeaseInputRules.TerminationReasonMaxLength);
     }
+
+    [Fact]
+    public void LeaseReviewHistoryExplanation_UsesInputRulesLength()
+    {
+        using var context = ModelOnlyContext();
+        var history = context.Model.FindEntityType(typeof(LeaseReviewHistory))!;
+
+        Assert.Equal(
+            LeaseInputRules.ExplanationMaxLength,
+            history.FindProperty(nameof(LeaseReviewHistory.Explanation))!.GetMaxLength());
+    }
 }

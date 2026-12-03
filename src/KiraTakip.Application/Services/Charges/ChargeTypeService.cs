@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Helpers;
@@ -37,7 +38,7 @@ public class ChargeTypeService(
         Guard.InvalidField(
             await chargeTypeRepository.CodeExistsAsync(code),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         var entity = new ChargeType
         {
@@ -67,7 +68,7 @@ public class ChargeTypeService(
         Guard.InvalidField(
             await chargeTypeRepository.CodeExistsAsync(code, excludeId: id),
             nameof(input.Name),
-            "Bu ad zaten kullanılıyor. Farklı bir ad girin.");
+            FieldRules.NameProducesExistingCodeMessage);
 
         Guard.Conflict(
             entity.IsSystem && entity.IsActive && !input.IsActive,
@@ -158,6 +159,12 @@ public class ChargeTypeService(
     {
         var entity = await chargeTypeRepository.GetByIdAsync(id);
         if (entity == null) return;
+
+        Guard.InvalidField(
+            !ChargeTypeInputRules.IsValidSortOrder(newSortOrder),
+            "SortOrder",
+            $"Sıra en az {ChargeTypeInputRules.SortOrderMin} olmalıdır.",
+            "ChargeType.SortOrderTooSmall");
 
         entity.SortOrder = newSortOrder;
 

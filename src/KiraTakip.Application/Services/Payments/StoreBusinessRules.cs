@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Payments;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Repositories.Interfaces.Payments;
@@ -19,7 +20,7 @@ public class StoreBusinessRules(
         => Guard.InvalidField(
             await storeRepository.CodeExistsAsync(code, excludeId),
             "Name",
-            "Bu mağaza adı zaten kullanılıyor. Farklı bir ad girin.",
+            FieldRules.NameProducesExistingCodeMessage,
             "STORE_CODE_EXISTS");
 
     public void EnsureProviderAndCurrencySupported(string providerCode, string currency)

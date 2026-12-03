@@ -181,6 +181,17 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Sector_NamesTruncatingToSameCode_SecondRejectedWithFieldError()
+    {
+        var prefix = Guid.NewGuid().ToString("N").ToUpperInvariant() + new string('B', SectorInputRules.CodeMaxLength);
+        await NewSectorService().CreateAsync(new CreateSectorInput(prefix + "X", 1, true));
+
+        await AssertRejectsAsync(
+            () => NewSectorService().CreateAsync(new CreateSectorInput(prefix + "Y", 1, true)),
+            null!, "Name", CategoryCount);
+    }
+
+    [Fact]
     public async Task Sector_OrderBoundary()
     {
         await NewSectorService().CreateAsync(new CreateSectorInput(Unique("S"), SectorInputRules.OrderMin, true));
@@ -224,6 +235,31 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
             () => NewChargeTypeService().CreateAsync(
                 new ChargeCreate(Unique("B"), ChargeTypeBehavior.UserManual, ChargeTypeInputRules.SortOrderMin - 1)),
             "ChargeType.SortOrderTooSmall", "SortOrder", ChargeTypeCount);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task ChargeType_ChangeSortOrder_Boundary(int sortOrder)
+    {
+        var id = await NewChargeTypeService().CreateAsync(
+            new ChargeCreate(Unique("B"), ChargeTypeBehavior.UserManual, 900));
+
+        if (sortOrder >= ChargeTypeInputRules.SortOrderMin)
+        {
+            await NewChargeTypeService().ChangeSortOrderAsync(id, sortOrder);
+            _context.ChangeTracker.Clear();
+            Assert.Equal(sortOrder, (await _context.ChargeTypes.AsNoTracking().SingleAsync(c => c.Id == id)).SortOrder);
+            return;
+        }
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => NewChargeTypeService().ChangeSortOrderAsync(id, sortOrder));
+        Assert.Equal("ChargeType.SortOrderTooSmall", exception.Code);
+        Assert.Equal("SortOrder", exception.Field);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(900, (await _context.ChargeTypes.AsNoTracking().SingleAsync(c => c.Id == id)).SortOrder);
     }
 
     [Fact]
