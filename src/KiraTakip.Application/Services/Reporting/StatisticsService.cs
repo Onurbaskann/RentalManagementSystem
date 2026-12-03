@@ -227,7 +227,7 @@ public class StatisticsService(
     {
         Guard.Against(
             !RentIncreasePolicy.IsValidVatRate(input.VatRate),
-            "KDV oranı 0-100 arasında olmalıdır.",
+            KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
             "Lease.InvalidVatRate");
         return RentIncreasePolicy.CalculateVatAmount(input.AmountExcludingVat, input.VatRate);
     }
@@ -236,7 +236,7 @@ public class StatisticsService(
     {
         Guard.Against(
             !RentIncreasePolicy.IsValidVatRate(input.VatRate),
-            "KDV oranı 0-100 arasında olmalıdır.",
+            KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
             "Lease.InvalidVatRate");
         return RentIncreasePolicy.CalculateVatIncludedAmount(input.AmountExcludingVat, input.VatRate);
     }
@@ -269,7 +269,7 @@ public class StatisticsService(
         Guard.InvalidField(
             input.ApplyVat && input.VatRate is { } vatRate && !LeaseInputRules.IsValidVatRate(vatRate),
             "VatRate",
-            "KDV oranı 0-100 arasında olmalıdır.",
+            KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
             LeaseErrorCodes.RentIncreaseInvalidVatRate);
 
         var calculation = RentIncreasePolicy.Calculate(

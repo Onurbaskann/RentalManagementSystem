@@ -35,7 +35,7 @@ internal static class LeaseLineItemValidationRules
                     $"{prefix}.{nameof(lineItem.Amount)}"));
             if (lineItem.VatRate is < 0 or > 100)
                 errors.Add(new ValidationError(
-                    "KDV oranı 0-100 arasında olmalıdır.",
+                    KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
                     $"{prefix}.{nameof(lineItem.VatRate)}"));
         }
 

@@ -10,6 +10,8 @@ public static class SpaceViolationMessages
     {
         SpaceChangeViolation.ParentChangeNotAllowed => "Alanın üst alanı değiştirilemez.",
         SpaceChangeViolation.AreaNotPositive => "Yüzölçümü sıfırdan büyük olmalıdır.",
+        SpaceChangeViolation.AreaTooManyDecimals => $"Yüzölçümü en fazla {SpaceChangePolicy.AreaDecimals} ondalık basamak içerebilir.",
+        SpaceChangeViolation.AreaTooLarge => $"Yüzölçümü en fazla {SpaceChangePolicy.AreaMax:N2} olabilir.",
         SpaceChangeViolation.AreaChangeWithOpenLease => "Açık sözleşmesi olan alanın yüzölçümü değiştirilemez.",
         SpaceChangeViolation.UsageChangeWithOpenRecords => "Açık sözleşme, ön tahsis veya rezervasyonu olan alanın kullanımı değiştirilemez.",
         SpaceChangeViolation.UsageChangeWithOpenReservation => "Açık rezervasyonu olan alanın kullanımı değiştirilemez.",
@@ -28,7 +30,7 @@ public static class SpaceViolationMessages
 
     public static string Field(SpaceChangeViolation violation) => violation switch
     {
-        SpaceChangeViolation.AreaNotPositive or SpaceChangeViolation.AreaChangeWithOpenLease => "Area",
+        SpaceChangeViolation.AreaNotPositive or SpaceChangeViolation.AreaTooManyDecimals or SpaceChangeViolation.AreaTooLarge or SpaceChangeViolation.AreaChangeWithOpenLease => "Area",
         SpaceChangeViolation.ParentChangeNotAllowed => "ParentId",
         SpaceChangeViolation.PreAllocatableRequiresRentable or SpaceChangeViolation.PreAllocatableAndSharedConflict => "IsPreAllocatable",
         SpaceChangeViolation.SharedRequiresRentable or SpaceChangeViolation.SharedChangeWithOpenRecords => "IsShared",

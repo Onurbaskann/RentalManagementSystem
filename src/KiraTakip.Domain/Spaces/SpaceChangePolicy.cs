@@ -41,7 +41,9 @@ public enum SpaceChangeViolation
     ActivateWithInactiveParent = 12,
     DeleteWithOpenRecords = 13,
     DeleteWithHistory = 14,
-    DeleteWithChildren = 15
+    DeleteWithChildren = 15,
+    AreaTooManyDecimals = 16,
+    AreaTooLarge = 17
 }
 
 public enum SpaceChangeWarning
@@ -51,6 +53,17 @@ public enum SpaceChangeWarning
 
 public static class SpaceChangePolicy
 {
+    public const decimal AreaStep = 0.01m;
+    public const int AreaDecimals = 2;
+    public const decimal AreaMax = 9_999_999_999_999_999.99m;
+
+    public static bool IsAreaAtMostMax(decimal area) => area <= AreaMax;
+
+    public static bool IsAreaPositive(decimal area) => area > 0;
+
+    public static bool HasValidAreaDecimals(decimal area)
+        => KiraTakip.Domain.Common.FieldRules.HasAtMostDecimals(area, AreaDecimals);
+
     public static IReadOnlyList<SpaceChangeViolation> GetUpdateViolations(
         SpaceState current,
         SpaceState requested,
@@ -62,8 +75,12 @@ public static class SpaceChangePolicy
         if (requested.ParentId != current.ParentId)
             violations.Add(SpaceChangeViolation.ParentChangeNotAllowed);
 
-        if (requested.Area <= 0)
+        if (!IsAreaPositive(requested.Area))
             violations.Add(SpaceChangeViolation.AreaNotPositive);
+        else if (!HasValidAreaDecimals(requested.Area))
+            violations.Add(SpaceChangeViolation.AreaTooManyDecimals);
+        else if (!IsAreaAtMostMax(requested.Area))
+            violations.Add(SpaceChangeViolation.AreaTooLarge);
         else if (requested.Area != current.Area && openRecords.OnSelf.OpenLease)
             violations.Add(SpaceChangeViolation.AreaChangeWithOpenLease);
 

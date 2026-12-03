@@ -41,15 +41,16 @@ public class BankTransactionService(
             "Seçilen mağazanın aktif ödeme hesabı bulunamadı.",
             "BANK_IMPORT_STORE_ACCOUNT_NOT_FOUND");
 
-        var transactions = parser!.Parse(input.File).ToList();
+        var parsed = parser!.Parse(input.File).ToList();
         Guard.InvalidField(
-            transactions.Count == 0,
+            parsed.Count == 0,
             nameof(input.File),
             "Dosyada içe aktarılabilir banka hareketi bulunamadı.",
             "BANK_IMPORT_NO_TRANSACTIONS");
 
-        EnsureRowsWithinLimits(transactions, nameof(input.File));
+        EnsureRowsWithinLimits(parsed, nameof(input.File));
 
+        var transactions = parsed.Select(item => item.Transaction).ToList();
         foreach (var transaction in transactions)
             transaction.StoreAccountId = account.Id;
 
@@ -57,26 +58,24 @@ public class BankTransactionService(
         await unitOfWork.SaveChangesAsync();
     }
 
-    private static void EnsureRowsWithinLimits(IReadOnlyList<BankTransaction> transactions, string field)
+    private static void EnsureRowsWithinLimits(IReadOnlyList<ParsedBankTransaction> parsed, string field)
     {
-        for (var index = 0; index < transactions.Count; index++)
+        foreach (var (transaction, row) in parsed)
         {
-            var row = index + 1;
-            var transaction = transactions[index];
             Guard.InvalidField(
                 !BankTransactionInputRules.IsValidDescription(transaction.Description),
                 field,
-                $"{row}. hareket satırı: Açıklama en fazla {BankTransactionInputRules.DescriptionMaxLength} karakter olabilir.",
+                $"{row}. satır: Açıklama en fazla {BankTransactionInputRules.DescriptionMaxLength} karakter olabilir.",
                 "BankTransaction.DescriptionTooLong");
             Guard.InvalidField(
                 !BankTransactionInputRules.IsValidSenderIban(transaction.SenderIban),
                 field,
-                $"{row}. hareket satırı: Karşı hesap no en fazla {BankTransactionInputRules.SenderIbanMaxLength} karakter olabilir.",
+                $"{row}. satır: Karşı hesap no en fazla {BankTransactionInputRules.SenderIbanMaxLength} karakter olabilir.",
                 "BankTransaction.SenderIbanTooLong");
             Guard.InvalidField(
                 !BankTransactionInputRules.IsValidSenderInfo(transaction.SenderInfo),
                 field,
-                $"{row}. hareket satırı: Karşı hesap adı en fazla {BankTransactionInputRules.SenderInfoMaxLength} karakter olabilir.",
+                $"{row}. satır: Karşı hesap adı en fazla {BankTransactionInputRules.SenderInfoMaxLength} karakter olabilir.",
                 "BankTransaction.SenderInfoTooLong");
         }
     }

@@ -11,7 +11,7 @@ public class AkbankCsvParser : IBankaHareketiParser
     // Beklenen kolon sırası: Tarih;Açıklama;Borç;Alacak;Bakiye;KarşıHesap;KarşıUnvan
     // Alacak sütunundaki değerler pozitif tutar (gelen para).
     // Borç sütunundaki değerler negatif tutar (giden para) olarak kaydedilir.
-    public IEnumerable<BankTransaction> Parse(Stream csv)
+    public IEnumerable<ParsedBankTransaction> Parse(Stream csv)
     {
         using var reader = new StreamReader(csv, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
 
@@ -27,9 +27,11 @@ public class AkbankCsvParser : IBankaHareketiParser
         int idxGonderenIban = FindIndex(headers, "karşı hesap no", "karsi hesap", "karşı hesap");
         int idxGonderenBilgi = FindIndex(headers, "karşı hesap adı", "karsi unvan", "karşı unvan");
 
+        var lineNo = 1;
         string? line;
         while ((line = reader.ReadLine()) != null)
         {
+            lineNo++;
             if (string.IsNullOrWhiteSpace(line)) continue;
 
             var cols = line.Split(';');
@@ -42,7 +44,7 @@ public class AkbankCsvParser : IBankaHareketiParser
             var borc = ParseDecimal(Get(cols, idxBorc));
             var tutar = alacak > 0 ? alacak : -borc;
 
-            yield return new BankTransaction
+            yield return new ParsedBankTransaction(new BankTransaction
             {
                 TransactionDate = tarih.Value,
                 TransactionAmount = tutar,
@@ -51,7 +53,7 @@ public class AkbankCsvParser : IBankaHareketiParser
                 SenderInfo = Get(cols, idxGonderenBilgi) is { Length: > 0 } gb ? gb : null,
                 BankCode = BankCode,
                 MatchStatus = BankMatchStatus.Unmatched,
-            };
+            }, lineNo);
         }
     }
 

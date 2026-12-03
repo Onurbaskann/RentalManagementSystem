@@ -20,9 +20,11 @@ public class TenantChargePaymentFormViewModelValidator
             errors.Add(new ValidationError(
                 "Ödeme yapılacak tahakkuk kalemi seçilmelidir.",
                 nameof(input.ChargeLineItemId)));
-        if (input.Amount < 0.01m)
+        if (!PaymentInputRules.IsAmountAtLeastMin(input.Amount))
+            errors.Add(new ValidationError($"Tutar en az {PaymentInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.", nameof(input.Amount)));
+        else if (!PaymentInputRules.HasValidAmountDecimals(input.Amount))
             errors.Add(new ValidationError(
-                "Tutar 0'dan büyük olmalıdır.",
+                $"Tutar en fazla {PaymentInputRules.AmountDecimals} ondalık basamak içerebilir.",
                 nameof(input.Amount)));
         if (!PaymentInputRules.IsPaymentDateProvided(input.PaymentDate))
             errors.Add(new ValidationError(

@@ -6,7 +6,6 @@ using KiraTakip.Models.Settings;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reservations;
 using KiraTakip.Services.Interfaces.Settings;
-using System.Net.Mail;
 using KiraTakip.Models.Dtos.Reservation;
 
 namespace KiraTakip.Services.Reservations;
@@ -125,9 +124,7 @@ public class ReservationBusinessRules(
                 "Katılımcı adı zorunlu ve en fazla 200 karakter olmalıdır.",
                 "RESERVATION_INVALID_ATTENDEE_NAME");
             Guard.InvalidField(
-                string.IsNullOrWhiteSpace(attendee.EmailAddress)
-                || attendee.EmailAddress.Length > 256
-                || !MailAddress.TryCreate(attendee.EmailAddress, out _),
+                !ReservationInputRules.IsValidAttendeeEmail(attendee.EmailAddress),
                 nameof(input.Attendees),
                 "Geçerli bir katılımcı e-posta adresi giriniz.",
                 "RESERVATION_INVALID_ATTENDEE_EMAIL");
@@ -215,8 +212,8 @@ public class ReservationBusinessRules(
         Guard.Against(
             cutoffExceeded
                 && canOverrideTimeRestriction
-                && !ReservationSchedulePolicy.HasValidOverrideReason(overrideReason, 450),
-            "Zaman sınırı istisnası için en fazla 450 karakterlik bir gerekçe girilmelidir.",
+                && !ReservationSchedulePolicy.HasValidOverrideReason(overrideReason, ReservationInputRules.OverrideReasonMaxLength),
+            $"Zaman sınırı istisnası için en fazla {ReservationInputRules.OverrideReasonMaxLength} karakterlik bir gerekçe girilmelidir.",
             "RESERVATION_OVERRIDE_REASON_REQUIRED");
     }
 

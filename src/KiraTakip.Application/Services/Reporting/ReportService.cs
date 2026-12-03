@@ -1,3 +1,5 @@
+using KiraTakip.Domain.Reporting;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Report;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
@@ -17,6 +19,11 @@ public class ReportService(
     public async Task<MonthlyCollectionReportDto> GetMonthlyCollectionReportAsync(
         GetMonthlyCollectionReportInput input)
     {
+        Guard.InvalidField(
+            !ReportInputRules.IsValidYear(input.Year),
+            "Year",
+            $"Yıl {ReportInputRules.YearMin} ile {ReportInputRules.YearMax} arasında olmalıdır.",
+            "Report.YearOutOfRange");
         var scope = scopeReader.SpaceScope;
         var report = await chargeRepository.GetMonthlyCollectionReportAsync(input, scope);
         var collectedRows = await paymentAllocationRepository.GetCollectedByMonthAsync(input, scope);

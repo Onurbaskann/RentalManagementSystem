@@ -36,7 +36,7 @@
     </div>
     <div class="form-group">
         <label class="form-label">Yüzölçümü (m²) <span class="text-red-500">*</span></label>
-        <input name="Area" type="number" step="0.01" min="0" value="@f.Area.ToString(CultureInfo.InvariantCulture)" class="form-control" />
+        <input name="Area" type="number" step="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaMax.ToString(CultureInfo.InvariantCulture)" value="@f.Area.ToString(CultureInfo.InvariantCulture)" class="form-control" />
     </div>
     <div class="form-group">
         <label class="form-label">Sıra</label>
@@ -62,19 +62,19 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
         <div class="form-group">
             <label class="form-label">İl <span class="text-red-500">*</span></label>
-            <input name="City" value="@f.City" class="form-control" />
+            <input name="City" value="@f.City" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.CityMaxLength" class="form-control" />
         </div>
         <div class="form-group">
             <label class="form-label">İlçe <span class="text-red-500">*</span></label>
-            <input name="District" value="@f.District" class="form-control" />
+            <input name="District" value="@f.District" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.DistrictMaxLength" class="form-control" />
         </div>
         <div class="form-group">
             <label class="form-label">Mahalle <span class="text-red-500">*</span></label>
-            <input name="Neighborhood" value="@f.Neighborhood" class="form-control" />
+            <input name="Neighborhood" value="@f.Neighborhood" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.NeighborhoodMaxLength" class="form-control" />
         </div>
         <div class="form-group">
             <label class="form-label">Açık Adres <span class="text-red-500">*</span></label>
-            <input name="Address" value="@f.Address" class="form-control" />
+            <input name="Address" value="@f.Address" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.AddressMaxLength" class="form-control" />
         </div>
     </div>
 }

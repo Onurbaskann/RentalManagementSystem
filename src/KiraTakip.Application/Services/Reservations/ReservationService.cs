@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
+using KiraTakip.Domain.Financial;
 using KiraTakip.Domain.Reservations;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -509,6 +510,11 @@ public class ReservationService(
 
     public async Task UpdateAsync(UpdateReservationInput input)
     {
+        Guard.InvalidField(
+            !ReservationInputRules.IsValidOverrideReason(input.OverrideReason),
+            nameof(input.OverrideReason),
+            $"İstisna gerekçesi en fazla {ReservationInputRules.OverrideReasonMaxLength} karakter olabilir.",
+            "Reservation.OverrideReasonTooLong");
         reservationBusinessRules.EnsureScheduleIsValid(input.StartDate, input.EndDate);
         Guard.Against(
             string.IsNullOrWhiteSpace(input.ActorUserId)
@@ -804,6 +810,42 @@ public class ReservationService(
 
     public async Task SaveRateRuleAsync(SaveReservationRateRuleInput input)
     {
+        Guard.InvalidField(
+            !ReservationInputRules.IsValidFreeDuration(input.FreeDurationMinutes),
+            nameof(input.FreeDurationMinutes),
+            $"Ücretsiz süre {ReservationInputRules.RateFreeDurationMinMinutes}–{ReservationInputRules.RateFreeDurationMaxMinutes} dakika arası olmalıdır.",
+            "ReservationRateRule.FreeDurationOutOfRange");
+        Guard.InvalidField(
+            !ReservationInputRules.IsValidBillingPeriod(input.BillingPeriodMinutes),
+            nameof(input.BillingPeriodMinutes),
+            $"Periyot süresi {ReservationInputRules.RateBillingPeriodMinMinutes}–{ReservationInputRules.RateBillingPeriodMaxMinutes} dakika arası olmalıdır.",
+            "ReservationRateRule.BillingPeriodOutOfRange");
+        Guard.InvalidField(
+            !ReservationInputRules.IsPeriodRateAtLeastMin(input.PeriodRate),
+            nameof(input.PeriodRate),
+            "Tutar sıfır veya daha büyük olmalıdır.",
+            "ReservationRateRule.PeriodRateNegative");
+        Guard.InvalidField(
+            !ReservationInputRules.HasValidPeriodRateDecimals(input.PeriodRate),
+            nameof(input.PeriodRate),
+            $"Tutar en fazla {ReservationInputRules.RatePeriodRateDecimals} ondalık basamak içerebilir.",
+            "ReservationRateRule.PeriodRateTooManyDecimals");
+        Guard.InvalidField(
+            !ReservationInputRules.IsPeriodRateAtMostMax(input.PeriodRate),
+            nameof(input.PeriodRate),
+            $"Tutar en fazla {ReservationInputRules.RatePeriodRateMax:N2} olabilir.",
+            "ReservationRateRule.PeriodRateTooLarge");
+        Guard.InvalidField(
+            !VatPolicy.IsValidRate(input.KdvRate),
+            nameof(input.KdvRate),
+            VatPolicy.InvalidRateMessage,
+            "ReservationRateRule.KdvRateInvalid");
+        Guard.InvalidField(
+            !ReservationInputRules.IsValidRateRuleDescription(input.Description),
+            nameof(input.Description),
+            $"Açıklama en fazla {ReservationInputRules.RateRuleDescriptionMaxLength} karakter olabilir.",
+            "ReservationRateRule.DescriptionTooLong");
+
         ReservationRateOverride? rateRule = null;
         if (input.Id != 0)
             rateRule = Guard.NotFound(
@@ -830,15 +872,6 @@ public class ReservationService(
             nameof(input.ChargeTypeId),
             "Borç tipi aktif ve rezervasyona özel olmalıdır.",
             "RESERVATION_RATE_CHARGE_TYPE_INVALID");
-
-        Guard.InvalidField(
-            !ReservationRatePolicy.IsValid(
-                input.FreeDurationMinutes,
-                input.BillingPeriodMinutes,
-                input.PeriodRate,
-                input.KdvRate),
-            nameof(input.BillingPeriodMinutes),
-            "Rezervasyon ücret kuralı değerleri geçersiz.");
 
         if (rateRule == null)
         {

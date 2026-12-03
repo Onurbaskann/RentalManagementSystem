@@ -211,6 +211,45 @@ public class ReportArchitectureTests : IDisposable
         Assert.Equal(0m, currentYearReport.Rows.Sum(row => row.ExpectedAmount));
     }
 
+    [Theory]
+    [InlineData(1999)]
+    [InlineData(2101)]
+    public async Task Report_YearOutsideFormRange_RejectedEvenWithPriorYearOverdue(int year)
+    {
+        var data = await SeedPriorYearOverdueChargeAsync();
+        var scope = Scope(data.SpacePath);
+        var input = new GetMonthlyCollectionReportInput(year, new DateTime(2026, 4, 1));
+        if (year > 2100)
+            Assert.True((await new ChargeRepository(_context).GetPriorYearsOverdueAsync(input, scope)).OverdueChargeCount >= 1);
+
+        var exception = await Assert.ThrowsAsync<KiraTakip.Infrastructure.Exceptions.BusinessValidationException>(
+            () => CreateService(TestScopes.For(data.SpacePath)).GetMonthlyCollectionReportAsync(input));
+
+        Assert.Equal("Report.YearOutOfRange", exception.Code);
+        Assert.Equal("Year", exception.Field);
+    }
+
+    [Theory]
+    [InlineData(2000)]
+    [InlineData(2100)]
+    public async Task Report_YearAtFormBoundary_Accepted(int year)
+    {
+        var report = await CreateService(TestScopes.Global())
+            .GetMonthlyCollectionReportAsync(new GetMonthlyCollectionReportInput(year, new DateTime(2026, 1, 1)));
+
+        Assert.Equal(year, report.Year);
+    }
+
+    [Fact]
+    public void Report_ValidatorAndServiceShareYearRange()
+    {
+        var validator = new ReportQueryViewModelValidator();
+        foreach (var year in new[] { KiraTakip.Domain.Reporting.ReportInputRules.YearMin - 1, KiraTakip.Domain.Reporting.ReportInputRules.YearMax + 1 })
+            Assert.False(validator.Validate(new ReportQueryViewModel { Year = year }).IsValid);
+        foreach (var year in new[] { KiraTakip.Domain.Reporting.ReportInputRules.YearMin, KiraTakip.Domain.Reporting.ReportInputRules.YearMax })
+            Assert.True(validator.Validate(new ReportQueryViewModel { Year = year }).IsValid);
+    }
+
     [Fact]
     public async Task Report_StoreFilter_ShouldOnlyIncludeAllocationsForThatStore()
     {

@@ -186,6 +186,7 @@ public class SpaceService(
                 $"Alan ağacı en fazla {SpaceTreePolicy.MaxDepth + 1} seviye olabilir.", "Space.MaxDepth");
         }
         var newAddress = input.Address;
+        EnsureAddressLengths(newAddress);
         if (input.ParentId == null)
         {
             Guard.InvalidField(
@@ -310,6 +311,7 @@ public class SpaceService(
     {
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
         EnsureInScope(hint);
+        EnsureAddressLengths(input);
 
         var isRoot = hint.ParentId == null;
         var blank = IsAddressBlank(input);
@@ -339,6 +341,31 @@ public class SpaceService(
             address.Address = input.Address.Trim();
         }
         await uow.SaveChangesAsync();
+    }
+
+    private static void EnsureAddressLengths(SpaceAddressInput? a)
+    {
+        if (a == null) return;
+        Guard.InvalidField(
+            !SpaceAddressInputRules.IsValidCity(a.City),
+            nameof(SpaceAddressInput.City),
+            $"İl en fazla {SpaceAddressInputRules.CityMaxLength} karakter olabilir.",
+            "Space.CityTooLong");
+        Guard.InvalidField(
+            !SpaceAddressInputRules.IsValidDistrict(a.District),
+            nameof(SpaceAddressInput.District),
+            $"İlçe en fazla {SpaceAddressInputRules.DistrictMaxLength} karakter olabilir.",
+            "Space.DistrictTooLong");
+        Guard.InvalidField(
+            !SpaceAddressInputRules.IsValidNeighborhood(a.Neighborhood),
+            nameof(SpaceAddressInput.Neighborhood),
+            $"Mahalle en fazla {SpaceAddressInputRules.NeighborhoodMaxLength} karakter olabilir.",
+            "Space.NeighborhoodTooLong");
+        Guard.InvalidField(
+            !SpaceAddressInputRules.IsValidAddress(a.Address),
+            nameof(SpaceAddressInput.Address),
+            $"Açık adres en fazla {SpaceAddressInputRules.AddressMaxLength} karakter olabilir.",
+            "Space.AddressTooLong");
     }
 
     private static bool IsAddressBlank(SpaceAddressInput a)

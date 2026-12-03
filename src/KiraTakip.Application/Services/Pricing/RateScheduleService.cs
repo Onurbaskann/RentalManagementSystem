@@ -127,6 +127,12 @@ public class RateScheduleService(
 
     public async Task CreateYearAsync(CreateRateYearInput input)
     {
+        Guard.InvalidField(
+            !RateScheduleInputRules.IsValidYear(input.Year),
+            nameof(input.Year),
+            $"Yıl {RateScheduleInputRules.YearMin}-{RateScheduleInputRules.YearMax} arasında olmalıdır.",
+            "RateSchedule.YearOutOfRange");
+
         var yearExists = await rateScheduleRepository.AnyAsync(k => k.Year == input.Year);
         Guard.InvalidField(
             yearExists,

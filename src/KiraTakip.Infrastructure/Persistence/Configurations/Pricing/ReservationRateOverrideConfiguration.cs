@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Reservations;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,7 +12,7 @@ internal sealed class ReservationRateOverrideConfiguration : IEntityTypeConfigur
     {
         entity.Property(r => r.PeriodRate).HasPrecision(18, 2);
         entity.Property(r => r.KdvRate).HasPrecision(5, 2);
-        entity.Property(r => r.Description).HasMaxLength(300);
+        entity.Property(r => r.Description).HasMaxLength(ReservationInputRules.RateRuleDescriptionMaxLength);
         entity.HasOne(r => r.Space)
               .WithMany()
               .HasForeignKey(r => r.SpaceId)

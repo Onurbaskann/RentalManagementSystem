@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Common;
+using KiraTakip.Domain.Financial;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -248,7 +249,7 @@ public class ManualChargeService(
         Guard.InvalidField(
             !ManualChargeInputRules.IsAmountAtLeastMin(input.Amount),
             nameof(input.Amount),
-            "Tutar sıfırdan büyük olmalıdır.",
+            $"Tutar en az {ManualChargeInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.",
             "ManualCharge.AmountTooSmall");
         Guard.InvalidField(
             !ManualChargeInputRules.HasValidAmountDecimals(input.Amount),
@@ -263,7 +264,7 @@ public class ManualChargeService(
         Guard.InvalidField(
             !ManualChargeInputRules.IsValidVatRate(input.VatRate),
             nameof(input.VatRate),
-            "KDV oranı 0-100 arasında olmalıdır.",
+            VatPolicy.InvalidRateMessage,
             "ManualCharge.VatRateOutOfRange");
         Guard.InvalidField(
             !ManualChargeInputRules.IsDueDateProvided(input.DueDate),

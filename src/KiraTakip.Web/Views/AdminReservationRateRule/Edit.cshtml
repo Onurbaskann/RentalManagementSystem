@@ -43,12 +43,12 @@
         <div class="two-col">
             <div class="form-group">
                 <label asp-for="FreeDurationMinutes" class="form-label">Ücretsiz Süre (dk) <span class="text-danger">*</span></label>
-                <input asp-for="FreeDurationMinutes" type="number" class="form-control" />
+                <input asp-for="FreeDurationMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMaxMinutes" class="form-control" />
                 <span asp-validation-for="FreeDurationMinutes" class="form-error"></span>
             </div>
             <div class="form-group">
                 <label asp-for="BillingPeriodMinutes" class="form-label">Periyot Süresi (dk) <span class="text-danger">*</span></label>
-                <input asp-for="BillingPeriodMinutes" type="number" class="form-control" />
+                <input asp-for="BillingPeriodMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMaxMinutes" class="form-control" />
                 <span asp-validation-for="BillingPeriodMinutes" class="form-error"></span>
             </div>
         </div>
@@ -56,19 +56,19 @@
         <div class="two-col">
             <div class="form-group">
                 <label asp-for="PeriodRate" class="form-label">Periyot Ücreti (₺) <span class="text-danger">*</span></label>
-                <input asp-for="PeriodRate" type="number" step="0.01" class="form-control" />
+                <input asp-for="PeriodRate" type="number" step="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" />
                 <span asp-validation-for="PeriodRate" class="form-error"></span>
             </div>
             <div class="form-group">
                 <label asp-for="KdvRate" class="form-label">KDV Oranı (%)</label>
-                <input asp-for="KdvRate" type="number" step="1" min="0" max="100" class="form-control" />
+                <input asp-for="KdvRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" />
                 <span asp-validation-for="KdvRate" class="form-error"></span>
             </div>
         </div>
 
         <div class="form-group">
             <label asp-for="Description" class="form-label">Açıklama</label>
-            <input asp-for="Description" type="text" class="form-control" placeholder="Opsiyonel not…" />
+            <input asp-for="Description" type="text" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.RateRuleDescriptionMaxLength" class="form-control" placeholder="Opsiyonel not…" />
             <span asp-validation-for="Description" class="form-error"></span>
         </div>
 

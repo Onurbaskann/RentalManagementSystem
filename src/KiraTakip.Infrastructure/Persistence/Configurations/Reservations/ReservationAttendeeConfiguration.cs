@@ -1,4 +1,5 @@
 using KiraTakip.Data.Configurations;
+using KiraTakip.Domain.Reservations;
 using KiraTakip.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -10,8 +11,8 @@ internal sealed class ReservationAttendeeConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<ReservationAttendee> entity)
     {
         entity.Property(attendee => attendee.DisplayName).HasMaxLength(200);
-        entity.Property(attendee => attendee.EmailAddress).HasMaxLength(256);
-        entity.Property(attendee => attendee.NormalizedEmailAddress).HasMaxLength(256);
+        entity.Property(attendee => attendee.EmailAddress).HasMaxLength(ReservationInputRules.AttendeeEmailMaxLength);
+        entity.Property(attendee => attendee.NormalizedEmailAddress).HasMaxLength(ReservationInputRules.AttendeeEmailMaxLength);
         entity.HasOne(attendee => attendee.Reservation)
               .WithMany(reservation => reservation.Attendees)
               .HasForeignKey(attendee => attendee.ReservationId)

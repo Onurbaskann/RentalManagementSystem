@@ -93,6 +93,11 @@ public class LeaseService(
     public async Task<IReadOnlyList<LeaseSpaceTreeNodeDto>> GetSpaceTreeAsync(GetLeaseSpaceTreeInput input)
     {
         Guard.InvalidField(
+            !LeaseInputRules.IsStartDateProvided(input.StartDate),
+            nameof(input.StartDate),
+            "Başlangıç tarihi zorunludur.",
+            "Lease.StartDateRequired");
+        Guard.InvalidField(
             !LeaseSchedulePolicy.HasValidDateRange(input.StartDate, input.EndDate),
             nameof(input.EndDate),
             "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
@@ -162,6 +167,27 @@ public class LeaseService(
     public async Task<LeasePreAllocationPreviewDto> GetPreAllocationPreviewAsync(
         GetLeasePreAllocationPreviewInput input)
     {
+        Guard.InvalidField(
+            !LeaseInputRules.IsStartDateProvided(input.StartDate),
+            nameof(input.StartDate),
+            "Başlangıç tarihi zorunludur.",
+            "Lease.StartDateRequired");
+        Guard.InvalidField(
+            !LeaseSchedulePolicy.HasValidDateRange(input.StartDate, input.EndDate),
+            nameof(input.EndDate),
+            "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
+            "Lease.InvalidDateRange");
+        Guard.InvalidField(
+            !LeasePreAllocationPreviewInputRules.IsWithinMaxIds(input.SpaceIds.Count),
+            nameof(input.SpaceIds),
+            $"En fazla {LeasePreAllocationPreviewInputRules.MaxIds} alan seçilebilir.",
+            "Lease.PreAllocationPreviewTooManyIds");
+        Guard.InvalidField(
+            !LeasePreAllocationPreviewInputRules.IsWithinMaxIds(input.TenantIds.Count),
+            nameof(input.TenantIds),
+            $"En fazla {LeasePreAllocationPreviewInputRules.MaxIds} kiracı seçilebilir.",
+            "Lease.PreAllocationPreviewTooManyIds");
+
         var tenantIds = new List<int>();
         foreach (var tenantId in input.TenantIds.Where(id => id > 0).Distinct().Order())
             if (await leaseRepository.IsTenantInScopeAsync(tenantId, scopeReader.SpaceScope))

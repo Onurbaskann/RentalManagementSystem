@@ -1,6 +1,6 @@
-﻿using KiraTakip.Infrastructure.Validation;
+﻿using KiraTakip.Domain.Reservations;
+using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
-using System.Net.Mail;
 
 namespace KiraTakip.Web.Validators;
 
@@ -67,18 +67,13 @@ public class ReservationCreateViewModelValidator : IValidator<ReservationCreateV
 
             if (!hasName || attendee.DisplayName!.Trim().Length > 200)
                 errors.Add(new ValidationError("Katılımcı adı zorunlu ve en fazla 200 karakter olmalıdır.", $"Attendees[{index}].DisplayName"));
-            if (!hasEmail || attendee.EmailAddress!.Length > 320 || !IsValidEmail(attendee.EmailAddress))
+            if (!ReservationInputRules.IsValidAttendeeEmail(attendee.EmailAddress))
                 errors.Add(new ValidationError("Geçerli bir katılımcı e-posta adresi girilmelidir.", $"Attendees[{index}].EmailAddress"));
             else if (!normalizedEmails.Add(attendee.EmailAddress.Trim()))
                 errors.Add(new ValidationError("Aynı e-posta adresi birden fazla katılımcı için kullanılamaz.", $"Attendees[{index}].EmailAddress"));
         }
     }
 
-    private static bool IsValidEmail(string email)
-    {
-        try { return new MailAddress(email).Address.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase); }
-        catch { return false; }
-    }
 }
 
 public class TenantReservationCreateViewModelValidator : IValidator<TenantReservationCreateViewModel>
@@ -121,8 +116,8 @@ public class ReservationEditViewModelValidator : IValidator<ReservationEditViewM
             errors);
         if (input.InternalNotes?.Length > 2000)
             errors.Add(new ValidationError("İç notlar en fazla 2000 karakter olabilir.", nameof(input.InternalNotes)));
-        if (input.OverrideReason?.Length > 450)
-            errors.Add(new ValidationError("İstisna gerekçesi en fazla 450 karakter olabilir.", nameof(input.OverrideReason)));
+        if (!ReservationInputRules.IsValidOverrideReason(input.OverrideReason))
+            errors.Add(new ValidationError($"İstisna gerekçesi en fazla {ReservationInputRules.OverrideReasonMaxLength} karakter olabilir.", nameof(input.OverrideReason)));
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }
 }

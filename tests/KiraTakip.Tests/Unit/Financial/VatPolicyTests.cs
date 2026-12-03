@@ -14,6 +14,11 @@ public class VatPolicyTests
     [InlineData(-1, false)]
     [InlineData(100.01, false)]
     [InlineData(101, false)]
+    [InlineData(20.5, true)]
+    [InlineData(0.01, true)]
+    [InlineData(99.99, true)]
+    [InlineData(20.001, false)]
+    [InlineData(0.005, false)]
     public void IsValidRate_ShouldValidateBoundaryConditions(decimal vatRate, bool expected)
     {
         var result = VatPolicy.IsValidRate(vatRate);

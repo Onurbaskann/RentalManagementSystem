@@ -363,7 +363,7 @@
                         <div class="grid grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tutar (₺) *</label>
-                                <input type="number" name="Amount" step="0.01" class="form-control w-full" x-model.number="amount" :max="maxAmount" />
+                                <input type="number" name="Amount" step="@KiraTakip.Domain.Payments.PaymentInputRules.AmountStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Payments.PaymentInputRules.AmountMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-full" x-model.number="amount" :max="maxAmount" />
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ödeme Tarihi *</label>

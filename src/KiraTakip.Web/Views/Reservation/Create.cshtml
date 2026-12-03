@@ -164,7 +164,7 @@
                         @Html.ValidationMessage($"Attendees[{index}].DisplayName", null, new { @class = "form-error" })
                     </div>
                     <div>
-                        <input name="Attendees[@index].EmailAddress" value="@attendee.EmailAddress" type="email" class="form-control" placeholder="E-posta" maxlength="320" />
+                        <input name="Attendees[@index].EmailAddress" value="@attendee.EmailAddress" type="email" class="form-control" placeholder="E-posta" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.AttendeeEmailMaxLength" />
                         @Html.ValidationMessage($"Attendees[{index}].EmailAddress", null, new { @class = "form-error" })
                     </div>
                 </div>

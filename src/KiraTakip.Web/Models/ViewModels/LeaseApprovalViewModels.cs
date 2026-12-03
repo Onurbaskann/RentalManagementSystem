@@ -108,7 +108,7 @@ public static class LeaseRateDecisionValidation
             if (form.UnitValue is null or < 0)
                 errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError("Özel fiyat için birim değer 0 veya daha büyük olmalıdır.", Field));
             if (form.KdvRate is null or < 0 or > 100)
-                errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError("KDV oranı 0-100 arasında olmalıdır.", Field));
+                errors.Add(new KiraTakip.Infrastructure.Validation.ValidationError(KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage, Field));
         }
     }
 }

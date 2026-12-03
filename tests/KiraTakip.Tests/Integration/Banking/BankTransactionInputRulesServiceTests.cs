@@ -65,8 +65,28 @@ public sealed class BankTransactionInputRulesServiceTests(DatabaseFixture fixtur
         Assert.True(rejected);
         Assert.Equal(code, exception!.Code);
         Assert.Equal("File", exception.Field);
-        Assert.Contains("3. hareket satırı", exception.Message);
+        Assert.Contains("4. satır:", exception.Message);
         Assert.Contains(fieldLabel, exception.Message);
+        Assert.DoesNotContain("aaaa", exception.Message);
+        Assert.DoesNotContain("1111", exception.Message);
+        Assert.DoesNotContain("ffff", exception.Message);
+        Ctx.ChangeTracker.Clear();
+        Assert.Equal(before, await Ctx.BankTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task OverLimitCell_ReportsPhysicalFileLine_SkippingBlankAndUndatedLines()
+    {
+        var matrix = await SeedAsync();
+        var before = await Ctx.BankTransactions.CountAsync();
+        var bad = Row(new string('a', BankTransactionInputRules.DescriptionMaxLength + 1));
+
+        var (rejected, exception) = await ImportAsync(
+            matrix, "", Row(), "", "gecersiz;Atlanan;0;1,00;1,00;TR01;Firma", bad);
+
+        Assert.True(rejected);
+        Assert.Equal("BankTransaction.DescriptionTooLong", exception!.Code);
+        Assert.Contains("6. satır: Açıklama en fazla 500 karakter olabilir.", exception.Message);
         Ctx.ChangeTracker.Clear();
         Assert.Equal(before, await Ctx.BankTransactions.CountAsync());
     }

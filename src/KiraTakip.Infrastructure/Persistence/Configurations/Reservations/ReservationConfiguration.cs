@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Reservations;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,7 +24,7 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
         entity.Property(r => r.Description).HasMaxLength(500);
         entity.Property(r => r.Notes).HasMaxLength(2000);
         entity.Property(r => r.InternalNotes).HasMaxLength(2000);
-        entity.Property(r => r.LastModificationReason).HasMaxLength(450);
+        entity.Property(r => r.LastModificationReason).HasMaxLength(ReservationInputRules.OverrideReasonMaxLength);
         entity.Property(r => r.RequestedByDisplayNameSnapshot).HasMaxLength(200);
         entity.Property(r => r.RequestedByEmailSnapshot).HasMaxLength(256);
         entity.Property(r => r.RejectionReason).HasMaxLength(450);

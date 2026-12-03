@@ -7,6 +7,14 @@ public static class PaymentInputRules
 {
     public const int RejectionReasonMaxLength = 500;
     public const int PosReferenceNoMaxLength = 100;
+    public const decimal AmountMin = 0.01m;
+    public const int AmountDecimals = 2;
+    public const decimal AmountStep = 0.01m;
+
+    public static bool IsAmountAtLeastMin(decimal amount) => amount >= AmountMin;
+
+    public static bool HasValidAmountDecimals(decimal amount)
+        => FieldRules.HasAtMostDecimals(amount, AmountDecimals);
 
     public static bool IsPaymentDateProvided(DateTime paymentDate) => paymentDate != default;
 

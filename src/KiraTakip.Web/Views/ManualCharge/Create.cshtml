@@ -142,7 +142,7 @@
                         </label>
                         <template x-if="kdvAktif">
                             <div class="flex items-center gap-1.5">
-                                <input asp-for="VatRate" type="number" step="1" min="0" max="100" class="form-control w-20"
+                                <input asp-for="VatRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-20"
                                        x-model.number="kdvOrani" x-on:input="hesapla()" />
                                 <span class="text-sm text-muted">%</span>
                                 <span asp-validation-for="VatRate" class="form-error"></span>
@@ -198,7 +198,7 @@
             spaceId: @Model.SpaceId,
             tutar: @(Model.Amount > 0 ? Model.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "0"),
             kdvAktif: @(Model.IsVatApplied ? "true" : "false"),
-            kdvOrani: @Model.VatRate.ToString("F0", System.Globalization.CultureInfo.InvariantCulture),
+            kdvOrani: @Model.VatRate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
             kdvTutari: 0,
             toplamTutar: 0,
 

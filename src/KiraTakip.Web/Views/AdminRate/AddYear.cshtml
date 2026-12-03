@@ -17,7 +17,7 @@
 
         <div class="form-group">
             <label class="form-label">Yıl <span class="text-danger">*</span></label>
-            <input asp-for="Year" type="number" class="form-control w-32" />
+            <input asp-for="Year" type="number" min="@KiraTakip.Domain.Pricing.RateScheduleInputRules.YearMin" max="@KiraTakip.Domain.Pricing.RateScheduleInputRules.YearMax" class="form-control w-32" />
             <span asp-validation-for="Year" class="text-danger text-xs"></span>
         </div>
 

@@ -1,5 +1,6 @@
 ﻿using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Common;
+using KiraTakip.Domain.Financial;
 using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
 
@@ -26,7 +27,7 @@ public class CreateManualChargeViewModelValidator : IValidator<CreateManualCharg
             errors.Add(new ValidationError($"Açıklama en fazla {ManualChargeInputRules.DescriptionMaxLength} karakter olabilir.", nameof(input.Description)));
 
         if (!ManualChargeInputRules.IsAmountAtLeastMin(input.Amount))
-            errors.Add(new ValidationError("Tutar sıfırdan büyük olmalıdır.", nameof(input.Amount)));
+            errors.Add(new ValidationError($"Tutar en az {ManualChargeInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.", nameof(input.Amount)));
         else if (!ManualChargeInputRules.HasValidAmountDecimals(input.Amount))
             errors.Add(new ValidationError($"Tutar en fazla {ManualChargeInputRules.AmountDecimals} ondalık basamak içerebilir.", nameof(input.Amount)));
         else if (!ManualChargeInputRules.IsAmountAtMostMax(input.Amount))
@@ -38,7 +39,7 @@ public class CreateManualChargeViewModelValidator : IValidator<CreateManualCharg
             errors.Add(new ValidationError("Vade tarihi geçerli aralığın dışındadır.", nameof(input.DueDate)));
 
         if (!ManualChargeInputRules.IsValidVatRate(input.VatRate))
-            errors.Add(new ValidationError("KDV oranı 0-100 arasında olmalıdır.", nameof(input.VatRate)));
+            errors.Add(new ValidationError(VatPolicy.InvalidRateMessage, nameof(input.VatRate)));
 
         if (!ManualChargeInputRules.IsValidNote(input.Note))
             errors.Add(new ValidationError($"Not en fazla {ManualChargeInputRules.NoteMaxLength} karakter olabilir.", nameof(input.Note)));

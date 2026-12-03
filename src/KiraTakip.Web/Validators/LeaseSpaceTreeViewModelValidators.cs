@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
 
@@ -11,7 +12,7 @@ public sealed class GetLeaseSpaceTreeViewModelValidator : IValidator<GetLeaseSpa
 
         if (input.RootId <= 0)
             errors.Add(new ValidationError("Geçerli bir kök alan seçilmelidir.", nameof(input.RootId)));
-        if (input.StartDate == default)
+        if (!LeaseInputRules.IsStartDateProvided(input.StartDate))
             errors.Add(new ValidationError("Başlangıç tarihi zorunludur.", nameof(input.StartDate)));
         if (input.EndDate == default || input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
@@ -26,7 +27,7 @@ public sealed class GetLeaseSpaceTreeViewModelValidator : IValidator<GetLeaseSpa
 
 public sealed class GetLeasePreAllocationPreviewViewModelValidator : IValidator<GetLeasePreAllocationPreviewViewModel>
 {
-    private const int MaxIds = 50;
+    private const int MaxIds = LeasePreAllocationPreviewInputRules.MaxIds;
 
     public ValidationResult Validate(GetLeasePreAllocationPreviewViewModel input)
     {
@@ -36,7 +37,7 @@ public sealed class GetLeasePreAllocationPreviewViewModelValidator : IValidator<
             errors.Add(new ValidationError("Geçerli alanlar seçilmelidir.", nameof(input.SpaceIds)));
         if (input.TenantIds.Count > MaxIds || input.TenantIds.Any(id => id < 0))
             errors.Add(new ValidationError("Geçerli kiracılar seçilmelidir.", nameof(input.TenantIds)));
-        if (input.StartDate == default)
+        if (!LeaseInputRules.IsStartDateProvided(input.StartDate))
             errors.Add(new ValidationError("Başlangıç tarihi zorunludur.", nameof(input.StartDate)));
         if (input.EndDate == default || input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));

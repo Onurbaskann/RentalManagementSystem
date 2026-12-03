@@ -1,4 +1,6 @@
-﻿using KiraTakip.Infrastructure.Validation;
+﻿using KiraTakip.Domain.Financial;
+using KiraTakip.Domain.Reservations;
+using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
@@ -13,25 +15,33 @@ public class ReservationRateOverrideViewModelValidator : IValidator<ReservationR
             errors.Add(new ValidationError("Alan seçilmelidir.", nameof(input.SpaceId)));
         if (input.ChargeTypeId is null or <= 0)
             errors.Add(new ValidationError("Borç tipi seçilmelidir.", nameof(input.ChargeTypeId)));
-        if (input.FreeDurationMinutes is < 0 or > 1440)
+        if (!ReservationInputRules.IsValidFreeDuration(input.FreeDurationMinutes))
             errors.Add(new ValidationError(
-                "Ücretsiz süre 0–1440 dakika arası olmalıdır.",
+                $"Ücretsiz süre {ReservationInputRules.RateFreeDurationMinMinutes}–{ReservationInputRules.RateFreeDurationMaxMinutes} dakika arası olmalıdır.",
                 nameof(input.FreeDurationMinutes)));
-        if (input.BillingPeriodMinutes is < 1 or > 1440)
+        if (!ReservationInputRules.IsValidBillingPeriod(input.BillingPeriodMinutes))
             errors.Add(new ValidationError(
                 "Periyot süresi 0 olamaz. Lütfen geçerli bir periyot süresi giriniz.",
                 nameof(input.BillingPeriodMinutes)));
-        if (input.PeriodRate < 0)
+        if (!ReservationInputRules.IsPeriodRateAtLeastMin(input.PeriodRate))
             errors.Add(new ValidationError(
                 "Tutar sıfır veya daha büyük olmalıdır.",
                 nameof(input.PeriodRate)));
-        if (input.KdvRate is < 0 or > 100)
+        else if (!ReservationInputRules.HasValidPeriodRateDecimals(input.PeriodRate))
             errors.Add(new ValidationError(
-                "KDV oranı 0–100 arasında olmalıdır.",
+                $"Tutar en fazla {ReservationInputRules.RatePeriodRateDecimals} ondalık basamak içerebilir.",
+                nameof(input.PeriodRate)));
+        else if (!ReservationInputRules.IsPeriodRateAtMostMax(input.PeriodRate))
+            errors.Add(new ValidationError(
+                $"Tutar en fazla {ReservationInputRules.RatePeriodRateMax:N2} olabilir.",
+                nameof(input.PeriodRate)));
+        if (!VatPolicy.IsValidRate(input.KdvRate))
+            errors.Add(new ValidationError(
+                VatPolicy.InvalidRateMessage,
                 nameof(input.KdvRate)));
-        if (input.Description?.Length > 300)
+        if (!ReservationInputRules.IsValidRateRuleDescription(input.Description))
             errors.Add(new ValidationError(
-                "Açıklama en fazla 300 karakter olabilir.",
+                $"Açıklama en fazla {ReservationInputRules.RateRuleDescriptionMaxLength} karakter olabilir.",
                 nameof(input.Description)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);

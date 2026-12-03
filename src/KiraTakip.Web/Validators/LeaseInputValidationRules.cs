@@ -21,7 +21,7 @@ internal static class LeaseInputValidationRules
         bool applyVat, decimal? vatRate, string field, ICollection<ValidationError> errors)
     {
         if (applyVat && vatRate is { } rate && !LeaseInputRules.IsValidVatRate(rate))
-            errors.Add(new ValidationError("KDV oranı 0-100 arasında olmalıdır.", field));
+            errors.Add(new ValidationError(KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage, field));
     }
 
     public static void AddActivityDescriptionErrors(

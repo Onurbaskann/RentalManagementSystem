@@ -397,7 +397,7 @@ public class LeaseApplicationRules(
         Guard.InvalidField(
             isVatApplied && !RentIncreasePolicy.IsValidVatRate(vatRate),
             "VatRate",
-            "KDV oranı 0-100 arasında olmalıdır.",
+            KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
             "Lease.InvalidVatRate");
     }
 

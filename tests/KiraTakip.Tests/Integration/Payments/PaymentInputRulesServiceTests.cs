@@ -27,7 +27,7 @@ public sealed class PaymentInputRulesServiceTests(DatabaseFixture fixture) : Sco
 {
     private static readonly DateTime Date = new(2026, 2, 2);
 
-    private PaymentService Service()
+    private PaymentService Service(IPaymentStoreResolver? resolver = null)
     {
         var scope = TestScopes.Global();
         var unitOfWork = new UnitOfWork(Ctx);
@@ -42,7 +42,7 @@ public sealed class PaymentInputRulesServiceTests(DatabaseFixture fixture) : Sco
             new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork, TestBusinessClock.Create());
         return new PaymentService(
             paymentRepository, unitOfWork, chargeService, documentService, lineItemRepository,
-            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
+            resolver ?? new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
     }
 
     private static CreatePaymentInput CreateInput(ScopeMatrix matrix) => new(
@@ -109,6 +109,65 @@ public sealed class PaymentInputRulesServiceTests(DatabaseFixture fixture) : Sco
             "Payment.PosReferenceNoTooLong", "PosReferenceNo");
     }
 
+    [Theory]
+    [InlineData("0.009", "Payment.AmountTooSmall")]
+    [InlineData("0.001", "Payment.AmountTooSmall")]
+    [InlineData("0", "Payment.AmountTooSmall")]
+    [InlineData("1.001", "Payment.AmountTooManyDecimals")]
+    [InlineData("0.019", "Payment.AmountTooManyDecimals")]
+    public async Task Create_InvalidAmount_RejectedWithoutWrite(string amount, string code)
+    {
+        var matrix = await SeedAsync();
+        await AssertRejectsAsync(
+            () => Service().CreateAsync(CreateInput(matrix) with { Amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture) }),
+            code, "Amount");
+    }
+
+    [Theory]
+    [InlineData("0.009", "Payment.AmountTooSmall")]
+    [InlineData("0.001", "Payment.AmountTooSmall")]
+    [InlineData("1.001", "Payment.AmountTooManyDecimals")]
+    public async Task Report_InvalidAmount_RejectedWithoutWrite(string amount, string code)
+    {
+        var matrix = await SeedAsync();
+        await AssertRejectsAsync(
+            () => Service().ReportTenantPaymentAsync(ReportInput(matrix) with { Amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture) }),
+            code, "Amount");
+    }
+
+    private async Task<IPaymentStoreResolver> FixedResolverAsync(ScopeMatrix matrix)
+        => new FixedPaymentStoreResolver(
+            await Ctx.StoreAccounts.Where(account => account.Id == matrix.StoreAccountId)
+                .Select(account => account.StoreId).SingleAsync(),
+            matrix.StoreAccountId);
+
+    [Fact]
+    public async Task Create_MinimumAmount_AcceptedAndStoredExactly()
+    {
+        var matrix = await SeedAsync();
+
+        var id = await Service(await FixedResolverAsync(matrix)).CreateAsync(CreateInput(matrix) with { Amount = PaymentInputRules.AmountMin });
+
+        Ctx.ChangeTracker.Clear();
+        Assert.Equal(0.01m, await Ctx.PaymentAllocations.AsNoTracking()
+            .Where(item => item.Id == id).Select(item => item.Amount).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Report_MinimumAmount_AcceptedAndStoredExactly()
+    {
+        var matrix = await SeedAsync();
+        var before = await Ctx.PaymentAllocations.CountAsync(item => item.ChargeId == matrix.A1.Charge.Id);
+
+        await Service(await FixedResolverAsync(matrix)).ReportTenantPaymentAsync(ReportInput(matrix) with { Amount = PaymentInputRules.AmountMin });
+
+        Ctx.ChangeTracker.Clear();
+        var stored = await Ctx.PaymentAllocations.AsNoTracking()
+            .Where(item => item.ChargeId == matrix.A1.Charge.Id && item.Amount == 0.01m).CountAsync();
+        Assert.Equal(1, stored);
+        Assert.Equal(before + 1, await Ctx.PaymentAllocations.CountAsync(item => item.ChargeId == matrix.A1.Charge.Id));
+    }
+
     [Fact]
     public async Task Report_DefaultPaymentDate_RejectedWithoutWrite()
     {
@@ -167,7 +226,7 @@ public sealed class PaymentInputRulesServiceTests(DatabaseFixture fixture) : Sco
     }
 
     [Fact]
-    public async Task Report_RejectedReceipt_ThroughTransactionalProxy_LeavesNoAllocation()
+    public async Task Report_RejectedReceipt_ThroughTransactionalProxy_RejectedBeforeAllocation()
     {
         var matrix = await SeedAsync();
         var interceptor = new TransactionInterceptor(Ctx, NullLogger<TransactionInterceptor>.Instance);

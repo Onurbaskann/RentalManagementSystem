@@ -74,7 +74,7 @@ public class PaymentService(
 
     public async Task<int> CreateAsync(CreatePaymentInput input)
     {
-        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId);
+        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId, input.Amount);
         Guard.InvalidField(
             !PaymentInputRules.IsValidPosReferenceNo(input.PosReferenceNo),
             nameof(input.PosReferenceNo),
@@ -127,7 +127,7 @@ public class PaymentService(
 
     public async Task ReportTenantPaymentAsync(ReportTenantPaymentInput input)
     {
-        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId);
+        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId, input.Amount);
         DocumentInputGuard.Ensure(
             new UploadDocumentInput(
                 DocumentOwnerType.Payment,
@@ -297,8 +297,19 @@ public class PaymentService(
     private static void EnsureManualPaymentFields(
         DateTime paymentDate,
         PaymentChannel paymentChannel,
-        int? chargeLineItemId)
+        int? chargeLineItemId,
+        decimal amount)
     {
+        Guard.InvalidField(
+            !PaymentInputRules.IsAmountAtLeastMin(amount),
+            "Amount",
+            $"Tutar en az {PaymentInputRules.AmountMin.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} olmalıdır.",
+            "Payment.AmountTooSmall");
+        Guard.InvalidField(
+            !PaymentInputRules.HasValidAmountDecimals(amount),
+            "Amount",
+            $"Tutar en fazla {PaymentInputRules.AmountDecimals} ondalık basamak içerebilir.",
+            "Payment.AmountTooManyDecimals");
         Guard.InvalidField(
             !PaymentInputRules.IsPaymentDateProvided(paymentDate),
             "PaymentDate",

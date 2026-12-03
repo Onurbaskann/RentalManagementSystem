@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Spaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -7,10 +8,10 @@ internal sealed class SpaceAddressConfiguration : IEntityTypeConfiguration<Space
 {
     public void Configure(EntityTypeBuilder<SpaceAddress> entity)
     {
-        entity.Property(a => a.City).HasMaxLength(100);
-        entity.Property(a => a.District).HasMaxLength(100);
-        entity.Property(a => a.Neighborhood).HasMaxLength(200);
-        entity.Property(a => a.Address).HasMaxLength(500);
+        entity.Property(a => a.City).HasMaxLength(SpaceAddressInputRules.CityMaxLength);
+        entity.Property(a => a.District).HasMaxLength(SpaceAddressInputRules.DistrictMaxLength);
+        entity.Property(a => a.Neighborhood).HasMaxLength(SpaceAddressInputRules.NeighborhoodMaxLength);
+        entity.Property(a => a.Address).HasMaxLength(SpaceAddressInputRules.AddressMaxLength);
         entity.HasOne(a => a.Space)
               .WithOne(s => s.Address)
               .HasForeignKey<SpaceAddress>(a => a.SpaceId)

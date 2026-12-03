@@ -24,7 +24,7 @@ public class RateMatrixPostViewModelValidator : IValidator<RateMatrixPostViewMod
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.UnitValue)}"));
             if (cell.KdvRate is < 0 or > 100)
                 errors.Add(new ValidationError(
-                    "KDV oranı 0-100 arasında olmalıdır.",
+                    KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.KdvRate)}"));
         }
 
