@@ -20,7 +20,10 @@
                            class="form-control w-full text-sm rounded-lg border-slate-200 focus:border-accent focus:ring-accent/30" 
                            x-model="$store.confirm.inputValue" 
                            placeholder="Açıklama giriniz..."
+                           :maxlength="$store.confirm.inputMax"
                            @@keydown.enter.prevent="$store.confirm.inputValue.trim() && $store.confirm.answer(true)" />
+                    <div x-show="$store.confirm.inputMax !== null" class="text-[11px] text-slate-400 mt-1"
+                         x-text="'Kalan ' + ($store.confirm.inputMax - $store.confirm.inputValue.length) + ' karakter'"></div>
                 </div>
             </template>
         </div>

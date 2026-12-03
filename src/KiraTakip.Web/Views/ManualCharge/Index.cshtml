@@ -1,6 +1,7 @@
 @model KiraTakip.Models.Common.PagedResult<KiraTakip.Models.Dtos.ManualChargeListItemDto>
 @using KiraTakip.Models.Common
 @using KiraTakip.Models.Enums
+@using KiraTakip.Domain.Charges
 @{
     ViewData["Title"] = "Manuel Borçlar";
     ViewData["UseCentralFeedback"] = true;
@@ -181,7 +182,8 @@
                                             data-confirm-action="/ManualCharge/Cancel/@manualCharge.Id.ToHashId()"
                                             data-confirm-method="POST"
                                             data-confirm-needs-reason="true"
-                                            data-confirm-reason-label="İptal nedeni">
+                                            data-confirm-reason-label="İptal nedeni"
+                                            data-confirm-reason-max="@ManualChargeInputRules.CancellationReasonMaxLength(manualCharge.CancellationNote)">
                                         İptal
                                     </button>
                                 }

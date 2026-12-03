@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -19,7 +20,7 @@ internal sealed class ChargeConfiguration : IEntityTypeConfiguration<Charge>
         entity.Property(t => t.KdvAmount).HasPrecision(18, 2);
         entity.Property(t => t.TotalAmount).HasPrecision(18, 2);
         entity.Property(t => t.PaidAmount).HasPrecision(18, 2);
-        entity.Property(t => t.CancellationNote).HasMaxLength(500);
+        entity.Property(t => t.CancellationNote).HasMaxLength(ManualChargeInputRules.CancellationNoteMaxLength);
         entity.HasOne(t => t.Tenant)
               .WithMany()
               .HasForeignKey(t => t.TenantId)

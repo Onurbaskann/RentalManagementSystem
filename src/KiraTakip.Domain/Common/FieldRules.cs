@@ -1,0 +1,19 @@
+namespace KiraTakip.Domain.Common;
+
+public static class FieldRules
+{
+    public static bool IsRequired(string? value)
+        => !string.IsNullOrWhiteSpace(value);
+
+    public static bool IsWithinMaxLength(string? value, int maxLength)
+        => value == null || value.Length <= maxLength;
+
+    public static bool HasAtMostDecimals(decimal value, int decimals)
+        => decimal.Round(value, decimals) == value;
+
+    public static bool IsInRange(decimal value, decimal min, decimal max)
+        => value >= min && value <= max;
+
+    public static bool IsDefinedEnum<TEnum>(TEnum value) where TEnum : struct, Enum
+        => Enum.IsDefined(value);
+}

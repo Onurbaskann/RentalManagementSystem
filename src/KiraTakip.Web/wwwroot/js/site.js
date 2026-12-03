@@ -57,13 +57,15 @@ document.addEventListener('alpine:init', () => {
         needsInput: false,
         inputLabel: '',
         inputValue: '',
+        inputMax: null,
         _resolve: null,
-        ask(message, title, needsInput = false, inputLabel = '') {
+        ask(message, title, needsInput = false, inputLabel = '', inputMax = null) {
             this.message = message || 'Devam edilsin mi?';
             this.title = title || 'Onay';
             this.needsInput = needsInput;
             this.inputLabel = inputLabel;
             this.inputValue = '';
+            this.inputMax = inputMax;
             this.open = true;
             return new Promise(r => { this._resolve = r; });
         },
@@ -131,7 +133,7 @@ document.addEventListener('click', async function (e) {
     const needsReason = btn.dataset.confirmNeedsReason === 'true';
     const message = btn.dataset.confirm || btn.dataset.confirmPrompt;
     const title = btn.dataset.confirmTitle || 'Onay';
-    const answer = await window.Alpine.store('confirm').ask(message, title, needsReason, btn.dataset.confirmReasonLabel || 'Neden');
+    const answer = await window.Alpine.store('confirm').ask(message, title, needsReason, btn.dataset.confirmReasonLabel || 'Neden', btn.dataset.confirmReasonMax === undefined ? null : Number(btn.dataset.confirmReasonMax));
     if (!answer) return;
 
     const form = document.createElement('form');

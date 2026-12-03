@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -49,6 +50,8 @@ public class ManualChargeService(
 
     public async Task CreateAsync(CreateManualChargeInput input)
     {
+        ValidateCreateInput(input);
+
         var scope = scopeReader.SpaceScope;
 
         if (input.LeaseId.HasValue && input.LeaseId.Value > 0)
@@ -199,6 +202,12 @@ public class ManualChargeService(
 
     public async Task CancelAsync(CancelManualChargeInput input)
     {
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsReasonProvided(input.Reason),
+            nameof(input.Reason),
+            "İptal nedeni zorunludur.",
+            "ManualCharge.ReasonRequired");
+
         var charge = Guard.NotFound(
             await chargeRepository.GetManualChargeByIdAsync(
                 input.ChargeId,
@@ -222,12 +231,65 @@ public class ManualChargeService(
             "Ödemesi alınmış manuel borç iptal edilemez.",
             "MANUAL_CHARGE_HAS_PAYMENT");
 
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsCancellationReasonWithinLimit(charge.CancellationNote, input.Reason),
+            nameof(input.Reason),
+            $"İptal nedeni en fazla {ManualChargeInputRules.CancellationReasonMaxLength(charge.CancellationNote)} karakter olabilir (mevcut not ve ayraç dahil toplam {ManualChargeInputRules.CancellationNoteMaxLength}).",
+            "ManualCharge.ReasonTooLong");
+
         charge.Status = ChargeStatus.Cancelled;
-        charge.CancellationNote = string.IsNullOrEmpty(charge.CancellationNote)
-            ? input.Reason
-            : $"{charge.CancellationNote} | İptal: {input.Reason}";
+        charge.CancellationNote = ManualChargeInputRules.CombineCancellationNote(charge.CancellationNote, input.Reason);
 
         await unitOfWork.SaveChangesAsync();
+    }
+
+    private static void ValidateCreateInput(CreateManualChargeInput input)
+    {
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsAmountAtLeastMin(input.Amount),
+            nameof(input.Amount),
+            "Tutar sıfırdan büyük olmalıdır.",
+            "ManualCharge.AmountTooSmall");
+        Guard.InvalidField(
+            !ManualChargeInputRules.HasValidAmountDecimals(input.Amount),
+            nameof(input.Amount),
+            $"Tutar en fazla {ManualChargeInputRules.AmountDecimals} ondalık basamak içerebilir.",
+            "ManualCharge.AmountTooManyDecimals");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsAmountAtMostMax(input.Amount),
+            nameof(input.Amount),
+            $"Tutar en fazla {ManualChargeInputRules.AmountMax:N2} olabilir.",
+            "ManualCharge.AmountTooLarge");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsValidVatRate(input.VatRate),
+            nameof(input.VatRate),
+            "KDV oranı 0-100 arasında olmalıdır.",
+            "ManualCharge.VatRateOutOfRange");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsDueDateProvided(input.DueDate),
+            nameof(input.DueDate),
+            "Vade tarihi zorunludur.",
+            "ManualCharge.DueDateRequired");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsDueDateWithinRange(input.DueDate),
+            nameof(input.DueDate),
+            "Vade tarihi geçerli aralığın dışındadır.",
+            "ManualCharge.DueDateOutOfRange");
+        Guard.InvalidField(
+            !FieldRules.IsRequired(input.Description),
+            nameof(input.Description),
+            "Açıklama zorunludur.",
+            "ManualCharge.DescriptionRequired");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsValidDescription(input.Description),
+            nameof(input.Description),
+            $"Açıklama en fazla {ManualChargeInputRules.DescriptionMaxLength} karakter olabilir.",
+            "ManualCharge.DescriptionTooLong");
+        Guard.InvalidField(
+            !ManualChargeInputRules.IsValidNote(input.Note),
+            nameof(input.Note),
+            $"Not en fazla {ManualChargeInputRules.NoteMaxLength} karakter olabilir.",
+            "ManualCharge.NoteTooLong");
     }
 
     private static void ThrowIfLeaseNotVisible(IReadOnlyList<string> leasePaths)

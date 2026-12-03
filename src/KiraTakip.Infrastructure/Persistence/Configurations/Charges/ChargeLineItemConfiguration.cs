@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +9,7 @@ internal sealed class ChargeLineItemConfiguration : IEntityTypeConfiguration<Cha
 {
     public void Configure(EntityTypeBuilder<ChargeLineItem> entity)
     {
-        entity.Property(k => k.Description).HasMaxLength(200);
+        entity.Property(k => k.Description).HasMaxLength(ManualChargeInputRules.DescriptionMaxLength);
         entity.Property(k => k.UnitValue).HasPrecision(18, 4);
         entity.Property(k => k.CalculationMethod).HasComment(EnumComment.For<CalculationMethod>());
         entity.Property(k => k.SourceType).HasComment(EnumComment.For<LineItemSourceType>());
