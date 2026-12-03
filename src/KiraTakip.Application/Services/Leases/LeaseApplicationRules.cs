@@ -438,6 +438,11 @@ public class LeaseApplicationRules(
     {
         if (rateOverrides.Count == 0) return;
 
+        Guard.InvalidField(
+            LeaseInputRules.HasDuplicateChargeType(rateOverrides.Select(rate => rate.ChargeTypeId)),
+            "LeaseLineItems",
+            "Aynı borç tipi birden fazla kez gönderilemez.",
+            LeaseErrorCodes.DuplicateChargeType);
         var validChargeTypeIds = (await chargeTypeRepository.GetActiveGenerationTypesAsync())
             .ToList();
         var rentChargeTypeIds = validChargeTypeIds

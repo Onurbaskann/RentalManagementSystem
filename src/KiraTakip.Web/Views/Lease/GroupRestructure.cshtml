@@ -1,4 +1,5 @@
 @model KiraTakip.Web.Models.ViewModels.LeaseGroupRestructureViewModel
+@using KiraTakip.Domain.Leases
 @using KiraTakip.Authorization
 @using KiraTakip.Web.Extensions
 @{
@@ -57,12 +58,12 @@
                     </div>
                     <div class="form-group mb-0 md:col-span-2" x-show="choice === 'Diğer'" x-cloak>
                         <label class="form-label">Nedeni belirtin *</label>
-                        <input type="text" class="form-control" maxlength="500" x-model="other" placeholder="Fesih nedenini açıklayın" />
+                        <input type="text" class="form-control" maxlength="@LeaseInputRules.TerminationReasonMaxLength" x-model="other" placeholder="Fesih nedenini açıklayın" />
                     </div>
                     <input type="hidden" name="TerminationReason" :value="choice === 'Diğer' ? other : choice" />
                     <div class="form-group mb-0 md:col-span-2">
                         <label class="form-label">Fesih Açıklaması</label>
-                        <textarea asp-for="TerminationDescription" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                        <textarea asp-for="TerminationDescription" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
                     </div>
                 </div>
             </div>

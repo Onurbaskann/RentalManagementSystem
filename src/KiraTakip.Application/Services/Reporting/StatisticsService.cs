@@ -9,6 +9,7 @@ using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Domain.Leases;
+using KiraTakip.Services.Leases;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Services.Interfaces.Settings;
 
@@ -242,6 +243,35 @@ public class StatisticsService(
 
     public RentIncreaseCalculationResult CalculateRentIncrease(CalculateRentIncreaseInput input)
     {
+        Guard.InvalidField(
+            !LeaseInputRules.IsRentAmountNotNegative(input.CurrentRentAmount),
+            "CurrentAmount",
+            "Mevcut tutar negatif olamaz.",
+            LeaseErrorCodes.RentIncreaseAmountNegative);
+        Guard.InvalidField(
+            !LeaseInputRules.IsRentAmountAtMostMax(input.CurrentRentAmount),
+            "CurrentAmount",
+            "Mevcut tutar çok büyük.",
+            LeaseErrorCodes.RentIncreaseAmountTooLarge);
+        if (input.InflationRate is { } inflationRate)
+        {
+            Guard.InvalidField(
+                !LeaseInputRules.IsInflationRateNotNegative(inflationRate),
+                "InflationRate",
+                "TÜFE oranı negatif olamaz.",
+                LeaseErrorCodes.RentIncreaseInflationRateNegative);
+            Guard.InvalidField(
+                !LeaseInputRules.IsInflationRateAtMostMax(inflationRate),
+                "InflationRate",
+                $"TÜFE oranı en fazla {LeaseInputRules.InflationRateMax:0.##} olabilir.",
+                LeaseErrorCodes.RentIncreaseInflationRateTooLarge);
+        }
+        Guard.InvalidField(
+            input.ApplyVat && input.VatRate is { } vatRate && !LeaseInputRules.IsValidVatRate(vatRate),
+            "VatRate",
+            "KDV oranı 0-100 arasında olmalıdır.",
+            LeaseErrorCodes.RentIncreaseInvalidVatRate);
+
         var calculation = RentIncreasePolicy.Calculate(
             input.CurrentRentAmount,
             input.InflationRate,

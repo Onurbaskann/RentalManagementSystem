@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Documents;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,9 +9,9 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 {
     public void Configure(EntityTypeBuilder<Document> entity)
     {
-        entity.Property(b => b.FileName).HasMaxLength(255).IsRequired();
-        entity.Property(b => b.MimeType).HasMaxLength(100).IsRequired();
-        entity.Property(b => b.Description).HasMaxLength(500);
+        entity.Property(b => b.FileName).HasMaxLength(DocumentInputRules.FileNameMaxLength).IsRequired();
+        entity.Property(b => b.MimeType).HasMaxLength(DocumentInputRules.MimeTypeMaxLength).IsRequired();
+        entity.Property(b => b.Description).HasMaxLength(DocumentInputRules.DescriptionMaxLength);
         entity.Property(b => b.OwnerType).HasComment(EnumComment.For<DocumentOwnerType>());
         entity.HasOne(b => b.DocumentType)
               .WithMany()

@@ -173,13 +173,13 @@ public sealed class ManualChargeInputRulesServiceTests(DatabaseFixture fixture) 
     }
 
     [Fact]
-    public async Task Create_Note500Accepted_501Rejected()
+    public async Task Create_Note400Accepted_401Rejected()
     {
         var matrix = await SeedAsync();
-        await AssertCreateAcceptsAsync(matrix, Input(matrix) with { Note = new string('n', 500) });
+        await AssertCreateAcceptsAsync(matrix, Input(matrix) with { Note = new string('n', 400) });
         await AssertCreateRejectsAsync(
             matrix,
-            Input(matrix) with { Note = new string('n', 501) },
+            Input(matrix) with { Note = new string('n', 401) },
             "ManualCharge.NoteTooLong",
             nameof(CreateManualChargeInput.Note));
     }

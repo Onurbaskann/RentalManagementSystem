@@ -1,4 +1,5 @@
 @model KiraTakip.Web.Models.ViewModels.LeaseGroupDetailViewModel
+@using KiraTakip.Domain.Leases
 @* Grup uzatma ve fesih modalları. Üst Alpine kapsamında extendOpen / terminateOpen bulunmalıdır. *@
 @{
     var group = Model.Group;
@@ -44,7 +45,7 @@
             </div>
             <div x-show="applyInflation" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 mb-3.5">
                 <label class="form-label">TÜFE Oranı (%)</label>
-                <input type="number" name="InflationRate" step="0.01" min="0" class="form-control" placeholder="Örn: 25" />
+                <input type="number" name="InflationRate" step="0.01" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" placeholder="Örn: 25" />
             </div>
 
             <div class="form-group">
@@ -60,7 +61,7 @@
 
             <div class="form-group">
                 <label class="form-label">Açıklama</label>
-                <textarea name="Description" maxlength="1000" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
             </div>
 
             <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
@@ -111,12 +112,12 @@
             </div>
             <div class="form-group" x-show="choice === 'Diğer'" x-cloak>
                 <label class="form-label">Nedeni belirtin *</label>
-                <input type="text" class="form-control" maxlength="500" x-model="other" placeholder="Fesih nedenini açıklayın" />
+                <input type="text" class="form-control" maxlength="@LeaseInputRules.TerminationReasonMaxLength" x-model="other" placeholder="Fesih nedenini açıklayın" />
             </div>
             <input type="hidden" name="TerminationReason" :value="choice === 'Diğer' ? other : choice" />
             <div class="form-group">
                 <label class="form-label">Açıklama</label>
-                <textarea name="Description" maxlength="1000" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
             </div>
             <div class="flex justify-end gap-2 mt-4">
                 <button type="button" class="btn btn-secondary" @@click="terminateOpen = false">Vazgeç</button>

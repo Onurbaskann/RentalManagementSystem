@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Infrastructure.Validation;
+using KiraTakip.Domain.Documents;
 using KiraTakip.Models.Enums;
 using KiraTakip.Web.Models.ViewModels;
 
@@ -27,15 +28,15 @@ public class DocumentUploadViewModelValidator : IValidator<DocumentUploadViewMod
         }
         else
         {
-            if (Path.GetFileName(input.File.FileName).Length > 255)
-                errors.Add(new ValidationError("Dosya adı en fazla 255 karakter olabilir.", nameof(input.File)));
+            if (!DocumentInputRules.IsValidFileName(input.File.FileName))
+                errors.Add(new ValidationError($"Dosya adı en fazla {DocumentInputRules.FileNameMaxLength} karakter olabilir.", nameof(input.File)));
 
-            if (input.File.ContentType.Length > 100)
-                errors.Add(new ValidationError("Dosya içerik türü en fazla 100 karakter olabilir.", nameof(input.File)));
+            if (!DocumentInputRules.IsValidMimeType(input.File.ContentType))
+                errors.Add(new ValidationError($"Dosya içerik türü en fazla {DocumentInputRules.MimeTypeMaxLength} karakter olabilir.", nameof(input.File)));
         }
 
-        if (input.Description?.Length > 500)
-            errors.Add(new ValidationError("Açıklama en fazla 500 karakter olabilir.", nameof(input.Description)));
+        if (!DocumentInputRules.IsValidDescription(input.Description))
+            errors.Add(new ValidationError($"Açıklama en fazla {DocumentInputRules.DescriptionMaxLength} karakter olabilir.", nameof(input.Description)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

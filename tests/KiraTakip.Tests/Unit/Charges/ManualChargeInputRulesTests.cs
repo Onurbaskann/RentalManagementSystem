@@ -6,6 +6,14 @@ namespace KiraTakip.Tests;
 public class ManualChargeInputRulesTests
 {
     [Fact]
+    public void LongestNote_LeavesRoomForCancellationReason()
+    {
+        var longestNote = new string('n', ManualChargeInputRules.NoteMaxLength);
+
+        Assert.Equal(90, ManualChargeInputRules.CancellationReasonMaxLength(longestNote));
+    }
+
+    [Fact]
     public void AmountStep_MatchesAmountDecimals()
     {
         Assert.Equal(1m / (decimal)Math.Pow(10, ManualChargeInputRules.AmountDecimals), ManualChargeInputRules.AmountStep);
@@ -18,7 +26,7 @@ public class ManualChargeInputRulesTests
         Assert.Equal(999_999_999.99m, ManualChargeInputRules.AmountMax);
         Assert.Equal(2, ManualChargeInputRules.AmountDecimals);
         Assert.Equal(200, ManualChargeInputRules.DescriptionMaxLength);
-        Assert.Equal(500, ManualChargeInputRules.NoteMaxLength);
+        Assert.Equal(400, ManualChargeInputRules.NoteMaxLength);
         Assert.Equal(500, ManualChargeInputRules.CancellationNoteMaxLength);
         Assert.Equal(" | İptal: ", ManualChargeInputRules.CancellationSeparator);
     }
@@ -76,8 +84,8 @@ public class ManualChargeInputRulesTests
     public void Note_OptionalAndMaxLength()
     {
         Assert.True(ManualChargeInputRules.IsValidNote(null));
-        Assert.True(ManualChargeInputRules.IsValidNote(new string('a', 500)));
-        Assert.False(ManualChargeInputRules.IsValidNote(new string('a', 501)));
+        Assert.True(ManualChargeInputRules.IsValidNote(new string('a', 400)));
+        Assert.False(ManualChargeInputRules.IsValidNote(new string('a', 401)));
     }
 
     [Theory]

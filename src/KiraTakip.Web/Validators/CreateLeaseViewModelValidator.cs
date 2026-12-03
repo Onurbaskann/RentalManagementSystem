@@ -19,11 +19,9 @@ public class CreateLeaseViewModelValidator : IValidator<CreateLeaseViewModel>
         if (input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
 
-        if (input.DueDateRuleType is not (DueDateRuleType.FixedDayOfMonth or DueDateRuleType.PeriodStartOffset))
-            errors.Add(new ValidationError("Geçerli bir vade kuralı seçilmelidir.", nameof(input.DueDateRuleType)));
-
-        if (input.DueDay < 1 || input.DueDay > 31)
-            errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", nameof(input.DueDay)));
+        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
+            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
+        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
 
         LeaseLineItemValidationRules.AddErrors(
             input.LeaseLineItems

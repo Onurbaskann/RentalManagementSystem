@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Infrastructure.Validation;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Models;
 using KiraTakip.Web.Models.ViewModels;
 
@@ -13,7 +14,7 @@ public class CreatePaymentViewModelValidator : IValidator<CreatePaymentViewModel
         if (input.ChargeId <= 0)
             errors.Add(new ValidationError("Tahakkuk seçilmelidir.", nameof(input.ChargeId)));
 
-        if (input.ChargeLineItemId is not > 0)
+        if (!PaymentInputRules.IsLineItemSelected(input.ChargeLineItemId))
             errors.Add(new ValidationError(
                 "Ödeme yapılacak tahakkuk kalemi seçilmelidir.",
                 nameof(input.ChargeLineItemId)));
@@ -21,10 +22,10 @@ public class CreatePaymentViewModelValidator : IValidator<CreatePaymentViewModel
         if (input.Amount < 0.01m)
             errors.Add(new ValidationError("Tutar sıfırdan büyük olmalıdır.", nameof(input.Amount)));
 
-        if (input.PaymentDate == default)
+        if (!PaymentInputRules.IsPaymentDateProvided(input.PaymentDate))
             errors.Add(new ValidationError("Ödeme tarihi zorunludur.", nameof(input.PaymentDate)));
 
-        if (!Enum.IsDefined(input.PaymentChannel))
+        if (!PaymentInputRules.IsValidChannel(input.PaymentChannel))
             errors.Add(new ValidationError("Geçerli bir ödeme kanalı seçilmelidir.", nameof(input.PaymentChannel)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);

@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Payments;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -14,8 +15,8 @@ internal sealed class PaymentAllocationConfiguration : IEntityTypeConfiguration<
               .HasDatabaseName("UX_TahakkukOdemeleri_OdemeNo_Silinmemis")
               .HasFilter("[IsDeleted] = 0");
         entity.Property(o => o.Amount).HasPrecision(18, 2);
-        entity.Property(o => o.RejectionReason).HasMaxLength(500);
-        entity.Property(o => o.PosReferenceNo).HasMaxLength(100);
+        entity.Property(o => o.RejectionReason).HasMaxLength(PaymentInputRules.RejectionReasonMaxLength);
+        entity.Property(o => o.PosReferenceNo).HasMaxLength(PaymentInputRules.PosReferenceNoMaxLength);
         entity.Property(o => o.PaymentChannel).HasComment(EnumComment.For<PaymentChannel>());
         entity.Property(o => o.PaymentSourceType).HasComment(EnumComment.For<PaymentSourceType>());
         entity.Property(o => o.Status).HasComment(EnumComment.For<PaymentStatus>());

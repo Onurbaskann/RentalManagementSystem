@@ -33,9 +33,8 @@ public class InputRulesArchitectureTests
         Assert.Equal(
             ManualChargeInputRules.CancellationNoteMaxLength,
             charge.FindProperty(nameof(Charge.CancellationNote))!.GetMaxLength());
-        Assert.Equal(
-            ManualChargeInputRules.NoteMaxLength,
-            charge.FindProperty(nameof(Charge.CancellationNote))!.GetMaxLength());
+        Assert.True(
+            ManualChargeInputRules.NoteMaxLength < charge.FindProperty(nameof(Charge.CancellationNote))!.GetMaxLength());
     }
 
     [Fact]

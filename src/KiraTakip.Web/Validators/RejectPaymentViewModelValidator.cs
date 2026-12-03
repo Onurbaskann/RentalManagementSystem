@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Infrastructure.Validation;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
@@ -14,8 +15,8 @@ public class RejectPaymentViewModelValidator : IValidator<RejectPaymentViewModel
 
         if (string.IsNullOrWhiteSpace(input.Reason))
             errors.Add(new ValidationError("Red nedeni zorunludur.", nameof(input.Reason)));
-        else if (input.Reason.Length > 500)
-            errors.Add(new ValidationError("Red nedeni en fazla 500 karakter olabilir.", nameof(input.Reason)));
+        else if (!PaymentInputRules.IsValidRejectionReason(input.Reason))
+            errors.Add(new ValidationError($"Red nedeni en fazla {PaymentInputRules.RejectionReasonMaxLength} karakter olabilir.", nameof(input.Reason)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

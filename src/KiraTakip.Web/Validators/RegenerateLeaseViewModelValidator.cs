@@ -9,8 +9,7 @@ public class RegenerateLeaseViewModelValidator : IValidator<RegenerateLeaseViewM
     {
         var errors = new List<ValidationError>();
 
-        if (input.StartDate == default)
-            errors.Add(new ValidationError("Başlangıç tarihi zorunludur.", nameof(input.StartDate)));
+        LeaseInputValidationRules.AddStartDateErrors(input.StartDate, nameof(input.StartDate), errors);
 
         LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
 
@@ -56,8 +55,7 @@ public class GetRegenerationPreviewViewModelValidator : IValidator<GetRegenerati
 
         if (input.LeaseId <= 0)
             errors.Add(new ValidationError("Geçerli bir sözleşme seçilmelidir.", nameof(input.LeaseId)));
-        if (input.StartDate == default)
-            errors.Add(new ValidationError("Başlangıç tarihi zorunludur.", nameof(input.StartDate)));
+        LeaseInputValidationRules.AddStartDateErrors(input.StartDate, nameof(input.StartDate), errors);
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

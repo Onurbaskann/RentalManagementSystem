@@ -130,39 +130,4 @@ public class PaymentBusinessRulesTests
 
         Assert.Equal("PAYMENT_LINE_ITEM_NO_AVAILABLE_AMOUNT", exception.Code);
     }
-
-    [Fact]
-    public void ResolveAutoSelectedLineItem_ShouldReturnSingleItemWhenOnlyOnePayable()
-    {
-        var rules = new PaymentBusinessRules();
-        var balance = CreateBalance();
-
-        var resolved = rules.ResolveAutoSelectedLineItem([balance]);
-
-        Assert.Equal(balance.ChargeLineItemId, resolved.ChargeLineItemId);
-    }
-
-    [Fact]
-    public void ResolveAutoSelectedLineItem_ShouldThrowWhenMultiplePayableItemsExist()
-    {
-        var rules = new PaymentBusinessRules();
-        var first = CreateBalance(chargeLineItemId: 1);
-        var second = CreateBalance(chargeLineItemId: 2);
-
-        var exception = Assert.Throws<BusinessException>(() =>
-            rules.ResolveAutoSelectedLineItem([first, second]));
-
-        Assert.Equal("PAYMENT_LINE_ITEM_SELECTION_REQUIRED", exception.Code);
-    }
-
-    [Fact]
-    public void ResolveAutoSelectedLineItem_ShouldThrowWhenNoPayableItemExists()
-    {
-        var rules = new PaymentBusinessRules();
-
-        var exception = Assert.Throws<BusinessException>(() =>
-            rules.ResolveAutoSelectedLineItem([]));
-
-        Assert.Equal("PAYMENT_LINE_ITEM_FULLY_PAID", exception.Code);
-    }
 }

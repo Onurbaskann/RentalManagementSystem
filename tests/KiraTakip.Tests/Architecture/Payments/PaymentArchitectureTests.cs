@@ -212,7 +212,7 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             "Test ödeme",
             seed.User.Id,
-            null));
+            seed.LineItem.Id));
 
         var payment = await _context.PaymentAllocations.FindAsync(paymentId);
         Assert.NotNull(payment);
@@ -242,7 +242,7 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                null)));
+                seed.LineItem.Id)));
 
         Assert.Equal("CHARGE_FORBIDDEN", exception.Code);
     }
@@ -261,7 +261,7 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                null)));
+                seed.LineItem.Id)));
 
         Assert.Equal("PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
     }
@@ -295,7 +295,7 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                null)));
+                seed.LineItem.Id)));
 
         Assert.Equal("PAYMENT_AMOUNT_EXCEEDS_LINE_ITEM_AVAILABLE", exception.Code);
     }
@@ -315,7 +315,7 @@ public class PaymentArchitectureTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CreateAsync(
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => CreateService().CreateAsync(
             new CreatePaymentInput(
                 seed.Charge.Id,
                 new DateTime(2026, 2, 1),
@@ -326,7 +326,8 @@ public class PaymentArchitectureTests : IDisposable
                 seed.User.Id,
                 null)));
 
-        Assert.Equal("PAYMENT_LINE_ITEM_SELECTION_REQUIRED", exception.Code);
+        Assert.Equal("Payment.ChargeLineItemRequired", exception.Code);
+        Assert.Equal("ChargeLineItemId", exception.Field);
     }
 
     [Fact]
@@ -405,14 +406,15 @@ public class PaymentArchitectureTests : IDisposable
         };
         _context.Charges.Add(charge);
         await _context.SaveChangesAsync();
-        _context.ChargeLineItems.Add(new ChargeLineItem
+        var noRoutingLineItem = new ChargeLineItem
         {
             ChargeId = charge.Id,
             ChargeTypeId = chargeTypeNoRouting.Id,
             Description = "Yönlendirmesiz kalem",
             Amount = 300m,
             TotalAmount = 300m
-        });
+        };
+        _context.ChargeLineItems.Add(noRoutingLineItem);
         await _context.SaveChangesAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => CreateService().CreateAsync(
@@ -424,7 +426,7 @@ public class PaymentArchitectureTests : IDisposable
                 PaymentSourceType.Manual,
                 null,
                 seed.User.Id,
-                null)));
+                noRoutingLineItem.Id)));
 
         Assert.Equal("PAYMENT_ROUTING_NOT_FOUND", exception.Code);
         Assert.False(await _context.PaymentAllocations.AnyAsync(payment => payment.ChargeId == charge.Id));
@@ -444,7 +446,7 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            null));
+            seed.LineItem.Id));
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var storeB = new Store { Name = $"Mağaza B {suffix}", Code = $"STOREB_{suffix}", IsActive = true };
@@ -475,7 +477,7 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            null));
+            seed.LineItem.Id));
 
         var firstPayment = await _context.PaymentAllocations.FindAsync(firstPaymentId);
         var secondPayment = await _context.PaymentAllocations.FindAsync(secondPaymentId);
@@ -540,7 +542,7 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            null));
+            seed.LineItem.Id));
 
         var input = new ApprovePaymentInput(
             paymentId,
@@ -570,7 +572,7 @@ public class PaymentArchitectureTests : IDisposable
             PaymentSourceType.Manual,
             null,
             seed.User.Id,
-            null));
+            seed.LineItem.Id));
 
         var input = new RejectPaymentInput(
             paymentId,
@@ -619,7 +621,7 @@ public class PaymentArchitectureTests : IDisposable
                 "dekont.pdf",
                 "application/pdf",
                 [1, 2, 3],
-                null)));
+                seed.LineItem.Id)));
 
         Assert.Equal("TENANT_PAYMENT_AMOUNT_EXCEEDS_AVAILABLE", exception.Code);
     }
@@ -640,7 +642,7 @@ public class PaymentArchitectureTests : IDisposable
             "dekont.pdf",
             "application/pdf",
             [1, 2, 3],
-            null));
+            seed.LineItem.Id));
 
         var payment = await _context.PaymentAllocations
             .OrderByDescending(item => item.Id)

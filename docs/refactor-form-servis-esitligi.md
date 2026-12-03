@@ -100,7 +100,11 @@ Sınıflar: **A** formda var, serviste yok · **B** DB sınırı var, ne formda 
 
 ### Durum
 
-- **C1 (2026-12-03):** tamam, Opus ONAY. `Domain/Common/FieldRules.cs`, `Domain/Charges/ManualChargeInputRules.cs`, hata kodları `ManualCharge.<Alan><Kural>`; paylaşılan confirm dialog'una geriye uyumlu `data-confirm-reason-max`. 570/570 ilgili test. Sonraki fazlara devreden: modül başına hedefli Web testi (hata doğru alanda), dar bağımlılık testi (birleşik denetimde), normalizasyon (kırpma yok, formla aynı — bilinçli). Açık: uzun notlu borcun iptal edilememesi (not ≥490 karakter).
+- **C1 (2026-12-03):** tamam, Opus ONAY. `Domain/Common/FieldRules.cs`, `Domain/Charges/ManualChargeInputRules.cs`, hata kodları `ManualCharge.<Alan><Kural>`; paylaşılan confirm dialog'una geriye uyumlu `data-confirm-reason-max`. 570/570 ilgili test. Sonraki fazlara devreden: modül başına hedefli Web testi (hata doğru alanda), dar bağımlılık testi (birleşik denetimde), normalizasyon (kırpma yok, formla aynı — bilinçli). K-C12 (Onur): manuel borç notu ≤400 (iptal nedenine en az 90 karakter kalır; ayrı kolon/migration yok).
+
+- **C2 (2026-12-03):** tamam, Opus ONAY. `Payment/Document/BankTransactionInputRules`, `DocumentInputGuard` (tüm belge yazım yolları `UploadCoreAsync`'ten geçer), K-C3 otomatik kalem seçimi kaldırıldı. Devreden: banka CSV mesajı dosya satırı değil "N. hareket" (parser satır no taşımıyor); banka import için hedefli Web testi; `_DocumentPanel` açıklama maxlength; modal formlarda (ödeme reddi, portal dekont, belge yükleme) hata alan altında değil genel mesaj.
+- **C3 (2026-12-03):** tamam, Opus ONAY + 2 düşük bulgu düzeltildi. `LeaseInputRules`, `LeaseInputGuards` (tekil+grup ortak), `LeaseInputValidationRules`; `RentAmountMax`, `TerminationReasonMaxLength` 500. Devreden: tekil Extend/Terminate/UpdateDueDate/Regenerate ve grup modal formlarında hata genel mesaj; grup satır hatası validation summary'de.
+- **Test DB verisine bağlı 4 test** (değişiklik öncesi commit'te de düşüyor): HomeDashboardOccupancy, TenantScopeTests.List_GlobalUser_SeesAllTenants, ServerSidePaginationRepository, TenantTransactionTests (zorunlu belge türleri kapalı). Ayrı iş.
 
 ### 5.1 Kuralın yeri ve adlandırma (taslak — denetime açık)
 

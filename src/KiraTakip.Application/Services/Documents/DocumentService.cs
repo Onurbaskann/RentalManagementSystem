@@ -183,6 +183,8 @@ public class DocumentService(
     // ── Ortak yükleme çekirdeği ──────────────────────────────────────────
     private async Task UploadCoreAsync(UploadDocumentInput input, Func<Task> authorizeOwnerAsync)
     {
+        DocumentInputGuard.Ensure(input, "File");
+
         Guard.Against(
             input.OwnerType is not DocumentOwnerType.Tenant
                 and not DocumentOwnerType.Lease

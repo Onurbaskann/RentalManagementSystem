@@ -1,6 +1,8 @@
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Payments;
+using KiraTakip.Services.Documents;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos;
@@ -72,10 +74,17 @@ public class PaymentService(
 
     public async Task<int> CreateAsync(CreatePaymentInput input)
     {
+        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId);
+        Guard.InvalidField(
+            !PaymentInputRules.IsValidPosReferenceNo(input.PosReferenceNo),
+            nameof(input.PosReferenceNo),
+            $"POS referans no en fazla {PaymentInputRules.PosReferenceNoMaxLength} karakter olabilir.",
+            "Payment.PosReferenceNoTooLong");
+
         var charge = await GetCreationContextAsync(
             new GetPaymentCreationContextInput(input.ChargeId));
 
-        var lineItemId = await ResolveTargetLineItemIdAsync(input.ChargeId, input.ChargeLineItemId);
+        var lineItemId = input.ChargeLineItemId!.Value;
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
         Guard.Conflict(
             await chargeLineItemRepository.IsChargeCancelledAsync(lineItemId),
@@ -118,6 +127,17 @@ public class PaymentService(
 
     public async Task ReportTenantPaymentAsync(ReportTenantPaymentInput input)
     {
+        EnsureManualPaymentFields(input.PaymentDate, input.PaymentChannel, input.ChargeLineItemId);
+        DocumentInputGuard.Ensure(
+            new UploadDocumentInput(
+                DocumentOwnerType.Payment,
+                0,
+                0,
+                input.ReceiptFileName,
+                input.ReceiptMimeType,
+                input.ReceiptContent),
+            "Receipt");
+
         var charge = await chargeService.GetTenantDetailsAsync(
             new GetTenantChargeDetailsInput(
                 input.ChargeId,
@@ -136,7 +156,7 @@ public class PaymentService(
             "Tahakkukun kalan borcu bulunmuyor.",
             "TENANT_PAYMENT_CHARGE_PAID");
 
-        var lineItemId = await ResolveTargetLineItemIdAsync(input.ChargeId, input.ChargeLineItemId);
+        var lineItemId = input.ChargeLineItemId!.Value;
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
         Guard.Conflict(
             await chargeLineItemRepository.IsChargeCancelledAsync(lineItemId),
@@ -225,6 +245,17 @@ public class PaymentService(
 
     public async Task RejectAsync(RejectPaymentInput input)
     {
+        Guard.InvalidField(
+            !FieldRules.IsRequired(input.Reason),
+            nameof(input.Reason),
+            "Red nedeni zorunludur.",
+            "Payment.RejectionReasonRequired");
+        Guard.InvalidField(
+            !PaymentInputRules.IsValidRejectionReason(input.Reason),
+            nameof(input.Reason),
+            $"Red nedeni en fazla {PaymentInputRules.RejectionReasonMaxLength} karakter olabilir.",
+            "Payment.RejectionReasonTooLong");
+
         var lineItemId = await paymentRepository.GetChargeLineItemIdAsync(input.PaymentId)
             ?? throw new BusinessException("Ödeme bulunamadı.", ErrorType.NotFound, "PAYMENT_NOT_FOUND");
         await chargeLineItemRepository.AcquirePaymentLockAsync(lineItemId);
@@ -263,17 +294,25 @@ public class PaymentService(
             "Payment.NumberGenerationFailed");
     }
 
-    private async Task<int> ResolveTargetLineItemIdAsync(int chargeId, int? explicitLineItemId)
+    private static void EnsureManualPaymentFields(
+        DateTime paymentDate,
+        PaymentChannel paymentChannel,
+        int? chargeLineItemId)
     {
-        if (explicitLineItemId.HasValue) return explicitLineItemId.Value;
-
-        var payable = await GetPayableLineItemBalancesAsync(chargeId);
-        return paymentBusinessRules.ResolveAutoSelectedLineItem(payable).ChargeLineItemId;
-    }
-
-    private async Task<List<ChargeLineItemPaymentBalanceDto>> GetPayableLineItemBalancesAsync(int chargeId)
-    {
-        var balances = await chargeLineItemRepository.GetPaymentBalancesByChargeAsync(chargeId);
-        return balances.Where(balance => PaymentAmountPolicy.HasAvailableBalance(balance.AvailableAmount)).ToList();
+        Guard.InvalidField(
+            !PaymentInputRules.IsPaymentDateProvided(paymentDate),
+            "PaymentDate",
+            "Ödeme tarihi zorunludur.",
+            "Payment.PaymentDateRequired");
+        Guard.InvalidField(
+            !PaymentInputRules.IsValidChannel(paymentChannel),
+            "PaymentChannel",
+            "Geçerli bir ödeme kanalı seçilmelidir.",
+            "Payment.PaymentChannelInvalid");
+        Guard.InvalidField(
+            !PaymentInputRules.IsLineItemSelected(chargeLineItemId),
+            "ChargeLineItemId",
+            "Ödeme yapılacak tahakkuk kalemi seçilmelidir.",
+            "Payment.ChargeLineItemRequired");
     }
 }

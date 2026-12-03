@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Leases;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +9,7 @@ internal sealed class LeaseActivityLogConfiguration : IEntityTypeConfiguration<L
 {
     public void Configure(EntityTypeBuilder<LeaseActivityLog> entity)
     {
-        entity.Property(g => g.Description).HasMaxLength(1000);
+        entity.Property(g => g.Description).HasMaxLength(LeaseInputRules.ActivityDescriptionMaxLength);
         entity.Property(g => g.ActivityType).HasComment(EnumComment.For<LeaseActivityType>());
         entity.Property(g => g.OldRentAmount).HasPrecision(18, 2);
         entity.Property(g => g.NewRentAmount).HasPrecision(18, 2);

@@ -21,5 +21,19 @@ public static class LeaseErrorCodes
     public const string RateCoverageIncomplete = "Lease.RateCoverageIncomplete";
     public const string StoreMismatch = "Lease.PaymentStoreMismatch";
     public const string RegenerationPreviewChanged = "Lease.RegenerationPreviewChanged";
+    public const string InflationRateNegative = "Lease.InflationRateNegative";
+    public const string InflationRateTooLarge = "Lease.InflationRateTooLarge";
+    public const string ActivityDescriptionTooLong = "LeaseActivityLog.DescriptionTooLong";
+    public const string TerminationReasonRequired = "Lease.TerminationReasonRequired";
+    public const string GroupTerminationReasonRequired = "LeaseGroup.TerminationReasonRequired";
+    public const string TerminationReasonTooLong = "Lease.TerminationReasonTooLong";
+    public const string InvalidDueDateRuleType = "Lease.InvalidDueDateRuleType";
+    public const string DuplicateChargeType = "Lease.DuplicateChargeType";
+    public const string RegenerationStartDateRequired = "Lease.RegenerationStartDateRequired";
+    public const string RentIncreaseAmountNegative = "RentIncrease.CurrentAmountNegative";
+    public const string RentIncreaseAmountTooLarge = "RentIncrease.CurrentAmountTooLarge";
+    public const string RentIncreaseInflationRateNegative = "RentIncrease.InflationRateNegative";
+    public const string RentIncreaseInflationRateTooLarge = "RentIncrease.InflationRateTooLarge";
+    public const string RentIncreaseInvalidVatRate = "RentIncrease.InvalidVatRate";
     public const string GroupConcurrencyConflict = "LeaseGroup.ConcurrencyConflict";
 }

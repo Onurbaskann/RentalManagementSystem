@@ -1,4 +1,6 @@
 ﻿using KiraTakip.Infrastructure.Validation;
+using KiraTakip.Domain.Documents;
+using KiraTakip.Domain.Payments;
 using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
@@ -14,7 +16,7 @@ public class TenantChargePaymentFormViewModelValidator
             errors.Add(new ValidationError(
                 "Tahakkuk seçilmelidir.",
                 nameof(input.ChargeId)));
-        if (input.ChargeLineItemId is not > 0)
+        if (!PaymentInputRules.IsLineItemSelected(input.ChargeLineItemId))
             errors.Add(new ValidationError(
                 "Ödeme yapılacak tahakkuk kalemi seçilmelidir.",
                 nameof(input.ChargeLineItemId)));
@@ -22,11 +24,11 @@ public class TenantChargePaymentFormViewModelValidator
             errors.Add(new ValidationError(
                 "Tutar 0'dan büyük olmalıdır.",
                 nameof(input.Amount)));
-        if (input.PaymentDate == default)
+        if (!PaymentInputRules.IsPaymentDateProvided(input.PaymentDate))
             errors.Add(new ValidationError(
                 "Ödeme tarihi zorunludur.",
                 nameof(input.PaymentDate)));
-        if (!Enum.IsDefined(input.PaymentChannel))
+        if (!PaymentInputRules.IsValidChannel(input.PaymentChannel))
             errors.Add(new ValidationError(
                 "Geçerli bir ödeme kanalı seçilmelidir.",
                 nameof(input.PaymentChannel)));
@@ -39,13 +41,13 @@ public class TenantChargePaymentFormViewModelValidator
         }
         else
         {
-            if (Path.GetFileName(input.Receipt.FileName).Length > 255)
+            if (!DocumentInputRules.IsValidFileName(input.Receipt.FileName))
                 errors.Add(new ValidationError(
-                    "Dosya adı en fazla 255 karakter olabilir.",
+                    $"Dosya adı en fazla {DocumentInputRules.FileNameMaxLength} karakter olabilir.",
                     nameof(input.Receipt)));
-            if (input.Receipt.ContentType.Length > 100)
+            if (!DocumentInputRules.IsValidMimeType(input.Receipt.ContentType))
                 errors.Add(new ValidationError(
-                    "Dosya içerik türü en fazla 100 karakter olabilir.",
+                    $"Dosya içerik türü en fazla {DocumentInputRules.MimeTypeMaxLength} karakter olabilir.",
                     nameof(input.Receipt)));
         }
 

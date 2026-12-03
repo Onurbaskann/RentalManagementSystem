@@ -147,7 +147,7 @@ public sealed class PaymentScopeTests(DatabaseFixture fixture) : ScopeTestBase(f
     }
 
     [Fact]
-    public async Task Create_WithoutLineItem_SkipsFullyPaidLineItem()
+    public async Task Create_WithExplicitLineItem_BindsSelectedLineItem()
     {
         var matrix = await SeedAsync();
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -193,7 +193,7 @@ public sealed class PaymentScopeTests(DatabaseFixture fixture) : ScopeTestBase(f
 
         var paymentId = await Service(matrix.ScopeGlobal()).CreateAsync(new CreatePaymentInput(
             charge.Id, new DateTime(2026, 2, 2), 200m, PaymentChannel.Eft, PaymentSourceType.Manual,
-            null, matrix.UserId, null));
+            null, matrix.UserId, secondItem.Id));
 
         var created = await Ctx.PaymentAllocations.AsNoTracking().SingleAsync(payment => payment.Id == paymentId);
         Assert.Equal(secondItem.Id, created.ChargeLineItemId);

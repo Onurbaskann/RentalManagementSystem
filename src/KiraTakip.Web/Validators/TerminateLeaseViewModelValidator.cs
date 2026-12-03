@@ -9,8 +9,9 @@ public class TerminateLeaseViewModelValidator : IValidator<TerminateLeaseViewMod
     {
         var errors = new List<ValidationError>();
 
-        if (string.IsNullOrWhiteSpace(input.TerminationReason))
-            errors.Add(new ValidationError("Fesih nedeni zorunludur.", nameof(input.TerminationReason)));
+        LeaseInputValidationRules.AddTerminationReasonErrors(
+            input.TerminationReason, nameof(input.TerminationReason), errors);
+        LeaseInputValidationRules.AddActivityDescriptionErrors(input.Description, nameof(input.Description), errors);
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

@@ -11,6 +11,4 @@ public interface IPaymentBusinessRules : IBusinessRules
     void EnsureAdminAmountWithinAvailable(ChargeLineItemPaymentBalanceDto balance, decimal amount);
     void EnsureTenantAmountWithinAvailable(ChargeLineItemPaymentBalanceDto balance, decimal amount);
     void EnsureApprovalWithinRemaining(ChargeLineItemPaymentBalanceDto balance, decimal amount);
-    ChargeLineItemPaymentBalanceDto ResolveAutoSelectedLineItem(
-        IReadOnlyList<ChargeLineItemPaymentBalanceDto> payableLineItems);
 }

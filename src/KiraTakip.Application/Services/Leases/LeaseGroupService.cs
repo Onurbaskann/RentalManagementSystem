@@ -46,6 +46,7 @@ public class LeaseGroupService(
             input.SpaceId,
             input.StartDate,
             input.EndDate,
+            input.DueDateRuleType,
             input.DueDay,
             input.IsRentFree,
             input.Members,
@@ -108,6 +109,7 @@ public class LeaseGroupService(
             group.SpaceId,
             input.StartDate,
             input.EndDate,
+            input.DueDateRuleType,
             input.DueDay,
             input.IsRentFree,
             input.Members,
@@ -339,6 +341,8 @@ public class LeaseGroupService(
 
     public async Task ExtendGroupAsync(ExtendLeaseGroupInput input)
     {
+        LeaseInputGuards.EnsureInflationRate(input.InflationRate);
+        LeaseInputGuards.EnsureActivityDescription(input.Description);
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
             input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
@@ -423,6 +427,9 @@ public class LeaseGroupService(
 
     public async Task<IReadOnlyList<RetainedChargeDto>> TerminateGroupAsync(TerminateLeaseGroupInput input)
     {
+        LeaseInputGuards.EnsureTerminationReason(
+            input.TerminationReason, LeaseErrorCodes.GroupTerminationReasonRequired);
+        LeaseInputGuards.EnsureActivityDescription(input.Description);
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
             input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
@@ -444,17 +451,16 @@ public class LeaseGroupService(
 
     public async Task<RestructureLeaseGroupResult> RestructureGroupAsync(RestructureLeaseGroupInput input)
     {
+        LeaseInputGuards.EnsureTerminationReason(
+            input.TerminationReason, LeaseErrorCodes.GroupTerminationReasonRequired);
+        LeaseInputGuards.EnsureActivityDescription(
+            input.TerminationDescription, nameof(input.TerminationDescription));
         var oldGroup = await GetGroupForMutationAsync(
             input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             oldGroup,
             LeaseLifecycle.CanTerminate,
             "Yalnız aktif sözleşmelerden oluşan grup yeniden yapılandırılabilir.");
-        Guard.InvalidField(
-            string.IsNullOrWhiteSpace(input.TerminationReason),
-            "TerminationReason",
-            "Fesih nedeni zorunludur.",
-            "LeaseGroup.TerminationReasonRequired");
         Guard.InvalidField(
             input.StartDate.Date <= input.TerminationDate.Date,
             "StartDate",
@@ -477,6 +483,7 @@ public class LeaseGroupService(
             createInput.SpaceId,
             createInput.StartDate,
             createInput.EndDate,
+            createInput.DueDateRuleType,
             createInput.DueDay,
             createInput.IsRentFree,
             createInput.Members,
@@ -607,11 +614,13 @@ public class LeaseGroupService(
         int spaceId,
         DateTime startDate,
         DateTime endDate,
+        DueDateRuleType dueDateRuleType,
         int dueDay,
         bool isRentFree,
         IReadOnlyCollection<LeaseGroupMemberInput> members,
         IReadOnlySet<int> existingLeaseIds)
     {
+        LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         var space = Guard.NotFound(
             await leaseRepository.GetSpaceContextAsync(spaceId),
             "Seçilen alan bulunamadı.",

@@ -10,7 +10,7 @@ public static class ManualChargeInputRules
     public const int AmountDecimals = 2;
     public const decimal AmountStep = 0.01m;
     public const int DescriptionMaxLength = 200;
-    public const int NoteMaxLength = 500;
+    public const int NoteMaxLength = 400;
     public const int CancellationNoteMaxLength = 500;
     public const string CancellationSeparator = " | İptal: ";
 

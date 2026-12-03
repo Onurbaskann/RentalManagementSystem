@@ -446,8 +446,8 @@ public partial class LeaseController(
                 viewModel.NewEndDate,
                 viewModel.ApplyVat,
                 viewModel.VatRate ?? 20,
-                viewModel.InflationRate,
-                viewModel.Description,
+                viewModel.ApplyInflation ? viewModel.InflationRate : null,
+                viewModel.Description?.Trim(),
                 await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
@@ -509,7 +509,7 @@ public partial class LeaseController(
             id,
             viewModel.RuleType,
             viewModel.DueDay,
-            viewModel.Description));
+            viewModel.Description?.Trim()));
 
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -525,7 +525,7 @@ public partial class LeaseController(
             id,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
-            viewModel.Description));
+            viewModel.Description?.Trim()));
         SetRetainedChargesWarning(retained);
 
         return RedirectToAction(nameof(Details), new { id });

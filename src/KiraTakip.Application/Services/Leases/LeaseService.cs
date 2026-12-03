@@ -212,6 +212,7 @@ public class LeaseService(
 
     public async Task<Lease> CreateDraftAsync(CreateLeaseDraftInput input)
     {
+        LeaseInputGuards.EnsureDueDateRuleType(input.DueDateRuleType);
         await EnsureActorAsync(input.ActorUserId);
         var validated = await rules.ValidateApplicationDataAsync(
             input.SpaceIds,
@@ -449,6 +450,8 @@ public class LeaseService(
 
     public async Task ExtendAsync(ExtendLeaseInput input)
     {
+        LeaseInputGuards.EnsureInflationRate(input.InflationRate);
+        LeaseInputGuards.EnsureActivityDescription(input.Description);
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
@@ -518,6 +521,8 @@ public class LeaseService(
 
     public async Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input)
     {
+        LeaseInputGuards.EnsureTerminationReason(input.TerminationReason);
+        LeaseInputGuards.EnsureActivityDescription(input.Description);
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
@@ -554,6 +559,8 @@ public class LeaseService(
 
     public async Task UpdateDueDateAsync(UpdateLeaseDueDateInput input)
     {
+        LeaseInputGuards.EnsureDueDateRuleType(input.RuleType, nameof(input.RuleType));
+        LeaseInputGuards.EnsureActivityDescription(input.Description);
         Guard.Against(
             !LeaseSchedulePolicy.IsValidDueDay(input.DueDay),
             "Vade günü 1-31 arasında olmalıdır.",
@@ -594,6 +601,11 @@ public class LeaseService(
 
     public async Task RegenerateAsync(RegenerateLeaseInput input)
     {
+        Guard.InvalidField(
+            !LeaseInputRules.IsStartDateProvided(input.StartDate),
+            nameof(input.StartDate),
+            "Başlangıç tarihi zorunludur.",
+            LeaseErrorCodes.RegenerationStartDateRequired);
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
             await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
@@ -770,6 +782,7 @@ public class LeaseService(
         bool confirmPreAllocationRemoval,
         Func<LeaseStatus, bool> canProceed)
     {
+        LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         var currentPaths = await leaseRepository.GetSpacePathsByLeaseAsync(lease.Id, scopeReader.SpaceScope);
         var validated = await rules.ValidateApplicationDataAsync(
             spaceIds,

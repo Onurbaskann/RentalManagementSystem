@@ -17,10 +17,9 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
             errors.Add(new ValidationError("Lütfen bir alan seçin.", nameof(input.SpaceId)));
         if (input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
-        if (input.DueDateRuleType is not (DueDateRuleType.FixedDayOfMonth or DueDateRuleType.PeriodStartOffset))
-            errors.Add(new ValidationError("Geçerli bir vade kuralı seçilmelidir.", nameof(input.DueDateRuleType)));
-        if (input.DueDay is < 1 or > 31)
-            errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", nameof(input.DueDay)));
+        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
+            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
+        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
 
         for (var index = 0; index < input.Members.Count; index++)
         {
@@ -101,12 +100,10 @@ public sealed class ExtendLeaseGroupViewModelValidator : IValidator<ExtendLeaseG
         LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.NewEndDate == default)
             errors.Add(new ValidationError("Yeni bitiş tarihi zorunludur.", nameof(input.NewEndDate)));
-        if (input.ApplyInflation && input.InflationRate is < 0)
-            errors.Add(new ValidationError("TÜFE oranı negatif olamaz.", nameof(input.InflationRate)));
-        if (input.ApplyVat && input.VatRate is < 0 or > 100)
-            errors.Add(new ValidationError("KDV oranı 0-100 arasında olmalıdır.", nameof(input.VatRate)));
-        if (input.Description?.Trim().Length > 1000)
-            errors.Add(new ValidationError("Açıklama en fazla 1000 karakter olabilir.", nameof(input.Description)));
+        LeaseInputValidationRules.AddInflationRateErrors(
+            input.ApplyInflation, input.InflationRate, nameof(input.InflationRate), errors);
+        LeaseInputValidationRules.AddVatRateErrors(input.ApplyVat, input.VatRate, nameof(input.VatRate), errors);
+        LeaseInputValidationRules.AddActivityDescriptionErrors(input.Description, nameof(input.Description), errors);
 
         LeaseRateDecisionValidation.AddErrors(input.RateDecisions, errors);
 
@@ -124,10 +121,9 @@ public sealed class TerminateLeaseGroupViewModelValidator : IValidator<Terminate
         LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.TerminationDate == default)
             errors.Add(new ValidationError("Fesih tarihi zorunludur.", nameof(input.TerminationDate)));
-        if (string.IsNullOrWhiteSpace(input.TerminationReason))
-            errors.Add(new ValidationError("Fesih nedeni zorunludur.", nameof(input.TerminationReason)));
-        if (input.Description?.Trim().Length > 1000)
-            errors.Add(new ValidationError("Açıklama en fazla 1000 karakter olabilir.", nameof(input.Description)));
+        LeaseInputValidationRules.AddTerminationReasonErrors(
+            input.TerminationReason, nameof(input.TerminationReason), errors);
+        LeaseInputValidationRules.AddActivityDescriptionErrors(input.Description, nameof(input.Description), errors);
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }
 }
@@ -142,16 +138,15 @@ public sealed class LeaseGroupRestructureViewModelValidator : IValidator<LeaseGr
         LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.TerminationDate == default)
             errors.Add(new ValidationError("Fesih tarihi zorunludur.", nameof(input.TerminationDate)));
-        if (string.IsNullOrWhiteSpace(input.TerminationReason))
-            errors.Add(new ValidationError("Fesih nedeni zorunludur.", nameof(input.TerminationReason)));
-        if (input.TerminationDescription?.Trim().Length > 1000)
-            errors.Add(new ValidationError("Fesih açıklaması en fazla 1000 karakter olabilir.", nameof(input.TerminationDescription)));
+        LeaseInputValidationRules.AddTerminationReasonErrors(
+            input.TerminationReason, nameof(input.TerminationReason), errors);
+        LeaseInputValidationRules.AddActivityDescriptionErrors(
+            input.TerminationDescription, nameof(input.TerminationDescription), errors, "Fesih açıklaması");
         if (input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
-        if (input.DueDateRuleType is not (DueDateRuleType.FixedDayOfMonth or DueDateRuleType.PeriodStartOffset))
-            errors.Add(new ValidationError("Geçerli bir vade kuralı seçilmelidir.", nameof(input.DueDateRuleType)));
-        if (input.DueDay is < 1 or > 31)
-            errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", nameof(input.DueDay)));
+        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
+            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
+        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
 
         for (var index = 0; index < input.Members.Count; index++)
         {

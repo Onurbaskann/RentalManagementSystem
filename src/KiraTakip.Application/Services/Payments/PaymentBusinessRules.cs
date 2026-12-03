@@ -58,19 +58,4 @@ public class PaymentBusinessRules : IPaymentBusinessRules
             "Ödeme tutarı tahakkuk kaleminin kalan borcunu aşıyor.",
             "PAYMENT_APPROVAL_EXCEEDS_LINE_ITEM_REMAINING");
     }
-
-    public ChargeLineItemPaymentBalanceDto ResolveAutoSelectedLineItem(
-        IReadOnlyList<ChargeLineItemPaymentBalanceDto> payableLineItems)
-    {
-        Guard.Conflict(
-            payableLineItems.Count == 0,
-            "Bu tahakkuk kaleminin kalan borcu bulunmuyor.",
-            "PAYMENT_LINE_ITEM_FULLY_PAID");
-        Guard.Conflict(
-            payableLineItems.Count > 1,
-            "Bu tahakkukta birden fazla ödenebilir kalem var; ödeme yapılacak kalem seçilmelidir.",
-            "PAYMENT_LINE_ITEM_SELECTION_REQUIRED");
-
-        return payableLineItems[0];
-    }
 }

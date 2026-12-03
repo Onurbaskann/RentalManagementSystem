@@ -972,7 +972,7 @@
                 <div x-show="tufeEnabled" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 mb-3.5">
                     <div class="form-group mb-2.5">
                         <label class="form-label">TÜFE Oranı (%)</label>
-                        <input type="number" name="InflationRate" step="0.01" min="0" class="form-control"
+                        <input type="number" name="InflationRate" step="0.01" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
                                x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
                     </div>
                     <div class="text-[13px] flex flex-col gap-1">
@@ -1006,7 +1006,7 @@
 
                 <div class="form-group">
                     <label class="form-label">Açıklama</label>
-                    <textarea name="Description" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                    <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
                 </div>
 
                 <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
@@ -1117,7 +1117,7 @@
 
                     <div class="form-group" x-show="fesihNedeniSecim === 'Diğer'" x-cloak>
                         <label class="form-label">Nedeni belirtin *</label>
-                        <input type="text" class="form-control" placeholder="Fesih nedenini açıklayın"
+                        <input type="text" maxlength="@LeaseInputRules.TerminationReasonMaxLength" class="form-control" placeholder="Fesih nedenini açıklayın"
                                x-on:input="$el.form.querySelector('[name=TerminationReason]').value = $el.value" />
                     </div>
 
@@ -1254,7 +1254,7 @@
 
                 <div class="form-group">
                     <label class="form-label">Açıklama</label>
-                    <textarea name="Description" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                    <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
                 </div>
 
                 <div class="flex gap-2.5 mt-1">

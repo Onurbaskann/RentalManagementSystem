@@ -1,4 +1,5 @@
-﻿using KiraTakip.Infrastructure.Validation;
+﻿using KiraTakip.Domain.Leases;
+using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 
@@ -38,12 +39,10 @@ internal static class LeaseLineItemValidationRules
                     $"{prefix}.{nameof(lineItem.VatRate)}"));
         }
 
-        var duplicateChargeTypeIds = lineItems
-            .Where(lineItem => lineItem.ChargeTypeId > 0)
-            .GroupBy(lineItem => lineItem.ChargeTypeId)
-            .Where(group => group.Count() > 1)
-            .Select(group => group.Key)
-            .ToHashSet();
+        var positiveIds = lineItems.Select(lineItem => lineItem.ChargeTypeId).Where(id => id > 0).ToList();
+        if (!LeaseInputRules.HasDuplicateChargeType(positiveIds)) return;
+        var seen = new HashSet<int>();
+        var duplicateChargeTypeIds = positiveIds.Where(id => !seen.Add(id)).ToHashSet();
 
         for (var index = 0; index < lineItems.Count; index++)
         {
