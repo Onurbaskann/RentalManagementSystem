@@ -11,6 +11,8 @@ public class ParentRateCardViewModel
 
 public class ParentRateRowViewModel
 {
+    public string TenantCategoryHash { get; set; } = string.Empty;
+    public string ChargeTypeHash { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public string ChargeTypeName { get; set; } = string.Empty;
     public CalculationMethod CalculationMethod { get; set; }

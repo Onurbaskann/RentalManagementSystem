@@ -47,6 +47,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .FirstOrDefault(),
         StartDate = lease.StartDate,
         EndDate = lease.EndDate,
+        TerminationDate = lease.TerminationDate,
         MonthlyAmount = 0,
         IsRentFree = lease.IsRentFree,
         Status = lease.Status
@@ -325,6 +326,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 area.LeaseId,
                 area.Lease.TenantId,
                 TenantName = area.Lease.Tenant.DisplayName,
+                area.Lease.LeaseGroupId,
                 area.Lease.Status,
                 area.Lease.StartDate,
                 area.Lease.EndDate,
@@ -349,11 +351,13 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 .Select(holderId => rowsByHolder[holderId].ToList())
                 .FirstOrDefault(list => list.Count > 0);
             if (holderRows == null) continue;
-            result.AddRange(holderRows.Select(row =>
-            {
-                var isVisible = visible.Contains(row.LeaseId);
-                return new SpaceActiveTenantRow(spaceId, row.LeaseId, row.TenantId, isVisible ? row.TenantName : string.Empty, isVisible);
-            }));
+            result.AddRange(holderRows.Select(row => visible.Contains(row.LeaseId)
+                ? new SpaceActiveTenantRow(
+                    spaceId, row.LeaseId, row.TenantId, row.TenantName, true,
+                    row.LeaseGroupId, row.Status, row.StartDate, row.EndDate, row.TerminationDate)
+                : new SpaceActiveTenantRow(
+                    spaceId, 0, 0, string.Empty, false,
+                    null, default, default, default, null)));
         }
         return result;
     }

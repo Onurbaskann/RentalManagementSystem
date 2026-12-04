@@ -15,6 +15,8 @@ public interface ISpaceService
     Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId);
     Task<SpaceDetailDto> GetDetailAsync(int spaceId);
     Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId);
+    Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(int spaceId);
+    Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(int spaceId);
     Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId);
     Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input);
     Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input);
@@ -50,6 +52,7 @@ public interface ISpaceAttributeService
 public interface ISpaceRateService
 {
     Task<List<SpaceRateDto>> GetListAsync(int spaceId);
+    Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(int spaceId);
     Task<int> SaveAsync(SpaceRateInput input);
     Task DeleteAsync(int expectedSpaceId, int rateId);
 }

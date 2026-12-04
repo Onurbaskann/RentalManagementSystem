@@ -85,6 +85,8 @@ public class SpaceRateRepository(ApplicationDbContext ctx) : RepositoryBase<Spac
             .Select(r => new
             {
                 r.SpaceId,
+                r.TenantCategoryId,
+                r.ChargeTypeId,
                 CategoryName = r.TenantCategory.Name,
                 ChargeTypeName = r.ChargeType.Name,
                 r.CalculationMethod,
@@ -94,8 +96,19 @@ public class SpaceRateRepository(ApplicationDbContext ctx) : RepositoryBase<Spac
             .ToListAsync();
 
         return rows.Select(r => (r.SpaceId, new KiraTakip.Models.Dtos.RateHierarchy.ParentRateRowDto(
-            r.CategoryName, r.ChargeTypeName, r.CalculationMethod, r.UnitValue, r.KdvRate, null))).ToList();
+            r.CategoryName, r.ChargeTypeName, r.CalculationMethod, r.UnitValue, r.KdvRate, r.TenantCategoryId, r.ChargeTypeId, null))).ToList();
     }
+
+    public Task<List<KiraTakip.Models.Dtos.Space.SpaceDescendantRateRow>> GetDescendantRowsAsync(int spaceId, string spacePath)
+        => _dbSet.AsNoTracking()
+            .Where(r => !r.IsDeleted && !r.Space.IsDeleted && r.SpaceId != spaceId && r.Space.Path.StartsWith(spacePath))
+            .OrderBy(r => r.Space.Path)
+            .ThenBy(r => r.TenantCategory.Order)
+            .ThenBy(r => r.ChargeType.SortOrder)
+            .Select(r => new KiraTakip.Models.Dtos.Space.SpaceDescendantRateRow(
+                r.SpaceId, r.Space.Code, r.Space.Name, r.Space.Path, r.TenantCategory.Name, r.ChargeType.Name,
+                r.CalculationMethod, r.UnitValue, r.KdvRate))
+            .ToListAsync();
 
     public Task<SpaceRate?> GetByKeyAsync(int spaceId, int tenantCategoryId, int chargeTypeId)
         => _dbSet.FirstOrDefaultAsync(r => r.SpaceId == spaceId

@@ -54,6 +54,9 @@ public static class SpaceTreePolicy
         return ids[0];
     }
 
+    public static string GetRelativeNamePath(string path, int rootId, IReadOnlyDictionary<int, string> names)
+        => string.Join(" / ", ParseIds(path).Where(id => id != rootId && names.ContainsKey(id)).Select(id => names[id]));
+
     private static List<int> ParseIds(string path)
         => path.Split(Separator, StringSplitOptions.RemoveEmptyEntries)
                .Select(s => int.Parse(s, CultureInfo.InvariantCulture))

@@ -398,6 +398,7 @@ public class SpaceServiceTests : IDisposable
         Assert.Equal(20m, rule.KdvRate);
         Assert.StartsWith("Rez Borc", rule.ChargeTypeName);
         Assert.Null(rule.InheritedFromName);
+        Assert.Equal(await _ctx.RezervasyonTarifeler.Where(r => r.SpaceId == child).Select(r => r.Id).SingleAsync(), rule.OwnRuleId);
     }
 
     [Fact]
@@ -409,7 +410,81 @@ public class SpaceServiceTests : IDisposable
 
         Assert.Equal($"Ad {Code("A")}", rule.InheritedFromName);
         Assert.Equal(250m, rule.PeriodRate);
-        Assert.Empty(typeof(SpaceReservationRuleDto).GetProperties().Where(p => p.Name.EndsWith("Id", StringComparison.Ordinal)));
+        Assert.Null(rule.OwnRuleId);
+        Assert.Empty(typeof(SpaceReservationRuleDto).GetProperties()
+            .Where(p => p.Name.EndsWith("Id", StringComparison.Ordinal) && p.Name != nameof(SpaceReservationRuleDto.OwnRuleId)));
+    }
+
+    [Fact]
+    public async Task GetDescendantReservationRules_ReturnsOwnRulesOfAllLevels_ExcludingSelectedNode()
+    {
+        var (root, child, grandChild) = await NewRuleTreeAsync();
+        var chargeTypeId = await _ctx.RezervasyonTarifeler.Where(r => r.SpaceId == child).Select(r => r.ChargeTypeId).SingleAsync();
+        _ctx.RezervasyonTarifeler.Add(new ReservationRateOverride
+        {
+            SpaceId = grandChild, ChargeTypeId = chargeTypeId, FreeDurationMinutes = 0, BillingPeriodMinutes = 60,
+            PeriodRate = 90m, KdvRate = 0m, IsActive = false
+        });
+        await _ctx.SaveChangesAsync();
+
+        var fromRoot = await _svc.Spaces.GetDescendantReservationRulesAsync(root);
+        Assert.Equal([child, grandChild], fromRoot.Select(r => r.SpaceId));
+        var deep = fromRoot[1];
+        Assert.Equal($"Ad {Code("A")} / Ad {Code("B")}", deep.RelativePath);
+        Assert.Equal(90m, deep.PeriodRate);
+        Assert.False(deep.IsActive);
+        Assert.True(fromRoot[0].IsActive);
+
+        var fromChild = Assert.Single(await _svc.Spaces.GetDescendantReservationRulesAsync(child));
+        Assert.Equal(grandChild, fromChild.SpaceId);
+        Assert.Empty(await _svc.Spaces.GetDescendantReservationRulesAsync(grandChild));
+    }
+
+    [Fact]
+    public async Task GetDescendantReservationRules_OutOfScopeSpace_IsForbidden()
+    {
+        var (root, child, _) = await NewRuleTreeAsync();
+        var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(child)).Path));
+
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetDescendantReservationRulesAsync(root), "Space.Forbidden");
+    }
+
+    [Fact]
+    public async Task GetEditLockInfo_IsTrueOnlyForOpenLeaseOnTheSpaceItself()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var child = await AddChildAsync(root, typeId, Code("A"));
+        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(root)).HasOpenLeaseForAreaLock);
+
+        var today = TestBusinessClock.Create().Today;
+        var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"EL{_uid}", Name = $"Kilit Kiraci {_uid}" };
+        _ctx.Tenants.Add(tenant);
+        await _ctx.SaveChangesAsync();
+        _ctx.Leases.Add(new Lease
+        {
+            LeaseNo = $"EL-{_uid}",
+            TenantId = tenant.Id,
+            StartDate = today.AddDays(-30),
+            EndDate = today.AddDays(30),
+            Status = LeaseStatus.Active,
+            Areas = [new LeaseArea { SpaceId = child, RentedArea = 10m, SnapshotPath = (await LoadAsync(child)).Path }]
+        });
+        await _ctx.SaveChangesAsync();
+
+        Assert.True((await _svc.Spaces.GetEditLockInfoAsync(child)).HasOpenLeaseForAreaLock);
+        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(root)).HasOpenLeaseForAreaLock);
+    }
+
+    [Fact]
+    public async Task GetEditLockInfo_OutOfScopeSpace_IsForbidden()
+    {
+        var typeId = await NewTypeAsync();
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
+        var other = (await _svc.Spaces.CreateAsync(Root(typeId, Code("O")))).Id;
+        var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(root)).Path));
+
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetEditLockInfoAsync(other), "Space.Forbidden");
     }
 
     [Fact]

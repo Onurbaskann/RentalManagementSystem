@@ -64,6 +64,8 @@ public static class SpaceChangePolicy
     public static bool HasValidAreaDecimals(decimal area)
         => KiraTakip.Domain.Common.FieldRules.HasAtMostDecimals(area, AreaDecimals);
 
+    public static bool IsAreaLocked(SpaceOpenRecords openRecords) => openRecords.OnSelf.OpenLease;
+
     public static IReadOnlyList<SpaceChangeViolation> GetUpdateViolations(
         SpaceState current,
         SpaceState requested,
@@ -81,7 +83,7 @@ public static class SpaceChangePolicy
             violations.Add(SpaceChangeViolation.AreaTooManyDecimals);
         else if (!IsAreaAtMostMax(requested.Area))
             violations.Add(SpaceChangeViolation.AreaTooLarge);
-        else if (requested.Area != current.Area && openRecords.OnSelf.OpenLease)
+        else if (requested.Area != current.Area && IsAreaLocked(openRecords))
             violations.Add(SpaceChangeViolation.AreaChangeWithOpenLease);
 
         if (requested.Usage != current.Usage)

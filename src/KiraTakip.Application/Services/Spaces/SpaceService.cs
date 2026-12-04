@@ -76,9 +76,10 @@ public class SpaceService(
         foreach (var root in roots)
         {
             var subtree = rows.Where(r => r.Path.StartsWith(root.Path, StringComparison.Ordinal)).ToList();
-            var parentIds = subtree.Where(r => r.ParentId != null).Select(r => r.ParentId!.Value).ToHashSet();
+            var withRentableDescendant = SpaceOccupancyPolicy.GetIdsWithActiveRentableDescendant(
+                subtree.Select(r => (r.Id, r.ParentId, r.Usage, r.IsActive)));
             var leafStates = subtree
-                .Where(r => SpaceRootOccupancy.IsCountedLeaf(r.IsActive, r.Usage, parentIds.Contains(r.Id)))
+                .Where(r => SpaceOccupancyPolicy.IsCountedRentableUnit(r.IsActive, r.Usage, withRentableDescendant.Contains(r.Id)))
                 .Select(r => states[r.Id])
                 .ToList();
             result[root.Id] = SpaceRootOccupancy.FromLeaves(states[root.Id], leafStates);
@@ -158,7 +159,30 @@ public class SpaceService(
             ? null
             : new SpaceReservationRuleDto(
                 rule.PeriodRate, rule.BillingPeriodMinutes, rule.FreeDurationMinutes, rule.KdvRate,
-                rule.ChargeType.Name, rule.SpaceId == space.Id ? null : rule.Space.Name);
+                rule.ChargeType.Name, rule.SpaceId == space.Id ? null : rule.Space.Name,
+                rule.SpaceId == space.Id ? rule.Id : null);
+    }
+
+    public async Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(int spaceId)
+    {
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        EnsureInScope(space);
+        var rows = await reservationRateRepository.GetDescendantRulesAsync(space.Id, space.Path);
+        if (rows.Count == 0)
+            return [];
+
+        var names = (await spaceRepository.GetTreeRowsAsync(space.Path)).ToDictionary(r => r.Id, r => r.Name);
+        return rows
+            .Select(r => new SpaceDescendantReservationRuleDto(
+                r.SpaceId, r.Code, r.Name, SpaceTreePolicy.GetRelativeNamePath(r.Path, space.Id, names),
+                r.PeriodRate, r.BillingPeriodMinutes, r.FreeDurationMinutes, r.KdvRate, r.ChargeTypeName, r.IsActive))
+            .ToList();
+    }
+
+    public async Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(int spaceId)
+    {
+        await EnsureInScopeAsync(spaceId);
+        return new SpaceEditLockInfoDto(SpaceChangePolicy.IsAreaLocked(await spaceRepository.GetOpenRecordsAsync(spaceId)));
     }
 
     public async Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId)

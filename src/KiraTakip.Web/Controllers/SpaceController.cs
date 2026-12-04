@@ -65,16 +65,19 @@ public class SpaceController(
         [FromQuery(Name = TabQuery)] string? tab,
         [FromQuery] TableQuery? query = null)
     {
-        var model = await BuildTreeAsync(id, nodeId ?? id, SpaceTabs.Resolve(tab), new SpaceRateFormViewModel { RootId = id }, query);
+        var model = await BuildTreeAsync(id, nodeId ?? id, string.IsNullOrWhiteSpace(tab) ? null : tab, new SpaceRateFormViewModel { RootId = id }, query);
         return model == null ? NotFound() : View(model);
     }
 
     private async Task<SpaceTreeViewModel?> BuildTreeAsync(
-        int rootId, int selectedId, string tab, SpaceRateFormViewModel rateForm, TableQuery? query = null)
+        int rootId, int selectedId, string? requestedTab, SpaceRateFormViewModel rateForm, TableQuery? query = null)
     {
         var tree = await spaceService.GetTreeAsync(rootId);
         var breadcrumb = SpaceTreeNodes.FindPath(tree, selectedId);
         if (breadcrumb == null) return null;
+        var tab = requestedTab == null
+            ? breadcrumb[^1].Children.Count > 0 ? SpaceTabs.Children : SpaceTabs.General
+            : SpaceTabs.Resolve(requestedTab);
 
         var selected = await spaceService.GetDetailAsync(selectedId);
         var attributes = await spaceAttributeService.GetListAsync();
@@ -92,16 +95,26 @@ public class SpaceController(
         query ??= new TableQuery();
         var canViewLeases = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Module);
         var canViewReservations = await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.Module);
-        var descendantIds = SpaceTreeNodes.Flatten(breadcrumb[^1]).Where(n => n.Id != selectedId).Select(n => n.Id).ToList();
+        var descendantIds = SpaceTreeNodes.Flatten(breadcrumb[^1]).Select(n => n.Id).ToList();
+        var readDescendantTariffs = tab == SpaceTabs.Rates && breadcrumb[^1].Children.Count > 0;
 
         return new SpaceTreeViewModel
         {
+            CanCreateReservationRule = await permissionService.HasPermissionAsync(PermissionCatalog.ReservationRateRule.Create),
+            CanEditReservationRule = await permissionService.HasPermissionAsync(PermissionCatalog.ReservationRateRule.Edit),
+            CanViewTenants = await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Module),
+            DescendantRates = readDescendantTariffs ? await spaceRateService.GetDescendantRatesAsync(selectedId) : [],
+            DescendantReservationRules = readDescendantTariffs ? await spaceService.GetDescendantReservationRulesAsync(selectedId) : [],
+            ChargeTypeBehaviors = chargeTypes.ToDictionary(c => c.Id, c => c.Behavior),
             CanViewLeases = canViewLeases,
             CanViewReservations = canViewReservations,
+            CanCreateLease = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Create)
+                || await permissionService.HasPermissionAsync(PermissionCatalog.Lease.CreateGroup),
+            CanCreateReservation = await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.Create),
             ListQuery = query,
-            TenantLabels = canViewLeases && descendantIds.Count > 0
-                ? await leaseService.GetSpaceTenantLabelsAsync(new GetSpaceTenantLabelsInput(descendantIds))
-                : new Dictionary<int, string>(),
+            LeaseSummaries = canViewLeases && descendantIds.Count > 0
+                ? await leaseService.GetSpaceLeaseSummariesAsync(new GetSpaceLeaseSummariesInput(descendantIds))
+                : new Dictionary<int, SpaceLeaseSummaryDto>(),
             LeaseCount = canViewLeases ? await leaseService.GetSpaceLeaseCountAsync(new GetSpaceLeaseCountInput(selectedId)) : 0,
             ReservationCount = canViewReservations
                 ? await reservationService.GetSpaceReservationCountAsync(new GetSpaceReservationCountInput(selectedId))
@@ -302,6 +315,12 @@ public class SpaceController(
         var storedAddress = await spaceService.GetAddressAsync(id);
         var definitions = await spaceAttributeService.GetListAsync();
         var values = await spaceAttributeService.GetValuesAsync(id);
+        var types = await spaceTypeService.GetListAsync();
+        var recommendedIds = types.FirstOrDefault(t => t.Id == detail.SpaceTypeId)?.DefaultAttributeIds.ToHashSet() ?? [];
+        var visibleAttributes = definitions
+            .Where(a => a.IsActive || values.Any(v => v.AttributeDefinitionId == a.Id))
+            .OrderByDescending(a => recommendedIds.Contains(a.Id))
+            .ToList();
         var current = attributes != null
             ? attributes.Values.GroupBy(v => v.AttributeDefinitionId).ToDictionary(g => g.Key, g => g.Last().Value ?? string.Empty)
             : values.ToDictionary(v => v.AttributeDefinitionId, v => v.Value);
@@ -326,7 +345,7 @@ public class SpaceController(
                 IsPreAllocatable = detail.IsPreAllocatable,
                 IsShared = detail.IsShared
             },
-            Types = (await spaceTypeService.GetListAsync()).Where(t => t.IsActive || t.Id == detail.SpaceTypeId).ToList(),
+            Types = types.Where(t => t.IsActive || t.Id == detail.SpaceTypeId).ToList(),
             Address = address ?? new SpaceAddressFormViewModel
             {
                 RootId = rootId,
@@ -335,8 +354,10 @@ public class SpaceController(
                 Neighborhood = storedAddress?.Neighborhood ?? string.Empty,
                 Address = storedAddress?.Address ?? string.Empty
             },
-            Attributes = definitions.Where(a => a.IsActive || values.Any(v => v.AttributeDefinitionId == a.Id)).ToList(),
-            AttributeValues = current
+            Attributes = visibleAttributes,
+            AttributeValues = current,
+            RecommendedAttributeIds = recommendedIds,
+            AreaLocked = (await spaceService.GetEditLockInfoAsync(id)).HasOpenLeaseForAreaLock
         };
     }
 

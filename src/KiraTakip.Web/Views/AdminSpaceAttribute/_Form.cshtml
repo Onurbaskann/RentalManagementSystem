@@ -7,6 +7,7 @@
 
 <div class="max-w-[600px] mx-auto">
     <div class="page-header">
+        <a href="/Admin/SpaceAttribute" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Alan Özellikleri</a>
         <div class="page-title">@(isEdit ? "Alan Özelliğini Düzenle" : "Yeni Alan Özelliği")</div>
     </div>
 
@@ -17,10 +18,12 @@
             <div class="form-group">
                 <label class="form-label">Kod <span class="text-red-500">*</span></label>
                 <input name="Code" value="@Model.Code" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceAttributeInputRules.CodeMaxLength" />
+                @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Code), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Ad <span class="text-red-500">*</span></label>
                 <input name="Name" value="@Model.Name" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceAttributeInputRules.NameMaxLength" />
+                @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Name), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Veri Tipi <span class="text-red-500">*</span></label>
@@ -30,11 +33,13 @@
                         <option value="@dataType" selected="@(dataType == Model.DataType)">@SpaceDisplay.DataType(dataType)</option>
                     }
                 </select>
+                @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.DataType), null, new { @class = "form-error" })
             </div>
             <div class="form-group" x-show="type === 'List'" x-cloak>
                 <label class="form-label">Seçenekler</label>
                 <textarea name="Options" rows="4" class="form-control">@Model.Options</textarea>
                 <div class="text-xs text-muted mt-1">Her satıra bir seçenek yazın.</div>
+                @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Options), null, new { @class = "form-error" })
             </div>
 
             <div class="flex gap-2 mt-4">

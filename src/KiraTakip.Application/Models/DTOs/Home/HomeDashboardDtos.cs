@@ -137,5 +137,6 @@ public class VacantSpaceSummary
     public int SpaceId { get; set; }
     public string RootSpaceName { get; set; } = string.Empty;
     public string SpaceName { get; set; } = string.Empty;
+    public string RelativePath { get; set; } = string.Empty;
     public decimal Area { get; set; }
 }

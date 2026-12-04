@@ -325,4 +325,73 @@ public class SpaceOccupancyPolicyStateTests
         Assert.All(states.Values, s => Assert.Equal(SpaceOccupancyState.Empty, s));
         Assert.Equal(7, states.Count);
     }
+
+    private static int[] CountedIds(params (string Path, SpaceUsage Usage, bool IsActive)[] specs)
+    {
+        var nodes = specs.Select(s => (Id: IdOf(s.Path), ParentId: ParentIdOf(s.Path), s.Usage, s.IsActive)).ToList();
+        var withDescendant = SpaceOccupancyPolicy.GetIdsWithActiveRentableDescendant(nodes);
+        return nodes
+            .Where(n => SpaceOccupancyPolicy.IsCountedRentableUnit(n.IsActive, n.Usage, withDescendant.Contains(n.Id)))
+            .Select(n => n.Id)
+            .Order()
+            .ToArray();
+    }
+
+    private static int? ParentIdOf(string path)
+    {
+        var ids = path.Trim('/').Split('/');
+        return ids.Length < 2 ? null : int.Parse(ids[^2]);
+    }
+
+    [Fact]
+    public void Counted_RentableFloorWithOnlyNotRentableOrInactiveChildren_CountsFloor()
+    {
+        var counted = CountedIds(
+            ("/1/", SpaceUsage.NotRentable, true),
+            ("/1/2/", SpaceUsage.Rentable, true),
+            ("/1/2/3/", SpaceUsage.NotRentable, true),
+            ("/1/2/4/", SpaceUsage.Rentable, false));
+
+        Assert.Equal([2], counted);
+    }
+
+    [Fact]
+    public void Counted_RentableBuildingOverNotRentableFloor_CountsOnlyOffices()
+    {
+        var counted = CountedIds(
+            ("/1/", SpaceUsage.Rentable, true),
+            ("/1/2/", SpaceUsage.NotRentable, true),
+            ("/1/2/3/", SpaceUsage.Rentable, true),
+            ("/1/2/4/", SpaceUsage.Rentable, true));
+
+        Assert.Equal([3, 4], counted);
+    }
+
+    [Fact]
+    public void Counted_DeepRentableChain_CountsOnlyDeepestUnits()
+    {
+        var counted = CountedIds(
+            ("/1/", SpaceUsage.Rentable, true),
+            ("/1/2/", SpaceUsage.Rentable, true),
+            ("/1/2/3/", SpaceUsage.Rentable, true),
+            ("/1/2/3/4/", SpaceUsage.Rentable, true),
+            ("/1/2/3/5/", SpaceUsage.Rentable, true));
+
+        Assert.Equal([4, 5], counted);
+    }
+
+    [Fact]
+    public void Counted_RentableLeaf_IsCounted()
+        => Assert.Equal([1], CountedIds(("/1/", SpaceUsage.Rentable, true)));
+
+    [Fact]
+    public void Counted_InactiveMiddleNodeWithActiveRentableGrandchild_ExcludesAncestors()
+    {
+        var counted = CountedIds(
+            ("/1/", SpaceUsage.Rentable, true),
+            ("/1/2/", SpaceUsage.Rentable, false),
+            ("/1/2/3/", SpaceUsage.Rentable, true));
+
+        Assert.Equal([3], counted);
+    }
 }

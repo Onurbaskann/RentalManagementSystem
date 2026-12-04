@@ -13,6 +13,7 @@ public interface IReservationRateOverrideRepository : IRepositoryBase<Reservatio
     /// </summary>
     Task<ReservationRateOverride?> GetActiveForSpaceAsync(int spaceId, string spacePath, bool includeSelf = true);
 
+    Task<List<KiraTakip.Models.Dtos.Space.SpaceDescendantRuleRow>> GetDescendantRulesAsync(int spaceId, string spacePath);
     Task<ReservationRateOverride?> GetInheritedForSpaceAsync(int spaceId);
     Task<ReservationRateOverride?> GetForSpaceAsync(int spaceId);
     Task<ReservationRateOverride?> GetWithSpaceAsync(int id);

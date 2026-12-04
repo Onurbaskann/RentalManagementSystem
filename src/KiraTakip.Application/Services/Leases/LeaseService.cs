@@ -50,7 +50,8 @@ public class LeaseService(
     IDocumentService documentService,
     IPermissionScopeReader scopeReader,
     IBusinessClock clock,
-    IPreAllocationRepository preAllocationRepository) : ILeaseService, ITransactionalService
+    IPreAllocationRepository preAllocationRepository,
+    IOperationalPolicyProvider operationalPolicyProvider) :ILeaseService, ITransactionalService
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
@@ -789,25 +790,40 @@ public class LeaseService(
         var path = await GetScopedSpacePathAsync(input.SpaceId);
         var result = await leaseRepository.GetSubtreePagedListAsync(path, input.Query, scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(result.Items);
+        var threshold = operationalPolicyProvider.Current.LeaseExpiringSoonStatusDays;
+        foreach (var item in result.Items)
+            item.IsExpiringSoon = LeaseOccupancyPolicy.IsExpiringSoon(
+                item.Status, item.StartDate, item.EndDate, item.TerminationDate, clock.Today, threshold);
         return result;
     }
 
     public async Task<int> GetSpaceLeaseCountAsync(GetSpaceLeaseCountInput input)
         => await leaseRepository.CountSubtreeAsync(await GetScopedSpacePathAsync(input.SpaceId), scopeReader.SpaceScope);
 
-    public async Task<Dictionary<int, string>> GetSpaceTenantLabelsAsync(GetSpaceTenantLabelsInput input)
+    public async Task<Dictionary<int, SpaceLeaseSummaryDto>> GetSpaceLeaseSummariesAsync(GetSpaceLeaseSummariesInput input)
     {
         var rows = await leaseRepository.GetActiveTenantRowsAsync(input.SpaceIds, scopeReader.SpaceScope);
-        var labels = new Dictionary<int, string>();
+        var threshold = operationalPolicyProvider.Current.LeaseExpiringSoonStatusDays;
+        var today = clock.Today;
+        var summaries = new Dictionary<int, SpaceLeaseSummaryDto>();
         foreach (var group in rows.GroupBy(row => row.SpaceId))
         {
             if (group.Any(row => !row.IsVisible)) continue;
             var tenants = group.GroupBy(row => row.TenantId).ToList();
-            labels[group.Key] = tenants.Count == 1
+            var label = tenants.Count == 1
                 ? tenants[0].First().TenantName
                 : $"Grup ({tenants.Count} kiracı)";
+
+            var leaseIds = group.Select(row => row.LeaseId).Distinct().ToList();
+            var groupIds = group.Select(row => row.LeaseGroupId).Distinct().ToList();
+            int? leaseId = leaseIds.Count == 1 ? leaseIds[0] : null;
+            int? leaseGroupId = leaseId == null && groupIds.Count == 1 ? groupIds[0] : null;
+
+            var isExpiringSoon = group.All(row => LeaseOccupancyPolicy.IsExpiringSoon(
+                row.Status, row.StartDate, row.EndDate, row.TerminationDate, today, threshold));
+            summaries[group.Key] = new SpaceLeaseSummaryDto(label, leaseId, leaseGroupId, isExpiringSoon);
         }
-        return labels;
+        return summaries;
     }
 
     private async Task<string> GetScopedSpacePathAsync(int spaceId)

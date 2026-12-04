@@ -143,6 +143,73 @@ public class SpaceCatalogServiceTests : IDisposable
         Assert.True((await _ctx.SpaceRates.IgnoreQueryFilters().SingleAsync(r => r.Id == first)).IsDeleted);
     }
 
+    private async Task<(int CategoryId, int ChargeTypeId)> NewRateKeysAsync()
+    {
+        var category = new Category { Type = CategoryType.Tenant, Name = $"K{_uid}", Code = $"ZK{_uid}", Order = 1 };
+        var chargeType = new ChargeType { Name = $"B{_uid}", Code = $"ZB{_uid}", SortOrder = 1 };
+        _ctx.AddRange(category, chargeType);
+        await _ctx.SaveChangesAsync();
+        return (category.Id, chargeType.Id);
+    }
+
+    [Fact]
+    public async Task Rate_NullKdvOrUnitValue_IsRejectedWithFieldAndZeroKdvIsAccepted()
+    {
+        var rootId = await NewRootAsync();
+        var (categoryId, chargeTypeId) = await NewRateKeysAsync();
+        var valid = new SpaceRateInput(rootId, categoryId, chargeTypeId, CalculationMethod.Fixed, 10m, 20m);
+
+        var kdv = await Assert.ThrowsAsync<KiraTakip.Infrastructure.Exceptions.BusinessValidationException>(
+            () => _svc.Rates.SaveAsync(valid with { KdvRate = null }));
+        Assert.Equal("KdvRate", kdv.Field);
+        var value = await Assert.ThrowsAsync<KiraTakip.Infrastructure.Exceptions.BusinessValidationException>(
+            () => _svc.Rates.SaveAsync(valid with { UnitValue = null }));
+        Assert.Equal("UnitValue", value.Field);
+        Assert.Empty(await _svc.Rates.GetListAsync(rootId));
+
+        await _svc.Rates.SaveAsync(valid with { KdvRate = 0m });
+        Assert.Equal(0m, Assert.Single(await _svc.Rates.GetListAsync(rootId)).KdvRate);
+    }
+
+    [Fact]
+    public async Task GetDescendantRates_ReturnsAllLevelsWithRelativePath_ExcludingSelectedNode()
+    {
+        var typeId = await _svc.Types.CreateAsync(TypeInput($"ZT{_uid}"));
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}R"))).Id;
+        var a = (await _svc.Spaces.CreateAsync(Child(root, typeId, $"Z{_uid}A"))).Id;
+        var b = (await _svc.Spaces.CreateAsync(Child(a, typeId, $"Z{_uid}B"))).Id;
+        var (categoryId, chargeTypeId) = await NewRateKeysAsync();
+        foreach (var spaceId in new[] { root, a, b })
+            await _svc.Rates.SaveAsync(new SpaceRateInput(spaceId, categoryId, chargeTypeId, CalculationMethod.Fixed, 10m + spaceId, 20m));
+
+        var fromRoot = await _svc.Rates.GetDescendantRatesAsync(root);
+
+        Assert.Equal([a, b], fromRoot.Select(r => r.SpaceId));
+        Assert.Equal($"Ad Z{_uid}A / Ad Z{_uid}B", fromRoot[1].RelativePath);
+        Assert.Equal($"Ad Z{_uid}A", fromRoot[0].RelativePath);
+        Assert.Equal($"K{_uid}", fromRoot[0].CategoryName);
+        Assert.Equal($"B{_uid}", fromRoot[0].ChargeTypeName);
+        Assert.Equal(10m + b, fromRoot[1].UnitValue);
+        Assert.Equal(b, Assert.Single(await _svc.Rates.GetDescendantRatesAsync(a)).SpaceId);
+
+        var scoped = new SpaceTestServices(_ctx, TestScopes.For((await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == a)).Path));
+        await AssertBusinessErrorAsync(() => scoped.Rates.GetDescendantRatesAsync(root), "Space.Forbidden");
+    }
+
+    [Fact]
+    public async Task ParentRateRows_CarryCategoryAndChargeTypeIds()
+    {
+        var rootId = await NewRootAsync();
+        var (categoryId, chargeTypeId) = await NewRateKeysAsync();
+        await _svc.Rates.SaveAsync(new SpaceRateInput(rootId, categoryId, chargeTypeId, CalculationMethod.Fixed, 10m, 20m));
+
+        var rows = await new KiraTakip.Repositories.Spaces.SpaceRateRepository(_ctx).GetParentRowsAsync([rootId], null);
+
+        var row = Assert.Single(rows).Row;
+        Assert.Equal(categoryId, row.TenantCategoryId);
+        Assert.Equal(chargeTypeId, row.ChargeTypeId);
+    }
+
     [Theory]
     [InlineData("12.345", "UnitValue", "20", false)]
     [InlineData("12.34", "UnitValue", "20", true)]

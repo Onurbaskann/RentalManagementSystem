@@ -1,4 +1,5 @@
-﻿using KiraTakip.Models.Dtos.RateHierarchy;
+﻿using KiraTakip.Infrastructure.Hashids;
+using KiraTakip.Models.Dtos.RateHierarchy;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
@@ -13,6 +14,8 @@ public static class ParentRateViewModelMapper
                 Description = data.Description,
                 Rows = data.Rows.Select(row => new ParentRateRowViewModel
                 {
+                    TenantCategoryHash = row.TenantCategoryId.ToHashId(),
+                    ChargeTypeHash = row.ChargeTypeId.ToHashId(),
                     CategoryName = row.CategoryName,
                     ChargeTypeName = row.ChargeTypeName,
                     CalculationMethod = row.CalculationMethod,

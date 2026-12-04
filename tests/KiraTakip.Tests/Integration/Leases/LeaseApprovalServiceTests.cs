@@ -947,7 +947,8 @@ public class LeaseApprovalServiceTests : IDisposable
                 new UnitOfWork(_context), TestBusinessClock.Create()),
             scopeContext,
             TestBusinessClock.Create(),
-            new PreAllocationRepository(_context, TestBusinessClock.Create()));
+            new PreAllocationRepository(_context, TestBusinessClock.Create()),
+            new TestOperationalPolicyProvider());
     }
 
     private IChargeGenerationService CreateChargeGenerationService()

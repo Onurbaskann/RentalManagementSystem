@@ -179,7 +179,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             CreateDocumentService(actorUserId),
             _scopeContext,
             TestBusinessClock.Create(),
-            new PreAllocationRepository(context, TestBusinessClock.Create()));
+            new PreAllocationRepository(context, TestBusinessClock.Create()),
+            new TestOperationalPolicyProvider());
     }
 
     private DocumentService CreateDocumentService(string actorUserId)

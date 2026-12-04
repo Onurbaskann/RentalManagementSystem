@@ -7,6 +7,7 @@
 
 <div class="max-w-[600px] mx-auto">
     <div class="page-header">
+        <a href="/Admin/SpaceType" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Alan Türleri</a>
         <div class="page-title">@(isEdit ? "Alan Türünü Düzenle" : "Yeni Alan Türü")</div>
     </div>
 
@@ -17,14 +18,17 @@
             <div class="form-group">
                 <label class="form-label">Kod <span class="text-red-500">*</span></label>
                 <input name="Code" value="@Model.Code" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceTypeInputRules.CodeMaxLength" />
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.Code), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Ad <span class="text-red-500">*</span></label>
                 <input name="Name" value="@Model.Name" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceTypeInputRules.NameMaxLength" />
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.Name), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Sıra</label>
                 <input name="SortOrder" type="number" value="@Model.SortOrder" class="form-control w-24" />
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.SortOrder), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Varsayılan Kullanım</label>
@@ -34,12 +38,14 @@
                         <option value="@usage" selected="@(usage == Model.DefaultUsage)">@SpaceDisplay.Usage(usage)</option>
                     }
                 </select>
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.DefaultUsage), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" name="DefaultIsPreAllocatable" value="true" checked="@Model.DefaultIsPreAllocatable" class="w-4 h-4 accent-primary cursor-pointer" />
                     <span class="form-label mb-0">Varsayılan olarak ön tahsise açık</span>
                 </label>
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.DefaultIsPreAllocatable), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Varsayılan Özellikler</label>
@@ -56,6 +62,7 @@
                         <div class="text-xs text-muted">Tanımlı özellik yok.</div>
                     }
                 </div>
+                @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.DefaultAttributeIds), null, new { @class = "form-error" })
             </div>
 
             <div class="flex gap-2 mt-4">

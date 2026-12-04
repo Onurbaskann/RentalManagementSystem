@@ -31,6 +31,8 @@ public class LeaseListItemDto
     public bool IsRentFree { get; set; }
     public LeaseStatus Status { get; set; }
     public int AreaCount { get; set; }
+    public DateTime? TerminationDate { get; set; }
+    public bool IsExpiringSoon { get; set; }
 
     public int SpaceId => Area?.SpaceId ?? 0;
     public string SpaceName => Area?.SpaceName ?? string.Empty;

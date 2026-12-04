@@ -1,0 +1,16 @@
+@using KiraTakip.Models.Dtos.Space
+@using KiraTakip.Web.Models.ViewModels
+@model (SpaceRateDto? Own, ParentRateRowViewModel? Parent)
+@if (Model.Own != null)
+{
+    <span class="font-semibold text-slate-800">@Model.Own.UnitValue.Tl()@(Model.Own.CalculationMethod == CalculationMethod.M2 ? " / m²" : string.Empty)</span>
+    <span class="block text-[11px] text-muted">@Model.Own.KdvRate.Yuzde() KDV</span>
+}
+else if (Model.Parent != null)
+{
+    <span class="text-slate-400">üst: @Model.Parent.UnitValue.Tl()@(Model.Parent.CalculationMethod == CalculationMethod.M2 ? " / m²" : string.Empty)</span>
+}
+else
+{
+    <span class="text-slate-300">—</span>
+}

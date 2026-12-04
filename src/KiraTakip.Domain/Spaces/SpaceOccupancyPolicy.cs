@@ -96,6 +96,24 @@ public static class SpaceOccupancyPolicy
         return states;
     }
 
+    public static bool IsCountedRentableUnit(bool isActive, SpaceUsage usage, bool hasActiveRentableDescendant)
+        => isActive && usage == SpaceUsage.Rentable && !hasActiveRentableDescendant;
+
+    public static HashSet<int> GetIdsWithActiveRentableDescendant(
+        IEnumerable<(int Id, int? ParentId, SpaceUsage Usage, bool IsActive)> nodes)
+    {
+        var list = nodes.ToList();
+        var parentById = list.ToDictionary(n => n.Id, n => n.ParentId);
+        var result = new HashSet<int>();
+        foreach (var node in list.Where(n => n.IsActive && n.Usage == SpaceUsage.Rentable))
+        {
+            var parent = node.ParentId;
+            while (parent is int id && parentById.ContainsKey(id) && result.Add(id))
+                parent = parentById[id];
+        }
+        return result;
+    }
+
     private static SpaceOccupancyState ResolveState(
         (int Id, string Path, SpaceUsage Usage, bool IsActive) node,
         HashSet<string> leasePaths,

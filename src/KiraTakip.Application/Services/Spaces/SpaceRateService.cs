@@ -23,6 +23,7 @@ public class SpaceRateService(
     IUnitOfWork uow) : ISpaceRateService
 {
     private const string ValueField = "UnitValue";
+    private const string KdvField = "KdvRate";
     private const string SpaceField = "SpaceId";
     private const string ForbiddenCode = "Space.Forbidden";
 
@@ -32,6 +33,21 @@ public class SpaceRateService(
         return (await rateRepository.GetBySpaceAsync(spaceId))
             .Select(r => new SpaceRateDto(
                 r.Id, r.SpaceId, r.TenantCategoryId, r.ChargeTypeId, r.CalculationMethod, r.UnitValue, r.KdvRate))
+            .ToList();
+    }
+
+    public async Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(int spaceId)
+    {
+        var space = await GetSpaceInScopeAsync(spaceId);
+        var rows = await rateRepository.GetDescendantRowsAsync(space.Id, space.Path);
+        if (rows.Count == 0)
+            return [];
+
+        var names = (await spaceRepository.GetTreeRowsAsync(space.Path)).ToDictionary(r => r.Id, r => r.Name);
+        return rows
+            .Select(r => new SpaceDescendantRateDto(
+                r.SpaceId, r.Code, r.Name, SpaceTreePolicy.GetRelativeNamePath(r.Path, space.Id, names),
+                r.CategoryName, r.ChargeTypeName, r.CalculationMethod, r.UnitValue, r.KdvRate))
             .ToList();
     }
 
@@ -46,18 +62,23 @@ public class SpaceRateService(
         Guard.NotFound(await categoryRepository.GetByIdAsync(input.TenantCategoryId), "Kiracı kategorisi bulunamadı.");
         var chargeType = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId), "Borç tipi bulunamadı.");
 
+        Guard.InvalidField(input.KdvRate is null, KdvField, "KDV oranı zorunludur.", "SPACE_RATE_KDV_REQUIRED");
+        Guard.InvalidField(input.UnitValue is null, ValueField, "Tutar zorunludur.", "SPACE_RATE_VALUE_REQUIRED");
+        var kdvRate = input.KdvRate!.Value;
+        var unitValue = input.UnitValue!.Value;
+
         Guard.InvalidField(
-            !VatPolicy.IsValidRate(input.KdvRate),
-            "KdvRate",
+            !VatPolicy.IsValidRate(kdvRate),
+            KdvField,
             VatPolicy.InvalidRateMessage,
             "SPACE_RATE_INVALID_KDV");
         Guard.InvalidField(
-            !RateValueInputRules.IsValidUnitValue(input.UnitValue),
+            !RateValueInputRules.IsValidUnitValue(unitValue),
             ValueField,
             RateValueInputRules.InvalidUnitValueMessage,
             "SPACE_RATE_INVALID_VALUE");
         Guard.InvalidField(
-            !RateValuePolicy.IsValid(input.UnitValue, input.KdvRate, input.CalculationMethod, chargeType.Behavior),
+            !RateValuePolicy.IsValid(unitValue, kdvRate, input.CalculationMethod, chargeType.Behavior),
             ValueField,
             "Tarife değerleri geçersiz.",
             "SPACE_RATE_INVALID_VALUE");
@@ -74,8 +95,8 @@ public class SpaceRateService(
             await rateRepository.AddAsync(rate);
         }
         rate.CalculationMethod = input.CalculationMethod;
-        rate.UnitValue = input.UnitValue;
-        rate.KdvRate = input.KdvRate;
+        rate.UnitValue = unitValue;
+        rate.KdvRate = kdvRate;
         await uow.SaveChangesAsync();
         return rate.Id;
     }

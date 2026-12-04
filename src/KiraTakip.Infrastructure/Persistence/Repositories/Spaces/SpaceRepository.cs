@@ -43,7 +43,7 @@ public class SpaceRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
 
         var term = query.Q?.Trim();
         if (!string.IsNullOrEmpty(term))
-            roots = roots.Where(s => s.Name.Contains(term) || s.Code.Contains(term)
+            roots = roots.Where(s => s.Name.Contains(term) || s.Code.Contains(term) || s.SpaceType.Name.Contains(term)
                 || (s.Address != null && (s.Address.City.Contains(term) || s.Address.District.Contains(term))));
 
         var ordered = roots.OrderBy(s => s.Depth).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ThenBy(s => s.Id)

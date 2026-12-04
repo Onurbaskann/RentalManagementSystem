@@ -69,9 +69,6 @@ public record SpaceRootOccupancy(
 {
     public int RentableCount => Empty + PreAllocated + PartiallyOccupied + Occupied;
 
-    public static bool IsCountedLeaf(bool isActive, SpaceUsage usage, bool hasChildren)
-        => isActive && usage == SpaceUsage.Rentable && !hasChildren;
-
     public static SpaceRootOccupancy FromLeaves(SpaceOccupancyState state, IReadOnlyCollection<SpaceOccupancyState> leafStates)
         => new(
             state,
@@ -152,7 +149,56 @@ public record SpaceReservationRuleDto(
     int FreeDurationMinutes,
     decimal KdvRate,
     string ChargeTypeName,
-    string? InheritedFromName);
+    string? InheritedFromName,
+    int? OwnRuleId);
+
+public record SpaceDescendantRateRow(
+    int SpaceId,
+    string Code,
+    string Name,
+    string Path,
+    string CategoryName,
+    string ChargeTypeName,
+    CalculationMethod CalculationMethod,
+    decimal UnitValue,
+    decimal KdvRate);
+
+public record SpaceDescendantRateDto(
+    int SpaceId,
+    string Code,
+    string Name,
+    string RelativePath,
+    string CategoryName,
+    string ChargeTypeName,
+    CalculationMethod CalculationMethod,
+    decimal UnitValue,
+    decimal KdvRate);
+
+public record SpaceDescendantRuleRow(
+    int SpaceId,
+    string Code,
+    string Name,
+    string Path,
+    decimal PeriodRate,
+    int BillingPeriodMinutes,
+    int FreeDurationMinutes,
+    decimal KdvRate,
+    string ChargeTypeName,
+    bool IsActive);
+
+public record SpaceDescendantReservationRuleDto(
+    int SpaceId,
+    string Code,
+    string Name,
+    string RelativePath,
+    decimal PeriodRate,
+    int BillingPeriodMinutes,
+    int FreeDurationMinutes,
+    decimal KdvRate,
+    string ChargeTypeName,
+    bool IsActive);
+
+public record SpaceEditLockInfoDto(bool HasOpenLeaseForAreaLock);
 
 public record SpaceHistoryDto(SpaceHistoryField Field, string? OldValue, string? NewValue, DateTime ChangedAt, string UserId);
 
@@ -207,8 +253,8 @@ public record SpaceRateInput(
     int TenantCategoryId,
     int ChargeTypeId,
     CalculationMethod CalculationMethod,
-    decimal UnitValue,
-    decimal KdvRate);
+    decimal? UnitValue,
+    decimal? KdvRate);
 
 public record SpaceRateDto(
     int Id,

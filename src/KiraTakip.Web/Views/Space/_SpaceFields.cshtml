@@ -2,8 +2,35 @@
 @model SpaceFieldsModel
 @{
     var f = Model.Form;
+    var typeDefaults = Model.Types.ToDictionary(t => t.Id.ToHashId(), t => new { usage = t.DefaultUsage.ToString(), preAllocatable = t.DefaultIsPreAllocatable });
+    var rentable = SpaceUsage.Rentable.ToString();
 }
 
+<script type="application/json" id="space-type-defaults">@Json.Serialize(typeDefaults)</script>
+<div x-data="{
+        rentable: '@rentable',
+        usage: '@f.Usage',
+        preAllocatable: @(f.IsPreAllocatable ? "true" : "false"),
+        shared: @(f.IsShared ? "true" : "false"),
+        usageDirty: false,
+        preDirty: false,
+        defaults: {},
+        init() { this.defaults = JSON.parse(document.getElementById('space-type-defaults').textContent); },
+        normalize() {
+            if (this.usage !== this.rentable) { this.preAllocatable = false; this.shared = false; }
+            else if (this.preAllocatable) { this.shared = false; }
+        },
+        onType(id) {
+            const d = this.defaults[id];
+            if (!d || @(Model.IsEdit ? "true" : "false")) return;
+            if (!this.usageDirty) this.usage = d.usage;
+            if (!this.preDirty) this.preAllocatable = d.preAllocatable;
+            this.normalize();
+        },
+        onUsage() { this.usageDirty = true; this.normalize(); },
+        onPre(checked) { this.preDirty = true; this.preAllocatable = checked; if (checked) this.shared = false; },
+        onShared(checked) { this.shared = checked; if (checked) this.preAllocatable = false; }
+    }">
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
     @if (!Model.IsEdit)
     {
@@ -21,7 +48,7 @@
     </div>
     <div class="form-group">
         <label class="form-label">Alan Türü <span class="text-red-500">*</span></label>
-        <select name="SpaceTypeId" class="form-control">
+        <select name="SpaceTypeId" class="form-control" x-on:change="onType($event.target.value)">
             @foreach (var type in Model.Types)
             {
                 <option value="@type.Id.ToHashId()" selected="@(type.Id == f.SpaceTypeId)">@type.Name@(type.IsActive ? "" : " (pasif)")</option>
@@ -31,7 +58,7 @@
     </div>
     <div class="form-group">
         <label class="form-label">Kullanım <span class="text-red-500">*</span></label>
-        <select name="Usage" class="form-control">
+        <select name="Usage" class="form-control" x-model="usage" x-on:change="onUsage()">
             @foreach (var usage in new[] { SpaceUsage.Rentable, SpaceUsage.Reservable, SpaceUsage.NotRentable })
             {
                 <option value="@usage" selected="@(usage == f.Usage)">@SpaceDisplay.Usage(usage)</option>
@@ -41,7 +68,11 @@
     </div>
     <div class="form-group">
         <label class="form-label">Yüzölçümü (m²) <span class="text-red-500">*</span></label>
-        <input name="Area" type="number" step="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaMax.ToString(CultureInfo.InvariantCulture)" value="@f.Area.ToString(CultureInfo.InvariantCulture)" class="form-control" />
+        <input name="Area" type="number" step="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaMax.ToString(CultureInfo.InvariantCulture)" value="@f.Area.ToString(CultureInfo.InvariantCulture)" class="form-control" @(Model.AreaLocked ? "readonly" : "") />
+        @if (Model.AreaLocked)
+        {
+            <p class="form-hint">Bu alanda açık sözleşme olduğu için alan (m²) değiştirilemez.</p>
+        }
         @Html.ValidationMessage("Area", null, new { @class = "form-error" })
     </div>
     <div class="form-group">
@@ -57,11 +88,11 @@
 </div>
 <div class="flex flex-wrap gap-x-6 gap-y-2 mb-4">
     <label class="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" name="IsPreAllocatable" value="true" checked="@f.IsPreAllocatable" class="w-4 h-4 accent-primary cursor-pointer" />
+        <input type="checkbox" name="IsPreAllocatable" value="true" checked="@f.IsPreAllocatable" :checked="preAllocatable" :disabled="usage !== rentable" x-on:change="onPre($event.target.checked)" class="w-4 h-4 accent-primary cursor-pointer" />
         <span class="text-sm">Ön tahsise açık</span>
     </label>
     <label class="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" name="IsShared" value="true" checked="@f.IsShared" class="w-4 h-4 accent-primary cursor-pointer" />
+        <input type="checkbox" name="IsShared" value="true" checked="@f.IsShared" :checked="shared" :disabled="usage !== rentable" x-on:change="onShared($event.target.checked)" class="w-4 h-4 accent-primary cursor-pointer" />
         <span class="text-sm">Paylaşımlı</span>
     </label>
 </div>
@@ -92,3 +123,4 @@
         </div>
     </div>
 }
+</div>

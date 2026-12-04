@@ -120,12 +120,12 @@ public class HomeDashboardOccupancyTests : IDisposable
         var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
 
         var row = Assert.Single(dashboard.SpaceOccupancies);
-        Assert.Equal(4, row.RentableSpaceCount);
+        Assert.Equal(3, row.RentableSpaceCount);
         Assert.Equal(2, row.OccupiedSpaceCount);
         Assert.Equal(1, row.EmptySpaceCount);
-        Assert.Equal(1, row.PartiallyOccupiedSpaceCount);
+        Assert.Equal(0, row.PartiallyOccupiedSpaceCount);
         Assert.Equal(0, row.PreAllocatedSpaceCount);
-        Assert.Equal(50m, dashboard.OccupancyCountRate);
+        Assert.Equal(66.7m, dashboard.OccupancyCountRate);
         var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
         Assert.Equal(c, vacant.SpaceId);
         Assert.Equal(1, dashboard.TotalRootSpaces);
@@ -139,14 +139,14 @@ public class HomeDashboardOccupancyTests : IDisposable
         var a = await NewChildAsync(root, typeId);
         var b = await NewChildAsync(root, typeId);
         var tenant = await _data.NewTenantAsync();
-        await _data.AddAsync(a, tenant.Id, Now.AddDays(1));
+        await _data.AddAsync(a, tenant.Id, TestBusinessClock.Create().Now.AddDays(1));
 
         var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
 
-        Assert.Equal(3, dashboard.RentableSpaces);
+        Assert.Equal(2, dashboard.RentableSpaces);
         Assert.Equal(1, dashboard.PreAllocatedSpaces);
         Assert.Equal(1, dashboard.VacantSpaces);
-        Assert.Equal(1, dashboard.PartiallyOccupiedSpaces);
+        Assert.Equal(0, dashboard.PartiallyOccupiedSpaces);
         Assert.Equal(0, dashboard.OccupiedSpaces);
         var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
         Assert.Equal(b, vacant.SpaceId);
@@ -182,9 +182,41 @@ public class HomeDashboardOccupancyTests : IDisposable
 
         var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
 
-        Assert.Equal(2, dashboard.RentableSpaces);
-        Assert.Equal(2, dashboard.VacantSpaces);
+        Assert.Equal(1, dashboard.RentableSpaces);
+        Assert.Equal(1, dashboard.VacantSpaces);
         Assert.DoesNotContain(dashboard.VacantSpaceSummaries, v => v.SpaceId == b);
         Assert.Contains(dashboard.VacantSpaceSummaries, v => v.SpaceId == a);
+    }
+
+    [Fact]
+    public async Task ParentSpaceWithChildOffice_ShouldNotBeCounted_AndRelativePathExcludesRoot()
+    {
+        var typeId = await _data.NewTypeAsync();
+        var root = await _data.NewRootAsync(typeId);
+        var floor = await NewChildAsync(root, typeId);
+        var office = await NewChildAsync(floor, typeId);
+
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+
+        Assert.Equal(1, dashboard.RentableSpaces);
+        var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
+        Assert.Equal(office, vacant.SpaceId);
+        var rootName = (await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == root)).Name;
+        var floorName = (await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == floor)).Name;
+        Assert.Equal($"{floorName} / {vacant.SpaceName}", vacant.RelativePath);
+        Assert.DoesNotContain(rootName, vacant.RelativePath);
+    }
+
+    [Fact]
+    public async Task EmptyRootSpace_ShouldHaveRelativePathEqualToItsName()
+    {
+        var typeId = await _data.NewTypeAsync();
+        var root = await _data.NewRootAsync(typeId);
+
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+
+        var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
+        Assert.Equal(root, vacant.SpaceId);
+        Assert.Equal(vacant.SpaceName, vacant.RelativePath);
     }
 }

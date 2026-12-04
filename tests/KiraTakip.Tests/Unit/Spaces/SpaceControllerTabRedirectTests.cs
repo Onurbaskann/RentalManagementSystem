@@ -39,19 +39,22 @@ public class SpaceControllerTabRedirectTests
         private string? _throwOn;
         private Exception? _exception;
         private bool _canCreateRoot;
+        private List<string>? _calls;
 
-        public static T Create(string? throwOn = null, Exception? exception = null, bool canCreateRoot = false)
+        public static T Create(string? throwOn = null, Exception? exception = null, bool canCreateRoot = false, List<string>? calls = null)
         {
             var proxy = Create<T, StubService<T>>();
             var stub = (StubService<T>)(object)proxy;
             stub._throwOn = throwOn;
             stub._exception = exception;
             stub._canCreateRoot = canCreateRoot;
+            stub._calls = calls;
             return proxy;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
+            _calls?.Add(targetMethod!.Name);
             if (targetMethod!.Name == _throwOn)
                 throw _exception!;
 
@@ -66,6 +69,8 @@ public class SpaceControllerTabRedirectTests
                     ? new SpaceDetailDto(NodeId, RootId, 1, "K1", "Üst Alan", 1, null, 10m, SpaceUsage.Rentable, false, false, true, 1)
                     : resultType == typeof(SpaceAddressInput)
                         ? (args![0] is int addressSpaceId && addressSpaceId == RootId ? new SpaceAddressInput("Ankara", "Çankaya", "Kızılay", "Sok. 1") : null)
+                    : resultType == typeof(SpaceEditLockInfoDto)
+                        ? new SpaceEditLockInfoDto(_canCreateRoot)
                     : resultType == typeof(SpaceTreeNodeDto)
                         ? TreeWithChild()
                         : resultType == typeof(bool)
@@ -85,24 +90,36 @@ public class SpaceControllerTabRedirectTests
     }
 
     private static SpaceController CreateController(
-        string? throwOn = null, Exception? exception = null, bool canCreateRoot = false, bool throwOnAttributes = false, bool throwOnRate = false)
+        string? throwOn = null, Exception? exception = null, bool canCreateRoot = false, bool throwOnAttributes = false, bool throwOnRate = false,
+        List<string>? calls = null, bool permitted = false)
     {
         var httpContext = new DefaultHttpContext();
         return new SpaceController(
-            StubService<ISpaceService>.Create(throwOnAttributes || throwOnRate ? null : throwOn, exception, canCreateRoot),
+            StubService<ISpaceService>.Create(throwOnAttributes || throwOnRate ? null : throwOn, exception, canCreateRoot || permitted, calls),
             StubService<ISpaceTypeService>.Create(),
             StubService<ISpaceAttributeService>.Create(throwOnAttributes ? throwOn : null, exception),
-            StubService<ISpaceRateService>.Create(throwOnRate ? throwOn : null, exception),
+            StubService<ISpaceRateService>.Create(throwOnRate ? throwOn : null, exception, calls: calls),
             StubService<ITenantCategoryService>.Create(),
             StubService<IChargeTypeService>.Create(),
             StubService<IRateHierarchyService>.Create(),
             StubService<ILeaseService>.Create(),
             StubService<IReservationService>.Create(),
-            StubService<ICurrentUserPermissionService>.Create())
+            StubService<ICurrentUserPermissionService>.Create(canCreateRoot: permitted))
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
             TempData = new TempDataDictionary(httpContext, new MemoryTempDataProvider())
         };
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Edit_Get_WritesAreaLockToViewModel(bool permitted)
+    {
+        var view = Assert.IsType<ViewResult>(await CreateController(permitted: permitted).Edit(NodeId, RootId));
+
+        var model = Assert.IsType<SpaceEditViewModel>(view.Model);
+        Assert.Equal(permitted, model.AreaLocked);
     }
 
     private static void AssertRedirect(IActionResult result, int rootId, int nodeId, string tab)
@@ -192,6 +209,20 @@ public class SpaceControllerTabRedirectTests
         Assert.Equal(SpaceTabs.Rates, model.ActiveTab);
     }
 
+    [Theory]
+    [InlineData(null, NodeId, SpaceTabs.General)]
+    [InlineData("", NodeId, SpaceTabs.General)]
+    [InlineData(null, RootId, SpaceTabs.Children)]
+    [InlineData("  ", RootId, SpaceTabs.Children)]
+    [InlineData(SpaceTabs.General, RootId, SpaceTabs.General)]
+    [InlineData(SpaceTabs.Rates, NodeId, SpaceTabs.Rates)]
+    public async Task TreeGet_DefaultTabDependsOnChildren_ExplicitTabWins(string? tab, int nodeId, string expected)
+    {
+        var view = Assert.IsType<ViewResult>(await CreateController().Tree(RootId, nodeId, tab));
+
+        Assert.Equal(expected, Assert.IsType<SpaceTreeViewModel>(view.Model).ActiveTab);
+    }
+
     [Fact]
     public async Task TreeGet_ChildWithoutOwnAddress_ShowsTreeRootAddressWithSourceName()
     {
@@ -208,6 +239,33 @@ public class SpaceControllerTabRedirectTests
 
         Assert.Equal("Ankara", model.Address!.City);
         Assert.Null(model.AddressSourceName);
+    }
+
+    [Theory]
+    [InlineData(RootId, SpaceTabs.Rates, true)]
+    [InlineData(RootId, SpaceTabs.General, false)]
+    [InlineData(RootId, SpaceTabs.Children, false)]
+    [InlineData(NodeId, SpaceTabs.Rates, false)]
+    public async Task TreeGet_ReadsDescendantTariffsOnlyOnRatesTabWithChildren(int nodeId, string tab, bool expectRead)
+    {
+        var calls = new List<string>();
+
+        await CreateController(calls: calls).Tree(RootId, nodeId, tab);
+
+        Assert.Equal(expectRead, calls.Contains(nameof(ISpaceRateService.GetDescendantRatesAsync)));
+        Assert.Equal(expectRead, calls.Contains(nameof(ISpaceService.GetDescendantReservationRulesAsync)));
+    }
+
+    [Fact]
+    public void ParentRateMapper_FillsCategoryAndChargeTypeHashes()
+    {
+        var card = new KiraTakip.Models.Dtos.RateHierarchy.ParentRateCardDto("Genel", null,
+            [new KiraTakip.Models.Dtos.RateHierarchy.ParentRateRowDto("Kat", "Tip", CalculationMethod.Fixed, 10m, 20m, 3, 5)]);
+
+        var row = Assert.Single(card.ToViewModel()!.Rows);
+
+        Assert.Equal(3.ToHashId(), row.TenantCategoryHash);
+        Assert.Equal(5.ToHashId(), row.ChargeTypeHash);
     }
 
     [Fact]

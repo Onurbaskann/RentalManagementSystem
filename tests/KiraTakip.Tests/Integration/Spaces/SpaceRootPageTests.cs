@@ -49,6 +49,15 @@ public sealed class SpaceRootPageTests(DatabaseFixture fixture) : ScopeTestBase(
     }
 
     [Fact]
+    public async Task RootPage_SearchMatchesSpaceTypeName()
+    {
+        var typeId = await NewTypeAsync();
+        var id = await NewRootAsync(typeId, $"ZT{_uid}");
+
+        Assert.Equal(id, Assert.Single((await Global.Spaces.GetRootPageAsync(Query($"Tur {_uid}"))).Roots.Items).Id);
+    }
+
+    [Fact]
     public async Task RootPage_PagesInSqlWithTotalAndSkip()
     {
         var typeId = await NewTypeAsync();

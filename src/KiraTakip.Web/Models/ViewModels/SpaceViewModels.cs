@@ -1,6 +1,8 @@
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Infrastructure.Hashids;
 using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 
@@ -54,8 +56,8 @@ public class SpaceRateFormViewModel
     public int TenantCategoryId { get; set; }
     public int ChargeTypeId { get; set; }
     public CalculationMethod CalculationMethod { get; set; } = CalculationMethod.Fixed;
-    public decimal UnitValue { get; set; }
-    public decimal KdvRate { get; set; }
+    public decimal? UnitValue { get; set; }
+    public decimal? KdvRate { get; set; }
 }
 
 public static class SpaceRateOperations
@@ -109,6 +111,8 @@ public class SpaceEditViewModel
     public SpaceAddressFormViewModel Address { get; set; } = new();
     public List<SpaceAttributeDto> Attributes { get; set; } = new();
     public Dictionary<int, string> AttributeValues { get; set; } = new();
+    public HashSet<int> RecommendedAttributeIds { get; set; } = new();
+    public bool AreaLocked { get; set; }
 }
 
 public class SpaceTreeViewModel
@@ -128,26 +132,45 @@ public class SpaceTreeViewModel
     public List<SpaceRateDto> Rates { get; set; } = new();
     public Dictionary<int, string> TenantCategoryNames { get; set; } = new();
     public Dictionary<int, string> ChargeTypeNames { get; set; } = new();
+    public Dictionary<int, ChargeTypeBehavior> ChargeTypeBehaviors { get; set; } = new();
+    public List<SpaceDescendantRateDto> DescendantRates { get; set; } = new();
+    public List<SpaceDescendantReservationRuleDto> DescendantReservationRules { get; set; } = new();
     public ParentRateCardViewModel? ParentRate { get; set; }
     public SpaceRateFormViewModel RateForm { get; set; } = new();
+    public bool CanViewTenants { get; set; }
+    public bool CanCreateReservationRule { get; set; }
+    public bool CanEditReservationRule { get; set; }
     public bool CanViewLeases { get; set; }
     public bool CanViewReservations { get; set; }
+    public bool CanCreateLease { get; set; }
+    public bool CanCreateReservation { get; set; }
     public int LeaseCount { get; set; }
     public int ReservationCount { get; set; }
     public PagedResult<LeaseListItemDto>? LeasePage { get; set; }
     public PagedResult<ReservationListItemDto>? ReservationPage { get; set; }
     public TableQuery ListQuery { get; set; } = new();
-    public Dictionary<int, string> TenantLabels { get; set; } = new();
+    public Dictionary<int, SpaceLeaseSummaryDto> LeaseSummaries { get; set; } = new();
 
     public decimal ChildrenArea => SelectedNode.Children.Sum(c => c.Area);
 
+    public IReadOnlyList<SpaceTreeNodeDto> CountedUnits
+    {
+        get
+        {
+            var nodes = SpaceTreeNodes.Flatten(SelectedNode).ToList();
+            var withRentableDescendant = SpaceOccupancyPolicy.GetIdsWithActiveRentableDescendant(
+                nodes.SelectMany(parent => parent.Children.Select(child => (child.Id, (int?)parent.Id, child.Usage, child.IsActive)))
+                    .Prepend((SelectedNode.Id, (int?)null, SelectedNode.Usage, SelectedNode.IsActive)));
+            return nodes
+                .Where(n => SpaceOccupancyPolicy.IsCountedRentableUnit(n.IsActive, n.Usage, withRentableDescendant.Contains(n.Id)))
+                .ToList();
+        }
+    }
+
+    public HashSet<int> CountedUnitIds => CountedUnits.Select(n => n.Id).ToHashSet();
+
     public SpaceRootOccupancy Occupancy
-        => SpaceRootOccupancy.FromLeaves(
-            SelectedNode.OccupancyState,
-            SpaceTreeNodes.Flatten(SelectedNode)
-                .Where(n => SpaceRootOccupancy.IsCountedLeaf(n.IsActive, n.Usage, n.Children.Count > 0))
-                .Select(n => n.OccupancyState)
-                .ToList());
+        => SpaceRootOccupancy.FromLeaves(SelectedNode.OccupancyState, CountedUnits.Select(n => n.OccupancyState).ToList());
 
     public IReadOnlyList<SpaceDescendantRow> Descendants => SpaceTreeNodes.Descendants(SelectedNode);
 }
@@ -194,7 +217,26 @@ public static class SpaceTreeNodes
 }
 
 public record SpaceOccupancyBadgesModel(SpaceRootOccupancy Occupancy, bool IsActive);
-public record SpaceCardModel(SpaceTreeNodeDto Node, int RootId, string? PathLabel = null, string? TenantLabel = null);
+public record SpaceCardModel(
+    SpaceTreeNodeDto Node,
+    int RootId,
+    SpaceLeaseSummaryDto? Lease,
+    bool CanViewLeases,
+    bool CanCreateLease,
+    bool CanCreateReservation,
+    string? PathLabel = null)
+{
+    public string? TenantLabel => string.IsNullOrEmpty(Lease?.TenantLabel) ? null : Lease.TenantLabel;
+    public bool IsExpiringSoon => Lease?.IsExpiringSoon == true;
+    public bool ShowCreateLease => Node.IsActive && Node.Usage == SpaceUsage.Rentable && CanCreateLease;
+    public bool ShowCreateReservation => Node.IsActive && Node.Usage == SpaceUsage.Reservable && CanCreateReservation;
+
+    public string? LeaseHref => !CanViewLeases || Lease == null
+        ? null
+        : Lease.LeaseId is int leaseId ? $"/Lease/Details/{leaseId.ToHashId()}"
+        : Lease.LeaseGroupId is int groupId ? $"/Lease/Group/{groupId.ToHashId()}"
+        : null;
+}
 
 public class SpaceDeleteViewModel
 {
@@ -226,6 +268,25 @@ public class SpaceAttributeFormViewModel
 
 public static class SpaceDisplay
 {
+    public const string FilterAll = "all";
+    public const string FilterInactive = "inactive";
+    public const string FilterExpiring = "expiring";
+
+    public static string OccupancyKey(SpaceOccupancyState state) => state.ToString().ToLowerInvariant();
+
+    public static string OccupancyKey(SpaceTreeNodeDto node)
+        => node.IsActive && node.Usage == SpaceUsage.Rentable ? OccupancyKey(node.OccupancyState) : string.Empty;
+
+    public static string UsageKey(SpaceUsage usage) => usage.ToString().ToLowerInvariant();
+
+    public static decimal OccupiedPercent(IEnumerable<SpaceTreeNodeDto> nodes)
+    {
+        var rentable = nodes.Where(n => n.IsActive && n.Usage == SpaceUsage.Rentable).ToList();
+        return rentable.Count == 0
+            ? 0
+            : Math.Round(100m * rentable.Count(n => n.OccupancyState == SpaceOccupancyState.Occupied) / rentable.Count);
+    }
+
     public static string Usage(SpaceUsage usage) => usage switch
     {
         SpaceUsage.Rentable => "Kiralanabilir",
@@ -256,6 +317,25 @@ public static class SpaceDisplay
         LeaseStatus.Ended => "Sona erdi",
         _ => lease.IsActive ? "Aktif" : "Sona erdi"
     };
+
+    public static string LeaseStatusBadge(LeaseListItemDto lease) => lease.Status switch
+    {
+        LeaseStatus.Draft or LeaseStatus.RevisionRequested => "badge-bos",
+        LeaseStatus.Terminated => "badge-gecmis",
+        LeaseStatus.Ended => "badge-bos",
+        _ when !lease.IsActive => "badge-bos",
+        _ => lease.IsExpiringSoon ? "badge-surek" : "badge-kirali"
+    };
+
+    public static string LeaseStatusLabel(LeaseListItemDto lease)
+        => lease.Status == LeaseStatus.Active && lease.IsActive && lease.IsExpiringSoon ? "Süresi Dolmak Üzere" : LeaseStatusText(lease);
+
+    public static string Duration(int minutes)
+    {
+        var hours = minutes / 60;
+        var rest = minutes % 60;
+        return hours == 0 ? $"{rest} dk" : rest == 0 ? $"{hours} sa" : $"{hours} sa {rest} dk";
+    }
 
     public static string OccupancyBadge(SpaceOccupancyState state) => state switch
     {
@@ -297,4 +377,4 @@ public static class SpaceDisplay
     };
 }
 
-public record SpaceFieldsModel(SpaceFormViewModel Form, IReadOnlyList<SpaceTypeDto> Types, bool ShowAddress, bool IsEdit);
+public record SpaceFieldsModel(SpaceFormViewModel Form, IReadOnlyList<SpaceTypeDto> Types, bool ShowAddress, bool IsEdit, bool AreaLocked = false);

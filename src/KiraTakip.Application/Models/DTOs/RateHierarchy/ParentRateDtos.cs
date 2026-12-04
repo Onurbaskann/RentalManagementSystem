@@ -13,4 +13,6 @@ public sealed record ParentRateRowDto(
     CalculationMethod CalculationMethod,
     decimal UnitValue,
     decimal VatRate,
+    int TenantCategoryId,
+    int ChargeTypeId,
     string? Source = null);

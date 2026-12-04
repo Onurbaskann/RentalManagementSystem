@@ -91,6 +91,8 @@ public class RateScheduleRepository(ApplicationDbContext ctx) : RepositoryBase<R
                 k.CalculationMethod,
                 k.UnitValue,
                 k.KdvRate,
+                k.TenantCategoryId,
+                k.ChargeTypeId,
                 null))
             .ToListAsync();
     }

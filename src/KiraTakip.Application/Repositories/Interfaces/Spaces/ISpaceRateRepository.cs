@@ -16,5 +16,6 @@ public interface ISpaceRateRepository : IRepositoryBase<SpaceRate>
     // "Üstten gelen değer" kartı için: verilen alanların aktif tarife satırları (kategori filtresi isteğe bağlı).
     Task<List<(int SpaceId, KiraTakip.Models.Dtos.RateHierarchy.ParentRateRowDto Row)>> GetParentRowsAsync(
         IReadOnlyCollection<int> spaceIds, int? tenantCategoryId);
+    Task<List<KiraTakip.Models.Dtos.Space.SpaceDescendantRateRow>> GetDescendantRowsAsync(int spaceId, string spacePath);
     Task<SpaceRate?> GetByKeyAsync(int spaceId, int tenantCategoryId, int chargeTypeId);
 }

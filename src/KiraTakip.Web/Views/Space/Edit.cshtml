@@ -6,11 +6,10 @@
     var rootHash = Model.RootId.ToHashId();
     var idHash = Model.Id.ToHashId();
     var backUrl = $"/Space/{rootHash}?node={idHash}";
-    var canEditAddress = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAddress);
-    var canEditAttributes = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAttributes);
+    const string unsavedConfirm = "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?";
 }
 
-<div class="max-w-[1000px] mx-auto flex flex-col gap-4">
+<div class="max-w-[1000px] mx-auto flex flex-col gap-4" x-data="{ dirty: { basic: false, address: false, attributes: false }, guard(card, event) { if (Object.entries(this.dirty).some(([k, v]) => v && k !== card) && !confirm('@unsavedConfirm')) event.preventDefault(); } }">
     <div class="page-header">
         <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← @Model.SpaceName</a>
         <div class="page-title">Alanı Düzenle</div>
@@ -19,24 +18,22 @@
 
     <div class="card">
         <div class="card-title">Temel Bilgiler</div>
-        <form method="post" action="/Space/Edit/@idHash" asp-form-write-permission="@PermissionCatalog.Space.Edit">
+        <form method="post" action="/Space/Edit/@idHash" asp-form-write-permission="@PermissionCatalog.Space.Edit" x-on:input="dirty.basic = true" x-on:change="dirty.basic = true" x-on:submit="guard('basic', $event)">
             @Html.AntiForgeryToken()
             <input type="hidden" name="RootId" value="@rootHash" />
             <input type="hidden" name="ParentId" value="@form.ParentId.ToHashId()" />
             @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
-            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, false, true))
+            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, false, true, Model.AreaLocked))
             <div class="flex items-center gap-3">
-                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Edit">Kaydet</button>
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Edit">Temel Bilgileri Kaydet</button>
                 <a href="@backUrl" class="btn btn-secondary">Vazgeç</a>
             </div>
         </form>
     </div>
 
-    @if (canEditAddress)
-    {
         <div class="card">
             <div class="card-title">Adres</div>
-            <form method="post" action="/Space/EditAddress/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress">
+            <form method="post" action="/Space/EditAddress/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress" x-on:input="dirty.address = true" x-on:change="dirty.address = true" x-on:submit="guard('address', $event)">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="RootId" value="@rootHash" />
                 @if (!Model.IsRoot)
@@ -68,19 +65,23 @@
                 <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
             </form>
         </div>
-    }
 
-    @if (canEditAttributes && Model.Attributes.Any())
+    @if (Model.Attributes.Any())
     {
         <div class="card">
             <div class="card-title">Özellikler</div>
-            <form method="post" action="/Space/EditAttributes/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAttributes">
+            <form method="post" action="/Space/EditAttributes/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAttributes" x-on:input="dirty.attributes = true" x-on:change="dirty.attributes = true" x-on:submit="guard('attributes', $event)">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="RootId" value="@rootHash" />
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                     @for (var i = 0; i < Model.Attributes.Count; i++)
                     {
                         var attr = Model.Attributes[i];
+                        var recommended = Model.RecommendedAttributeIds.Contains(attr.Id);
+                        if (Model.RecommendedAttributeIds.Count > 0 && (i == 0 || recommended != Model.RecommendedAttributeIds.Contains(Model.Attributes[i - 1].Id)))
+                        {
+                            <div class="sm:col-span-2 text-[12.5px] font-semibold text-muted uppercase tracking-wide mb-2@(i == 0 ? "" : " mt-2")">@(recommended ? "Önerilen Özellikler" : "Diğer Özellikler")</div>
+                        }
                         var current = Model.AttributeValues.GetValueOrDefault(attr.Id) ?? string.Empty;
                         <div class="form-group">
                             <label class="form-label">@attr.Name</label>

@@ -71,6 +71,16 @@ public class ReservationRateOverrideRepository(ApplicationDbContext ctx) : Repos
         return null;
     }
 
+    public Task<List<KiraTakip.Models.Dtos.Space.SpaceDescendantRuleRow>> GetDescendantRulesAsync(int spaceId, string spacePath)
+        => _dbSet.AsNoTracking()
+            .Where(rate => !rate.IsDeleted && !rate.Space.IsDeleted && rate.SpaceId != spaceId && rate.Space.Path.StartsWith(spacePath))
+            .OrderBy(rate => rate.Space.Path)
+            .ThenBy(rate => rate.Id)
+            .Select(rate => new KiraTakip.Models.Dtos.Space.SpaceDescendantRuleRow(
+                rate.SpaceId, rate.Space.Code, rate.Space.Name, rate.Space.Path, rate.PeriodRate, rate.BillingPeriodMinutes,
+                rate.FreeDurationMinutes, rate.KdvRate, rate.ChargeType.Name, rate.IsActive))
+            .ToListAsync();
+
     public async Task<ReservationRateOverride?> GetInheritedForSpaceAsync(int spaceId)
     {
         var path = await _ctx.Spaces.AsNoTracking()

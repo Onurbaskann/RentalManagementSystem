@@ -25,10 +25,11 @@ public class AdminReservationRateRuleController(
 
     [HttpGet("Create")]
     [Authorize(Policy = PermissionCatalog.ReservationRateRule.Module)]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create([FromQuery] int? spaceId)
     {
         var vm = new ReservationRateOverrideViewModel
         {
+            SpaceId = spaceId,
             FreeDurationMinutes = 120,
             BillingPeriodMinutes = 60,
             KdvRate = 20,

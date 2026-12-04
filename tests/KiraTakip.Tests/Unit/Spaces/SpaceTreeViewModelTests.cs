@@ -46,6 +46,21 @@ public class SpaceTreeViewModelTests
     }
 
     [Fact]
+    public void Occupancy_RentableNodeWithOnlyNotRentableChildren_CountsItself()
+    {
+        var root = Node(1, "Bina", usage: SpaceUsage.NotRentable);
+        var floor = Node(2, "Kat", SpaceOccupancyState.Occupied);
+        var hall = Node(3, "Koridor", usage: SpaceUsage.NotRentable);
+        floor.Children.Add(hall);
+        root.Children.Add(floor);
+
+        var occupancy = ModelFor(root, root).Occupancy;
+
+        Assert.Equal(1, occupancy.RentableCount);
+        Assert.Equal(1, occupancy.Occupied);
+    }
+
+    [Fact]
     public void Occupancy_OfRentableLeaf_CountsItself()
     {
         var root = BuildTree();

@@ -4,6 +4,7 @@ using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Home;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Payment;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Banking;
@@ -57,8 +58,11 @@ public class HomeDashboardService(
         };
 
         // Doluluk Dağılımı — görünür kök başına aktif kiralanabilir alanların durum dağılımı
+        var withRentableDescendant = SpaceOccupancyPolicy.GetIdsWithActiveRentableDescendant(
+            nodes.Select(node => (node.Id, node.ParentId, node.Usage, node.IsActive)));
         var rentableNodes = nodes
-            .Where(node => node.IsActive && node.Usage == SpaceUsage.Rentable)
+            .Where(node => SpaceOccupancyPolicy.IsCountedRentableUnit(
+                node.IsActive, node.Usage, withRentableDescendant.Contains(node.Id)))
             .ToList();
         var rentableByRoot = rentableNodes.ToLookup(node => node.VisibleRootId);
         var rentableCountsByRoot = new Dictionary<int, int>();
@@ -87,6 +91,7 @@ public class HomeDashboardService(
                 SpaceId = node.Id,
                 RootSpaceName = rootNamesById[node.VisibleRootId],
                 SpaceName = node.Name,
+                RelativePath = GetRelativePath(node, rootNamesById[node.VisibleRootId]),
                 Area = node.Area
             })
             .ToList();
@@ -332,5 +337,15 @@ public class HomeDashboardService(
         }
 
         return viewModel;
+    }
+
+    private const string PathSeparator = " / ";
+
+    private static string GetRelativePath(SpaceOccupancyNodeDto node, string rootName)
+    {
+        var prefix = rootName + PathSeparator;
+        return node.Id == node.VisibleRootId || !node.NamePath.StartsWith(prefix, StringComparison.Ordinal)
+            ? node.Name
+            : node.NamePath[prefix.Length..];
     }
 }
