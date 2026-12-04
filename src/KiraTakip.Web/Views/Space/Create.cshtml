@@ -1,0 +1,38 @@
+@model SpaceCreateViewModel
+@{
+    var form = Model.Form;
+    ViewData["Title"] = Model.IsRoot ? "Yeni Alan" : "Yeni Alt Alan";
+    ViewData["UseCentralFeedback"] = true;
+    var backUrl = Model.IsRoot
+        ? "/Space"
+        : $"/Space/{form.RootId.ToHashId()}?node={form.ParentId.ToHashId()}&tab={SpaceTabs.Children}";
+    var backText = Model.IsRoot ? "← Alanlar" : $"← {Model.ParentName}";
+}
+
+<div class="max-w-[1000px] mx-auto">
+    <div class="page-header">
+        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">@backText</a>
+        <div class="page-title">@(Model.IsRoot ? "Yeni Alan Ekle" : "Yeni Alt Alan Ekle")</div>
+        @if (!Model.IsRoot)
+        {
+            <div class="page-subtitle">Üst alan: @Model.ParentName</div>
+        }
+    </div>
+
+    <div class="card">
+        <div class="card-title">Temel Bilgiler</div>
+        <form method="post" action="/Space/Create" asp-form-write-permission="@PermissionCatalog.Space.Create">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="RootId" value="@form.RootId.ToHashId()" />
+            @if (!Model.IsRoot)
+            {
+                <input type="hidden" name="ParentId" value="@form.ParentId.ToHashId()" />
+            }
+            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, Model.IsRoot, false))
+            <div class="flex items-center gap-3">
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Create">@(Model.IsRoot ? "Alan Ekle" : "Alt Alan Ekle")</button>
+                <a href="@backUrl" class="btn btn-secondary">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>

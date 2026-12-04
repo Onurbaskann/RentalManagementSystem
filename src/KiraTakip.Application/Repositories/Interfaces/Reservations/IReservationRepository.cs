@@ -14,6 +14,9 @@ public interface IReservationRepository : IRepositoryBase<Reservation>
         SpaceAccessScope scope);
     Task<int> GetCancelledCountAsync(
         SpaceAccessScope scope);
+    /// <summary>Alan yolunun kendisi ya da altındaki alanlardaki rezervasyonlar (tüm durumlar); aktör alan kapsamıyla süzülür.</summary>
+    Task<PagedResult<ReservationListItemDto>> GetSubtreePagedListAsync(string spacePath, TableQuery query, SpaceAccessScope scope);
+    Task<int> CountSubtreeAsync(string spacePath, SpaceAccessScope scope);
     Task<List<ReservationListItemDto>> GetTenantListAsync(int tenantId, SpaceAccessScope scope);
     Task<PagedResult<ReservationListItemDto>> GetTenantPagedListAsync(int tenantId, TableQuery query, SpaceAccessScope scope);
     Task<ReservationListItemDto?> GetByIdAsync(int id);

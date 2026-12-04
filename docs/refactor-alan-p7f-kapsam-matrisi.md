@@ -26,12 +26,13 @@ Kısaltma: Svc=`src/KiraTakip.Application/Services`, Web=`src/KiraTakip.Web/Cont
 | SpaceAttributeService.GetValuesAsync, SaveValuesAsync | K | Hedef alan `Includes`; GetValues no-tracking okuma |
 | SpaceAttributeService tanım CRUD ve GetTypeSuggestionsAsync, SpaceTypeService, ReservationService.GetRateRuleChargeTypeOptionsAsync | G | S4 katalog |
 | ReservationService liste (GetAll/Page/CancelledCount), GetFormOptionsAsync, GetCalendarAsync, GetRateRuleSpaceOptionsAsync (bellek süzgeci → repo), GetRateRulesPagedAsync | K | Repo scope non-nullable |
+| ReservationService.GetSpaceReservationsPageAsync, GetSpaceReservationCountAsync (alan detayı Rezervasyonlar sekmesi, Faz 2) | K | Hedef alan `EnsureAccessScope(path)` (reader); repo `Space.Path.StartsWith` + aktör kapsamı non-nullable parametre |
 | ReservationService GetById, CheckAvailability, Cancel/Approve/Reject, TransferToCharge, GetRateRuleById, SaveRateRule (mevcut + hedef alan), ToggleRateRuleStatus | K | `EnsureAccessScope(path)` reader'dan |
 | ReservationService Tenant* (GetTenantReservations*, GetTenantById, CancelTenant, GetTenantCalendar), CreateRequestAsync (kiracı yolu) | KT | Kiracı sahipliği + kapsam |
 | ReservationService.CalculateAsync, CreateRequestAsync, UpdateAsync | K + I | Hedef alan K; miras kural (`GetActiveForSpaceAsync`) I. Seçilen kiracı (Codex 10 U01): iç kullanıcıda D2 `IsInScopeAsync` (Update'te yalnız kiracı değişirse), kiracı kullanıcısında kendi TenantId; kapsam dışı = bulunamadı yanıtı |
 | ReservationBusinessRules.EnsureAccessScope | K | Parametre kalkar, reader enjekte; diğer kurallar değişmez |
 | ReservationCompletionService | S | Reader'a bağlanmaz |
-| RateHierarchyService.GetParentForAsync | I | Tek tüketici `LeaseController.Details:114`: önce kapsamlı `LeaseService.GetDetailsAsync`, sonra dönen hedef alanla çağrılır; yetkili hedefin atasının adı/tarifesi gösterilir (D5) |
+| RateHierarchyService.GetParentForAsync | I | İki tüketici: `LeaseController.Details:114` (önce kapsamlı `LeaseService.GetDetailsAsync`) ve alan detayı Tarifeler sekmesi `SpaceController.Tree` (önce kapsamlı `GetTreeAsync`/`GetDetailAsync`, Faz D 1b); ikisi de yetkili hedefle çağrılır, hedefin atasının adı/tarifesi gösterilir (D5); ürün sahibi alan detayında da onayladı (2026-12-04) |
 | SpaceRateResolver, RateResolverService, BatchRateResolver, PaymentStoreResolver | I | Kapsam süzgeci yok; hedef yetkisi çağıranda |
 | PaymentStoreRoutingService (+BusinessRules) | G | E3 |
 | Ölü: ReservationService.CreateAsync, RateHierarchyService.GetReservationParentAsync | — | D6: çağıran yoksa silinir |
@@ -64,6 +65,8 @@ Ata zinciri sorguları (I, süzgeçsiz kalır): `ReservationRateOverrideReposito
 | Metot | Sınıf | Kontrol / değişiklik |
 |---|---|---|
 | LeaseService GetAll/Paged/TerminatedCount, GetSelectableSpaces, CreateDraft, GetDraftForEdit, Update/Resubmit/RequestRevision/Approve/DeleteDraft, Extend/Terminate/UpdateDueDate/Regenerate, GetDefaultLineItems | K | Statik `EnsureLeaseInScope/EnsureSpaceInScope` → reader'dan okuyan örnek metot |
+| LeaseService.GetSpaceLeasesPageAsync, GetSpaceLeaseCountAsync (alan detayı Sözleşme Geçmişi sekmesi, Faz 2) | K | Hedef alan `IsSpaceInScope` (Forbidden/NotFound); repo alt ağaç + `ApplyAllAreasScope` (K32) |
+| LeaseService.GetSpaceTenantLabelsAsync (alan kartında aktif kiracı adı, Faz 2) | K | Yalnız kapsamdaki alanlar; sözleşmenin tüm alanları kapsamda değilse alan sözlükten çıkar (ad gizli, kart yalnız Dolu rozeti), K32. Sözleşme seçimi doluluk rozetiyle aynı `SpaceOccupancyPolicy.LeaseHoldRange` kuralı. Alanın kendi sözleşmesi yoksa en yakın atanın (alanın `Path` zincirinden) sözleşmesinin kiracısı gösterilir; kendi sözleşmesi öncelikli. Ata sözleşmesi kapsam dışı alan içeriyorsa (veya ata alanda görünmez sözleşme varsa) aynı K32 kuralıyla alan sözlükten çıkar. Ata alanlar kapsam süzgecinden geçmez, görünürlük sözleşme düzeyinde belirlenir |
 | LeaseService.GetDetailsAsync | K | LeaseController:66 kontrolü servise; repo `GetDetailsAsync(id, scope)` |
 | LeaseService.GetByTenantAsync | K | LeaseController:91 süzgeci servise |
 | LeaseService.GetReviewHistoryAsync | K | Önce sözleşme yetkisi, sonra tarihçe |

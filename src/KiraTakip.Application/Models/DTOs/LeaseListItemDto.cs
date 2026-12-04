@@ -30,6 +30,7 @@ public class LeaseListItemDto
     public decimal MonthlyAmount { get; set; }
     public bool IsRentFree { get; set; }
     public LeaseStatus Status { get; set; }
+    public int AreaCount { get; set; }
 
     public int SpaceId => Area?.SpaceId ?? 0;
     public string SpaceName => Area?.SpaceName ?? string.Empty;

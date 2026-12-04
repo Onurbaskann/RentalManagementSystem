@@ -1,4 +1,5 @@
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Repositories.Interfaces.Common;
@@ -9,6 +10,7 @@ public interface ISpaceRepository : IRepositoryBase<Space>
 {
     Task<Space?> GetNoTrackingAsync(int id);
     Task<List<SpaceTreeRow>> GetRootRowsAsync(SpaceAccessScope scope);
+    Task<PagedResult<SpaceRootCardRow>> GetRootCardPageAsync(SpaceAccessScope scope, TableQuery query);
     Task<List<SpaceTreeRow>> GetTreeRowsAsync(string rootPath);
     Task<List<SpaceOccupancyRow>> GetOccupancyRowsAsync(IReadOnlyCollection<string> rootPaths);
     Task<List<Space>> GetAncestorsAsync(string path);

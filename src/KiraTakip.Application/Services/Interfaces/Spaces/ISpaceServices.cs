@@ -1,3 +1,4 @@
+using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
@@ -7,6 +8,8 @@ namespace KiraTakip.Services.Interfaces.Spaces;
 public interface ISpaceService
 {
     Task<List<SpaceTreeRow>> GetRootsAsync();
+    Task<SpaceRootPageDto> GetRootPageAsync(TableQuery query);
+    Task<bool> CanCreateRootAsync();
     Task<List<SpaceOccupancyNodeDto>> GetOccupancyNodesAsync();
     Task<List<SpaceOptionDto>> GetActiveOptionsAsync();
     Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId);

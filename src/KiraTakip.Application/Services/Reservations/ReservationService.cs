@@ -69,6 +69,24 @@ public class ReservationService(
     public Task<int> GetCancelledCountAsync()
         => reservationRepository.GetCancelledCountAsync(Scope);
 
+    public async Task<PagedResult<ReservationListItemDto>> GetSpaceReservationsPageAsync(
+        GetSpaceReservationsPageInput input)
+        => await reservationRepository.GetSubtreePagedListAsync(
+            await GetScopedSpacePathAsync(input.SpaceId), input.Query, Scope);
+
+    public async Task<int> GetSpaceReservationCountAsync(GetSpaceReservationCountInput input)
+        => await reservationRepository.CountSubtreeAsync(await GetScopedSpacePathAsync(input.SpaceId), Scope);
+
+    private async Task<string> GetScopedSpacePathAsync(int spaceId)
+    {
+        var space = Guard.NotFound(
+            await reservationRepository.GetSpaceContextAsync(spaceId),
+            "Alan bulunamadı.",
+            "RESERVATION_SPACE_NOT_FOUND");
+        reservationBusinessRules.EnsureAccessScope(space.Path);
+        return space.Path;
+    }
+
     public async Task<List<ReservationListItemDto>> GetTenantReservationsAsync(
         GetTenantReservationsInput input)
     {

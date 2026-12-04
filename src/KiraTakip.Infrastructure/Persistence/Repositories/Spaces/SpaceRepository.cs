@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos.Space;
@@ -24,6 +25,34 @@ public class SpaceRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
         var rows = await ToRows(_dbSet.AsNoTracking().Where(s => roots.Any(p => s.Path.StartsWith(p)))).ToListAsync();
         var ids = rows.Select(r => r.Id).ToHashSet();
         return rows.Where(r => r.ParentId is not int parentId || !ids.Contains(parentId)).ToList();
+    }
+
+    public Task<PagedResult<SpaceRootCardRow>> GetRootCardPageAsync(SpaceAccessScope scope, TableQuery query)
+    {
+        IQueryable<Space> roots;
+        if (scope.HasGlobalAccess)
+        {
+            roots = _dbSet.AsNoTracking().Where(s => s.ParentId == null);
+        }
+        else
+        {
+            var paths = scope.RootPaths.Where(p => !string.IsNullOrEmpty(p)).ToList();
+            roots = _dbSet.AsNoTracking().Where(s => paths.Any(p => s.Path.StartsWith(p))
+                && (s.ParentId == null || !paths.Any(p => s.Parent!.Path.StartsWith(p))));
+        }
+
+        var term = query.Q?.Trim();
+        if (!string.IsNullOrEmpty(term))
+            roots = roots.Where(s => s.Name.Contains(term) || s.Code.Contains(term)
+                || (s.Address != null && (s.Address.City.Contains(term) || s.Address.District.Contains(term))));
+
+        var ordered = roots.OrderBy(s => s.Depth).ThenBy(s => s.SortOrder).ThenBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(s => new SpaceRootCardRow(
+                s.Id, s.Code, s.Name, s.SpaceType.Name, s.Usage, s.Area, s.IsActive, s.Path,
+                s.Address != null ? s.Address.City : null,
+                s.Address != null ? s.Address.District : null,
+                s.Children.Count()));
+        return PagedQuery.CreateAsync(roots, ordered, query);
     }
 
     public Task<List<SpaceTreeRow>> GetTreeRowsAsync(string rootPath)

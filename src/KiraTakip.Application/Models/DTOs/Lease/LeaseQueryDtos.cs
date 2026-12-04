@@ -17,6 +17,11 @@ public record GetTenantLeaseDetailsInput(
     int TenantId);
 public record GetLeasesByTenantInput(int TenantId);
 public record GetLeasesBySpaceInput(int SpaceId);
+public record GetSpaceLeasesPageInput(int SpaceId, TableQuery Query);
+public record GetSpaceLeaseCountInput(int SpaceId);
+public record GetSpaceTenantLabelsInput(IReadOnlyCollection<int> SpaceIds);
+
+public record SpaceActiveTenantRow(int SpaceId, int LeaseId, int TenantId, string TenantName, bool IsVisible);
 public record GetLeaseDepositsInput(
     IReadOnlyCollection<int> LeaseIds,
     int? TenantId = null);

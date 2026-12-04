@@ -259,6 +259,105 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .ToListAsync();
     }
 
+    private IQueryable<Lease> SubtreeQuery(string spacePath, SpaceAccessScope scope)
+        => ApplyScope(
+            _dbSet.AsNoTracking().Where(lease => lease.Areas.Any(area => area.Space.Path.StartsWith(spacePath))),
+            scope);
+
+    public async Task<PagedResult<LeaseListItemDto>> GetSubtreePagedListAsync(
+        string spacePath,
+        TableQuery tableQuery,
+        SpaceAccessScope scope)
+    {
+        var query = SubtreeQuery(spacePath, scope);
+        var itemsQuery = query
+            .OrderByDescending(lease => lease.StartDate)
+            .ThenByDescending(lease => lease.Id)
+            .Select(ListItemProjection);
+
+        var page = await GetPagedResultAsync(query, itemsQuery, tableQuery);
+        var ids = page.Items.Select(item => item.Id).ToList();
+        if (ids.Count == 0) return page;
+
+        var counts = await ctx.LeaseAreas.AsNoTracking()
+            .Where(area => ids.Contains(area.LeaseId) && !area.IsDeleted)
+            .GroupBy(area => area.LeaseId)
+            .Select(group => new { LeaseId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.LeaseId, row => row.Count);
+        foreach (var item in page.Items)
+            item.AreaCount = counts.GetValueOrDefault(item.Id);
+        return page;
+    }
+
+    public Task<int> CountSubtreeAsync(string spacePath, SpaceAccessScope scope)
+        => SubtreeQuery(spacePath, scope).CountAsync();
+
+    public async Task<List<SpaceActiveTenantRow>> GetActiveTenantRowsAsync(
+        IReadOnlyCollection<int> spaceIds,
+        SpaceAccessScope scope)
+    {
+        if (spaceIds.Count == 0) return [];
+
+        var ids = spaceIds.ToList();
+        var today = clock.Today;
+        var requested = ctx.Spaces.AsNoTracking().Where(space => ids.Contains(space.Id));
+        if (!scope.HasGlobalAccess)
+        {
+            var roots = scope.RootPaths.ToList();
+            requested = requested.Where(space => roots.Any(root => space.Path.StartsWith(root)));
+        }
+
+        var chains = (await requested.Select(space => new { space.Id, space.Path }).ToListAsync())
+            .ToDictionary(
+                space => space.Id,
+                space => SpaceTreePolicy.GetAncestorIds(space.Path).Append(space.Id).ToList());
+        if (chains.Count == 0) return [];
+
+        var holderIds = chains.Values.SelectMany(chain => chain).Distinct().ToList();
+        var candidates = await ctx.LeaseAreas.AsNoTracking()
+            .Where(area => holderIds.Contains(area.SpaceId)
+                && !area.IsDeleted
+                && !area.Lease.IsDeleted
+                && area.Lease.StartDate.Date <= today)
+            .Select(area => new
+            {
+                area.SpaceId,
+                area.LeaseId,
+                area.Lease.TenantId,
+                TenantName = area.Lease.Tenant.DisplayName,
+                area.Lease.Status,
+                area.Lease.StartDate,
+                area.Lease.EndDate,
+                area.Lease.TerminationDate
+            })
+            .ToListAsync();
+        var rows = candidates
+            .Where(row => SpaceOccupancyPolicy.LeaseHoldRange(row.Status, row.StartDate, row.EndDate, row.TerminationDate)
+                is { } hold && hold.From <= today && hold.To >= today)
+            .ToList();
+        if (rows.Count == 0) return [];
+
+        var leaseIds = rows.Select(row => row.LeaseId).Distinct().ToList();
+        var visible = (await ApplyScope(_dbSet.AsNoTracking().Where(lease => leaseIds.Contains(lease.Id)), scope)
+            .Select(lease => lease.Id)
+            .ToListAsync()).ToHashSet();
+        var rowsByHolder = rows.ToLookup(row => row.SpaceId);
+        var result = new List<SpaceActiveTenantRow>();
+        foreach (var (spaceId, chain) in chains)
+        {
+            var holderRows = chain.AsEnumerable().Reverse()
+                .Select(holderId => rowsByHolder[holderId].ToList())
+                .FirstOrDefault(list => list.Count > 0);
+            if (holderRows == null) continue;
+            result.AddRange(holderRows.Select(row =>
+            {
+                var isVisible = visible.Contains(row.LeaseId);
+                return new SpaceActiveTenantRow(spaceId, row.LeaseId, row.TenantId, isVisible ? row.TenantName : string.Empty, isVisible);
+            }));
+        }
+        return result;
+    }
+
     public Task<int> CountActiveByTenantAsync(
         int tenantId,
         DateTime currentTime,

@@ -60,6 +60,23 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
             tableQuery);
     }
 
+    private IQueryable<Reservation> SubtreeQuery(string spacePath, SpaceAccessScope scope)
+        => ApplyScope(
+            _dbSet.AsNoTracking().Where(reservation => reservation.Space.Path.StartsWith(spacePath)),
+            scope);
+
+    public async Task<PagedResult<ReservationListItemDto>> GetSubtreePagedListAsync(
+        string spacePath,
+        TableQuery tableQuery,
+        SpaceAccessScope scope)
+    {
+        var query = SubtreeQuery(spacePath, scope);
+        return await GetPagedResultAsync(query, ProjectList(query), tableQuery);
+    }
+
+    public Task<int> CountSubtreeAsync(string spacePath, SpaceAccessScope scope)
+        => SubtreeQuery(spacePath, scope).CountAsync();
+
     public Task<int> GetCancelledCountAsync(
         SpaceAccessScope scope)
     {

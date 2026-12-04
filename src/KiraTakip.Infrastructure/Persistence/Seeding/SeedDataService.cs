@@ -466,8 +466,15 @@ public class SeedDataService(
         var existingCodes = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Tenant).Select(k => k.Code).ToListAsync();
         var toAdd = new List<Category>();
 
-        if (!existingCodes.Contains("AKADEMIK")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik", Code = "AKADEMIK", IsActive = true, Order = 1, CreatedAt = clock.Now });
-        if (!existingCodes.Contains("AKADEMIK_OLMAYAN")) toAdd.Add(new Category { Type = CategoryType.Tenant, Name = "Akademik Olmayan", Code = "AKADEMIK_OLMAYAN", IsActive = true, Order = 2, CreatedAt = clock.Now });
+        void AddIfMissing(string code, string name, int order)
+        {
+            if (!existingCodes.Contains(code))
+                toAdd.Add(new Category { Type = CategoryType.Tenant, Name = name, Code = code, IsActive = true, Order = order, CreatedAt = clock.Now });
+        }
+
+        AddIfMissing(TenantCategorySeedCodes.Entrepreneur, "Girişimci", 1);
+        AddIfMissing(TenantCategorySeedCodes.Incubation, "Kuluçka", 2);
+        AddIfMissing(TenantCategorySeedCodes.Commercial, "Ticari", 3);
 
         if (toAdd.Any())
         {
@@ -523,11 +530,11 @@ public class SeedDataService(
                     CalculationMethod = (bt.Code == BorcTipiConsts.Kira || bt.Code == "ORTAK" || bt.Code == BorcTipiConsts.Depozito) ? CalculationMethod.M2 : CalculationMethod.Fixed,
                     UnitValue = bt.Code switch
                     {
-                        BorcTipiConsts.Kira => kat.Code == "AKADEMIK" ? 300m : 450m,
-                        "ORTAK" => kat.Code == "AKADEMIK" ? 100m : 150m,
-                        "PORTAL" => kat.Code == "AKADEMIK" ? 300m : 500m,
-                        BorcTipiConsts.Depozito => kat.Code == "AKADEMIK" ? 900m : 1350m, // 3 Kira Bedeli (3x300, 3x450 TL/m2)
-                        "REKLAM_TABELA" => kat.Code == "AKADEMIK" ? 500m : 750m,
+                        BorcTipiConsts.Kira => kat.Code != TenantCategorySeedCodes.Commercial ? 300m : 450m,
+                        "ORTAK" => kat.Code != TenantCategorySeedCodes.Commercial ? 100m : 150m,
+                        "PORTAL" => kat.Code != TenantCategorySeedCodes.Commercial ? 300m : 500m,
+                        BorcTipiConsts.Depozito => kat.Code != TenantCategorySeedCodes.Commercial ? 900m : 1350m, // 3 Kira Bedeli (3x300, 3x450 TL/m2)
+                        "REKLAM_TABELA" => kat.Code != TenantCategorySeedCodes.Commercial ? 500m : 750m,
                         _ => 0m
                     },
                     KdvRate = 20m
@@ -547,16 +554,16 @@ public class SeedDataService(
         var sekMap = await ctx.Kategoriler.Where(k => k.Type == CategoryType.Sector).ToDictionaryAsync(k => k.Code, k => k.Id);
 
         // --- Kiracılar ---
-        var yzCozum = Tenant("KRC-000001", katMap["AKADEMIK_OLMAYAN"], sekMap["YAZILIM"], "Yapay Zeka Çözümleri A.Ş.",
+        var yzCozum = Tenant("KRC-000001", katMap[TenantCategorySeedCodes.Commercial], sekMap["YAZILIM"], "Yapay Zeka Çözümleri A.Ş.",
             vergiNo: "1234567890", ticaretSicilNo: "İZM-123", telefon: "0232 444 5566", email: "info@yz.com", adres: "Teknokent");
-        var megaFinans = Tenant("KRC-000002", katMap["AKADEMIK_OLMAYAN"], sekMap["FINANS"], "Mega Finans Hizmetleri A.Ş.",
+        var megaFinans = Tenant("KRC-000002", katMap[TenantCategorySeedCodes.Commercial], sekMap["FINANS"], "Mega Finans Hizmetleri A.Ş.",
             vergiNo: "9876543210", ticaretSicilNo: "İZM-456", telefon: "0232 555 6677", email: "info@megafinans.com", adres: "Teknokent");
-        var biotech = Tenant("KRC-000003", katMap["AKADEMIK"], sekMap["YAZILIM"], "BiyoTek Akademik Arge Ltd.",
+        var biotech = Tenant("KRC-000003", katMap[TenantCategorySeedCodes.Incubation], sekMap["YAZILIM"], "BiyoTek Akademik Arge Ltd.",
             vergiNo: "5556667770", ticaretSicilNo: "İZM-789", telefon: "0232 666 7788", email: "iletisim@biotech.com", adres: "Teknokent");
 
-        var egeLojistik = Tenant("KRC-000004", katMap["AKADEMIK_OLMAYAN"], sekMap["LOJISTIK"], "Ege Lojistik ve Dağıtım A.Ş.",
+        var egeLojistik = Tenant("KRC-000004", katMap[TenantCategorySeedCodes.Commercial], sekMap["LOJISTIK"], "Ege Lojistik ve Dağıtım A.Ş.",
             vergiNo: "2345678901", ticaretSicilNo: "İZM-888", telefon: "0232 777 8899", email: "info@egelojistik.com", adres: "Teknokent");
-        var agroGida = Tenant("KRC-000005", katMap["AKADEMIK"], sekMap["TARIM"], "AgroGıda İnovasyon Arge A.Ş.",
+        var agroGida = Tenant("KRC-000005", katMap[TenantCategorySeedCodes.Incubation], sekMap["TARIM"], "AgroGıda İnovasyon Arge A.Ş.",
             vergiNo: "3456789012", ticaretSicilNo: "İZM-999", telefon: "0232 888 9900", email: "iletisim@agrogida.com", adres: "Teknokent");
 
         // --- Alan Eşlemesi (F1 SpaceSeedData alan ağacı) ---

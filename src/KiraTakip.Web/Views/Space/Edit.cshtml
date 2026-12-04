@@ -1,0 +1,118 @@
+@model SpaceEditViewModel
+@{
+    var form = Model.Form;
+    ViewData["Title"] = $"{Model.SpaceName} düzenle";
+    ViewData["UseCentralFeedback"] = true;
+    var rootHash = Model.RootId.ToHashId();
+    var idHash = Model.Id.ToHashId();
+    var backUrl = $"/Space/{rootHash}?node={idHash}";
+    var canEditAddress = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAddress);
+    var canEditAttributes = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAttributes);
+}
+
+<div class="max-w-[1000px] mx-auto flex flex-col gap-4">
+    <div class="page-header">
+        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← @Model.SpaceName</a>
+        <div class="page-title">Alanı Düzenle</div>
+        <div class="page-subtitle">@Model.SpaceCode</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Temel Bilgiler</div>
+        <form method="post" action="/Space/Edit/@idHash" asp-form-write-permission="@PermissionCatalog.Space.Edit">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="RootId" value="@rootHash" />
+            <input type="hidden" name="ParentId" value="@form.ParentId.ToHashId()" />
+            @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
+            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, false, true))
+            <div class="flex items-center gap-3">
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Edit">Kaydet</button>
+                <a href="@backUrl" class="btn btn-secondary">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+
+    @if (canEditAddress)
+    {
+        <div class="card">
+            <div class="card-title">Adres</div>
+            <form method="post" action="/Space/EditAddress/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="RootId" value="@rootHash" />
+                @if (!Model.IsRoot)
+                {
+                    <div class="text-sm text-muted mb-3">Adres opsiyoneldir. Dört alanı da boşaltıp kaydederseniz adres kaldırılır; girilecekse dördü birlikte doldurulmalıdır.</div>
+                }
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                    <div class="form-group">
+                        <label class="form-label">İl@(Model.IsRoot ? " *" : "")</label>
+                        <input name="City" value="@Model.Address.City" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.CityMaxLength" class="form-control" />
+                        @Html.ValidationMessage("City", null, new { @class = "form-error" })
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">İlçe@(Model.IsRoot ? " *" : "")</label>
+                        <input name="District" value="@Model.Address.District" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.DistrictMaxLength" class="form-control" />
+                        @Html.ValidationMessage("District", null, new { @class = "form-error" })
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Mahalle@(Model.IsRoot ? " *" : "")</label>
+                        <input name="Neighborhood" value="@Model.Address.Neighborhood" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.NeighborhoodMaxLength" class="form-control" />
+                        @Html.ValidationMessage("Neighborhood", null, new { @class = "form-error" })
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Açık Adres@(Model.IsRoot ? " *" : "")</label>
+                        <input name="Address" value="@Model.Address.Address" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.AddressMaxLength" class="form-control" />
+                        @Html.ValidationMessage("Address", null, new { @class = "form-error" })
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
+            </form>
+        </div>
+    }
+
+    @if (canEditAttributes && Model.Attributes.Any())
+    {
+        <div class="card">
+            <div class="card-title">Özellikler</div>
+            <form method="post" action="/Space/EditAttributes/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAttributes">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="RootId" value="@rootHash" />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                    @for (var i = 0; i < Model.Attributes.Count; i++)
+                    {
+                        var attr = Model.Attributes[i];
+                        var current = Model.AttributeValues.GetValueOrDefault(attr.Id) ?? string.Empty;
+                        <div class="form-group">
+                            <label class="form-label">@attr.Name</label>
+                            <input type="hidden" name="Values[@i].AttributeDefinitionId" value="@attr.Id.ToHashId()" />
+                            @if (attr.DataType == AttributeDataType.Boolean)
+                            {
+                                <select name="Values[@i].Value" class="form-control">
+                                    <option value="">-</option>
+                                    <option value="True" selected="@(current == bool.TrueString)">Evet</option>
+                                    <option value="False" selected="@(current == bool.FalseString)">Hayır</option>
+                                </select>
+                            }
+                            else if (attr.DataType == AttributeDataType.List)
+                            {
+                                <select name="Values[@i].Value" class="form-control">
+                                    <option value="">-</option>
+                                    @foreach (var option in attr.Options)
+                                    {
+                                        <option value="@option" selected="@(current == option)">@option</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                <input name="Values[@i].Value" value="@current" class="form-control" inputmode="@(attr.DataType == AttributeDataType.Number ? "decimal" : "text")" />
+                            }
+                        </div>
+                    }
+                </div>
+                @Html.ValidationMessage("Values", null, new { @class = "form-error" })
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAttributes">Özellikleri Kaydet</button>
+            </form>
+        </div>
+    }
+</div>

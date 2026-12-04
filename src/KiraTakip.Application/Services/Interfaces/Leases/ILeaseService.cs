@@ -44,5 +44,10 @@ public interface ILeaseService
     Task<List<LeaseListItemDto>> GetByTenantAsync(GetLeasesByTenantInput input);
     Task<PagedResult<LeaseListItemDto>> GetTenantPortalLeasesPageAsync(GetTenantPortalLeasesPageInput input);
     Task<List<LeaseListItemDto>> GetBySpaceAsync(GetLeasesBySpaceInput input);
+    /// <summary>Alanın kendisi ve alt ağacındaki sözleşmeler (tüm durumlar, sayfalı); hedef alan kapsamda değilse Forbidden, yoksa NotFound. Yalnız tüm alanları kapsamda olan sözleşmeler (K32).</summary>
+    Task<PagedResult<LeaseListItemDto>> GetSpaceLeasesPageAsync(GetSpaceLeasesPageInput input);
+    Task<int> GetSpaceLeaseCountAsync(GetSpaceLeaseCountInput input);
+    /// <summary>Alan başına aktif kiracı etiketi: tek kiracı adı ya da "Grup (N kiracı)". Kapsam dışı alan içeren sözleşmesi olan alan sözlükte yer almaz (K32).</summary>
+    Task<Dictionary<int, string>> GetSpaceTenantLabelsAsync(GetSpaceTenantLabelsInput input);
     Task<Dictionary<int, decimal?>> GetDepositsAsync(GetLeaseDepositsInput input);
 }

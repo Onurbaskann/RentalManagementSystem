@@ -9,6 +9,9 @@ public interface IReservationService
     Task<List<ReservationListItemDto>> GetAllAsync();
     Task<PagedResult<ReservationListItemDto>> GetPageAsync(TableQuery query);
     Task<int> GetCancelledCountAsync();
+    /// <summary>Alanın kendisi ve alt ağacındaki rezervasyonlar (tüm durumlar, sayfalı); hedef alan kapsamda değilse Forbidden, yoksa NotFound.</summary>
+    Task<PagedResult<ReservationListItemDto>> GetSpaceReservationsPageAsync(GetSpaceReservationsPageInput input);
+    Task<int> GetSpaceReservationCountAsync(GetSpaceReservationCountInput input);
     Task<List<ReservationListItemDto>> GetTenantReservationsAsync(GetTenantReservationsInput input);
     Task<PagedResult<ReservationListItemDto>> GetTenantReservationsPageAsync(GetTenantReservationsPageInput input);
     Task<ReservationListItemDto> GetByIdAsync(GetReservationByIdInput input);

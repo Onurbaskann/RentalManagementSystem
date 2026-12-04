@@ -48,6 +48,40 @@ public class SpaceControllerArchitectureTests
     }
 
     [Theory]
+    [InlineData("Index")]
+    [InlineData("Create")]
+    [InlineData("Edit")]
+    [InlineData("Tree")]
+    public void SpaceController_ShouldExposeModuleProtectedGetPages(string action)
+    {
+        var get = Endpoints(typeof(SpaceController))
+            .Single(m => m.Name == action && m.GetCustomAttribute<HttpGetAttribute>() != null);
+
+        Assert.Equal(PermissionCatalog.Space.Module, get.GetCustomAttribute<AuthorizeAttribute>()?.Policy);
+    }
+
+    [Fact]
+    public void SpaceTabs_ShouldExposeOnlyDetailSections()
+    {
+        var tabs = typeof(KiraTakip.Web.Models.ViewModels.SpaceTabs)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral)
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(new[] { "alt-alan", "genel", "rezervasyonlar", "sozlesmeler", "tarifeler", "tarihce" }, tabs);
+    }
+
+    [Fact]
+    public void SpaceController_ShouldNotDependOnScopeReader()
+    {
+        var parameters = typeof(SpaceController).GetConstructors().Single().GetParameters();
+
+        Assert.DoesNotContain(parameters, p => p.ParameterType.Name == "IPermissionScopeReader");
+    }
+
+    [Theory]
     [MemberData(nameof(Controllers))]
     public void EveryPostPermission_ShouldBeDefinedInCatalog(Type controller, string module)
     {

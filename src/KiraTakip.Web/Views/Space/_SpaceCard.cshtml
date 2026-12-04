@@ -1,0 +1,47 @@
+@using KiraTakip.Domain.Spaces
+@model SpaceCardModel
+@{
+    var node = Model.Node;
+    var stateClass = node.OccupancyState switch
+    {
+        SpaceOccupancyState.Empty => "space-card-bos",
+        SpaceOccupancyState.PreAllocated => "space-card-on-tahsis",
+        SpaceOccupancyState.PartiallyOccupied => "space-card-kismen",
+        _ => "space-card-dolu"
+    };
+    var isRentable = node.Usage == SpaceUsage.Rentable;
+}
+<a href="/Space/@Model.RootId.ToHashId()?node=@node.Id.ToHashId()" class="group block no-underline">
+    <div class="card card-sm space-card @(isRentable ? stateClass : string.Empty) @(node.IsActive ? string.Empty : "space-card-pasif") h-full cursor-pointer transition-colors duration-200 hover:border-primary">
+        <div class="flex items-start justify-between gap-2">
+            <span class="font-mono text-[12.5px] font-bold text-primary">@node.Code</span>
+            <span class="badge badge-bireysel text-[10px] font-bold px-1.5 py-0.5">@node.SpaceTypeName</span>
+        </div>
+        <div class="text-[13.5px] font-semibold text-slate-800 group-hover:text-primary transition-colors mt-1">@node.Name</div>
+        @if (!string.IsNullOrEmpty(Model.PathLabel))
+        {
+            <div class="text-[11px] text-muted mt-0.5">@Model.PathLabel</div>
+        }
+        @if (!string.IsNullOrEmpty(Model.TenantLabel))
+        {
+            <div class="text-[12px] text-slate-600 mt-0.5 truncate">@Model.TenantLabel</div>
+        }
+        <div class="flex items-center justify-between gap-2 mt-2">
+            <span class="text-xs text-muted">@node.Area.M2()</span>
+            <span class="flex items-center gap-1.5">
+                @if (!node.IsActive)
+                {
+                    <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+                }
+                else if (isRentable)
+                {
+                    <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
+                }
+                @if (node.Children.Count > 0)
+                {
+                    <span class="text-[11px] font-semibold text-slate-400 group-hover:text-primary transition-colors">@node.Children.Count alt alan ›</span>
+                }
+            </span>
+        </div>
+    </div>
+</a>

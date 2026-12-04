@@ -1,4 +1,5 @@
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Common;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Space;
@@ -45,6 +46,55 @@ public record SpaceTreeRow(
     bool IsActive,
     int Depth,
     int SortOrder);
+
+public record SpaceRootCardRow(
+    int Id,
+    string Code,
+    string Name,
+    string SpaceTypeName,
+    SpaceUsage Usage,
+    decimal Area,
+    bool IsActive,
+    string Path,
+    string? City,
+    string? District,
+    int ChildCount);
+
+public record SpaceRootOccupancy(
+    SpaceOccupancyState State,
+    int Empty,
+    int PreAllocated,
+    int PartiallyOccupied,
+    int Occupied)
+{
+    public int RentableCount => Empty + PreAllocated + PartiallyOccupied + Occupied;
+
+    public static bool IsCountedLeaf(bool isActive, SpaceUsage usage, bool hasChildren)
+        => isActive && usage == SpaceUsage.Rentable && !hasChildren;
+
+    public static SpaceRootOccupancy FromLeaves(SpaceOccupancyState state, IReadOnlyCollection<SpaceOccupancyState> leafStates)
+        => new(
+            state,
+            leafStates.Count(s => s == SpaceOccupancyState.Empty),
+            leafStates.Count(s => s == SpaceOccupancyState.PreAllocated),
+            leafStates.Count(s => s == SpaceOccupancyState.PartiallyOccupied),
+            leafStates.Count(s => s == SpaceOccupancyState.Occupied));
+}
+
+public record SpaceRootCardDto(
+    int Id,
+    string Code,
+    string Name,
+    string SpaceTypeName,
+    SpaceUsage Usage,
+    decimal Area,
+    bool IsActive,
+    string? City,
+    string? District,
+    int ChildCount,
+    SpaceRootOccupancy Occupancy);
+
+public record SpaceRootPageDto(PagedResult<SpaceRootCardDto> Roots, bool CanCreateRoot);
 
 public record SpaceOccupancyRow(
     int Id,

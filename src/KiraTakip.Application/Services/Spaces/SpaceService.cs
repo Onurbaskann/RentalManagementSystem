@@ -1,5 +1,8 @@
 using System.Globalization;
 using KiraTakip.Data;
+using KiraTakip.Domain.Common;
+using KiraTakip.Helpers;
+using KiraTakip.Models.Common;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -42,6 +45,46 @@ public class SpaceService(
     private const string SpaceTypeField = "SpaceTypeId";
 
     public Task<List<SpaceTreeRow>> GetRootsAsync() => spaceRepository.GetRootRowsAsync(Scope);
+
+    public async Task<SpaceRootPageDto> GetRootPageAsync(TableQuery query)
+    {
+        var page = await spaceRepository.GetRootCardPageAsync(Scope, query);
+        var occupancy = await GetRootOccupancyAsync(page.Items);
+        return new SpaceRootPageDto(
+            new PagedResult<SpaceRootCardDto>
+            {
+                Items = page.Items.Select(r => new SpaceRootCardDto(
+                    r.Id, r.Code, r.Name, r.SpaceTypeName, r.Usage, r.Area, r.IsActive, r.City, r.District, r.ChildCount, occupancy[r.Id])).ToList(),
+                Total = page.Total,
+                Page = page.Page,
+                Size = page.Size
+            },
+            Scope.HasGlobalAccess);
+    }
+
+    public Task<bool> CanCreateRootAsync() => Task.FromResult(Scope.HasGlobalAccess);
+
+    private async Task<Dictionary<int, SpaceRootOccupancy>> GetRootOccupancyAsync(IReadOnlyList<SpaceRootCardRow> roots)
+    {
+        var result = new Dictionary<int, SpaceRootOccupancy>(roots.Count);
+        if (roots.Count == 0)
+            return result;
+
+        var rootPaths = roots.Select(r => r.Path).ToList();
+        var rows = await spaceRepository.GetOccupancyRowsAsync(rootPaths);
+        var states = await occupancyService.GetStatesAsync(rootPaths, rows);
+        foreach (var root in roots)
+        {
+            var subtree = rows.Where(r => r.Path.StartsWith(root.Path, StringComparison.Ordinal)).ToList();
+            var parentIds = subtree.Where(r => r.ParentId != null).Select(r => r.ParentId!.Value).ToHashSet();
+            var leafStates = subtree
+                .Where(r => SpaceRootOccupancy.IsCountedLeaf(r.IsActive, r.Usage, parentIds.Contains(r.Id)))
+                .Select(r => states[r.Id])
+                .ToList();
+            result[root.Id] = SpaceRootOccupancy.FromLeaves(states[root.Id], leafStates);
+        }
+        return result;
+    }
 
     public async Task<List<SpaceOccupancyNodeDto>> GetOccupancyNodesAsync()
     {
@@ -168,8 +211,11 @@ public class SpaceService(
         Guard.Forbidden(input.ParentId == null && !Scope.HasGlobalAccess, RootCreateForbidden, ForbiddenCode);
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
-        Guard.InvalidField(code.Length is 0 or > SpaceInputRules.CodeMaxLength, CodeField, $"Kod zorunludur ve en fazla {SpaceInputRules.CodeMaxLength} karakter olabilir.");
+        Guard.InvalidField(code.Length > SpaceInputRules.CodeMaxLength, CodeField, $"Kod en fazla {SpaceInputRules.CodeMaxLength} karakter olabilir.");
         Guard.InvalidField(name.Length is 0 or > SpaceInputRules.NameMaxLength, NameField, $"Ad zorunludur ve en fazla {SpaceInputRules.NameMaxLength} karakter olabilir.");
+        var codeGenerated = code.Length == 0;
+        if (codeGenerated)
+            code = CodeSlugger.ToRequiredCode(name, SpaceInputRules.CodeMaxLength, NameField, "Space.NameProducesEmptyCode");
         EnsureDescriptionValid(input.Description);
 
         var type = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(input.SpaceTypeId), "Alan türü bulunamadı.");
@@ -208,11 +254,11 @@ public class SpaceService(
                 newAddress = null;
         }
 
-        Guard.InvalidField(
-            await spaceRepository.CodeExistsAsync(input.ParentId, code),
-            CodeField,
-            "Bu kod aynı üst alan altında zaten kullanılıyor.",
-            "Space.CodeExists");
+        var codeExists = await spaceRepository.CodeExistsAsync(input.ParentId, code);
+        if (codeGenerated)
+            Guard.InvalidField(codeExists, NameField, FieldRules.NameProducesExistingCodeMessage, "Space.NameProducesExistingCode");
+        else
+            Guard.InvalidField(codeExists, CodeField, "Bu kod aynı üst alan altında zaten kullanılıyor.", "Space.CodeExists");
 
         var requested = new SpaceState(input.ParentId, input.Usage, input.Area, input.IsPreAllocatable, input.IsShared);
         var hasReservableRelative = parent != null

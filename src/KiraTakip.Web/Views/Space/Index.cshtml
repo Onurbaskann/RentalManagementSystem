@@ -2,82 +2,86 @@
 @{
     ViewData["Title"] = "Alanlar";
     ViewData["UseCentralFeedback"] = true;
-    var canCreate = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Create);
+    var data = Model.Page;
+    var query = Model.Query;
+    var canCreate = data.CanCreateRoot && await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Create);
+    var pagination = PaginationModel.FromPaged(data.Roots, "/Space", query.ToQueryDict());
 }
 
 <div class="page-header flex items-center justify-between">
     <div>
         <div class="page-title">Alanlar</div>
-        <div class="page-subtitle">@Model.Roots.Count kök alan</div>
+        <div class="page-subtitle">@data.Roots.Total alan kayıtlı</div>
     </div>
+    @if (canCreate)
+    {
+        <a href="/Space/Create" class="btn btn-primary flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            Yeni Alan
+        </a>
+    }
 </div>
 
-<div class="card p-0 overflow-hidden mb-4">
-    <div class="table-wrapper">
-        <table class="w-full">
-            <thead>
-                <tr>
-                    <th>Kod</th>
-                    <th>Ad</th>
-                    <th>Tür</th>
-                    <th>Kullanım</th>
-                    <th class="text-right">m²</th>
-                    <th class="w-24">Durum</th>
-                    <th>Doluluk</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var root in Model.Roots)
-                {
-                    <tr>
-                        <td class="text-muted text-xs">@root.Code</td>
-                        <td class="font-medium text-slate-700"><a href="/Space/@root.Id.ToHashId()" class="cell-link">@root.Name</a></td>
-                        <td>@root.SpaceTypeName</td>
-                        <td><span class="badge @SpaceDisplay.UsageBadge(root.Usage)">@SpaceDisplay.Usage(root.Usage)</span></td>
-                        <td class="text-right">@root.Area.ToString("N2")</td>
-                        <td>
-                            @if (root.IsActive)
-                            { <span class="badge badge-kirali">Aktif</span> }
-                            else
-                            { <span class="badge badge-gecmis">Pasif</span> }
-                        </td>
-                        <td>
-                            @if (!root.IsActive)
-                            {
-                                <span class="badge badge-gecmis">Pasif</span>
-                            }
-                            else if (Model.Occupancy.TryGetValue(root.Id, out var occupancy))
-                            {
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="badge @SpaceDisplay.OccupancyBadge(occupancy.State)">@SpaceDisplay.OccupancyText(occupancy.State)</span>
-                                    @if (occupancy.RentableCount > 0)
-                                    {
-                                        <span class="text-xs text-muted">
-                                            Kiralanabilir @occupancy.RentableCount: Boş @occupancy.Empty · Ön tahsisli @occupancy.PreAllocated · Kısmen dolu @occupancy.PartiallyOccupied · Dolu @occupancy.Occupied
-                                        </span>
-                                    }
-                                </div>
-                            }
-                        </td>
-                    </tr>
-                }
-                @if (!Model.Roots.Any())
-                {
-                    <tr><td colspan="7" class="text-center py-8 text-muted">Henüz kök alan tanımlanmamış.</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
+<form method="get" action="/Space" class="card p-3 mb-4 flex items-center gap-3">
+    <input type="hidden" name="size" value="@query.Size" />
+    <input type="search" name="q" value="@query.Q" class="form-control w-full max-w-sm" placeholder="Ara: alan adı, kod, il veya ilçe" />
+    <button type="submit" class="btn btn-secondary">Ara</button>
+    @if (!string.IsNullOrWhiteSpace(query.Q))
+    {
+        <a href="/Space?size=@query.Size" class="btn btn-secondary">Temizle</a>
+    }
+    <span class="ml-auto text-xs text-muted"><strong>@data.Roots.Total</strong> kayıt</span>
+</form>
 
-@if (canCreate)
+@if (!data.Roots.Items.Any())
 {
-    <div class="card max-w-[760px]">
-        <div class="card-title">Yeni Kök Alan</div>
-        <form method="post" action="/Space/Create" asp-form-write-permission="@PermissionCatalog.Space.Create">
-            @Html.AntiForgeryToken()
-            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(Model.Form, Model.Types, true, false))
-            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Create">Kök Alan Ekle</button>
-        </form>
+    <div class="card text-center py-8 text-muted">
+        @(string.IsNullOrWhiteSpace(query.Q) ? "Henüz alan tanımlanmamış." : "Aramanızla eşleşen alan bulunamadı.")
     </div>
+}
+else
+{
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        @foreach (var root in data.Roots.Items)
+        {
+            var occupancy = root.Occupancy;
+            var location = string.Join(", ", new[] { root.District, root.City }.Where(v => !string.IsNullOrWhiteSpace(v)));
+            <a href="/Space/@root.Id.ToHashId()" class="group">
+                <div class="card cursor-pointer transition-colors duration-200 hover:border-primary">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <div class="text-[15px] font-bold text-slate-800 group-hover:text-primary transition-colors">@root.Name</div>
+                            <div class="text-xs text-muted mt-0.5">@root.Code</div>
+                            @if (location.Length > 0)
+                            {
+                                <div class="text-xs text-muted mt-0.5">@location</div>
+                            }
+                        </div>
+                        <span class="badge badge-bos text-[10px] font-bold">@root.SpaceTypeName</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 mb-4">
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                            <div class="text-[10px] text-muted font-bold mb-0.5">Yüzölçümü</div>
+                            <div class="text-sm font-bold text-slate-700">@root.Area.M2()</div>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                            <div class="text-[10px] text-muted font-bold mb-0.5">Kiralanabilir Alan</div>
+                            <div class="text-sm font-bold text-slate-700">@occupancy.RentableCount</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                        @await Html.PartialAsync("_OccupancyBadges", new SpaceOccupancyBadgesModel(occupancy, root.IsActive))
+                        <span class="text-[11px] font-semibold text-slate-400 group-hover:text-primary transition-colors flex items-center gap-1">
+                            @(root.ChildCount > 0 ? $"{root.ChildCount} alt alan" : "Detay")
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="transition-transform group-hover:translate-x-0.5"><path d="M9 18l6-6-6-6" /></svg>
+                        </span>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+
+    @await Html.PartialAsync("_Pagination", pagination)
 }

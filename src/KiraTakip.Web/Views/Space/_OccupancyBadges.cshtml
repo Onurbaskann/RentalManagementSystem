@@ -1,0 +1,33 @@
+@model SpaceOccupancyBadgesModel
+@{
+    var occupancy = Model.Occupancy;
+}
+<div class="flex gap-1.5 flex-wrap">
+    @if (!Model.IsActive)
+    {
+        <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+    }
+    else if (occupancy.RentableCount > 0)
+    {
+        if (occupancy.Empty > 0)
+        {
+            <span class="badge badge-doluluk-bos text-[10px] font-bold px-1.5 py-0.5">@occupancy.Empty Boş</span>
+        }
+        if (occupancy.PreAllocated > 0)
+        {
+            <span class="badge badge-doluluk-on-tahsis text-[10px] font-bold px-1.5 py-0.5">@occupancy.PreAllocated Ön tahsisli</span>
+        }
+        if (occupancy.PartiallyOccupied > 0)
+        {
+            <span class="badge badge-doluluk-kismen text-[10px] font-bold px-1.5 py-0.5">@occupancy.PartiallyOccupied Kısmen dolu</span>
+        }
+        if (occupancy.Occupied > 0)
+        {
+            <span class="badge badge-doluluk-dolu text-[10px] font-bold px-1.5 py-0.5">@occupancy.Occupied Dolu</span>
+        }
+    }
+    else
+    {
+        <span class="badge @SpaceDisplay.OccupancyBadge(occupancy.State) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(occupancy.State)</span>
+    }
+</div>

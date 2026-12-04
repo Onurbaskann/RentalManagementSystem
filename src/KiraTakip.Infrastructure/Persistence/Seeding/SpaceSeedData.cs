@@ -269,17 +269,17 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
             .ToDictionaryAsync(k => k.Code, k => k.Id);
         var chargeTypes = await ctx.ChargeTypes.ToDictionaryAsync(b => b.Code, b => b.Id);
 
-        if (!categories.TryGetValue("AKADEMIK", out var academic) ||
-            !categories.TryGetValue("AKADEMIK_OLMAYAN", out var commercial) ||
+        if (!categories.TryGetValue(TenantCategorySeedCodes.Incubation, out var incubation) ||
+            !categories.TryGetValue(TenantCategorySeedCodes.Commercial, out var commercial) ||
             !chargeTypes.TryGetValue(BorcTipiConsts.Kira, out var rent) ||
             !chargeTypes.TryGetValue("ORTAK", out var common))
             return;
 
         Space Find(string name) => _created.First(s => s.Name == name);
 
-        void AddRates(Space space, int chargeTypeId, CalculationMethod method, decimal academicValue, decimal commercialValue)
+        void AddRates(Space space, int chargeTypeId, CalculationMethod method, decimal incubationValue, decimal commercialValue)
         {
-            ctx.SpaceRates.Add(new SpaceRate { SpaceId = space.Id, TenantCategoryId = academic, ChargeTypeId = chargeTypeId, CalculationMethod = method, UnitValue = academicValue, KdvRate = Kdv });
+            ctx.SpaceRates.Add(new SpaceRate { SpaceId = space.Id, TenantCategoryId = incubation, ChargeTypeId = chargeTypeId, CalculationMethod = method, UnitValue = incubationValue, KdvRate = Kdv });
             ctx.SpaceRates.Add(new SpaceRate { SpaceId = space.Id, TenantCategoryId = commercial, ChargeTypeId = chargeTypeId, CalculationMethod = method, UnitValue = commercialValue, KdvRate = Kdv });
         }
 

@@ -1,4 +1,6 @@
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Common;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 
@@ -66,55 +68,133 @@ public static class SpaceTabs
 {
     public const string General = "genel";
     public const string Children = "alt-alan";
-    public const string Address = "adres";
-    public const string Attributes = "ozellikler";
+    public const string Leases = "sozlesmeler";
+    public const string Reservations = "rezervasyonlar";
     public const string Rates = "tarifeler";
-    public const string ReservationRule = "rezervasyon";
     public const string History = "tarihce";
 
-    private static readonly string[] All = [General, Children, Address, Attributes, Rates, ReservationRule, History];
+    private const string LegacyReservationRule = "rezervasyon";
+
+    private static readonly string[] All = [General, Children, Leases, Reservations, Rates, History];
 
     public static string Resolve(string? tab)
-        => All.FirstOrDefault(t => string.Equals(t, tab, StringComparison.OrdinalIgnoreCase)) ?? General;
-}
-
-public record SpaceRootOccupancy(
-    SpaceOccupancyState State,
-    int Empty,
-    int PreAllocated,
-    int PartiallyOccupied,
-    int Occupied)
-{
-    public int RentableCount => Empty + PreAllocated + PartiallyOccupied + Occupied;
+        => string.Equals(tab, LegacyReservationRule, StringComparison.OrdinalIgnoreCase)
+            ? Rates
+            : All.FirstOrDefault(t => string.Equals(t, tab, StringComparison.OrdinalIgnoreCase)) ?? General;
 }
 
 public class SpaceIndexViewModel
 {
-    public List<SpaceTreeRow> Roots { get; set; } = new();
-    public Dictionary<int, SpaceRootOccupancy> Occupancy { get; set; } = new();
-    public List<SpaceTypeDto> Types { get; set; } = new();
+    public SpaceRootPageDto Page { get; set; } = null!;
+    public TableQuery Query { get; set; } = new();
+}
+
+public class SpaceCreateViewModel
+{
     public SpaceFormViewModel Form { get; set; } = new();
+    public List<SpaceTypeDto> Types { get; set; } = new();
+    public string? ParentName { get; set; }
+    public bool IsRoot => Form.ParentId == null;
+}
+
+public class SpaceEditViewModel
+{
+    public int Id { get; set; }
+    public int RootId { get; set; }
+    public string SpaceName { get; set; } = string.Empty;
+    public string SpaceCode { get; set; } = string.Empty;
+    public bool IsRoot { get; set; }
+    public SpaceFormViewModel Form { get; set; } = new();
+    public List<SpaceTypeDto> Types { get; set; } = new();
+    public SpaceAddressFormViewModel Address { get; set; } = new();
+    public List<SpaceAttributeDto> Attributes { get; set; } = new();
+    public Dictionary<int, string> AttributeValues { get; set; } = new();
 }
 
 public class SpaceTreeViewModel
 {
     public SpaceTreeNodeDto Tree { get; set; } = null!;
     public SpaceTreeNodeDto SelectedNode { get; set; } = null!;
+    public List<SpaceTreeNodeDto> Breadcrumb { get; set; } = new();
     public string ActiveTab { get; set; } = SpaceTabs.General;
     public SpaceReservationRuleDto? ReservationRule { get; set; }
     public SpaceDetailDto Selected { get; set; } = null!;
-    public bool IsRoot => Selected.ParentId == null;
     public int RootId => Tree.Id;
-    public List<SpaceTypeDto> Types { get; set; } = new();
     public List<SpaceHistoryDto> History { get; set; } = new();
     public SpaceAddressInput? Address { get; set; }
+    public string? AddressSourceName { get; set; }
     public List<SpaceAttributeDto> Attributes { get; set; } = new();
     public Dictionary<int, string> AttributeValues { get; set; } = new();
     public List<SpaceRateDto> Rates { get; set; } = new();
     public Dictionary<int, string> TenantCategoryNames { get; set; } = new();
     public Dictionary<int, string> ChargeTypeNames { get; set; } = new();
-    public SpaceFormViewModel ChildForm { get; set; } = new();
+    public ParentRateCardViewModel? ParentRate { get; set; }
+    public SpaceRateFormViewModel RateForm { get; set; } = new();
+    public bool CanViewLeases { get; set; }
+    public bool CanViewReservations { get; set; }
+    public int LeaseCount { get; set; }
+    public int ReservationCount { get; set; }
+    public PagedResult<LeaseListItemDto>? LeasePage { get; set; }
+    public PagedResult<ReservationListItemDto>? ReservationPage { get; set; }
+    public TableQuery ListQuery { get; set; } = new();
+    public Dictionary<int, string> TenantLabels { get; set; } = new();
+
+    public decimal ChildrenArea => SelectedNode.Children.Sum(c => c.Area);
+
+    public SpaceRootOccupancy Occupancy
+        => SpaceRootOccupancy.FromLeaves(
+            SelectedNode.OccupancyState,
+            SpaceTreeNodes.Flatten(SelectedNode)
+                .Where(n => SpaceRootOccupancy.IsCountedLeaf(n.IsActive, n.Usage, n.Children.Count > 0))
+                .Select(n => n.OccupancyState)
+                .ToList());
+
+    public IReadOnlyList<SpaceDescendantRow> Descendants => SpaceTreeNodes.Descendants(SelectedNode);
 }
+
+public record SpaceDescendantRow(SpaceTreeNodeDto Node, string PathLabel);
+
+public static class SpaceTreeNodes
+{
+    public static IEnumerable<SpaceTreeNodeDto> Flatten(SpaceTreeNodeDto node)
+    {
+        yield return node;
+        foreach (var child in node.Children)
+            foreach (var descendant in Flatten(child))
+                yield return descendant;
+    }
+
+    public static List<SpaceTreeNodeDto>? FindPath(SpaceTreeNodeDto root, int id)
+    {
+        if (root.Id == id) return [root];
+        foreach (var child in root.Children)
+        {
+            var path = FindPath(child, id);
+            if (path == null) continue;
+            path.Insert(0, root);
+            return path;
+        }
+        return null;
+    }
+
+    public static IReadOnlyList<SpaceDescendantRow> Descendants(SpaceTreeNodeDto node)
+    {
+        var rows = new List<SpaceDescendantRow>();
+        void Visit(SpaceTreeNodeDto current, string prefix)
+        {
+            foreach (var child in current.Children)
+            {
+                rows.Add(new SpaceDescendantRow(child, prefix));
+                Visit(child, prefix.Length == 0 ? child.Name : $"{prefix} / {child.Name}");
+            }
+        }
+        Visit(node, string.Empty);
+        return rows;
+    }
+}
+
+public record SpaceOccupancyBadgesModel(SpaceRootOccupancy Occupancy, bool IsActive);
+public record SpaceCardModel(SpaceTreeNodeDto Node, int RootId, string? PathLabel = null, string? TenantLabel = null);
 
 public class SpaceDeleteViewModel
 {
@@ -168,6 +248,15 @@ public static class SpaceDisplay
         _ => "Dolu"
     };
 
+    public static string LeaseStatusText(LeaseListItemDto lease) => lease.Status switch
+    {
+        LeaseStatus.Draft => "Onay bekliyor",
+        LeaseStatus.RevisionRequested => "Revizyon istendi",
+        LeaseStatus.Terminated => "Feshedildi",
+        LeaseStatus.Ended => "Sona erdi",
+        _ => lease.IsActive ? "Aktif" : "Sona erdi"
+    };
+
     public static string OccupancyBadge(SpaceOccupancyState state) => state switch
     {
         SpaceOccupancyState.Empty => "badge-doluluk-bos",
@@ -207,7 +296,5 @@ public static class SpaceDisplay
         _ => "Uyarı."
     };
 }
-
-public record SpaceTreeNodeView(SpaceTreeNodeDto Node, int SelectedId, int RootId);
 
 public record SpaceFieldsModel(SpaceFormViewModel Form, IReadOnlyList<SpaceTypeDto> Types, bool ShowAddress, bool IsEdit);

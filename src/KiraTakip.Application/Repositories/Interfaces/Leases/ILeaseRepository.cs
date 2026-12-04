@@ -23,6 +23,13 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
         SpaceAccessScope scope);
     Task<List<LeaseListItemDto>> GetByTenantIdAsync(int tenantId, SpaceAccessScope scope);
     Task<List<LeaseListItemDto>> GetBySpaceIdAsync(int spaceId);
+
+    /// <summary>Alan yolunun kendisi ya da altındaki alanlarda satırı olan sözleşmeler (tüm durumlar); yalnız TÜM alanları kapsamda olanlar (K32). AreaCount dolu, MonthlyAmount 0.</summary>
+    Task<PagedResult<LeaseListItemDto>> GetSubtreePagedListAsync(string spacePath, TableQuery query, SpaceAccessScope scope);
+    Task<int> CountSubtreeAsync(string spacePath, SpaceAccessScope scope);
+
+    /// <summary>Verilen alanlarda bugün doluluk tutma aralığı (SpaceOccupancyPolicy.LeaseHoldRange) kapsayan sözleşmelerin kiracı satırları; yalnız kapsamdaki alanlar. Alanın kendi sözleşmesi yoksa en yakın atanın sözleşmesi döner (SpaceId her zaman istenen alandır). IsVisible: sözleşmenin tüm alanları kapsamda (K32).</summary>
+    Task<List<SpaceActiveTenantRow>> GetActiveTenantRowsAsync(IReadOnlyCollection<int> spaceIds, SpaceAccessScope scope);
     Task<int> CountActiveByTenantAsync(int tenantId, DateTime currentTime, SpaceAccessScope scope);
     Task<int> GetTerminatedCountAsync(SpaceAccessScope scope);
 

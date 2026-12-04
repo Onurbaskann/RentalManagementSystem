@@ -784,6 +784,45 @@ public class LeaseService(
         return list;
     }
 
+    public async Task<PagedResult<LeaseListItemDto>> GetSpaceLeasesPageAsync(GetSpaceLeasesPageInput input)
+    {
+        var path = await GetScopedSpacePathAsync(input.SpaceId);
+        var result = await leaseRepository.GetSubtreePagedListAsync(path, input.Query, scopeReader.SpaceScope);
+        await PopulateMonthlyAmountsAsync(result.Items);
+        return result;
+    }
+
+    public async Task<int> GetSpaceLeaseCountAsync(GetSpaceLeaseCountInput input)
+        => await leaseRepository.CountSubtreeAsync(await GetScopedSpacePathAsync(input.SpaceId), scopeReader.SpaceScope);
+
+    public async Task<Dictionary<int, string>> GetSpaceTenantLabelsAsync(GetSpaceTenantLabelsInput input)
+    {
+        var rows = await leaseRepository.GetActiveTenantRowsAsync(input.SpaceIds, scopeReader.SpaceScope);
+        var labels = new Dictionary<int, string>();
+        foreach (var group in rows.GroupBy(row => row.SpaceId))
+        {
+            if (group.Any(row => !row.IsVisible)) continue;
+            var tenants = group.GroupBy(row => row.TenantId).ToList();
+            labels[group.Key] = tenants.Count == 1
+                ? tenants[0].First().TenantName
+                : $"Grup ({tenants.Count} kiracı)";
+        }
+        return labels;
+    }
+
+    private async Task<string> GetScopedSpacePathAsync(int spaceId)
+    {
+        var space = Guard.NotFound(
+            await leaseRepository.GetSpaceContextAsync(spaceId),
+            "Alan bulunamadı.",
+            "Lease.SpaceNotFound");
+        Guard.Forbidden(
+            !scopeReader.IsSpaceInScope(space.Path),
+            "Bu alan için yetkiniz yok.",
+            "Lease.OutOfScope");
+        return space.Path;
+    }
+
     public Task<Dictionary<int, decimal?>> GetDepositsAsync(GetLeaseDepositsInput input)
         => chargeLineItemRepository.GetDepositAmountsByLeaseIdsAsync(
             input.LeaseIds,

@@ -1,423 +1,749 @@
 @using System.Globalization
+@using KiraTakip.Domain.Spaces
+@using KiraTakip.Models.Dtos.Space
 @model SpaceTreeViewModel
 @{
     var selected = Model.Selected;
+    var node = Model.SelectedNode;
     ViewData["Title"] = selected.Name;
     ViewData["UseCentralFeedback"] = true;
     var rootHash = Model.RootId.ToHashId();
     var selectedHash = selected.Id.ToHashId();
-    var typeName = Model.Types.FirstOrDefault(t => t.Id == selected.SpaceTypeId)?.Name ?? string.Empty;
     var canEdit = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Edit);
+    var canEditAddress = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAddress);
+    var canEditAttributes = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAttributes);
     var canCreate = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Create);
     var canDeactivate = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Deactivate);
     var canActivate = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Activate);
     var canDelete = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Delete);
     var canEditRate = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditRate);
-    var canEditAddress = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAddress);
-    var canEditAttributes = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.EditAttributes);
     var canPreAllocate = await PermissionService.HasPermissionAsync(PermissionCatalog.PreAllocation.Create);
-    var editForm = new SpaceFormViewModel
-    {
-        RootId = Model.RootId,
-        ParentId = selected.ParentId,
-        SpaceTypeId = selected.SpaceTypeId,
-        Code = selected.Code,
-        Name = selected.Name,
-        SortOrder = selected.SortOrder,
-        Description = selected.Description,
-        Area = selected.Area,
-        Usage = selected.Usage,
-        IsPreAllocatable = selected.IsPreAllocatable,
-        IsShared = selected.IsShared
-    };
-    var activeTypes = Model.Types.Where(t => t.IsActive).ToList();
+    var canCreateLease = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Create)
+        || await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.CreateGroup);
+    var canCreateReservation = await PermissionService.HasPermissionAsync(PermissionCatalog.Reservation.Create);
     var canViewReservationRule = await PermissionService.HasPermissionAsync(PermissionCatalog.ReservationRateRule.Module);
-    var tabs = new List<(string Key, string Label)> { (SpaceTabs.General, "Genel") };
-    if (canCreate) tabs.Add((SpaceTabs.Children, "Alt Alan"));
-    tabs.Add((SpaceTabs.Address, "Adres"));
-    tabs.Add((SpaceTabs.Attributes, "Özellikler"));
+    var showLease = selected.IsActive && selected.Usage == SpaceUsage.Rentable && canCreateLease;
+    var showPreAllocate = selected.IsPreAllocatable && selected.IsActive && !selected.IsShared && selected.Usage == SpaceUsage.Rentable && canPreAllocate;
+    var showReservation = selected.IsActive && selected.Usage == SpaceUsage.Reservable && canCreateReservation;
+    var showActions = (selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate) || canDelete;
+    var children = node.Children;
+    var directLeaves = children.Where(c => c.Children.Count == 0).ToList();
+    var groups = children.Where(c => c.Children.Count > 0).ToList();
+    var descendants = Model.Descendants;
+    var tabs = new List<(string Key, string Label)>
+    {
+        (SpaceTabs.General, "Genel Bilgiler"),
+        (SpaceTabs.Children, $"Alt Alanlar ({children.Count})")
+    };
+    if (Model.CanViewLeases) tabs.Add((SpaceTabs.Leases, $"Sözleşme Geçmişi ({Model.LeaseCount})"));
+    if (Model.CanViewReservations) tabs.Add((SpaceTabs.Reservations, $"Rezervasyonlar ({Model.ReservationCount})"));
     tabs.Add((SpaceTabs.Rates, "Tarifeler"));
-    tabs.Add((SpaceTabs.ReservationRule, "Rezervasyon Kuralı"));
     tabs.Add((SpaceTabs.History, "Tarihçe"));
+    var tenantLabels = Model.TenantLabels;
+    var listQuery = Model.ListQuery;
+    Dictionary<string, string?> PagingExtra(TableQuery q, string nodeHash, string tabKey)
+    {
+        var extra = q.ToQueryDict();
+        extra["node"] = nodeHash;
+        extra["tab"] = tabKey;
+        return extra;
+    }
     var activeTab = tabs.Any(tab => tab.Key == Model.ActiveTab) ? Model.ActiveTab : SpaceTabs.General;
     var rule = Model.ReservationRule;
+    var rateForm = Model.RateForm;
+    var invariant = CultureInfo.InvariantCulture;
+    var attributesWithValue = Model.Attributes.Where(a => !string.IsNullOrWhiteSpace(Model.AttributeValues.GetValueOrDefault(a.Id))).ToList();
+    Func<SpaceTreeNodeDto, Microsoft.AspNetCore.Html.IHtmlContent> listRow = @<tr data-href="/Space/@rootHash?node=@item.Id.ToHashId()"
+        class="cursor-pointer hover:bg-slate-50 transition-colors @(item.IsActive ? string.Empty : "opacity-60")"
+        @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
+        <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@item.Code</a></td>
+        <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@item.Name</a></td>
+        <td>@item.SpaceTypeName</td>
+        <td class="text-right">@item.Area.M2()</td>
+        <td>
+            @if (!item.IsActive)
+            {
+                <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+            }
+            else if (item.Usage == SpaceUsage.Rentable)
+            {
+                <span class="badge @SpaceDisplay.OccupancyBadge(item.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(item.OccupancyState)</span>
+            }
+            else
+            {
+                <span class="text-xs text-muted">@SpaceDisplay.Usage(item.Usage)</span>
+            }
+        </td>
+        <td class="truncate">@tenantLabels.GetValueOrDefault(item.Id)</td>
+        <td class="text-right text-[11px] font-semibold text-slate-400">@(item.Children.Count > 0 ? $"{item.Children.Count} alt alan ›" : string.Empty)</td>
+    </tr>;
+    Func<(string Key, string Title, string? Code, bool IsActive, IReadOnlyCollection<SpaceTreeNodeDto> Nodes), Microsoft.AspNetCore.Html.IHtmlContent> listSection = @<section data-group-key="@item.Key" class="rounded-lg">
+        <button type="button" x-on:click="openGroups['@item.Key'] = !openGroups['@item.Key']" x-bind:aria-expanded="openGroups['@item.Key'] ? 'true' : 'false'"
+                class="w-full flex items-center gap-2.5 p-2.5 px-3.5 bg-white border border-[var(--color-border)] rounded-lg cursor-pointer select-none text-left transition-colors duration-150"
+                x-bind:class="openGroups['@item.Key'] ? 'rounded-b-none border-b-transparent bg-primary-light' : 'hover:bg-slate-50'">
+            <svg x-bind:class="openGroups['@item.Key'] ? 'rotate-90' : ''" class="transition-transform duration-200 flex-shrink-0"
+                 width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+            </svg>
+            <span class="text-[13px] font-bold text-primary">@item.Title</span>
+            @if (!string.IsNullOrEmpty(item.Code))
+            {
+                <span class="text-xs text-muted">@item.Code</span>
+            }
+            <span class="text-xs text-muted font-medium">@item.Nodes.Count alan</span>
+            @if (!item.IsActive)
+            {
+                <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+            }
+            <span class="text-[11px] text-muted whitespace-nowrap ml-auto">@OccupancySummary(item.Nodes)</span>
+        </button>
+        <div x-show="openGroups['@item.Key']" x-cloak class="card p-0 overflow-hidden rounded-t-none border-t-0">
+            <div class="table-wrapper m-0">
+                <table class="table-fixed w-full">
+                    <colgroup>
+                        <col class="w-[140px]" />
+                        <col class="w-auto" />
+                        <col class="w-[130px]" />
+                        <col class="w-[80px]" />
+                        <col class="w-[110px]" />
+                        <col class="w-[200px]" />
+                        <col class="w-[110px]" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Kod</th>
+                            <th>Ad</th>
+                            <th>Tür</th>
+                            <th class="text-right">m²</th>
+                            <th>Doluluk</th>
+                            <th>Kiracı</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in item.Nodes)
+                        {
+                            @listRow(row)
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>;
+    string OccupancySummary(IEnumerable<SpaceTreeNodeDto> nodes)
+    {
+        var rentable = nodes.Where(n => n.IsActive && n.Usage == SpaceUsage.Rentable).ToList();
+        return rentable.Count == 0
+            ? string.Empty
+            : $"{rentable.Count(n => n.OccupancyState == SpaceOccupancyState.Occupied)}/{rentable.Count} dolu";
+    }
 }
 
-<div class="page-header flex items-start justify-between">
+<nav aria-label="Konum" class="flex flex-wrap items-center gap-1 text-[12.5px] text-muted mb-2">
+    <a href="/Space" class="text-muted no-underline hover:text-primary transition-colors">Alanlar</a>
+    @foreach (var crumb in Model.Breadcrumb)
+    {
+        <span>/</span>
+        @if (crumb.Id == selected.Id)
+        {
+            <span class="font-semibold text-slate-700">@crumb.Name</span>
+        }
+        else
+        {
+            <a href="/Space/@rootHash@(crumb.Id == Model.RootId ? string.Empty : $"?node={crumb.Id.ToHashId()}")" class="text-muted no-underline hover:text-primary transition-colors">@crumb.Name</a>
+        }
+    }
+</nav>
+
+<div class="page-header flex items-start justify-between gap-3">
     <div>
-        <a href="/Space" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Alanlar</a>
-        <div class="page-title">@Model.Tree.Name</div>
-        <div class="page-subtitle">@Model.Tree.Code</div>
+        <div class="page-title">@selected.Name</div>
+        <div class="flex flex-wrap items-center gap-2 mt-1.5">
+            <span class="text-xs text-muted">@selected.Code</span>
+            <span class="badge badge-bireysel">@node.SpaceTypeName</span>
+            <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
+            @if (selected.IsActive)
+            {
+                <span class="badge badge-kirali">Aktif</span>
+                @if (selected.Usage == SpaceUsage.Rentable)
+                {
+                    <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState)">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
+                }
+            }
+            else
+            {
+                <span class="badge badge-gecmis">Pasif</span>
+            }
+        </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+        @if (canEdit || canEditAddress || canEditAttributes)
+        {
+            <a href="/Space/Edit/@selectedHash?rootId=@rootHash" class="btn btn-secondary">Düzenle</a>
+        }
+        @if (showReservation)
+        {
+            <a href="/Reservation/Create?spaceId=@selectedHash" class="btn btn-secondary">+ Rezervasyon Ekle</a>
+        }
+        @if (showPreAllocate)
+        {
+            <a href="/PreAllocation/Create?spaceId=@selectedHash" class="btn btn-secondary">Ön Tahsis Et</a>
+        }
+        @if (showLease)
+        {
+            <a href="/Lease/Create?spaceId=@selectedHash" class="btn btn-primary">+ Sözleşme Ekle</a>
+        }
+        @if (showActions)
+        {
+            <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false">
+                <button type="button" class="btn btn-secondary" x-on:click="open = !open" x-bind:aria-expanded="open" aria-haspopup="true">İşlemler ▾</button>
+                <div x-show="open" x-cloak class="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-md z-20 py-1">
+                    @if (selected.IsActive && canDeactivate)
+                    {
+                        <form method="post" action="/Space/Deactivate/@selectedHash" data-confirm="@($"'{selected.Name}' ve tüm alt alanları pasifleştirilsin mi?")">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="RootId" value="@rootHash" />
+                            <button type="submit" class="block w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Pasifleştir</button>
+                        </form>
+                    }
+                    @if (!selected.IsActive && canActivate)
+                    {
+                        <form method="post" action="/Space/Activate/@selectedHash" data-confirm="@($"'{selected.Name}' etkinleştirilsin mi? Alt alanlar tek tek açılmalıdır.")">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="RootId" value="@rootHash" />
+                            <button type="submit" class="block w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Etkinleştir</button>
+                        </form>
+                    }
+                    @if (canDelete)
+                    {
+                        <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="block px-3 py-2 text-[13px] text-red-700 no-underline hover:bg-red-50">Sil</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
-    <div class="card lg:col-span-2">
-        <div class="card-title">Alan Ağacı</div>
-        <ul>
-            @await Html.PartialAsync("_TreeNode", new SpaceTreeNodeView(Model.Tree, selected.Id, Model.RootId))
-        </ul>
+<div x-data="{ tab: '@activeTab', select(key) { this.tab = key; const url = new URL('/Space/@rootHash', window.location.origin); url.searchParams.set('node', '@selectedHash'); url.searchParams.set('tab', key); window.history.replaceState(null, '', url); } }">
+    <div class="tabs" role="tablist">
+        @foreach (var tab in tabs)
+        {
+            @if ((tab.Key == SpaceTabs.Leases || tab.Key == SpaceTabs.Reservations) && tab.Key != activeTab)
+            {
+                <a class="tab no-underline" href="/Space/@rootHash?node=@selectedHash&tab=@tab.Key">@tab.Label</a>
+                continue;
+            }
+            <button type="button" role="tab" class="tab" x-bind:class="{ 'tab-active': tab === '@tab.Key' }" x-bind:aria-selected="tab === '@tab.Key'" x-on:click="select('@tab.Key')">@tab.Label</button>
+        }
     </div>
 
-    <div class="lg:col-span-3 flex flex-col gap-4" x-data="{ tab: '@activeTab', select(key) { this.tab = key; const url = new URL(window.location.href); url.searchParams.set('tab', key); window.history.replaceState(null, '', url); } }">
-        <div class="card">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <div class="text-lg font-semibold text-slate-700">@selected.Name</div>
-                    <div class="flex flex-wrap items-center gap-2 mt-1">
-                        <span class="text-xs text-muted">@selected.Code</span>
-                        <span class="badge badge-bireysel">@typeName</span>
-                        <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
-                        <span class="text-xs text-muted">@selected.Area.ToString("N2") m²</span>
-                        @if (selected.IsActive)
-                        { <span class="badge badge-kirali">Aktif</span> }
-                        else
-                        { <span class="badge badge-gecmis">Pasif</span> }
-                        @if (selected.IsActive)
-                        {
-                            <span class="badge @SpaceDisplay.OccupancyBadge(Model.SelectedNode.OccupancyState)">@SpaceDisplay.OccupancyText(Model.SelectedNode.OccupancyState)</span>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="tabs" role="tablist">
-            @foreach (var tab in tabs)
-            {
-                <button type="button" role="tab" class="tab" x-bind:class="{ 'tab-active': tab === '@tab.Key' }" x-bind:aria-selected="tab === '@tab.Key'" x-on:click="select('@tab.Key')">@tab.Label</button>
-            }
-        </div>
-
-        <div x-show="tab === 'genel'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-            <div class="flex flex-wrap gap-1.5">
-                @if (selected.IsPreAllocatable && selected.IsActive && !selected.IsShared && selected.Usage == SpaceUsage.Rentable && canPreAllocate)
-                {
-                    <a href="/PreAllocation/Create?spaceId=@selectedHash" class="btn btn-sm btn-primary">Ön tahsis et</a>
-                }
-                @if (selected.IsActive && canDeactivate)
-                {
-                    <form method="post" action="/Space/Deactivate/@selectedHash" data-confirm="@($"'{selected.Name}' ve tüm alt alanları pasifleştirilsin mi?")" class="inline">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="RootId" value="@rootHash" />
-                        <button type="submit" class="btn btn-sm btn-amber">Pasifleştir</button>
-                    </form>
-                }
-                @if (!selected.IsActive && canActivate)
-                {
-                    <form method="post" action="/Space/Activate/@selectedHash" data-confirm="@($"'{selected.Name}' etkinleştirilsin mi? Alt alanlar tek tek açılmalıdır.")" class="inline">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="RootId" value="@rootHash" />
-                        <button type="submit" class="btn btn-sm btn-amber">Etkinleştir</button>
-                    </form>
-                }
-                @if (canDelete)
-                {
-                    <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="btn btn-sm btn-danger">Sil</a>
-                }
-            </div>
-
-            @if (canEdit)
-            {
-                <div class="card">
-                    <div class="card-title">Düzenle</div>
-                    <form method="post" action="/Space/Edit/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.Edit">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="RootId" value="@rootHash" />
-                        <input type="hidden" name="ParentId" value="@selected.ParentId.ToHashId()" />
-                        @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(editForm, Model.Types, false, true))
-                        <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Edit">Kaydet</button>
-                    </form>
-                </div>
-            }
-        </div>
-
-        @if (canCreate)
-        {
-            <div x-show="tab === 'alt-alan'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-                    <div class="card">
-                        <div class="card-title">Alt Alan Ekle</div>
-                        <form method="post" action="/Space/Create" asp-form-write-permission="@PermissionCatalog.Space.Create">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="RootId" value="@rootHash" />
-                            <input type="hidden" name="ParentId" value="@selectedHash" />
-                            @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(Model.ChildForm, activeTypes, false, false))
-                            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Create">Alt Alan Ekle</button>
-                        </form>
-                    </div>
-            </div>
-        }
-
-        <div x-show="tab === 'adres'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-                <div class="card">
-                    <div class="card-title">Adres</div>
-                    @if (canEditAddress)
-                    {
-                        <form method="post" action="/Space/EditAddress/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="RootId" value="@rootHash" />
-                            @if (!Model.IsRoot)
-                            {
-                                <div class="text-sm text-muted mb-3">Adres opsiyoneldir. Dört alanı da boşaltıp kaydederseniz adres kaldırılır; girilecekse dördü birlikte doldurulmalıdır.</div>
-                            }
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                                <div class="form-group">
-                                    <label class="form-label">İl@(Model.IsRoot ? " *" : "")</label>
-                                    <input name="City" value="@Model.Address?.City" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.CityMaxLength" class="form-control" />
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">İlçe@(Model.IsRoot ? " *" : "")</label>
-                                    <input name="District" value="@Model.Address?.District" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.DistrictMaxLength" class="form-control" />
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">Mahalle@(Model.IsRoot ? " *" : "")</label>
-                                    <input name="Neighborhood" value="@Model.Address?.Neighborhood" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.NeighborhoodMaxLength" class="form-control" />
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">Açık Adres@(Model.IsRoot ? " *" : "")</label>
-                                    <input name="Address" value="@Model.Address?.Address" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.AddressMaxLength" class="form-control" />
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
-                        </form>
-                    }
-                    else if (Model.Address != null)
-                    {
-                        <div class="text-sm text-slate-700">@Model.Address.Address, @Model.Address.Neighborhood, @Model.Address.District / @Model.Address.City</div>
-                    }
-                    else
-                    {
-                        <div class="text-sm text-muted">Adres tanımlı değil.</div>
-                    }
-                </div>
-        </div>
-
-        <div x-show="tab === 'ozellikler'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+    <div x-show="tab === '@SpaceTabs.General'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+        <div class="three-col">
             <div class="card">
-                <div class="card-title">Özellikler</div>
-                @if (!Model.Attributes.Any())
+                <div class="card-title">Alan Türü ve Kullanım</div>
+                <div class="text-[18px] font-bold mb-1.5">@node.SpaceTypeName</div>
+                <div class="flex flex-wrap gap-1.5">
+                    <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
+                    @if (selected.IsShared)
+                    {
+                        <span class="badge badge-surek">Paylaşımlı</span>
+                    }
+                    @if (selected.IsPreAllocatable)
+                    {
+                        <span class="badge badge-bos">Ön tahsise açık</span>
+                    }
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Yüzölçümü</div>
+                <div class="text-base font-bold">@selected.Area.M2()</div>
+                @if (children.Count > 0)
                 {
-                    <div class="text-sm text-muted">Tanımlı özellik yok.</div>
+                    <div class="text-xs text-muted mt-1.5">Doğrudan alt alanların toplamı: <span class="font-semibold text-slate-700">@Model.ChildrenArea.M2()</span></div>
+                }
+            </div>
+            <div class="card">
+                <div class="card-title">Doluluk Özeti</div>
+                @if (Model.Occupancy.RentableCount > 0)
+                {
+                    <div class="text-[22px] font-bold mt-1">@Model.Occupancy.RentableCount<span class="text-[15px] font-normal text-muted"> kiralanabilir alan</span></div>
+                    <div class="mt-2.5">
+                        @await Html.PartialAsync("_OccupancyBadges", new SpaceOccupancyBadgesModel(Model.Occupancy, selected.IsActive))
+                    </div>
                 }
                 else
                 {
-                    <form method="post" action="/Space/EditAttributes/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.EditAttributes">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="RootId" value="@rootHash" />
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                            @for (var i = 0; i < Model.Attributes.Count; i++)
-                            {
-                                var attr = Model.Attributes[i];
-                                var current = Model.AttributeValues.GetValueOrDefault(attr.Id) ?? string.Empty;
-                                <div class="form-group">
-                                    <label class="form-label">@attr.Name</label>
-                                    <input type="hidden" name="Values[@i].AttributeDefinitionId" value="@attr.Id.ToHashId()" />
-                                    @if (attr.DataType == AttributeDataType.Boolean)
-                                    {
-                                        <select name="Values[@i].Value" class="form-control">
-                                            <option value="">-</option>
-                                            <option value="True" selected="@(current == bool.TrueString)">Evet</option>
-                                            <option value="False" selected="@(current == bool.FalseString)">Hayır</option>
-                                        </select>
-                                    }
-                                    else if (attr.DataType == AttributeDataType.List)
-                                    {
-                                        <select name="Values[@i].Value" class="form-control">
-                                            <option value="">-</option>
-                                            @foreach (var option in attr.Options)
-                                            {
-                                                <option value="@option" selected="@(current == option)">@option</option>
-                                            }
-                                        </select>
-                                    }
-                                    else
-                                    {
-                                        <input name="Values[@i].Value" value="@current" class="form-control" inputmode="@(attr.DataType == AttributeDataType.Number ? "decimal" : "text")" />
-                                    }
-                                </div>
-                            }
-                        </div>
-                        @if (canEditAttributes)
-                        {
-                            <button type="submit" class="btn btn-primary">Özellikleri Kaydet</button>
-                        }
-                    </form>
-                }
-            </div>
-        </div>
-
-        <div x-show="tab === 'tarifeler'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-            <div class="card">
-                <div class="card-title">Alan Tarifeleri</div>
-                <div class="table-wrapper mb-4">
-                    <table class="w-full">
-                        <thead>
-                            <tr>
-                                <th>Kiracı Kategorisi</th>
-                                <th>Borç Tipi</th>
-                                <th>Hesaplama</th>
-                                <th class="text-right">Birim Değer</th>
-                                <th class="text-right">KDV %</th>
-                                <th class="w-16"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var rate in Model.Rates)
-                            {
-                                <tr>
-                                    <td>@(Model.TenantCategoryNames.GetValueOrDefault(rate.TenantCategoryId))</td>
-                                    <td>@(Model.ChargeTypeNames.GetValueOrDefault(rate.ChargeTypeId))</td>
-                                    <td>@SpaceDisplay.Method(rate.CalculationMethod)</td>
-                                    <td class="text-right">@rate.UnitValue.ToString("N2")</td>
-                                    <td class="text-right">@rate.KdvRate.ToString("N2")</td>
-                                    <td class="text-right">
-                                        @if (canEditRate)
-                                        {
-                                            <form method="post" action="/Space/EditRate/@selectedHash" data-confirm="Tarife silinsin mi?" class="inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="RootId" value="@rootHash" />
-                                                <input type="hidden" name="Operation" value="@SpaceRateOperations.Delete" />
-                                                <input type="hidden" name="RateId" value="@rate.Id.ToHashId()" />
-                                                <button type="submit" class="btn btn-sm btn-danger">Sil</button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                            @if (!Model.Rates.Any())
-                            {
-                                <tr><td colspan="6" class="text-center py-4 text-muted">Bu alan için tarife tanımlı değil.</td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                @if (canEditRate)
-                {
-                    <form method="post" action="/Space/EditRate/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.EditRate">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="RootId" value="@rootHash" />
-                        <input type="hidden" name="Operation" value="@SpaceRateOperations.Save" />
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                            <div class="form-group">
-                                <label class="form-label">Kiracı Kategorisi</label>
-                                <select name="TenantCategoryId" class="form-control">
-                                    @foreach (var category in Model.TenantCategoryNames)
-                                    {
-                                        <option value="@category.Key.ToHashId()">@category.Value</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Borç Tipi</label>
-                                <select name="ChargeTypeId" class="form-control">
-                                    @foreach (var chargeType in Model.ChargeTypeNames)
-                                    {
-                                        <option value="@chargeType.Key.ToHashId()">@chargeType.Value</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Hesaplama</label>
-                                <select name="CalculationMethod" class="form-control">
-                                    <option value="@CalculationMethod.Fixed">@SpaceDisplay.Method(CalculationMethod.Fixed)</option>
-                                    <option value="@CalculationMethod.M2">@SpaceDisplay.Method(CalculationMethod.M2)</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Birim Değer</label>
-                                <input name="UnitValue" type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="0" class="form-control" />
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">KDV Oranı (%)</label>
-                                <input name="KdvRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="0" class="form-control" />
-                            </div>
-                        </div>
-                        <div class="text-xs text-muted mb-3">Aynı kategori ve borç tipi için kayıt varsa güncellenir.</div>
-                        <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditRate">Tarife Kaydet</button>
-                    </form>
-                }
-            </div>
-        </div>
-
-        <div x-show="tab === 'rezervasyon'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-                <div class="card">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="card-title">Rezervasyon Kuralı</div>
-                        @if (canViewReservationRule)
-                        {
-                            <a href="/Admin/ReservationRateOverride" class="btn btn-sm btn-secondary">Kuralı yönet</a>
-                        }
+                    <div class="mt-1.5">
+                        @await Html.PartialAsync("_OccupancyBadges", new SpaceOccupancyBadgesModel(Model.Occupancy, selected.IsActive))
                     </div>
-                    @if (rule != null)
-                    {
-                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                            <div>
-                                <dt class="text-xs text-muted">Periyot ücreti</dt>
-                                <dd class="text-slate-700">@rule.PeriodRate.ToString("N2") ₺ / @rule.BillingPeriodMinutes dk</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-muted">Ücretsiz süre</dt>
-                                <dd class="text-slate-700">@rule.FreeDurationMinutes dk</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-muted">KDV</dt>
-                                <dd class="text-slate-700">% @rule.KdvRate.ToString("N2")</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-muted">Borç tipi</dt>
-                                <dd class="text-slate-700">@rule.ChargeTypeName</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs text-muted">Kaynak</dt>
-                                <dd class="text-slate-700">@(rule.InheritedFromName == null ? "Bu alan" : $"{rule.InheritedFromName} alanından")</dd>
-                            </div>
-                        </dl>
-                    }
-                    else if (selected.Usage == SpaceUsage.Reservable)
-                    {
-                        <div class="text-sm text-muted">Kural yok: bu alanda rezervasyon yapılamaz.</div>
-                    }
-                    else
-                    {
-                        <div class="text-sm text-muted">Bu alan rezerve edilebilir değildir ve bu alanda ya da üst alanlarında rezervasyon kuralı tanımlı değil.</div>
-                    }
-                    @if (rule != null && selected.Usage != SpaceUsage.Reservable)
-                    {
-                        <div class="text-xs text-muted mt-3">Bu alan rezerve edilebilir değildir; kural alt alanlara uygulanır.</div>
-                    }
-                </div>
+                    <div class="text-xs text-muted mt-2">Sayılacak kiralanabilir alan yok.</div>
+                }
+            </div>
         </div>
 
-        <div x-show="tab === 'tarihce'" x-cloak role="tabpanel" class="flex flex-col gap-4">
-            <div class="card p-0 overflow-hidden">
-                <div class="card-title px-5 pt-4">Tarihçe</div>
+        <div class="two-col">
+            <div class="card">
+                <div class="card-title">Adres Bilgileri</div>
+                @if (Model.Address != null)
+                {
+                    @if (Model.AddressSourceName != null)
+                    {
+                        <div class="text-xs text-muted mb-1">@Model.AddressSourceName adresi</div>
+                    }
+                    <div class="text-sm text-slate-700">@Model.Address.Address, @Model.Address.Neighborhood, @Model.Address.District / @Model.Address.City</div>
+                }
+                else
+                {
+                    <div class="text-sm text-muted">Bu alan için adres tanımlı değil.</div>
+                }
+            </div>
+            <div class="card">
+                <div class="card-title">Alan Özellikleri</div>
+                @if (attributesWithValue.Count == 0)
+                {
+                    <div class="text-sm text-muted">Tanımlı özellik değeri yok.</div>
+                }
+                else
+                {
+                    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                        @foreach (var attr in attributesWithValue)
+                        {
+                            var value = Model.AttributeValues[attr.Id];
+                            <div>
+                                <dt class="text-xs text-muted">@attr.Name</dt>
+                                <dd class="text-slate-700">@(attr.DataType == AttributeDataType.Boolean ? (value == bool.TrueString ? "Evet" : "Hayır") : value)</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(selected.Description))
+        {
+            <div class="card">
+                <div class="card-title">Açıklama</div>
+                <div class="text-sm text-slate-700 whitespace-pre-line">@selected.Description</div>
+            </div>
+        }
+    </div>
+
+    <div x-show="tab === '@SpaceTabs.Children'" x-cloak role="tabpanel" class="flex flex-col gap-4"
+         x-data="{
+             view: 'cards',
+             openGroups: {},
+             setAll(open) { this.$refs.groups.querySelectorAll('[data-group-key]').forEach(s => { this.openGroups[s.dataset.groupKey] = open; }); },
+             q: '',
+             haystack: [],
+             init() { this.haystack = Array.from(this.$refs.rows ? this.$refs.rows.children : []).map(r => (r.dataset.search || '').toLocaleLowerCase('tr')); },
+             get needle() { return this.q.trim().toLocaleLowerCase('tr'); },
+             get searching() { return this.needle !== ''; },
+             matches(i) { return !this.searching || this.haystack[i].includes(this.needle); },
+             get matchCount() { return this.haystack.filter((h, i) => this.matches(i)).length; }
+         }">
+        <div class="flex items-center gap-2.5 flex-wrap">
+            <input type="search" x-model="q" placeholder="Alt ağaçta kod, ad veya kiracı ara" aria-label="Alt ağaçta ara" class="form-control w-[260px] text-[13px] py-1.5 px-2.5" />
+            <div class="flex items-center gap-1">
+                <button type="button" x-on:click="view = 'cards'" class="btn btn-sm" x-bind:class="view === 'cards' ? 'btn-primary' : 'btn-secondary'">Kart</button>
+                <button type="button" x-on:click="view = 'list'" class="btn btn-sm" x-bind:class="view === 'list' ? 'btn-primary' : 'btn-secondary'">Liste</button>
+            </div>
+            <div x-show="view === 'list' && !searching" x-cloak class="flex items-center gap-1">
+                <button type="button" x-on:click="setAll(true)" class="btn btn-sm btn-secondary">Tümünü Aç</button>
+                <button type="button" x-on:click="setAll(false)" class="btn btn-sm btn-secondary">Tümünü Kapat</button>
+            </div>
+            <span class="text-xs text-muted" x-show="searching" x-cloak><strong x-text="matchCount"></strong> sonuç</span>
+            @if (canCreate)
+            {
+                <a href="/Space/Create?parentId=@selectedHash&rootId=@rootHash" class="btn btn-primary ml-auto">+ Alt Alan Ekle</a>
+            }
+        </div>
+
+        @if (children.Count == 0)
+        {
+            <div class="card text-center py-8 text-muted">Bu alanın alt alanı yok.</div>
+        }
+        else
+        {
+            <div x-show="view === 'cards' && !searching" class="flex flex-col gap-6">
+                @if (directLeaves.Count > 0)
+                {
+                    <section>
+                        @if (groups.Count > 0)
+                        {
+                            <div class="text-[13px] font-bold text-slate-700 mb-2">Doğrudan Alt Alanlar</div>
+                        }
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                            @foreach (var leaf in directLeaves)
+                            {
+                                @await Html.PartialAsync("_SpaceCard", new SpaceCardModel(leaf, Model.RootId, null, tenantLabels.GetValueOrDefault(leaf.Id)))
+                            }
+                        </div>
+                    </section>
+                }
+                @foreach (var group in groups)
+                {
+                    <section>
+                        <div class="flex items-center gap-2 mb-2">
+                            <a href="/Space/@rootHash?node=@group.Id.ToHashId()" class="text-[13px] font-bold text-slate-700 no-underline hover:text-primary transition-colors">@group.Name</a>
+                            <span class="text-xs text-muted">@group.Code</span>
+                            <span class="text-xs text-muted">@group.Children.Count alt alan</span>
+                            @if (!group.IsActive)
+                            {
+                                <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+                            }
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                            @foreach (var child in group.Children)
+                            {
+                                @await Html.PartialAsync("_SpaceCard", new SpaceCardModel(child, Model.RootId, null, tenantLabels.GetValueOrDefault(child.Id)))
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+
+            <div x-show="view === 'list' && !searching" x-cloak x-ref="groups" class="flex flex-col gap-2">
+                @if (directLeaves.Count > 0)
+                {
+                    @listSection(("direct", "Doğrudan Alt Alanlar", null, true, directLeaves))
+                }
+                @foreach (var group in groups)
+                {
+                    @listSection((group.Id.ToString(invariant), group.Name, group.Code, group.IsActive, group.Children))
+                }
+            </div>
+
+            <div x-show="searching" x-cloak class="card p-0 overflow-hidden">
                 <div class="table-wrapper">
                     <table class="w-full">
                         <thead>
                             <tr>
-                                <th>Tarih</th>
-                                <th>Alan</th>
-                                <th>Eski</th>
-                                <th>Yeni</th>
+                                <th>Kod</th>
+                                <th>Ad</th>
+                                <th>Üst Yol</th>
+                                <th>Tür</th>
+                                <th class="text-right">m²</th>
+                                <th>Doluluk</th>
+                                <th>Kiracı</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @foreach (var item in Model.History)
+                        <tbody x-ref="rows">
+                            @for (var i = 0; i < descendants.Count; i++)
                             {
-                                <tr>
-                                    <td class="text-xs text-muted">@item.ChangedAt.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)</td>
-                                    <td>@SpaceDisplay.HistoryField(item.Field)</td>
-                                    <td>@item.OldValue</td>
-                                    <td>@item.NewValue</td>
+                                var row = descendants[i];
+                                var d = row.Node;
+                                var tenantLabel = tenantLabels.GetValueOrDefault(d.Id);
+                                <tr data-search="@d.Code @d.Name @tenantLabel" x-show="matches(@i.ToString(invariant))" class="@(d.IsActive ? string.Empty : "opacity-60")">
+                                    <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@d.Code</a></td>
+                                    <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@d.Name</a></td>
+                                    <td class="text-xs text-muted">@row.PathLabel</td>
+                                    <td>@d.SpaceTypeName</td>
+                                    <td class="text-right">@d.Area.M2()</td>
+                                    <td>
+                                        @if (!d.IsActive)
+                                        {
+                                            <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+                                        }
+                                        else if (d.Usage == SpaceUsage.Rentable)
+                                        {
+                                            <span class="badge @SpaceDisplay.OccupancyBadge(d.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(d.OccupancyState)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-muted">@SpaceDisplay.Usage(d.Usage)</span>
+                                        }
+                                    </td>
+                                    <td>@tenantLabel</td>
                                 </tr>
-                            }
-                            @if (!Model.History.Any())
-                            {
-                                <tr><td colspan="4" class="text-center py-4 text-muted">Tarihçe kaydı yok.</td></tr>
                             }
                         </tbody>
                     </table>
                 </div>
+                <div x-show="searching && matchCount === 0" x-cloak class="text-center py-6 text-muted text-sm">Aramanızla eşleşen alt alan bulunamadı.</div>
+            </div>
+        }
+    </div>
+
+    @if (Model.LeasePage != null)
+    {
+        var leasePagination = PaginationModel.FromPaged(Model.LeasePage, $"/Space/{rootHash}", PagingExtra(listQuery, selectedHash, SpaceTabs.Leases));
+        <div x-show="tab === '@SpaceTabs.Leases'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+            <div class="card p-0 overflow-hidden">
+                <div class="table-wrapper">
+                    <table class="w-full">
+                        <thead>
+                            <tr>
+                                <th>Sözleşme No</th>
+                                <th>Kiracı</th>
+                                <th>Alan</th>
+                                <th>Başlangıç</th>
+                                <th>Bitiş</th>
+                                <th>Durum</th>
+                                <th class="num">Aylık Bedel</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var lease in Model.LeasePage.Items)
+                            {
+                                var leaseHref = lease.Status is LeaseStatus.Draft or LeaseStatus.RevisionRequested
+                                    ? $"/Lease/Draft/{lease.Id.ToHashId()}"
+                                    : $"/Lease/Details/{lease.Id.ToHashId()}";
+                                <tr>
+                                    <td><a href="@leaseHref" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@lease.LeaseNo</a></td>
+                                    <td><a href="/Tenant/Details/@lease.TenantId.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@lease.TenantDisplayName</a></td>
+                                    <td>
+                                        @(string.IsNullOrEmpty(lease.SpacePath) ? lease.SpaceName : lease.SpacePath)
+                                        @if (lease.AreaCount > 1)
+                                        {
+                                            <span class="text-xs text-muted"> (+@(lease.AreaCount - 1) alan)</span>
+                                        }
+                                    </td>
+                                    <td>@lease.StartDate.ToString("dd.MM.yyyy", invariant)</td>
+                                    <td>@lease.EndDate.ToString("dd.MM.yyyy", invariant)</td>
+                                    <td>@SpaceDisplay.LeaseStatusText(lease)</td>
+                                    <td class="num">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.ToString("N2"))</td>
+                                </tr>
+                            }
+                            @if (!Model.LeasePage.Items.Any())
+                            {
+                                <tr><td colspan="7" class="text-center py-4 text-muted">Bu alan ve alt alanları için sözleşme yok.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @await Html.PartialAsync("_Pagination", leasePagination)
+        </div>
+    }
+
+    @if (Model.ReservationPage != null)
+    {
+        var reservationPagination = PaginationModel.FromPaged(Model.ReservationPage, $"/Space/{rootHash}", PagingExtra(listQuery, selectedHash, SpaceTabs.Reservations));
+        <div x-show="tab === '@SpaceTabs.Reservations'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+            <div class="card p-0 overflow-hidden">
+                <div class="table-wrapper">
+                    <table class="w-full">
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Başlık</th>
+                                <th>Alan</th>
+                                <th>Kiracı</th>
+                                <th>Başlangıç</th>
+                                <th>Bitiş</th>
+                                <th>Durum</th>
+                                <th class="num">Tutar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var reservation in Model.ReservationPage.Items)
+                            {
+                                <tr>
+                                    <td><a href="/Reservation/Details/@reservation.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@reservation.ReservationNo</a></td>
+                                    <td>@(string.IsNullOrWhiteSpace(reservation.Title) ? "-" : reservation.Title)</td>
+                                    <td>@reservation.SpaceName</td>
+                                    <td>@reservation.TenantDisplayName</td>
+                                    <td>@reservation.StartDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                    <td>@reservation.EndDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                    <td><span class="badge @reservation.Status.GetBadgeCssClass()">@reservation.Status.GetDisplayLabel()</span></td>
+                                    <td class="num">@(reservation.TotalAmount > 0 ? reservation.TotalAmount.ToString("N2") : "Ücretsiz")</td>
+                                </tr>
+                            }
+                            @if (!Model.ReservationPage.Items.Any())
+                            {
+                                <tr><td colspan="8" class="text-center py-4 text-muted">Bu alan ve alt alanları için rezervasyon yok.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @await Html.PartialAsync("_Pagination", reservationPagination)
+        </div>
+    }
+
+    <div x-show="tab === '@SpaceTabs.Rates'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+        @if (Model.ParentRate != null)
+        {
+            <div>
+                <div class="card-title">Üst Tarife (Miras)</div>
+                @await Html.PartialAsync("_ParentRateCard", Model.ParentRate)
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-title">Alan Tarifeleri</div>
+            <div class="table-wrapper mb-4">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th>Kiracı Kategorisi</th>
+                            <th>Borç Tipi</th>
+                            <th>Hesaplama</th>
+                            <th class="text-right">Birim Değer</th>
+                            <th class="text-right">KDV %</th>
+                            <th class="w-16"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rate in Model.Rates)
+                        {
+                            <tr>
+                                <td>@(Model.TenantCategoryNames.GetValueOrDefault(rate.TenantCategoryId))</td>
+                                <td>@(Model.ChargeTypeNames.GetValueOrDefault(rate.ChargeTypeId))</td>
+                                <td>@SpaceDisplay.Method(rate.CalculationMethod)</td>
+                                <td class="text-right">@rate.UnitValue.ToString("N2")</td>
+                                <td class="text-right">@rate.KdvRate.ToString("N2")</td>
+                                <td class="text-right">
+                                    @if (canEditRate)
+                                    {
+                                        <form method="post" action="/Space/EditRate/@selectedHash" data-confirm="Tarife silinsin mi?" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="RootId" value="@rootHash" />
+                                            <input type="hidden" name="Operation" value="@SpaceRateOperations.Delete" />
+                                            <input type="hidden" name="RateId" value="@rate.Id.ToHashId()" />
+                                            <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.Rates.Any())
+                        {
+                            <tr><td colspan="6" class="text-center py-4 text-muted">Bu alan için tarife tanımlı değil.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (canEditRate)
+            {
+                <form method="post" action="/Space/EditRate/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.EditRate">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RootId" value="@rootHash" />
+                    <input type="hidden" name="Operation" value="@SpaceRateOperations.Save" />
+                    @Html.ValidationMessage("SpaceId", null, new { @class = "form-error mb-3 block" })
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                        <div class="form-group">
+                            <label class="form-label">Kiracı Kategorisi</label>
+                            <select name="TenantCategoryId" class="form-control">
+                                @foreach (var category in Model.TenantCategoryNames)
+                                {
+                                    <option value="@category.Key.ToHashId()" selected="@(rateForm.TenantCategoryId == category.Key)">@category.Value</option>
+                                }
+                            </select>
+                            @Html.ValidationMessage("TenantCategoryId", null, new { @class = "form-error" })
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Borç Tipi</label>
+                            <select name="ChargeTypeId" class="form-control">
+                                @foreach (var chargeType in Model.ChargeTypeNames)
+                                {
+                                    <option value="@chargeType.Key.ToHashId()" selected="@(rateForm.ChargeTypeId == chargeType.Key)">@chargeType.Value</option>
+                                }
+                            </select>
+                            @Html.ValidationMessage("ChargeTypeId", null, new { @class = "form-error" })
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Hesaplama</label>
+                            <select name="CalculationMethod" class="form-control">
+                                <option value="@CalculationMethod.Fixed" selected="@(rateForm.CalculationMethod == CalculationMethod.Fixed)">@SpaceDisplay.Method(CalculationMethod.Fixed)</option>
+                                <option value="@CalculationMethod.M2" selected="@(rateForm.CalculationMethod == CalculationMethod.M2)">@SpaceDisplay.Method(CalculationMethod.M2)</option>
+                            </select>
+                            @Html.ValidationMessage("CalculationMethod", null, new { @class = "form-error" })
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Birim Değer</label>
+                            <input name="UnitValue" type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(invariant)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(invariant)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(invariant)" value="@rateForm.UnitValue.ToString(invariant)" class="form-control" />
+                            @Html.ValidationMessage("UnitValue", null, new { @class = "form-error" })
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">KDV Oranı (%)</label>
+                            <input name="KdvRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(invariant)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(invariant)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(invariant)" value="@rateForm.KdvRate.ToString(invariant)" class="form-control" />
+                            @Html.ValidationMessage("KdvRate", null, new { @class = "form-error" })
+                        </div>
+                    </div>
+                    <div class="text-xs text-muted mb-3">Aynı kategori ve borç tipi için kayıt varsa güncellenir.</div>
+                    <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditRate">Tarife Kaydet</button>
+                </form>
+            }
+        </div>
+
+        <div class="card">
+            <div class="flex items-start justify-between gap-3">
+                <div class="card-title">Rezervasyon Kuralı</div>
+                @if (canViewReservationRule)
+                {
+                    <a href="/Admin/ReservationRateOverride" class="btn btn-sm btn-secondary">Kuralı yönet</a>
+                }
+            </div>
+            @if (rule != null)
+            {
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                    <div>
+                        <dt class="text-xs text-muted">Periyot ücreti</dt>
+                        <dd class="text-slate-700">@rule.PeriodRate.ToString("N2") ₺ / @rule.BillingPeriodMinutes dk</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted">Ücretsiz süre</dt>
+                        <dd class="text-slate-700">@rule.FreeDurationMinutes dk</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted">KDV</dt>
+                        <dd class="text-slate-700">% @rule.KdvRate.ToString("N2")</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted">Borç tipi</dt>
+                        <dd class="text-slate-700">@rule.ChargeTypeName</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted">Kaynak</dt>
+                        <dd class="text-slate-700">@(rule.InheritedFromName == null ? "Bu alan" : $"{rule.InheritedFromName} alanından")</dd>
+                    </div>
+                </dl>
+            }
+            else if (selected.Usage == SpaceUsage.Reservable)
+            {
+                <div class="text-sm text-muted">Kural yok: bu alanda rezervasyon yapılamaz.</div>
+            }
+            else
+            {
+                <div class="text-sm text-muted">Bu alan rezerve edilebilir değildir ve bu alanda ya da üst alanlarında rezervasyon kuralı tanımlı değil.</div>
+            }
+            @if (rule != null && selected.Usage != SpaceUsage.Reservable)
+            {
+                <div class="text-xs text-muted mt-3">Bu alan rezerve edilebilir değildir; kural alt alanlara uygulanır.</div>
+            }
+        </div>
+    </div>
+
+    <div x-show="tab === '@SpaceTabs.History'" x-cloak role="tabpanel" class="flex flex-col gap-4">
+        <div class="card p-0 overflow-hidden">
+            <div class="card-title px-5 pt-4">Tarihçe</div>
+            <div class="table-wrapper">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Alan</th>
+                            <th>Eski</th>
+                            <th>Yeni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.History)
+                        {
+                            <tr>
+                                <td class="text-xs text-muted">@item.ChangedAt.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                <td>@SpaceDisplay.HistoryField(item.Field)</td>
+                                <td>@item.OldValue</td>
+                                <td>@item.NewValue</td>
+                            </tr>
+                        }
+                        @if (!Model.History.Any())
+                        {
+                            <tr><td colspan="4" class="text-center py-4 text-muted">Tarihçe kaydı yok.</td></tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

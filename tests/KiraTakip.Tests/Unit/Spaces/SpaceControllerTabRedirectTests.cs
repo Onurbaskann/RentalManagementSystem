@@ -4,7 +4,11 @@ using KiraTakip.Infrastructure.Hashids;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Charges;
+using KiraTakip.Services.Interfaces.Pricing;
+using KiraTakip.Services.Interfaces.Leases;
+using KiraTakip.Services.Interfaces.Reservations;
 using KiraTakip.Services.Interfaces.Spaces;
+using KiraTakip.Web.Authorization;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Web.Controllers;
 using KiraTakip.Web.Filters;
@@ -23,17 +27,26 @@ public class SpaceControllerTabRedirectTests
     private const int RootId = 7;
     private const int NodeId = 9;
 
+    private static SpaceTreeNodeDto TreeWithChild()
+    {
+        var root = new SpaceTreeNodeDto { Id = RootId, Name = "Kök", Code = "K0" };
+        root.Children.Add(new SpaceTreeNodeDto { Id = NodeId, ParentId = RootId, Name = "Üst Alan", Code = "K1" });
+        return root;
+    }
+
     public class StubService<T> : DispatchProxy where T : class
     {
         private string? _throwOn;
         private Exception? _exception;
+        private bool _canCreateRoot;
 
-        public static T Create(string? throwOn = null, Exception? exception = null)
+        public static T Create(string? throwOn = null, Exception? exception = null, bool canCreateRoot = false)
         {
             var proxy = Create<T, StubService<T>>();
             var stub = (StubService<T>)(object)proxy;
             stub._throwOn = throwOn;
             stub._exception = exception;
+            stub._canCreateRoot = canCreateRoot;
             return proxy;
         }
 
@@ -49,7 +62,15 @@ public class SpaceControllerTabRedirectTests
             var resultType = returnType.GetGenericArguments()[0];
             object? value = resultType == typeof(SpaceSaveResult)
                 ? new SpaceSaveResult(NodeId, [])
-                : resultType.GetConstructor(Type.EmptyTypes) != null ? Activator.CreateInstance(resultType) : null;
+                : resultType == typeof(SpaceDetailDto)
+                    ? new SpaceDetailDto(NodeId, RootId, 1, "K1", "Üst Alan", 1, null, 10m, SpaceUsage.Rentable, false, false, true, 1)
+                    : resultType == typeof(SpaceAddressInput)
+                        ? (args![0] is int addressSpaceId && addressSpaceId == RootId ? new SpaceAddressInput("Ankara", "Çankaya", "Kızılay", "Sok. 1") : null)
+                    : resultType == typeof(SpaceTreeNodeDto)
+                        ? TreeWithChild()
+                        : resultType == typeof(bool)
+                            ? _canCreateRoot
+                            : resultType.IsValueType || resultType.GetConstructor(Type.EmptyTypes) != null ? Activator.CreateInstance(resultType) : null;
             return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(resultType).Invoke(null, [value]);
         }
     }
@@ -63,16 +84,21 @@ public class SpaceControllerTabRedirectTests
         }
     }
 
-    private static SpaceController CreateController(string? throwOn = null, Exception? exception = null)
+    private static SpaceController CreateController(
+        string? throwOn = null, Exception? exception = null, bool canCreateRoot = false, bool throwOnAttributes = false, bool throwOnRate = false)
     {
         var httpContext = new DefaultHttpContext();
         return new SpaceController(
-            StubService<ISpaceService>.Create(throwOn, exception),
+            StubService<ISpaceService>.Create(throwOnAttributes || throwOnRate ? null : throwOn, exception, canCreateRoot),
             StubService<ISpaceTypeService>.Create(),
-            StubService<ISpaceAttributeService>.Create(),
-            StubService<ISpaceRateService>.Create(),
+            StubService<ISpaceAttributeService>.Create(throwOnAttributes ? throwOn : null, exception),
+            StubService<ISpaceRateService>.Create(throwOnRate ? throwOn : null, exception),
             StubService<ITenantCategoryService>.Create(),
-            StubService<IChargeTypeService>.Create())
+            StubService<IChargeTypeService>.Create(),
+            StubService<IRateHierarchyService>.Create(),
+            StubService<ILeaseService>.Create(),
+            StubService<IReservationService>.Create(),
+            StubService<ICurrentUserPermissionService>.Create())
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
             TempData = new TempDataDictionary(httpContext, new MemoryTempDataProvider())
@@ -88,15 +114,23 @@ public class SpaceControllerTabRedirectTests
         Assert.Equal(tab, redirect.RouteValues["tab"]);
     }
 
+    private static void AssertEditRedirect(IActionResult result, int rootId, int id)
+    {
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(SpaceController.Edit), redirect.ActionName);
+        Assert.Equal(id.ToHashId(), redirect.RouteValues!["id"]);
+        Assert.Equal(rootId.ToHashId(), redirect.RouteValues["rootId"]);
+    }
+
     [Fact]
     public async Task Edit_Success_ReturnsToGeneralTab()
         => AssertRedirect(
             await CreateController().Edit(NodeId, new SpaceFormViewModel { RootId = RootId }), RootId, NodeId, SpaceTabs.General);
 
     [Fact]
-    public async Task CreateChild_Success_ReturnsToChildrenTabOfNewNode()
+    public async Task CreateChild_Success_ReturnsToChildrenTabOfParent()
         => AssertRedirect(
-            await CreateController().Create(new SpaceFormViewModel { RootId = RootId, ParentId = 3 }), RootId, NodeId, SpaceTabs.Children);
+            await CreateController().Create(new SpaceFormViewModel { RootId = RootId, ParentId = 3 }), RootId, 3, SpaceTabs.Children);
 
     [Fact]
     public async Task CreateRoot_Success_ReturnsToGeneralTabOfNewRoot()
@@ -118,35 +152,175 @@ public class SpaceControllerTabRedirectTests
             await CreateController().EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = operation }),
             RootId, NodeId, SpaceTabs.Rates);
 
-    [Fact]
-    public async Task EditAddress_Success_ReturnsToAddressTab()
-        => AssertRedirect(
-            await CreateController().EditAddress(NodeId, new SpaceAddressFormViewModel { RootId = RootId }), RootId, NodeId, SpaceTabs.Address);
+    [Theory]
+    [InlineData("UnitValue")]
+    [InlineData("KdvRate")]
+    [InlineData("SpaceId")]
+    public async Task EditRate_ValidationError_RendersTreeRatesTabWithSameFormAndFieldError(string field)
+    {
+        var controller = CreateController(
+            nameof(ISpaceRateService.SaveAsync), new BusinessValidationException(field, "Tarife hatalı."), throwOnRate: true);
+        var form = new SpaceRateFormViewModel { RootId = RootId, UnitValue = 12.5m, KdvRate = 20m };
+
+        var view = Assert.IsType<ViewResult>(await controller.EditRate(NodeId, form));
+
+        Assert.Equal(nameof(SpaceController.Tree), view.ViewName);
+        var model = Assert.IsType<SpaceTreeViewModel>(view.Model);
+        Assert.Same(form, model.RateForm);
+        Assert.Equal(SpaceTabs.Rates, model.ActiveTab);
+        Assert.Equal(NodeId, model.SelectedNode.Id);
+        Assert.Contains("Tarife hatalı.", controller.ModelState[field]!.Errors.Select(e => e.ErrorMessage));
+    }
 
     [Fact]
-    public async Task EditAttributes_Success_ReturnsToAttributesTab()
-        => AssertRedirect(
-            await CreateController().EditAttributes(NodeId, new SpaceAttributesFormViewModel { RootId = RootId }), RootId, NodeId, SpaceTabs.Attributes);
+    public async Task EditRate_Delete_DoesNotCatchServiceErrors()
+    {
+        var controller = CreateController(
+            nameof(ISpaceRateService.DeleteAsync), new BusinessValidationException("RateId", "Silinemez."), throwOnRate: true);
+
+        await Assert.ThrowsAsync<BusinessValidationException>(
+            () => controller.EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = SpaceRateOperations.Delete }));
+    }
 
     [Fact]
-    public async Task CreateRoot_ValidationError_ReturnsIndexWithSameFormAndModelState()
+    public async Task TreeGet_BuildsBreadcrumbFromTreeRootToSelectedNode()
+    {
+        var view = Assert.IsType<ViewResult>(await CreateController().Tree(RootId, NodeId, "rezervasyon"));
+
+        var model = Assert.IsType<SpaceTreeViewModel>(view.Model);
+        Assert.Equal([RootId, NodeId], model.Breadcrumb.Select(n => n.Id));
+        Assert.Equal(SpaceTabs.Rates, model.ActiveTab);
+    }
+
+    [Fact]
+    public async Task TreeGet_ChildWithoutOwnAddress_ShowsTreeRootAddressWithSourceName()
+    {
+        var model = Assert.IsType<SpaceTreeViewModel>(Assert.IsType<ViewResult>(await CreateController().Tree(RootId, NodeId, null)).Model);
+
+        Assert.Equal("Ankara", model.Address!.City);
+        Assert.Equal("Kök", model.AddressSourceName);
+    }
+
+    [Fact]
+    public async Task TreeGet_Root_ShowsOwnAddressWithoutSourceName()
+    {
+        var model = Assert.IsType<SpaceTreeViewModel>(Assert.IsType<ViewResult>(await CreateController().Tree(RootId, RootId, null)).Model);
+
+        Assert.Equal("Ankara", model.Address!.City);
+        Assert.Null(model.AddressSourceName);
+    }
+
+    [Fact]
+    public async Task TreeGet_UnknownNode_ReturnsNotFound()
+        => Assert.IsType<NotFoundResult>(await CreateController().Tree(RootId, 999, null));
+
+    [Fact]
+    public async Task EditAddress_Success_ReturnsToEditPage()
+        => AssertEditRedirect(
+            await CreateController().EditAddress(NodeId, new SpaceAddressFormViewModel { RootId = RootId }), RootId, NodeId);
+
+    [Fact]
+    public async Task EditAttributes_Success_ReturnsToEditPage()
+        => AssertEditRedirect(
+            await CreateController().EditAttributes(NodeId, new SpaceAttributesFormViewModel { RootId = RootId }), RootId, NodeId);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public async Task Create_ValidationError_ReturnsCreateViewWithSameFormAndFieldError(int? parentId)
     {
         var exception = new BusinessValidationException("Code", "Kod kullanılıyor.");
         var controller = CreateController(nameof(ISpaceService.CreateAsync), exception);
-        var form = new SpaceFormViewModel { Code = "K1", Name = "Kök" };
+        var form = new SpaceFormViewModel { Code = "K1", Name = "Kök", ParentId = parentId, RootId = RootId };
 
-        var result = await controller.Create(form);
+        var view = Assert.IsType<ViewResult>(await controller.Create(form));
 
-        var view = Assert.IsType<ViewResult>(result);
-        Assert.Equal(nameof(SpaceController.Index), view.ViewName);
-        Assert.Same(form, Assert.IsType<SpaceIndexViewModel>(view.Model).Form);
+        Assert.Equal(nameof(SpaceController.Create), view.ViewName);
+        Assert.Same(form, Assert.IsType<SpaceCreateViewModel>(view.Model).Form);
         Assert.Contains("Kod kullanılıyor.", controller.ModelState["Code"]!.Errors.Select(e => e.ErrorMessage));
     }
 
+    [Fact]
+    public async Task Edit_ValidationError_ReturnsEditViewWithSameForm()
+    {
+        var controller = CreateController(nameof(ISpaceService.UpdateAsync), new BusinessValidationException("Area", "Alan hatalı."));
+        var form = new SpaceFormViewModel { RootId = RootId, Name = "Ad" };
+
+        var view = Assert.IsType<ViewResult>(await controller.Edit(NodeId, form));
+
+        Assert.Equal(nameof(SpaceController.Edit), view.ViewName);
+        Assert.Same(form, Assert.IsType<SpaceEditViewModel>(view.Model).Form);
+        Assert.Contains("Alan hatalı.", controller.ModelState["Area"]!.Errors.Select(e => e.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task EditAddress_ValidationError_ReturnsEditViewWithSameAddress()
+    {
+        var controller = CreateController(nameof(ISpaceService.UpdateAddressAsync), new BusinessValidationException("Address", "Adres zorunlu."));
+        var address = new SpaceAddressFormViewModel { RootId = RootId, City = "Ankara" };
+
+        var view = Assert.IsType<ViewResult>(await controller.EditAddress(NodeId, address));
+
+        Assert.Equal(nameof(SpaceController.Edit), view.ViewName);
+        Assert.Same(address, Assert.IsType<SpaceEditViewModel>(view.Model).Address);
+        Assert.Contains("Adres zorunlu.", controller.ModelState["Address"]!.Errors.Select(e => e.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task EditAttributes_ValidationError_ReturnsEditViewWithValuesError()
+    {
+        var controller = CreateController(
+            nameof(ISpaceAttributeService.SaveValuesAsync), new BusinessValidationException("Values", "Değer hatalı."), throwOnAttributes: true);
+
+        var view = Assert.IsType<ViewResult>(await controller.EditAttributes(NodeId, new SpaceAttributesFormViewModel { RootId = RootId }));
+
+        Assert.Equal(nameof(SpaceController.Edit), view.ViewName);
+        Assert.Contains("Değer hatalı.", controller.ModelState["Values"]!.Errors.Select(e => e.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task CreateGet_Root_IsForbiddenWithoutGlobalAccess()
+        => Assert.IsType<ForbidResult>(await CreateController().Create(null, null));
+
+    [Fact]
+    public async Task CreateGet_Root_ReturnsRootFormWithGlobalAccess()
+    {
+        var view = Assert.IsType<ViewResult>(await CreateController(canCreateRoot: true).Create(null, null));
+
+        var model = Assert.IsType<SpaceCreateViewModel>(view.Model);
+        Assert.True(model.IsRoot);
+        Assert.Null(model.ParentName);
+    }
+
+    [Fact]
+    public async Task CreateGet_Child_ReturnsChildFormWithParentName()
+    {
+        var view = Assert.IsType<ViewResult>(await CreateController().Create(NodeId, RootId));
+
+        var model = Assert.IsType<SpaceCreateViewModel>(view.Model);
+        Assert.False(model.IsRoot);
+        Assert.Equal(NodeId, model.Form.ParentId);
+        Assert.Equal(RootId, model.Form.RootId);
+        Assert.Equal("Üst Alan", model.ParentName);
+    }
+
+    [Fact]
+    public async Task EditGet_UsesRootIdFromQueryAndFallsBackToOwnId()
+    {
+        var withRoot = Assert.IsType<SpaceEditViewModel>(Assert.IsType<ViewResult>(await CreateController().Edit(NodeId, rootId: RootId)).Model);
+        var fallback = Assert.IsType<SpaceEditViewModel>(Assert.IsType<ViewResult>(await CreateController().Edit(NodeId, rootId: null)).Model);
+
+        Assert.Equal(RootId, withRoot.RootId);
+        Assert.Equal(NodeId, fallback.RootId);
+        Assert.Equal("Üst Alan", withRoot.SpaceName);
+    }
+
     [Theory]
-    [InlineData(SpaceTabs.Attributes)]
+    [InlineData(SpaceTabs.General)]
     [InlineData(SpaceTabs.Rates)]
     [InlineData(SpaceTabs.Children)]
+    [InlineData(SpaceTabs.Leases)]
+    [InlineData(SpaceTabs.Reservations)]
     public void ChildFormValidationError_ReturnsToRefererWithSameTab(string tab)
     {
         var referer = $"https://localhost/Space/{RootId}?node={NodeId}&tab={tab}";
@@ -169,8 +343,14 @@ public class SpaceControllerTabRedirectTests
     [InlineData("", SpaceTabs.General)]
     [InlineData("bilinmeyen", SpaceTabs.General)]
     [InlineData("TARIFELER", SpaceTabs.Rates)]
-    [InlineData(SpaceTabs.Address, SpaceTabs.Address)]
-    [InlineData(SpaceTabs.ReservationRule, SpaceTabs.ReservationRule)]
+    [InlineData(SpaceTabs.Children, SpaceTabs.Children)]
+    [InlineData(SpaceTabs.History, SpaceTabs.History)]
+    [InlineData(SpaceTabs.Leases, SpaceTabs.Leases)]
+    [InlineData(SpaceTabs.Reservations, SpaceTabs.Reservations)]
+    [InlineData("SOZLESMELER", SpaceTabs.Leases)]
+    [InlineData("adres", SpaceTabs.General)]
+    [InlineData("ozellikler", SpaceTabs.General)]
+    [InlineData("rezervasyon", SpaceTabs.Rates)]
     public void ResolveTab_FallsBackToGeneral(string? tab, string expected)
         => Assert.Equal(expected, SpaceTabs.Resolve(tab));
 
