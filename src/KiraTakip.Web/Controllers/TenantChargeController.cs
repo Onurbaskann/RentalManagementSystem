@@ -9,6 +9,7 @@ using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
+using KiraTakip.Services.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using KiraTakip.Services.Interfaces.Settings;
@@ -31,7 +32,8 @@ public class TenantChargeController(
     IDocumentService documentService,
     ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService,
-    IBusinessClock clock) : Controller
+    IBusinessClock clock,
+    IOperationalPolicyProvider operationalPolicyProvider) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TenantChargeQueryViewModel query)
@@ -64,7 +66,8 @@ public class TenantChargeController(
             Spaces = indexData.Spaces,
             AvailableYears = indexData.AvailableYears,
             CanReportPayment = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.Report),
-            CanStartOnlinePayment = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.StartOnline)
+            CanStartOnlinePayment = operationalPolicyProvider.IsOnlinePaymentEnabled()
+                && await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.StartOnline)
         };
 
         return View(viewModel);
@@ -87,7 +90,8 @@ public class TenantChargeController(
             Charge = charge,
             PaymentDocuments = paymentDocuments,
             CanReportPayment = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.Report),
-            CanStartOnlinePayment = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.StartOnline)
+            CanStartOnlinePayment = operationalPolicyProvider.IsOnlinePaymentEnabled()
+                && await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.StartOnline)
         });
     }
 
@@ -126,6 +130,7 @@ public class TenantChargeController(
     }
 
     [HttpPost("StartOnlinePayment")]
+    [RequireOnlinePaymentEnabled]
     [Authorize(Policy = PermissionCatalog.TenantPortal.Payment.StartOnline)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> StartOnlinePayment(int chargeId, int chargeLineItemId, decimal amount)

@@ -54,8 +54,8 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 SpaceName = o.Charge.Lease != null
                     ? o.Charge.Lease.Areas.Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty
                     : o.Charge.Space != null ? o.Charge.Space.Name : string.Empty,
-                StoreId = o.StoreAccount.StoreId,
-                StoreName = o.StoreAccount.Store.Name
+                StoreId = o.StoreAccount != null ? o.StoreAccount.StoreId : null,
+                StoreName = o.StoreAccount != null ? o.StoreAccount.Store.Name : string.Empty
             })
             .ToListAsync();
     }
@@ -129,8 +129,8 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 SpaceName = o.Charge.Lease != null
                     ? o.Charge.Lease.Areas.Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty
                     : o.Charge.Space != null ? o.Charge.Space.Name : string.Empty,
-                StoreId = o.StoreAccount.StoreId,
-                StoreName = o.StoreAccount.Store.Name
+                StoreId = o.StoreAccount != null ? o.StoreAccount.StoreId : null,
+                StoreName = o.StoreAccount != null ? o.StoreAccount.Store.Name : string.Empty
             });
 
         return await GetPagedResultAsync(query, itemsQuery, tableQuery);
@@ -165,9 +165,9 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 ApprovalDate = o.ApprovalDate,
                 RejectionReason = o.RejectionReason,
                 StoreAccountId = o.StoreAccountId,
-                StoreName = o.StoreAccount.Store.Name,
-                StoreProviderCode = o.StoreAccount.ProviderCode,
-                StoreCurrency = o.StoreAccount.Currency,
+                StoreName = o.StoreAccount != null ? o.StoreAccount.Store.Name : string.Empty,
+                StoreProviderCode = o.StoreAccount != null ? o.StoreAccount.ProviderCode : string.Empty,
+                StoreCurrency = o.StoreAccount != null ? o.StoreAccount.Currency : string.Empty,
                 TenantDisplayName = o.Charge.Tenant.Name,
                 ChargePeriodStart = o.Charge.PeriodStart,
                 CreatedByUserDisplayName = o.GirenUser != null ? (o.GirenUser.AdSoyad ?? o.GirenUser.Email) : null,

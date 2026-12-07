@@ -42,8 +42,15 @@
             </div>
 
             <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                Yeni borç tipi pasif oluşturulur. Kaydettikten sonra genel ödeme mağazasını
-                tanımlayarak borç tipini aktifleştirebilirsiniz.
+                @if (OperationalPolicy.Current.OnlinePaymentEnabled)
+                {
+                    <text>Yeni borç tipi pasif oluşturulur. Kaydettikten sonra genel ödeme mağazasını
+                    tanımlayarak borç tipini aktifleştirebilirsiniz.</text>
+                }
+                else
+                {
+                    <text>Yeni borç tipi pasif oluşturulur. Kaydettikten sonra düzenleme ekranından aktifleştirebilirsiniz.</text>
+                }
             </div>
 
             <div class="flex gap-2 mt-4">

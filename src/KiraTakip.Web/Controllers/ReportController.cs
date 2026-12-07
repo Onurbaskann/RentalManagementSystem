@@ -4,7 +4,9 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Reporting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Settings;
+using KiraTakip.Services.Payments;
 using KiraTakip.Models.Dtos.Report;
 
 namespace KiraTakip.Web.Controllers;
@@ -13,7 +15,8 @@ namespace KiraTakip.Web.Controllers;
 [Route("Report")]
 public class ReportController(
     IReportService reportService,
-    IBusinessClock clock) : Controller
+    IBusinessClock clock,
+    IOperationalPolicyProvider operationalPolicyProvider) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(ReportQueryViewModel query)
@@ -27,7 +30,7 @@ public class ReportController(
             new GetMonthlyCollectionReportInput(
                 selectedYear,
                 clock.Today,
-                query.StoreId,
+                operationalPolicyProvider.IsOnlinePaymentEnabled() ? query.StoreId : null,
                 query.ChargeTypeId,
                 query.SpaceId));
 

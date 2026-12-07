@@ -71,7 +71,7 @@ public class ChargeLineItemPaymentBalanceTests : IDisposable
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scopeReader, TestBusinessClock.Create());
+            scopeReader, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private async Task<(

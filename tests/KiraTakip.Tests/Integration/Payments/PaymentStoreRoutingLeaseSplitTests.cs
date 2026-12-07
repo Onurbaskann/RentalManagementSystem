@@ -277,7 +277,7 @@ public sealed class PaymentStoreRoutingLeaseSplitTests : IDisposable
             lockRepository,
             unitOfWork,
             new SqlServerUniqueConstraintViolationDetector(),
-            scope ?? TestScopes.Global());
+            scope ?? TestScopes.Global(), new TestOperationalPolicyProvider());
     }
 
     private async Task<Seed> SeedAsync()

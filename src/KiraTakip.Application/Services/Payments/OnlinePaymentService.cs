@@ -30,12 +30,14 @@ public class OnlinePaymentService(
     ITenantRepository tenantRepository,
     IEnumerable<IOnlinePaymentProvider> providers,
     IUnitOfWork unitOfWork,
-    IBusinessClock clock) : IOnlinePaymentService, ITransactionalService
+    IBusinessClock clock,
+    IOperationalPolicyProvider operationalPolicyProvider) : IOnlinePaymentService, ITransactionalService
 {
     public async Task<InitiateOnlinePaymentResult> InitiateAsync(
         InitiateOnlinePaymentInput input,
         CancellationToken cancellationToken = default)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var charge = await chargeService.GetTenantDetailsAsync(
             new GetTenantChargeDetailsInput(
                 input.ChargeId,

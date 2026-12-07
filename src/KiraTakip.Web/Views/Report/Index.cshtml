@@ -12,7 +12,10 @@
         <div class="page-title">Tahsilat Raporu</div>
         <div class="page-subtitle">
             @Model.Year yılı
-            @(isStoreSelected ? $"— {Model.SelectedStoreName}" : "— tüm mağazalar")
+            @if (OperationalPolicy.Current.OnlinePaymentEnabled)
+            {
+                @(isStoreSelected ? $"— {Model.SelectedStoreName}" : "— tüm mağazalar")
+            }
             @(Model.SelectedSpaceId.HasValue ? $"— {Model.SelectedSpaceName} alan payı" : "")
         </div>
     </div>
@@ -33,6 +36,8 @@
             <option value="@space.Id" selected="@(Model.SelectedSpaceId == space.Id ? "selected" : null)">@(space.IsActive ? space.Name : $"{space.Name} (pasif)")</option>
         }
     </select>
+    @if (OperationalPolicy.Current.OnlinePaymentEnabled)
+    {
     <select name="storeId" class="form-control w-52" onchange="this.form.submit()">
         <option value="" selected="@(!isStoreSelected ? "selected" : null)">Tüm Mağazalar</option>
         @foreach (var store in Model.Stores)
@@ -40,6 +45,7 @@
             <option value="@store.Id" selected="@(Model.SelectedStoreId == store.Id ? "selected" : null)">@store.Name</option>
         }
     </select>
+    }
     <select name="chargeTypeId" class="form-control w-48" onchange="this.form.submit()">
         <option value="" selected="@(!Model.SelectedChargeTypeId.HasValue ? "selected" : null)">Tüm Kalem Tipleri</option>
         @foreach (var chargeType in Model.ChargeTypes)

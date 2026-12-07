@@ -20,7 +20,7 @@ public record GetBankTransactionPaymentCandidatesInput(
 
 public record GetBankTransactionCandidatesInput(int PaymentId);
 
-public record PaymentMatchingBasisDto(decimal Amount, DateTime Date, int StoreAccountId);
+public record PaymentMatchingBasisDto(decimal Amount, DateTime Date, int? StoreAccountId);
 
 public record PaymentMatchingPolicyDto(
     decimal AmountTolerancePercent,
@@ -29,4 +29,4 @@ public record PaymentMatchingPolicyDto(
 public record PaymentMatchingContextDto(
     int PaymentId,
     PaymentStatus Status,
-    int StoreAccountId);
+    int? StoreAccountId);

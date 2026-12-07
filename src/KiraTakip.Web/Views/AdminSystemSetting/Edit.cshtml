@@ -32,6 +32,13 @@
                 {
                     <input asp-for="Value" type="number" min="@Model.MinimumValue" max="@Model.MaximumValue" class="form-control" />
                 }
+                else if (Model.InputKind == SystemSettingInputKind.Boolean)
+                {
+                    <select asp-for="Value" class="form-control">
+                        <option value="@SystemSettingDefinitions.BooleanTrue">Evet</option>
+                        <option value="@SystemSettingDefinitions.BooleanFalse">Hayır</option>
+                    </select>
+                }
                 else if (Model.InputKind == SystemSettingInputKind.Decimal)
                 {
                     <input asp-for="Value" type="number" step="any"

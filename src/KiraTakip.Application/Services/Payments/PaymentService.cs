@@ -29,7 +29,8 @@ public class PaymentService(
     IPaymentStoreResolver storeResolver,
     IPaymentBusinessRules paymentBusinessRules,
     IPermissionScopeReader scopeReader,
-    IBusinessClock clock) : IPaymentService, ITransactionalService
+    IBusinessClock clock,
+    IOperationalPolicyProvider operationalPolicyProvider) : IPaymentService, ITransactionalService
 {
     // K: kapsam işlem anında reader'dan okunur.
     public Task<List<PaymentListItemDto>> GetAllAsync(GetPaymentsInput input)
@@ -99,14 +100,14 @@ public class PaymentService(
         paymentBusinessRules.EnsureLineItemPayable(balance);
         paymentBusinessRules.EnsureAdminAmountWithinAvailable(balance, input.Amount);
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
+        var storeAccountId = await ResolveStoreAccountIdAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
 
         var payment =new PaymentAllocation
         {
             PaymentNo = await GeneratePaymentNoAsync(),
             ChargeId = input.ChargeId,
             ChargeLineItemId = balance.ChargeLineItemId,
-            StoreAccountId = resolved.StoreAccountId,
+            StoreAccountId = storeAccountId,
             LeaseId = charge.LeaseId,
             PaymentDate = input.PaymentDate,
             Amount = input.Amount,
@@ -171,7 +172,7 @@ public class PaymentService(
         paymentBusinessRules.EnsureLineItemPayable(balance);
         paymentBusinessRules.EnsureTenantAmountWithinAvailable(balance, input.Amount);
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
+        var storeAccountId = await ResolveStoreAccountIdAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
 
         var receiptType = Guard.NotFound(
             (await documentService.GetTypesAsync(
@@ -185,7 +186,7 @@ public class PaymentService(
             PaymentNo = await GeneratePaymentNoAsync(),
             ChargeId = input.ChargeId,
             ChargeLineItemId = balance.ChargeLineItemId,
-            StoreAccountId = resolved.StoreAccountId,
+            StoreAccountId = storeAccountId,
             LeaseId = charge.LeaseId,
             PaymentDate = input.PaymentDate,
             Amount = input.Amount,
@@ -294,7 +295,15 @@ public class PaymentService(
             "Payment.NumberGenerationFailed");
     }
 
-    private static void EnsureManualPaymentFields(
+    private async Task<int?> ResolveStoreAccountIdAsync(int chargeTypeId, int? spaceId)
+    {
+        if (!operationalPolicyProvider.IsOnlinePaymentEnabled())
+            return null;
+
+        return (await storeResolver.ResolveAsync(chargeTypeId, spaceId)).StoreAccountId;
+    }
+
+    private void EnsureManualPaymentFields(
         DateTime paymentDate,
         PaymentChannel paymentChannel,
         int? chargeLineItemId,
@@ -320,6 +329,11 @@ public class PaymentService(
             "PaymentChannel",
             "Geçerli bir ödeme kanalı seçilmelidir.",
             "Payment.PaymentChannelInvalid");
+        Guard.InvalidField(
+            paymentChannel == PaymentChannel.Card && !operationalPolicyProvider.IsOnlinePaymentEnabled(),
+            "PaymentChannel",
+            "Sanal POS kapalıyken kart ödeme kanalı seçilemez.",
+            "Payment.PaymentChannelCardDisabled");
         Guard.InvalidField(
             !PaymentInputRules.IsLineItemSelected(chargeLineItemId),
             "ChargeLineItemId",

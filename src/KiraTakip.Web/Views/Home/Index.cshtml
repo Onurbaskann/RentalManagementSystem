@@ -287,11 +287,14 @@
         </div>
 
         <!-- D: Eşleşmemiş Banka Hareketi -->
+        @if (OperationalPolicy.Current.OnlinePaymentEnabled)
+        {
         <div class="stat-rail-item">
             <div class="stat-rail-label"><span class="stat-rail-dot @(Model.UnmatchedBankTransactionCount > 0 ? "bg-info" : "bg-slate-300")"></span>Eşleşmemiş Banka Hareketi</div>
             <div class="stat-rail-value @(Model.UnmatchedBankTransactionCount > 0 ? "text-info" : "")" data-countup="@Model.UnmatchedBankTransactionCount" data-decimals="0">0</div>
             <div class="mt-2"><a href="/BankTransaction?status=eslestirilmedi" class="link-more">Eşleştir</a></div>
         </div>
+        }
     </div>
 }
 
@@ -410,9 +413,12 @@
                 <button type="button" @@click="gelirSekme = 'property'"
                         :class="gelirSekme === 'property' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
                         class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Alan</button>
+                @if (OperationalPolicy.Current.OnlinePaymentEnabled)
+                {
                 <button type="button" @@click="gelirSekme = 'store'"
                         :class="gelirSekme === 'store' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
                         class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Mağaza</button>
+                }
                 <button type="button" @@click="gelirSekme = 'risk'"
                         :class="gelirSekme === 'risk' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
                         class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Risk</button>
@@ -722,7 +728,8 @@
         </a>
     }
 
-    @if (await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.ImportBankStatement))
+    @if (OperationalPolicy.Current.OnlinePaymentEnabled
+         && await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.ImportBankStatement))
     {
         <a href="/BankTransaction/Import" class="card action-tile">
             <i data-lucide="upload-cloud" class="w-5 h-5 text-primary"></i>

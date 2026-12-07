@@ -8,6 +8,8 @@ using KiraTakip.Models.Dtos.ChargeType;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Payments;
+using KiraTakip.Services.Interfaces.Payments;
+using KiraTakip.Services.Payments;
 using KiraTakip.Repositories.Interfaces.Reservations;
 using KiraTakip.Services.Interfaces.Charges;
 
@@ -17,7 +19,8 @@ public class ChargeTypeService(
     IChargeTypeRepository chargeTypeRepository,
     IReservationRateOverrideRepository reservationRateRepository,
     IPaymentStoreRoutingRepository paymentStoreRoutingRepository,
-    IUnitOfWork uow) : IChargeTypeService
+    IUnitOfWork uow,
+    IOperationalPolicyProvider operationalPolicyProvider) : IChargeTypeService
 {
     public Task<List<ChargeTypeListItemDto>> GetListAsync() => chargeTypeRepository.GetListAsync();
     public Task<PagedResult<ChargeTypeListItemDto>> GetPagedListAsync(TableQuery query)
@@ -90,7 +93,8 @@ public class ChargeTypeService(
         if (!entity.IsActive && input.IsActive)
         {
             Guard.Conflict(
-                !await paymentStoreRoutingRepository.HasUsableDefaultAsync(id),
+                operationalPolicyProvider.IsOnlinePaymentEnabled()
+                    && !await paymentStoreRoutingRepository.HasUsableDefaultAsync(id),
                 "Borç tipi aktifleştirilmeden önce kullanılabilir bir genel mağaza yönlendirmesi tanımlanmalıdır.",
                 "CHARGE_TYPE_DEFAULT_STORE_REQUIRED");
         }
@@ -140,7 +144,8 @@ public class ChargeTypeService(
         else
         {
             Guard.Conflict(
-                !await paymentStoreRoutingRepository.HasUsableDefaultAsync(id),
+                operationalPolicyProvider.IsOnlinePaymentEnabled()
+                    && !await paymentStoreRoutingRepository.HasUsableDefaultAsync(id),
                 "Borç tipi aktifleştirilmeden önce kullanılabilir bir genel mağaza yönlendirmesi tanımlanmalıdır.",
                 "CHARGE_TYPE_DEFAULT_STORE_REQUIRED");
         }

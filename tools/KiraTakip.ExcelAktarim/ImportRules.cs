@@ -23,6 +23,7 @@ public static class ImportConstants
     public const string MissingCategoryCode = "AKTARIM_EKSIK";
     public const string SheetName = "Sayfa1";
     public const string EmailDomain = "aktarim.invalid";
+    public const string MissingTaxNoPrefix = "0000";
     public const string SumDescription = "AKTARIM: m² alt alanların toplamı";
     public const string SharedDescription = "AKTARIM: Excel'de aynı kod birden çok firma satırında; paylaşımlı, m² TOPLAM BRÜT";
     public const string ApproveWord = "EVET";

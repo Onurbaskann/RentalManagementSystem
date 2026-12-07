@@ -32,6 +32,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
 {
     private readonly PermissionScopeContext _scopeContext = scopeContext ?? TestScopes.Global();
 
+    public OperationalPolicySettings? FreezePolicy { get; set; }
+
     public sealed record Seed(
         string Suffix,
         int SpaceId,
@@ -239,7 +241,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new TenantRepository(context, TestBusinessClock.Create()),
             CreateSpaceRateResolver(),
             new PaymentStoreRoutingRepository(context),
-            TestBusinessClock.Create());
+            TestBusinessClock.Create(), new TestOperationalPolicyProvider(FreezePolicy));
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,

@@ -1,4 +1,4 @@
-using KiraTakip.Data;
+﻿using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
@@ -11,6 +11,7 @@ using KiraTakip.Services.Interfaces.Reservations;
 using KiraTakip.Services.Payments;
 using KiraTakip.Services.Reservations;
 using KiraTakip.Services.Settings;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -60,7 +61,7 @@ public class SystemSettingTests : IDisposable
             repository,
             provider,
             operationalProvider,
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
         var setting = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Reservation.MinimumDurationMinutes);
 
@@ -112,7 +113,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
         return (service, setting);
     }
 
@@ -123,7 +124,7 @@ public class SystemSettingTests : IDisposable
             new SystemSettingRepository(_context),
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
 
         var result = await service.GetPagedAsync(new TableQuery { Page = 2, Size = 5 });
 
@@ -141,7 +142,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
         var maximum = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Reservation.MaximumDurationMinutes);
 
@@ -181,6 +182,7 @@ public class SystemSettingTests : IDisposable
         Assert.Equal(7, policy.InvitationValidityDays);
         Assert.Equal(2, policy.BankMatchingAmountTolerancePercent);
         Assert.Equal(15, policy.BankMatchingDateToleranceDays);
+        Assert.True(policy.OnlinePaymentEnabled);
     }
 
     [Fact]
@@ -212,6 +214,103 @@ public class SystemSettingTests : IDisposable
         await provider.RefreshAsync();
 
         Assert.Equal(30, provider.Current.LeaseExpiringSoonStatusDays);
+        Assert.True(provider.Current.OnlinePaymentEnabled);
+    }
+
+    [Fact]
+    public async Task Update_ShouldNormalizeOnlinePaymentSettingAndRefreshOperationalPolicy()
+    {
+        var repository = new SystemSettingRepository(_context);
+        var operationalProvider = new TestOperationalPolicyProvider();
+        var service = new SystemSettingService(
+            repository,
+            new RecordingPolicyProvider(),
+            operationalProvider,
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+        var setting = (await repository.GetActiveListAsync()).Single(item =>
+            item.Key == SystemSettingDefinitions.Payment.OnlinePaymentEnabled);
+
+        await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, " False "));
+
+        Assert.Equal(SystemSettingDefinitions.BooleanFalse, (await repository.GetByIdAsync(setting.Id))!.Value);
+        Assert.Equal(1, operationalProvider.RefreshCount);
+    }
+
+    [Fact]
+    public async Task Update_ShouldRejectInvalidOnlinePaymentSettingAndKeepValue()
+    {
+        var repository = new SystemSettingRepository(_context);
+        var service = new SystemSettingService(
+            repository,
+            new RecordingPolicyProvider(),
+            new TestOperationalPolicyProvider(),
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+        var setting = (await repository.GetActiveListAsync()).Single(item =>
+            item.Key == SystemSettingDefinitions.Payment.OnlinePaymentEnabled);
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, "evet")));
+
+        Assert.Equal(nameof(UpdateSystemSettingInput.Value), exception.Field);
+        Assert.Equal("Evet veya Hayır seçilmelidir.", exception.Message);
+        Assert.Equal(SystemSettingDefinitions.BooleanTrue, (await repository.GetByIdAsync(setting.Id))!.Value);
+    }
+
+    [Fact]
+    public async Task Update_TurningOnlinePaymentOn_ShouldWarnAboutActiveChargeTypesWithoutDefaultRouting()
+    {
+        var service = CreateServiceWithRepositories();
+        var setting = await GetOnlinePaymentSettingAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var withoutRouting = new KiraTakip.Models.Entities.ChargeType
+        {
+            Name = $"Yönlendirmesiz {suffix}", Code = $"NOROUTE_{suffix}", IsActive = true, SortOrder = 990,
+            Behavior = KiraTakip.Models.Enums.ChargeTypeBehavior.UserManual
+        };
+        var passive = new KiraTakip.Models.Entities.ChargeType
+        {
+            Name = $"Pasif Yönlendirmesiz {suffix}", Code = $"NOROUTEP_{suffix}", IsActive = false, SortOrder = 991,
+            Behavior = KiraTakip.Models.Enums.ChargeTypeBehavior.UserManual
+        };
+        _context.ChargeTypes.AddRange(withoutRouting, passive);
+        await _context.SaveChangesAsync();
+
+        var turnedOff = await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, SystemSettingDefinitions.BooleanFalse));
+        var turnedOn = await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, SystemSettingDefinitions.BooleanTrue));
+        var unchanged = await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, SystemSettingDefinitions.BooleanTrue));
+
+        Assert.Empty(turnedOff.Warnings);
+        var warning = Assert.Single(turnedOn.Warnings);
+        Assert.Contains(withoutRouting.Name, warning);
+        Assert.DoesNotContain(passive.Name, warning);
+        Assert.Empty(unchanged.Warnings);
+        Assert.False(await _context.PaymentStoreRoutings.AnyAsync(item => item.ChargeTypeId == withoutRouting.Id));
+        Assert.True((await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == withoutRouting.Id)).IsActive);
+    }
+
+    private SystemSettingService CreateServiceWithRepositories()
+        => new(
+            new SystemSettingRepository(_context),
+            new RecordingPolicyProvider(),
+            new TestOperationalPolicyProvider(),
+            new UnitOfWork(_context),
+            new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context),
+            new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+
+    private async Task<KiraTakip.Models.Entities.SystemSetting> GetOnlinePaymentSettingAsync()
+        => (await new SystemSettingRepository(_context).GetActiveListAsync()).Single(item =>
+            item.Key == SystemSettingDefinitions.Payment.OnlinePaymentEnabled);
+
+    [Fact]
+    public async Task PaymentStoreAccountColumn_ShouldBeNullable()
+    {
+        var nullable = await _context.Database
+            .SqlQueryRaw<string>(
+                "SELECT IS_NULLABLE AS Value FROM INFORMATION_SCHEMA.COLUMNS " +
+                "WHERE TABLE_NAME = 'TahakkukOdemeleri' AND COLUMN_NAME = 'MagazaHesapBilgisiId'")
+            .SingleAsync();
+
+        Assert.Equal("YES", nullable);
     }
 
     private sealed class RecordingPolicyProvider : IReservationPolicyProvider

@@ -31,6 +31,7 @@ public static class SystemSettingDefinitions
     {
         public const string ReminderDaysBefore = "Payment.ReminderDaysBefore";
         public const string ReminderCooldownDays = "Payment.ReminderCooldownDays";
+        public const string OnlinePaymentEnabled = "Payment.OnlinePaymentEnabled";
     }
 
     public static class Invitation
@@ -89,6 +90,9 @@ public static class SystemSettingDefinitions
         new(10, Payment.ReminderCooldownDays, "Tekrar hatırlatma bekleme süresi", "Ödeme ve Hatırlatma",
             "Aynı borç için yeniden hatırlatma gönderilmeden önce beklenecek gün sayısı.", "7",
             SystemSettingInputKind.Integer, true, 0, 365),
+        new(19, Payment.OnlinePaymentEnabled, "Sanal POS ve mağaza kullanımı", "Ödeme ve Hatırlatma",
+            "Hayır seçilirse mağaza, ödeme yönlendirmesi, kartla ödeme ve banka hareketleri kullanılmaz; ödemeler mağazasız kaydedilir.",
+            BooleanTrue, SystemSettingInputKind.Boolean, true),
         new(11, Invitation.ValidityDays, "Davet geçerlilik süresi", "Davet",
             "Kullanıcı davet bağlantısının kaç gün geçerli kalacağı.", "7",
             SystemSettingInputKind.Integer, true, 1, 365),
@@ -111,6 +115,9 @@ public static class SystemSettingDefinitions
             "Tarih, saat ve gün sınırı hesaplarında kullanılan saat dilimi (IANA veya Windows kimliği).",
             BusinessTimeZone.DefaultIanaId, SystemSettingInputKind.Text, true)
     ];
+
+    public const string BooleanTrue = "true";
+    public const string BooleanFalse = "false";
 
     private static readonly IReadOnlyDictionary<string, SystemSettingDefinition> ByKey =
         All.ToDictionary(definition => definition.Key, StringComparer.OrdinalIgnoreCase);
@@ -179,6 +186,18 @@ public static class SystemSettingDefinitions
             return true;
         }
 
+        if (definition.InputKind == SystemSettingInputKind.Boolean)
+        {
+            if (!bool.TryParse(normalizedValue, out var flag))
+            {
+                error = "Evet veya Hayır seçilmelidir.";
+                return false;
+            }
+
+            normalizedValue = flag ? BooleanTrue : BooleanFalse;
+            return true;
+        }
+
         if (string.IsNullOrWhiteSpace(normalizedValue))
         {
             error = "Değer boş olamaz.";
@@ -240,6 +259,7 @@ public static class SystemSettingDefinitions
             DashboardExpiringLeaseLookaheadDays = ParseRequiredInt(values, Dashboard.ExpiringLeaseLookaheadDays),
             BankMatchingAmountTolerancePercent = ParseRequiredInt(values, BankMatching.AmountTolerancePercent),
             BankMatchingDateToleranceDays = ParseRequiredInt(values, BankMatching.DateToleranceDays),
+            OnlinePaymentEnabled = ParseRequiredBool(values, Payment.OnlinePaymentEnabled),
             BusinessTimeZoneId = values.TryGetValue(General.BusinessTimeZoneId, out var timeZoneId)
                 && !string.IsNullOrWhiteSpace(timeZoneId)
                     ? timeZoneId.Trim()
@@ -268,6 +288,18 @@ public static class SystemSettingDefinitions
             throw new InvalidOperationException($"{key}: {error}");
 
         return int.Parse(normalizedValue, NumberStyles.Integer, CultureInfo.InvariantCulture);
+    }
+
+    private static bool ParseRequiredBool(IReadOnlyDictionary<string, string> values, string key)
+    {
+        var definition = Find(key)
+            ?? throw new InvalidOperationException($"Sistem ayarı tanımı bulunamadı: {key}");
+        if (!values.TryGetValue(key, out var value))
+            throw new InvalidOperationException($"Zorunlu sistem ayarı bulunamadı: {key}");
+        if (!TryNormalizeValue(definition, value, out var normalizedValue, out var error))
+            throw new InvalidOperationException($"{key}: {error}");
+
+        return normalizedValue == BooleanTrue;
     }
 
     private static int ParseInt(IReadOnlyDictionary<string, string> values, string key)

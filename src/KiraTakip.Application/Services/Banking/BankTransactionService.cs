@@ -11,6 +11,7 @@ using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Banking;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
+using KiraTakip.Services.Payments;
 using KiraTakip.Models.Dtos.BankTransaction;
 
 namespace KiraTakip.Services.Banking;
@@ -29,6 +30,7 @@ public class BankTransactionService(
     // G (S1): içe aktarma izinle global; kapsam okunmaz.
     public async Task ImportAsync(ImportBankTransactionsInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var parser = parsers.FirstOrDefault(item =>
             item.BankCode.Equals(input.BankCode, StringComparison.OrdinalIgnoreCase));
         Guard.InvalidField(
@@ -100,6 +102,7 @@ public class BankTransactionService(
 
     public async Task MatchAsync(MatchBankTransactionInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var payment = Guard.NotFound(
             await paymentAllocationRepository.GetMatchingContextAsync(input.PaymentId),
             "Ödeme bulunamadı.");
@@ -149,6 +152,7 @@ public class BankTransactionService(
 
     public async Task<int> UnmatchAsync(UnmatchBankTransactionInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var match = Guard.NotFound(
             await paymentMatchRepository.GetWithDetailsAsync(input.MatchId),
             "Banka eşleşmesi bulunamadı.");

@@ -22,6 +22,6 @@ public class PaymentListItemDto
     public DateTime ChargePeriodStart { get; set; }
     public string? CreatedByUserDisplayName { get; set; }
     public string SpaceName { get; set; } = string.Empty;
-    public int StoreId { get; set; }
+    public int? StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }

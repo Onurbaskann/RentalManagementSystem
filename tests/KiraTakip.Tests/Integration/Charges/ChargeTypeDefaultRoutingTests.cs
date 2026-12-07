@@ -4,6 +4,7 @@ using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos.ChargeType;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
+using KiraTakip.Models.Settings;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Payments;
@@ -41,7 +42,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
             new ChargeTypeRepository(_context),
             new ReservationRateOverrideRepository(_context),
             routingRepository,
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new TestOperationalPolicyProvider());
         var name = $"Yeni Borç {Guid.NewGuid():N}";
 
         var id = await service.CreateAsync(new CreateInput(name, ChargeTypeBehavior.UserManual, 999));
@@ -90,7 +91,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
             new ChargeTypeRepository(_context),
             new ReservationRateOverrideRepository(_context),
             routingRepository,
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new TestOperationalPolicyProvider());
         var name = $"Güncellenecek {Guid.NewGuid():N}";
         var id = await service.CreateAsync(new CreateInput(name, ChargeTypeBehavior.UserManual, 998));
 
@@ -120,7 +121,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
             new ChargeTypeRepository(_context),
             new ReservationRateOverrideRepository(_context),
             new PaymentStoreRoutingRepository(_context),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new TestOperationalPolicyProvider());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(
             systemChargeType.Id,
@@ -155,7 +156,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
             new ChargeTypeRepository(_context),
             new ReservationRateOverrideRepository(_context),
             new PaymentStoreRoutingRepository(_context),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new TestOperationalPolicyProvider());
         var newName = $"Yeni Ad {Guid.NewGuid():N}";
 
         await service.UpdateAsync(
@@ -166,5 +167,26 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var updated = await _context.ChargeTypes.SingleAsync(type => type.Id == systemChargeType.Id);
         Assert.Equal(newName, updated.Name);
         Assert.Equal(originalCode, updated.Code);
+    }
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldActivateChargeTypeWithoutDefaultRouting()
+    {
+        var service = new ChargeTypeService(
+            new ChargeTypeRepository(_context),
+            new ReservationRateOverrideRepository(_context),
+            new PaymentStoreRoutingRepository(_context),
+            new UnitOfWork(_context),
+            new TestOperationalPolicyProvider(new OperationalPolicySettings { OnlinePaymentEnabled = false }));
+        var toggledName = $"Mağazasız Borç {Guid.NewGuid():N}";
+        var editedName = $"Mağazasız Borç {Guid.NewGuid():N}";
+
+        var toggledId = await service.CreateAsync(new CreateInput(toggledName, ChargeTypeBehavior.UserManual, 995));
+        var editedId = await service.CreateAsync(new CreateInput(editedName, ChargeTypeBehavior.UserManual, 994));
+        await service.ToggleStatusAsync(toggledId);
+        await service.UpdateAsync(editedId, new EditInput(editedName, ChargeTypeBehavior.UserManual, 994, true));
+
+        Assert.True((await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == toggledId)).IsActive);
+        Assert.True((await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == editedId)).IsActive);
     }
 }

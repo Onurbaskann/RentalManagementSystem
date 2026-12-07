@@ -10,7 +10,7 @@ public class PaymentDetailDto
     public int ChargeLineItemId { get; set; }
     public string ChargeLineItemDescription { get; set; } = string.Empty;
     public string ChargeTypeName { get; set; } = string.Empty;
-    public int StoreAccountId { get; set; }
+    public int? StoreAccountId { get; set; }
     public string StoreName { get; set; } = string.Empty;
     public string StoreProviderCode { get; set; } = string.Empty;
     public string StoreCurrency { get; set; } = string.Empty;

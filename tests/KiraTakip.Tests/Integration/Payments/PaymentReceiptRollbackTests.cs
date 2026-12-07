@@ -151,7 +151,7 @@ public sealed class PaymentReceiptRollbackTests(DatabaseFixture fixture)
                 new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork, clock);
             var service = new PaymentService(
                 paymentRepository, unitOfWork, chargeService, documentService, lineItemRepository,
-                new FixedPaymentStoreResolver(storeId, accountId), new PaymentBusinessRules(), scope, clock);
+                new FixedPaymentStoreResolver(storeId, accountId), new PaymentBusinessRules(), scope, clock, new TestOperationalPolicyProvider());
             var interceptor = new TransactionInterceptor(context, NullLogger<TransactionInterceptor>.Instance);
             var proxy = new ProxyGenerator().CreateInterfaceProxyWithTarget<IPaymentService>(
                 service, interceptor.ToInterceptor());

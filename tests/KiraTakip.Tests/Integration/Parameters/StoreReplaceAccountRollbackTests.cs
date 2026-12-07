@@ -66,7 +66,7 @@ public sealed class StoreReplaceAccountRollbackTests(DatabaseFixture fixture)
                     new FailingProtector(),
                     new UnitOfWork(context),
                     TestBusinessClock.Create(),
-                    new SqlServerUniqueConstraintViolationDetector());
+                    new SqlServerUniqueConstraintViolationDetector(), new TestOperationalPolicyProvider());
                 var interceptor = new TransactionInterceptor(context, NullLogger<TransactionInterceptor>.Instance);
                 var proxy = new ProxyGenerator().CreateInterfaceProxyWithTarget<IStoreService>(
                     service, interceptor.ToInterceptor());

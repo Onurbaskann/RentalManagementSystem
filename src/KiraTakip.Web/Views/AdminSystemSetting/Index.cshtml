@@ -35,7 +35,16 @@
                             <span class="cell-sub font-mono">@setting.Key</span>
                         </td>
                         <td><span class="badge badge-bos">@setting.GroupDisplayName</span></td>
-                        <td class="font-semibold text-slate-700">@setting.Value</td>
+                        <td class="font-semibold text-slate-700">
+                            @if (setting.InputKind == KiraTakip.Models.Settings.SystemSettingInputKind.Boolean)
+                            {
+                                @(setting.Value == KiraTakip.Models.Settings.SystemSettingDefinitions.BooleanTrue ? "Evet" : "Hayır")
+                            }
+                            else
+                            {
+                                @setting.Value
+                            }
+                        </td>
                         <td class="text-right">
                             @if (setting.IsEditable)
                             {

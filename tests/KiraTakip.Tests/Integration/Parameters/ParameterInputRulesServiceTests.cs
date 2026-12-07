@@ -70,7 +70,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
             new ChargeTypeRepository(_context),
             new ReservationRateOverrideRepository(_context),
             new PaymentStoreRoutingRepository(_context),
-            new UnitOfWork(_context));
+            new UnitOfWork(_context), new TestOperationalPolicyProvider());
 
     private DocumentTypeService NewDocumentTypeService()
         => new(new DocumentTypeRepository(_context), new UnitOfWork(_context));
@@ -86,7 +86,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
             _protector,
             new UnitOfWork(_context),
             TestBusinessClock.Create(),
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(), new TestOperationalPolicyProvider());
     }
 
     private async Task AssertRejectsAsync(Func<Task> action, string code, string field, Func<Task<int>> count)

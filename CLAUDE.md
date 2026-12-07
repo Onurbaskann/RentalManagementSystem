@@ -7,6 +7,9 @@
 > Migration, `dotnet ef database update`, uygulama ve testler yalnız bu DB ile çalışır. Ana klasörün (`KiraTakip`, `main`) test DB'si
 > Onur'un sunum/günlük kullanımı içindir; bu klasörden ona hiçbir şekilde bağlanılmaz, connection string elle değiştirilmez.
 > Kilit: `DatabaseFixture.cs` ve `SeedingExtensions.cs` başka DB adında hata verir. Dal main'e birleşirken bu not ve kilit geri alınır.
+> **Canlı (Onur, 2026-12-07):** Uzak sunucudaki `DBTeknoPark` bu dalın canlı DB'sidir; `BranchDatabaseGuard` ona da izin verir (deploy için).
+> Yalnız Onur açıkça isterse ve bağlantı repo dışından ortam değişkeniyle verilerek kullanılır. Deneme seed'i/temizliği orada asla çalışmaz.
+> Aynı sunucudaki `KiraTakipDb` gerçek eski veridir: ona hiçbir şekilde bağlanılmaz.
 
 ## Proje Özeti
 

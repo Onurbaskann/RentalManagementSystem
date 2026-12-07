@@ -30,6 +30,16 @@ public static class TenantPlanner
     public static string EmailFor(string tenantNo)
         => $"eksik-{tenantNo}@{ImportConstants.EmailDomain}";
 
+    // Excel'de vergi no yok; servis 10 haneli benzersiz rakam ister. "0000" + kiracı no rakamları (KRC-000001 → 0000000001): gerçek VKN olmadığı belli, sonradan düzenlenir.
+    public static string MissingTaxNoFor(string tenantNo)
+    {
+        const int digitCount = 6;
+        var digits = string.Concat(tenantNo.Where(char.IsAsciiDigit));
+        if (digits.Length is 0 or > digitCount)
+            throw new InvalidOperationException($"Kiracı no vergi no yer tutucusuna çevrilemedi: {tenantNo}");
+        return ImportConstants.MissingTaxNoPrefix + digits.PadLeft(digitCount, '0');
+    }
+
     public static TenantPlan Build(IEnumerable<FirmRow> rows)
     {
         var plan = new TenantPlan();

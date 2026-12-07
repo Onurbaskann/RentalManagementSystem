@@ -173,7 +173,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
         => new(
             new PaymentAllocationRepository(Ctx), new UnitOfWork(Ctx), ChargeSvc(scope), DocumentSvc(scope),
             new ChargeLineItemRepository(Ctx), new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)),
-            new PaymentBusinessRules(), scope, TestBusinessClock.Create());
+            new PaymentBusinessRules(), scope, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
 
     private Task<MonthlyCollectionReportDto> ReportAsync(PermissionScopeContext scope)
         => new ReportService(
@@ -202,7 +202,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
             TestBusinessClock.Create());
         return new PaymentStoreRoutingService(
             routingRepository, chargeTypeRepository, spaceService, storeRepository, rules, lockRepository, unitOfWork,
-            new SqlServerUniqueConstraintViolationDetector(), TestScopes.Global());
+            new SqlServerUniqueConstraintViolationDetector(), TestScopes.Global(), new TestOperationalPolicyProvider());
     }
 
     private async Task<int> AddStoreAsync(string tag)

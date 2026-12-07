@@ -308,11 +308,12 @@ public class HomeDashboardService(
                 .ToList();
 
             viewModel.TopRevenueStores = payments
-                .Where(payment => payment.PaymentDate >= lastYear && payment.Status == PaymentStatus.Approved)
+                .Where(payment => payment.PaymentDate >= lastYear && payment.Status == PaymentStatus.Approved
+                    && payment.StoreId.HasValue)
                 .GroupBy(payment => new { payment.StoreId, payment.StoreName })
                 .Select(group => new DashboardStoreRevenue
                 {
-                    StoreId = group.Key.StoreId,
+                    StoreId = group.Key.StoreId!.Value,
                     StoreName = group.Key.StoreName,
                     TotalCollected = group.Sum(payment => payment.Amount),
                     PaymentCount = group.Count()

@@ -7,7 +7,9 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Banking;
 using KiraTakip.Repositories.Payments;
+using KiraTakip.Models.Settings;
 using KiraTakip.Services.Banking;
+using KiraTakip.Services.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Text;
@@ -34,17 +36,35 @@ public class BankTransactionMatchingTests : IDisposable
         _context.Dispose();
     }
 
-    private BankTransactionService CreateService()
+    private BankTransactionService CreateService(OperationalPolicySettings? policy = null)
     {
         return new(new BankTransactionRepository(_context),
                    new PaymentAllocationRepository(_context),
                    new PaymentMatchRepository(_context),
                    [new AkbankCsvParser()],
-                   new TestOperationalPolicyProvider(),
+                   new TestOperationalPolicyProvider(policy),
                    new StoreRepository(_context),
                    new StoreAccountRepository(_context),
                    TestScopes.Global(),
                    new UnitOfWork(_context));
+    }
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldRejectImportMatchAndUnmatch()
+    {
+        var service = CreateService(new OperationalPolicySettings { OnlinePaymentEnabled = false });
+        using var file = new MemoryStream(Encoding.UTF8.GetBytes("x"));
+
+        var import = await Assert.ThrowsAsync<BusinessException>(
+            () => service.ImportAsync(new ImportBankTransactionsInput(file, "AKBANK", 1)));
+        var match = await Assert.ThrowsAsync<BusinessException>(
+            () => service.MatchAsync(new MatchBankTransactionInput(1, 1)));
+        var unmatch = await Assert.ThrowsAsync<BusinessException>(
+            () => service.UnmatchAsync(new UnmatchBankTransactionInput(1)));
+
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, import.Code);
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, match.Code);
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, unmatch.Code);
     }
 
     private async Task<(Store Store, int StoreAccountId)> CreateStoreAsync(string label)

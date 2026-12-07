@@ -42,7 +42,7 @@ public sealed class PaymentInputRulesServiceTests(DatabaseFixture fixture) : Sco
             new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork, TestBusinessClock.Create());
         return new PaymentService(
             paymentRepository, unitOfWork, chargeService, documentService, lineItemRepository,
-            resolver ?? new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
+            resolver ?? new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private static CreatePaymentInput CreateInput(ScopeMatrix matrix) => new(

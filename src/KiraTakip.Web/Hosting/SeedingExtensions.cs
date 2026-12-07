@@ -59,7 +59,7 @@ namespace KiraTakip.Web.Hosting
 
                 if (app.Environment.IsDevelopment() && (runSeed || isDbEmpty))
                 {
-                    // Ek güvenlik kontrolü: Veritabanı adı "KiraTakipDb" (prod db) ise kesinlikle silme/seed yapma.
+                    // Ek güvenlik kontrolü: silme/deneme seed'i yalnız test veritabanında; canlı DBTeknoPark'ta asla.
                     var connectionString = app.Configuration.GetConnectionString("DefaultConnection");
                     if (!string.IsNullOrEmpty(connectionString))
                     {
@@ -67,9 +67,9 @@ namespace KiraTakip.Web.Hosting
                         {
                             var builder = new SqlConnectionStringBuilder(connectionString);
                             var databaseName = builder.InitialCatalog;
-                            if (!string.Equals(databaseName, "DBTeknoPark_Test", StringComparison.OrdinalIgnoreCase))
+                            if (!string.Equals(databaseName, BranchDatabaseGuard.TestDatabaseName, StringComparison.OrdinalIgnoreCase))
                             {
-                                throw new InvalidOperationException($"alan-hiyerarsisi dalında seed yalnız DBTeknoPark_Test veritabanında çalışır. Yapılandırılan veritabanı: {databaseName}");
+                                throw new InvalidOperationException($"alan-hiyerarsisi dalında deneme seed'i yalnız {BranchDatabaseGuard.TestDatabaseName} veritabanında çalışır. Yapılandırılan veritabanı: {databaseName}");
                             }
                         }
                         catch (ArgumentException)

@@ -69,7 +69,7 @@ public class ServiceInputMapperTests
     }
 
     [Fact]
-    public void Tenant_UsesGeneratedNumberForEmailAndLeavesOptionalFieldsEmpty()
+    public void Tenant_UsesGeneratedNumberForEmailAndMarksMissingRequiredFields()
     {
         var plan = Plan(Row(2, AliKuscu, "Zemin", "101", "10", firm: "Firma A", phone: "0 532 111 22 33", tenantType: "TİCARİ"));
         var tenant = plan.Tenants.Tenants.Single();
@@ -82,11 +82,25 @@ public class ServiceInputMapperTests
         Assert.Equal(TenantPlanner.EmailFor("K0001"), input.Email);
         Assert.Equal(3, input.TenantCategoryId);
         Assert.Equal(5, input.SectorId);
-        Assert.Null(input.TaxNo);
-        Assert.Null(input.TaxOffice);
-        Assert.Null(input.Address);
+        Assert.Equal("0000000001", input.TaxNo);
+        Assert.True(KiraTakip.Domain.Tenants.TenantInputRules.IsTaxNoFormat(input.TaxNo));
+        Assert.Equal(ImportConstants.MissingMarker, input.TaxOffice);
+        Assert.Equal(ImportConstants.MissingMarker, input.Address);
         Assert.Empty(input.Documents);
     }
+
+    [Theory]
+    [InlineData("K0001", "0000000001")]
+    [InlineData("KRC-000273", "0000000273")]
+    [InlineData("123456", "0000123456")]
+    public void MissingTaxNo_IsTenDigitsAndUniquePerTenantNo(string tenantNo, string expected)
+        => Assert.Equal(expected, TenantPlanner.MissingTaxNoFor(tenantNo));
+
+    [Theory]
+    [InlineData("K")]
+    [InlineData("KRC-1234567")]
+    public void MissingTaxNo_RejectsUnconvertibleTenantNo(string tenantNo)
+        => Assert.Throws<InvalidOperationException>(() => TenantPlanner.MissingTaxNoFor(tenantNo));
 
     [Fact]
     public void SpaceType_MapsDefinition()

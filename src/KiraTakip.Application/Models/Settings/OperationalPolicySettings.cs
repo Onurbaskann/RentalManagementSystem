@@ -10,5 +10,6 @@ public sealed class OperationalPolicySettings
     public int DashboardExpiringLeaseLookaheadDays { get; init; } = 60;
     public int BankMatchingAmountTolerancePercent { get; init; } = 2;
     public int BankMatchingDateToleranceDays { get; init; } = 15;
+    public bool OnlinePaymentEnabled { get; init; } = true;
     public string BusinessTimeZoneId { get; init; } = BusinessTimeZone.DefaultIanaId;
 }

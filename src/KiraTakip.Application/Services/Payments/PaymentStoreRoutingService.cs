@@ -20,7 +20,8 @@ public class PaymentStoreRoutingService(
     ISpaceLockRepository lockRepository,
     IUnitOfWork unitOfWork,
     IUniqueConstraintViolationDetector uniqueConstraintDetector,
-    IPermissionScopeReader scopeReader) : IPaymentStoreRoutingService, ITransactionalService
+    IPermissionScopeReader scopeReader,
+    IOperationalPolicyProvider operationalPolicyProvider) : IPaymentStoreRoutingService, ITransactionalService
 {
     public async Task<PaymentStoreRoutingIndexDataDto> GetManagementDataAsync(TableQuery query)
     {
@@ -52,6 +53,7 @@ public class PaymentStoreRoutingService(
 
     public async Task UpsertAsync(UpsertPaymentStoreRoutingInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
         await businessRules.EnsureUpsertAllowedAsync(input);
         await businessRules.EnsureNoLeaseSplitAsync(input.ChargeTypeId, input.SpaceId, input.StoreId);
@@ -77,6 +79,7 @@ public class PaymentStoreRoutingService(
 
     public async Task<int> DeactivateOverrideAsync(int id)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
         var routing = await businessRules.GetActiveOverrideAsync(id);
         await businessRules.EnsureNoLeaseSplitAsync(routing.ChargeTypeId, routing.SpaceId, null);

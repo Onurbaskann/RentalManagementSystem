@@ -37,10 +37,9 @@ public class ChargeLineItemPaymentSchemaTests : IDisposable
     {
         var allocationColumns = await _context.Database.SqlQueryRaw<string>(@"
             SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_NAME = 'TahakkukOdemeleri' AND COLUMN_NAME IN ('TahakkukKalemiId', 'MagazaHesapBilgisiId')")
+            WHERE TABLE_NAME = 'TahakkukOdemeleri' AND COLUMN_NAME = 'TahakkukKalemiId'")
             .ToListAsync();
-        Assert.Equal(2, allocationColumns.Count);
-        Assert.All(allocationColumns, value => Assert.Equal("NO", value));
+        Assert.Equal("NO", Assert.Single(allocationColumns));
 
         var lineItemColumns = await _context.Database.SqlQueryRaw<string>(@"
             SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS

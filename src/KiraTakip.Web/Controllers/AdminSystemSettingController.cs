@@ -61,8 +61,7 @@ public class AdminSystemSettingController(ISystemSettingService systemSettingSer
         if (result.Warnings.Count > 0)
         {
             TempData[KiraTakip.Web.Feedback.FeedbackTempDataKeys.WarningMessage] =
-                "Ayar kaydedildi. Güncel değerin altında kalan açık sözleşmeler onaylanamaz: "
-                + string.Join(" | ", result.Warnings);
+                "Ayar kaydedildi. " + string.Join(" | ", result.Warnings);
         }
 
         return RedirectToAction(nameof(Index));

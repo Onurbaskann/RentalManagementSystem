@@ -15,8 +15,9 @@ public class PaymentAllocation : BaseEntity
     [Column("TahakkukKalemiId")]
     public int ChargeLineItemId { get; set; }
 
+    // Sanal POS ve mağaza kullanımı kapalıyken ödeme mağazasız kaydedilir (Payment.OnlinePaymentEnabled).
     [Column("MagazaHesapBilgisiId")]
-    public int StoreAccountId { get; set; }
+    public int? StoreAccountId { get; set; }
 
     [Column("SozlesmeId")]
     public int? LeaseId { get; set; }
@@ -59,7 +60,7 @@ public class PaymentAllocation : BaseEntity
 
     public Charge Charge { get; set; } = null!;
     public ChargeLineItem ChargeLineItem { get; set; } = null!;
-    public StoreAccount StoreAccount { get; set; } = null!;
+    public StoreAccount? StoreAccount { get; set; }
     public Lease? Lease { get; set; }
     public ApplicationUser GirenUser { get; set; } = null!;
     public ApplicationUser? OnaylayanUser { get; set; }

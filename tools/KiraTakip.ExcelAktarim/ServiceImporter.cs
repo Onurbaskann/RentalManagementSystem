@@ -58,9 +58,16 @@ public static class ServiceImporter
                     await transaction.RollbackAsync(ct);
                 return outcome with { Committed = commit };
             }
-            catch
+            catch (Exception original)
             {
-                await transaction.RollbackAsync(CancellationToken.None);
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                }
+                catch (Exception rollbackError)
+                {
+                    throw new AggregateException("Aktarım hatası; ardından geri alma da başarısız oldu.", original, rollbackError);
+                }
                 throw;
             }
         });

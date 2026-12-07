@@ -6,6 +6,7 @@
 @inject IUserRoleService UserRoleService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var onlinePaymentEnabled = OperationalPolicy.Current.OnlinePaymentEnabled;
     ApplicationUser? currentUser = null;
     string userInitials = "KT";
     string userEmail = string.Empty;
@@ -33,8 +34,8 @@
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.TenantCategory.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.Sector.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.ChargeType.Module) ||
-                            await PermissionService.HasModuleAccessAsync(PermissionCatalog.Store.Module) ||
-                            await PermissionService.HasModuleAccessAsync(PermissionCatalog.PaymentRouting.Module) ||
+                            (onlinePaymentEnabled && await PermissionService.HasModuleAccessAsync(PermissionCatalog.Store.Module)) ||
+                            (onlinePaymentEnabled && await PermissionService.HasModuleAccessAsync(PermissionCatalog.PaymentRouting.Module)) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.RateSchedule.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.ReservationRateRule.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.DocumentType.Module);
@@ -112,10 +113,13 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
                 <span class="nav-label">Ödemeler</span>
             </a>
+            @if (onlinePaymentEnabled)
+            {
             <a href="/BankTransaction" class="nav-item nav-item-sub @(currentController == "BankTransaction" ? "nav-item-active" : "")">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></svg>
                 <span class="nav-label">Banka Hareketleri</span>
             </a>
+            }
             <a href="@Url.Action(
                                    nameof(KiraTakip.Web.Controllers.ReportController.Index),
                                    nameof(KiraTakip.Web.Controllers.ReportController).Replace("Controller", ""))"
@@ -197,14 +201,14 @@
                     <span class="nav-label">Borç Tipleri</span>
                 </a>
             }
-            @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.Store.Module))
+            @if (onlinePaymentEnabled && await PermissionService.HasModuleAccessAsync(PermissionCatalog.Store.Module))
             {
                 <a href="/Admin/Store" class="nav-item nav-item-sub @(currentController == "AdminStore" ? "nav-item-active" : "")">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h18l-2-5H5L3 9Z" /><path d="M5 9v10h14V9" /><path d="M9 19v-6h6v6" /></svg>
                     <span class="nav-label">Mağazalar</span>
                 </a>
             }
-            @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.PaymentRouting.Module))
+            @if (onlinePaymentEnabled && await PermissionService.HasModuleAccessAsync(PermissionCatalog.PaymentRouting.Module))
             {
                 <a href="/Admin/PaymentStoreRouting" class="nav-item nav-item-sub @(currentController == "AdminPaymentStoreRouting" ? "nav-item-active" : "")">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h7" /><circle cx="18" cy="16" r="3" /><path d="m20 18 2 2" /></svg>

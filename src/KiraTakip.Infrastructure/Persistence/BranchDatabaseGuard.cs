@@ -2,10 +2,12 @@ using Microsoft.Data.SqlClient;
 
 namespace KiraTakip.Data;
 
-// alan-hiyerarsisi dalı yalnız DBTeknoPark_Test ile çalışır. main'e birleşirken kaldırılır (spec S-14, F6).
+// alan-hiyerarsisi dalı yalnız DBTeknoPark_Test (test) ve DBTeknoPark (canlı) ile çalışır. main'e birleşirken kaldırılır (spec S-14, F6).
 public static class BranchDatabaseGuard
 {
-    public const string AllowedDatabaseName = "DBTeknoPark_Test";
+    public const string TestDatabaseName = "DBTeknoPark_Test";
+    public const string LiveDatabaseName = "DBTeknoPark";
+    private static readonly string[] AllowedDatabaseNames = [TestDatabaseName, LiveDatabaseName];
 
     public static void EnsureAllowed(string? connectionString)
     {
@@ -22,8 +24,8 @@ public static class BranchDatabaseGuard
             throw new InvalidOperationException("Bağlantı dizesi çözümlenemedi; alan-hiyerarsisi dalında veritabanı doğrulanamadı.");
         }
 
-        if (!string.Equals(databaseName, AllowedDatabaseName, StringComparison.OrdinalIgnoreCase))
+        if (!AllowedDatabaseNames.Contains(databaseName, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"alan-hiyerarsisi dalı yalnız {AllowedDatabaseName} veritabanıyla çalışır. Yapılandırılan veritabanı: {databaseName}");
+                $"alan-hiyerarsisi dalı yalnız {string.Join(" / ", AllowedDatabaseNames)} veritabanıyla çalışır. Yapılandırılan veritabanı: {databaseName}");
     }
 }

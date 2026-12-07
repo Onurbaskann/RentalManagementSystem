@@ -1,3 +1,4 @@
+using KiraTakip.Models.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Common;
@@ -261,7 +262,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         }
     }
 
-    private PaymentStoreRoutingService CreateService(IPermissionScopeReader? scope = null)
+    private PaymentStoreRoutingService CreateService(IPermissionScopeReader? scope = null, OperationalPolicySettings? policy = null)
     {
         var routingRepository = new PaymentStoreRoutingRepository(_context);
         var chargeTypeRepository = new ChargeTypeRepository(_context);
@@ -296,7 +297,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
             new SpaceLockRepository(_context),
             unitOfWork,
             new SqlServerUniqueConstraintViolationDetector(),
-            scope ?? TestScopes.Global());
+            scope ?? TestScopes.Global(), new TestOperationalPolicyProvider(policy));
     }
 
     private async Task<Seed> SeedAsync()
@@ -335,4 +336,18 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
 
     private static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
     private sealed record Seed(int ChargeTypeId, int ParentSpaceId, int SpaceId, int StoreAId, int StoreBId);
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldRejectRoutingWrites()
+    {
+        var service = CreateService(policy: new OperationalPolicySettings { OnlinePaymentEnabled = false });
+
+        var upsert = await Assert.ThrowsAsync<BusinessException>(
+            () => service.UpsertAsync(new KiraTakip.Models.Dtos.PaymentStoreRouting.UpsertPaymentStoreRoutingInput(1, null, 1)));
+        var deactivate = await Assert.ThrowsAsync<BusinessException>(
+            () => service.DeactivateOverrideAsync(1));
+
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, upsert.Code);
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, deactivate.Code);
+    }
 }

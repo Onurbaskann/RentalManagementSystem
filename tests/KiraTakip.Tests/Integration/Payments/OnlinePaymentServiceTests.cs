@@ -1,3 +1,4 @@
+using KiraTakip.Models.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
@@ -142,6 +143,25 @@ public class OnlinePaymentServiceTests : IDisposable
         Assert.Equal(2, events.Count);
         Assert.Contains(events, e => e.EventType == OnlinePaymentEventType.SessionRequested);
         Assert.Contains(events, e => e.EventType == OnlinePaymentEventType.SessionResult);
+    }
+
+    [Fact]
+    public async Task InitiateAsync_ShouldRejectWhenOnlinePaymentDisabled_AndWriteNoRows()
+    {
+        var scenario = await SeedScenarioAsync();
+        var provider = new FakeOnlinePaymentProvider();
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            CreateService([provider], new OperationalPolicySettings { OnlinePaymentEnabled = false }).InitiateAsync(
+                new InitiateOnlinePaymentInput(
+                    scenario.TenantId,
+                    scenario.ChargeId,
+                    scenario.LineItemId,
+                    600m,
+                    scenario.ActorId)));
+
+        Assert.Equal(OnlinePaymentFeature.DisabledCode, exception.Code);
+        Assert.False(await _context.OnlinePaymentTransactions.AnyAsync(t => t.ChargeLineItemId == scenario.LineItemId));
     }
 
     [Fact]
@@ -389,7 +409,8 @@ public class OnlinePaymentServiceTests : IDisposable
         Assert.Equal("ONLINE_PAYMENT_TRANSACTION_FORBIDDEN", exception.Code);
     }
 
-    private OnlinePaymentService CreateService(IEnumerable<IOnlinePaymentProvider> providers)
+    private OnlinePaymentService CreateService(
+        IEnumerable<IOnlinePaymentProvider> providers, OperationalPolicySettings? policy = null)
     {
         var unitOfWork = new UnitOfWork(_context);
         var chargeLineItemRepository = new ChargeLineItemRepository(_context);
@@ -414,7 +435,7 @@ public class OnlinePaymentServiceTests : IDisposable
             _protector,
             new TenantRepository(_context, TestBusinessClock.Create()),
             providers,
-            unitOfWork, TestBusinessClock.Create());
+            unitOfWork, TestBusinessClock.Create(), new TestOperationalPolicyProvider(policy));
     }
 
     private sealed record Scenario(
@@ -643,7 +664,7 @@ public class OnlinePaymentServiceConcurrencyTests(DatabaseFixture fixture)
                 protector,
                 new TenantRepository(context, TestBusinessClock.Create()),
                 [new FakeOnlinePaymentProvider()],
-                unitOfWork, TestBusinessClock.Create());
+                unitOfWork, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
             try
             {
                 await service.InitiateAsync(new InitiateOnlinePaymentInput(

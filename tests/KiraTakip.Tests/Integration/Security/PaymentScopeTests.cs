@@ -35,7 +35,7 @@ public sealed class PaymentScopeTests(DatabaseFixture fixture) : ScopeTestBase(f
             new PaymentTestDocumentAccessPolicy(), scope, new PaymentTestUserContext(), unitOfWork, TestBusinessClock.Create());
         return new PaymentService(
             paymentRepository, unitOfWork, chargeService, documentService, lineItemRepository,
-            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
+            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private Task<PaymentStatus> StoredStatusAsync(int paymentId)

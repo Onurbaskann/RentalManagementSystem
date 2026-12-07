@@ -202,6 +202,6 @@ public sealed class RegenerationPaymentRaceTests(DatabaseFixture fixture)
             chargeLineItemRepository,
             new PaymentStoreResolver(new PaymentStoreRoutingRepository(context)),
             new PaymentBusinessRules(),
-            scopeReader, TestBusinessClock.Create());
+            scopeReader, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 }

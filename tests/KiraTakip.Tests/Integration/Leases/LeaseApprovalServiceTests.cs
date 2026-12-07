@@ -933,7 +933,7 @@ public class LeaseApprovalServiceTests : IDisposable
                         new SpaceRateRepository(_context),
                         new RateScheduleRepository(_context)),
                     new PaymentStoreRoutingRepository(_context),
-                    TestBusinessClock.Create())),
+                    TestBusinessClock.Create(), new TestOperationalPolicyProvider())),
             new DocumentService(
                 new DocumentRepository(_context),
                 new DocumentContentRepository(_context),

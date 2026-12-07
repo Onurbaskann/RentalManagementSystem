@@ -11,7 +11,9 @@ using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Repositories.Interfaces.Tenants;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
+using KiraTakip.Services.Payments;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Services.Leases;
 
@@ -24,7 +26,8 @@ public class LeaseRateFreezeService(
     ITenantRepository tenantRepository,
     ISpaceRateResolver spaceRateResolver,
     IPaymentStoreRoutingRepository paymentStoreRoutingRepository,
-    IBusinessClock clock) : ILeaseRateFreezeService
+    IBusinessClock clock,
+    IOperationalPolicyProvider operationalPolicyProvider) : ILeaseRateFreezeService
 {
     private const string RentRateMessage = "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.";
 
@@ -250,6 +253,8 @@ public class LeaseRateFreezeService(
         IEnumerable<LeaseRateFreezeLine> chargedLines, DateTime? month = null)
     {
         var messages = new List<string>();
+        if (!operationalPolicyProvider.IsOnlinePaymentEnabled())
+            return messages;
         foreach (var group in chargedLines.GroupBy(line => line.ChargeTypeId))
         {
             var lines = group.ToList();

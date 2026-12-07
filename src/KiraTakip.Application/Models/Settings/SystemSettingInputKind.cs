@@ -4,5 +4,6 @@ public enum SystemSettingInputKind
 {
     Integer,
     Text,
-    Decimal
+    Decimal,
+    Boolean
 }

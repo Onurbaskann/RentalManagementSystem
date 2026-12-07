@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Authorization;
+using KiraTakip.Web.Authorization;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Web.Models.ViewModels;
@@ -14,6 +15,7 @@ namespace KiraTakip.Web.Controllers;
 
 [Authorize]
 [Route("BankTransaction")]
+[RequireOnlinePaymentEnabled]
 public class BankTransactionController(
     IBankTransactionService bankTransactionService,
     IPaymentService paymentService) : Controller

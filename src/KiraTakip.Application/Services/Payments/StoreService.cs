@@ -19,7 +19,8 @@ public class StoreService(
     IStoreAccountCredentialProtector credentialProtector,
     IUnitOfWork unitOfWork,
     IBusinessClock clock,
-    IUniqueConstraintViolationDetector uniqueConstraintDetector) : IStoreService, ITransactionalService
+    IUniqueConstraintViolationDetector uniqueConstraintDetector,
+    IOperationalPolicyProvider operationalPolicyProvider) : IStoreService, ITransactionalService
 {
     public Task<PagedResult<StoreListItemDto>> GetPagedListAsync(TableQuery query)
         => storeRepository.GetPagedListAsync(query);
@@ -29,6 +30,7 @@ public class StoreService(
 
     public async Task<int> CreateAsync(CreateStoreInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         ValidateStoreInput(input.Name, input.Description);
         var name = input.Name.Trim();
         var code = CodeSlugger.ToRequiredCode(
@@ -53,6 +55,7 @@ public class StoreService(
 
     public async Task UpdateAsync(int id, UpdateStoreInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var store = await businessRules.GetStoreAsync(id);
         ValidateStoreInput(input.Name, input.Description);
         var name = input.Name.Trim();
@@ -73,6 +76,7 @@ public class StoreService(
 
     public async Task<bool> ToggleStatusAsync(int id)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var store = await businessRules.GetStoreAsync(id);
         store.IsActive = !store.IsActive;
         await unitOfWork.SaveChangesAsync();
@@ -81,6 +85,7 @@ public class StoreService(
 
     public async Task ReplaceAccountAsync(CreateStoreAccountVersionInput input)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         await businessRules.GetStoreAsync(input.StoreId);
         businessRules.EnsureProviderAndCurrencySupported(input.ProviderCode, input.Currency);
         ValidateAccountInput(input);
@@ -119,6 +124,7 @@ public class StoreService(
 
     public async Task DeactivateAccountAsync(int storeId, int accountId)
     {
+        operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         var account = await businessRules.GetActiveAccountAsync(storeId, accountId);
         account.IsActive = false;
         account.ValidUntil = clock.Now;

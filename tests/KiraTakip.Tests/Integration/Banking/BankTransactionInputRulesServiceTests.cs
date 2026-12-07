@@ -20,7 +20,7 @@ public sealed class BankTransactionInputRulesServiceTests(DatabaseFixture fixtur
     private BankTransactionService Service()
         => new(
             new BankTransactionRepository(Ctx), new PaymentAllocationRepository(Ctx), new PaymentMatchRepository(Ctx),
-            [new AkbankCsvParser()], null!, new StoreRepository(Ctx), new StoreAccountRepository(Ctx),
+            [new AkbankCsvParser()], new TestOperationalPolicyProvider(), new StoreRepository(Ctx), new StoreAccountRepository(Ctx),
             TestScopes.Global(), new UnitOfWork(Ctx));
 
     private static string Row(string description = "Kira", string iban = "TR01", string info = "Firma")

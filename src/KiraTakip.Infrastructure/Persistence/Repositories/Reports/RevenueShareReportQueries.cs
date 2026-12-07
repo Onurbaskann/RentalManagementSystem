@@ -232,7 +232,7 @@ internal sealed class RevenueShareReportQueries(ApplicationDbContext ctx)
             .Where(payment => payment.Status == PaymentStatus.Approved);
 
         if (input.StoreId.HasValue)
-            query = query.Where(payment => payment.StoreAccount.StoreId == input.StoreId.Value);
+            query = query.Where(payment => payment.StoreAccount != null && payment.StoreAccount.StoreId == input.StoreId.Value);
 
         if (input.ChargeTypeId.HasValue)
             query = query.Where(payment => payment.ChargeLineItem.ChargeTypeId == input.ChargeTypeId.Value);

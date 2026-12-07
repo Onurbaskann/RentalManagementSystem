@@ -224,7 +224,7 @@ public sealed class LeaseExtensionTests : IDisposable
             new TenantRepository(_ctx, TestBusinessClock.Create()),
             _harness.CreateSpaceRateResolver(),
             new PaymentStoreRoutingRepository(_ctx),
-            TestBusinessClock.At(utcNow));
+            TestBusinessClock.At(utcNow), new TestOperationalPolicyProvider());
 
     [Fact]
     public async Task Extend_NotChargedDecisionOnLineWithTreeRate_ShouldBeRejectedEvenWithPermission()

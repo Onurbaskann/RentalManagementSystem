@@ -236,7 +236,7 @@ public class ReaderlessPathTests : IDisposable
             _protector,
             new TenantRepository(_ctx, TestBusinessClock.Create()),
             [provider],
-            unitOfWork, TestBusinessClock.Create());
+            unitOfWork, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private async Task<OnlineScenario> SeedOnlineScenarioAsync()

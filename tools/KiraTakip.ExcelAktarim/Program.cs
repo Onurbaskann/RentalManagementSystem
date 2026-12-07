@@ -43,7 +43,7 @@ public static class CommandRunner
         }
         catch (Exception ex)
         {
-            return Fail($"Hata: {ex.GetType().Name}: {ex.Message}");
+            return Fail($"Hata: {ex}");
         }
     }
 

@@ -75,7 +75,7 @@ public class PaymentArchitectureTests : IDisposable
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scope, TestBusinessClock.Create());
+            scope, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private async Task<(

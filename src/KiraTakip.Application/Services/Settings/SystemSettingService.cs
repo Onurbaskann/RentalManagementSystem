@@ -5,6 +5,8 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Settings;
 using KiraTakip.Repositories.Interfaces;
+using KiraTakip.Repositories.Interfaces.Charges;
+using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Settings;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Reservations;
@@ -16,7 +18,9 @@ public class SystemSettingService(
     ISystemSettingRepository systemSettingRepository,
     IReservationPolicyProvider reservationPolicyProvider,
     IOperationalPolicyProvider operationalPolicyProvider,
-    IUnitOfWork unitOfWork) : ISystemSettingService
+    IUnitOfWork unitOfWork,
+    IChargeTypeRepository chargeTypeRepository,
+    IPaymentStoreRoutingRepository paymentStoreRoutingRepository) : ISystemSettingService
 {
     public async Task<PagedResult<SystemSettingListItemDto>> GetPagedAsync(
         TableQuery query,
@@ -106,12 +110,37 @@ public class SystemSettingService(
             var result = new List<string>();
             setting.Value = normalizedValue;
             await unitOfWork.SaveChangesAsync(ct);
+            if (IsOnlinePaymentTurnedOn(setting.Key, previousValue, normalizedValue))
+            {
+                var missing = await GetActiveChargeTypesWithoutDefaultRoutingAsync();
+                if (missing.Count > 0)
+                    result.Add(
+                        "Genel mağaza yönlendirmesi olmayan aktif borç tipleri: " + string.Join(", ", missing)
+                        + ". Bu borç tiplerine ödeme girilemez; yönlendirme tanımlayın veya borç tipini pasifleştirin.");
+            }
             return result;
         }, cancellationToken);
 
         await reservationPolicyProvider.RefreshAsync(cancellationToken);
         await operationalPolicyProvider.RefreshAsync(cancellationToken);
         return new SystemSettingUpdateResult(warnings);
+    }
+
+    private static bool IsOnlinePaymentTurnedOn(string key, string previousValue, string newValue)
+        => string.Equals(key, SystemSettingDefinitions.Payment.OnlinePaymentEnabled, StringComparison.OrdinalIgnoreCase)
+           && newValue == SystemSettingDefinitions.BooleanTrue
+           && !string.Equals(previousValue?.Trim(), SystemSettingDefinitions.BooleanTrue, StringComparison.OrdinalIgnoreCase);
+
+    private async Task<List<string>> GetActiveChargeTypesWithoutDefaultRoutingAsync()
+    {
+        var missing = new List<string>();
+        foreach (var chargeType in (await chargeTypeRepository.GetListAsync()).Where(item => item.IsActive))
+        {
+            if (!await paymentStoreRoutingRepository.HasUsableDefaultAsync(chargeType.Id))
+                missing.Add(chargeType.Name);
+        }
+
+        return missing;
     }
 
     private static SystemSettingListItemDto? ToListItem(SystemSetting setting)

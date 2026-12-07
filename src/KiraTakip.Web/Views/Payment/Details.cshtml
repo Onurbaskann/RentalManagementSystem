@@ -8,8 +8,9 @@
     bool canApprove = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.Approve);
     bool canReject = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.Reject);
     bool canUpload = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.UploadReceipt);
-    bool canMatch = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.MatchBankTransaction);
-    bool canRemoveMatch = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.RemovePaymentMatch);
+    var onlinePaymentEnabled = OperationalPolicy.Current.OnlinePaymentEnabled;
+    bool canMatch = onlinePaymentEnabled && await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.MatchBankTransaction);
+    bool canRemoveMatch = onlinePaymentEnabled && await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.RemovePaymentMatch);
     bool pending = Model.Status == PaymentStatus.PendingApproval;
     var documents = (ViewBag.Documents as List<Document>) ?? [];
     var documentTypes = (ViewBag.DocumentTypes as List<DocumentType>) ?? [];
@@ -100,9 +101,12 @@
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Hedef Mağaza</div>
                     <div class="text-[14px] font-bold text-slate-700"
                          title="Ödeme oluşturulurken çözülen mağaza hesabı; sonraki yönlendirme değişiklikleri bu kaydı etkilemez.">
-                        @Model.StoreName
+                        @(Model.StoreAccountId.HasValue ? Model.StoreName : "–")
                     </div>
-                    <div class="text-[12px] text-slate-500">@Model.StoreProviderCode / @Model.StoreCurrency</div>
+                    @if (Model.StoreAccountId.HasValue)
+                    {
+                        <div class="text-[12px] text-slate-500">@Model.StoreProviderCode / @Model.StoreCurrency</div>
+                    }
                 </div>
                 @if (Model.Status == PaymentStatus.Approved)
                 {
@@ -185,6 +189,8 @@
         </div>
 
         <!-- Banka eşleşmeleri -->
+        @if (onlinePaymentEnabled || Model.BankMatches.Any())
+        {
         <div class="card p-5">
             <div class="flex items-center justify-between mb-5">
                 <div class="text-[15px] font-bold text-slate-800 flex items-center gap-2">
@@ -229,6 +235,7 @@
                 </div>
             }
         </div>
+        }
     </div>
 </div>
 

@@ -1,3 +1,4 @@
+using KiraTakip.Models.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
@@ -124,6 +125,38 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
 
         Assert.NotNull(preview.StoreMessages);
         Assert.Contains(preview.StoreMessages, message => message.Contains("ayrı sözleşme yapın"));
+    }
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldSkipStoreCheckInExtensionPreviewAndExtend()
+    {
+        var setup = await ActiveMultiAreaLeaseAsync();
+        await AddTreeRatesAsync(setup);
+        await SplitRoutingAsync(setup);
+        _harness.FreezePolicy = new OperationalPolicySettings { OnlinePaymentEnabled = false };
+        var service = _harness.CreateService(setup.Seed.ReviewerId);
+
+        var preview = await service.GetExtensionPreviewAsync(setup.Lease.Id, NewEnd);
+        var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
+        await service.ExtendAsync(new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
+
+        Assert.True(preview.StoreMessages == null || preview.StoreMessages.Count == 0);
+        Assert.Equal(NewEnd, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
+    }
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldReturnNoRegenerationStoreMessages()
+    {
+        var setup = await ActiveMultiAreaLeaseAsync();
+        await AddTreeRatesAsync(setup);
+        await SeedForwardTypeAsync(setup, forwardRowForSecond: true);
+        await SetEndDateAsync(setup, FarEnd);
+        var lease = await _ctx.Leases.AsNoTracking().Include(item => item.Areas).SingleAsync(item => item.Id == setup.Lease.Id);
+        _harness.FreezePolicy = new OperationalPolicySettings { OnlinePaymentEnabled = false };
+        var freeze = _harness.CreateFreezeService();
+        var lines = await freeze.GetRegenerationRatesAsync(lease, June);
+
+        Assert.Empty(await freeze.GetStoreMismatchesAsync(lease, June, lease.EndDate, lines));
     }
 
     private static readonly DateTime June = new(2026, 6, 1);

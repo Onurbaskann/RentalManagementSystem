@@ -2020,7 +2020,7 @@ namespace KiraTakip.Migrations
                         .HasColumnName("Durum")
                         .HasComment("PendingApproval=1, Approved=2, Rejected=3");
 
-                    b.Property<int>("StoreAccountId")
+                    b.Property<int?>("StoreAccountId")
                         .HasColumnType("int")
                         .HasColumnName("MagazaHesapBilgisiId");
 
@@ -4201,8 +4201,7 @@ namespace KiraTakip.Migrations
                     b.HasOne("KiraTakip.Models.Entities.StoreAccount", "StoreAccount")
                         .WithMany()
                         .HasForeignKey("StoreAccountId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Charge");
 

@@ -1,3 +1,4 @@
+using KiraTakip.Models.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
@@ -136,7 +137,7 @@ public sealed class StoreManagementTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
     }
 
-    private StoreService CreateService()
+    private StoreService CreateService(OperationalPolicySettings? policy = null)
     {
         var storeRepository = new StoreRepository(_context);
         var accountRepository = new StoreAccountRepository(_context);
@@ -148,7 +149,7 @@ public sealed class StoreManagementTests : IDisposable
             _protector,
             new UnitOfWork(_context),
             TestBusinessClock.Create(_timeProvider),
-            new SqlServerUniqueConstraintViolationDetector());
+            new SqlServerUniqueConstraintViolationDetector(), new TestOperationalPolicyProvider(policy));
     }
 
     private async Task<Store> AddStoreAsync(string code)
@@ -188,5 +189,29 @@ public sealed class StoreManagementTests : IDisposable
         public override DateTimeOffset GetUtcNow() => _utcNow;
 
         public void Advance(TimeSpan duration) => _utcNow = _utcNow.Add(duration);
+    }
+
+    [Fact]
+    public async Task OnlinePaymentDisabled_ShouldRejectEveryStoreWrite()
+    {
+        var store = await AddStoreAsync($"STORE-OFF-{Guid.NewGuid():N}"[..20]);
+        var service = CreateService(new OperationalPolicySettings { OnlinePaymentEnabled = false });
+        var writes = new Func<Task>[]
+        {
+            () => service.CreateAsync(new CreateStoreInput("Kapalı Mağaza", null, true)),
+            () => service.UpdateAsync(store.Id, new UpdateStoreInput("Kapalı Mağaza", null, true)),
+            () => service.ToggleStatusAsync(store.Id),
+            () => service.ReplaceAccountAsync(new CreateStoreAccountVersionInput(
+                store.Id, PaymentProviderCodes.Paratika, CurrencyCodes.Try, "merchant", "user", "secret")),
+            () => service.DeactivateAccountAsync(store.Id, 0)
+        };
+
+        foreach (var write in writes)
+        {
+            var exception = await Assert.ThrowsAsync<BusinessException>(write);
+            Assert.Equal(OnlinePaymentFeature.DisabledCode, exception.Code);
+        }
+
+        Assert.True((await _context.Stores.AsNoTracking().SingleAsync(item => item.Id == store.Id)).IsActive);
     }
 }

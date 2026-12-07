@@ -403,6 +403,6 @@ public class PaymentConcurrentLineItemTests(DatabaseFixture fixture)
             chargeLineItemRepository,
             storeResolver,
             new PaymentBusinessRules(),
-            scopeReader, TestBusinessClock.Create());
+            scopeReader, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 }

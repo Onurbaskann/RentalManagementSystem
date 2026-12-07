@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Authorization;
+using KiraTakip.Web.Authorization;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Web.Models.ViewModels;
@@ -10,6 +11,7 @@ namespace KiraTakip.Web.Controllers;
 
 [Authorize]
 [Route("Admin/PaymentStoreRouting")]
+[RequireOnlinePaymentEnabled]
 public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService routingService) : Controller
 {
     [HttpGet("")]

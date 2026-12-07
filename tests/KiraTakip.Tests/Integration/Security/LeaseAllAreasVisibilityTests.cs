@@ -134,7 +134,7 @@ public sealed class LeaseAllAreasVisibilityTests(DatabaseFixture fixture) : Scop
         var lineItemRepository = new ChargeLineItemRepository(Ctx);
         return new PaymentService(
             paymentRepository, unitOfWork, ChargeSvc(scope), DocumentSvc(scope), lineItemRepository,
-            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create());
+            new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx)), new PaymentBusinessRules(), scope, TestBusinessClock.Create(), new TestOperationalPolicyProvider());
     }
 
     private BankTransactionService BankSvc(PermissionScopeContext scope)
