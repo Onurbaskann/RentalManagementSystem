@@ -73,7 +73,10 @@
 </div>
 
 <div class="mt-3 text-sm">
-    <span class="text-muted">Aylık kira toplamı (başlangıç ayı, KDV hariç):</span>
-    <span class="font-bold">@Model.Preview.MonthlyRentAmount.ToString("N2") ₺</span>
+    <span class="text-muted">Aylık toplam (başlangıç ayı, tüm aylık kalemler):</span>
+    <span class="font-bold">@Model.Preview.MonthlyTotalAmount.ToString("N2") ₺</span>
+    <span class="text-muted">KDV hariç ·</span>
+    <span class="font-bold">@Model.Preview.MonthlyTotalWithKdv.ToString("N2") ₺</span>
+    <span class="text-muted">KDV dahil</span>
     <span class="text-muted ml-2">@(Model.Preview.IsKdvApplied ? "KDV uygulanır." : "KDV uygulanmaz.")</span>
 </div>

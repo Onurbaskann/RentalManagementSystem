@@ -365,6 +365,7 @@ public static class SpaceDisplay
         SpaceHistoryField.Usage => "Kullanım",
         SpaceHistoryField.PreAllocatable => "Ön tahsis",
         SpaceHistoryField.Shared => "Paylaşımlı",
+        SpaceHistoryField.ChildDeleted => "Alt alan silindi",
         _ => "Durum"
     };
 

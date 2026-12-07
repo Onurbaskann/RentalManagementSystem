@@ -90,17 +90,15 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
     }
 
     [Fact]
-    public async Task Save_NotRentableSpace_IsRejectedAndDbUnchanged()
+    public async Task Save_NotRentableSpace_Succeeds()
     {
         var (matrix, rateType, categoryId) = await SeedRatesAsync();
         matrix.ChildA1.Usage = SpaceUsage.NotRentable;
         await Ctx.SaveChangesAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            Rates(matrix.ScopeA1()).SaveAsync(Input(matrix.ChildA1, categoryId, rateType.Id)));
+        await Rates(matrix.ScopeA1()).SaveAsync(Input(matrix.ChildA1, categoryId, rateType.Id));
 
-        Assert.Equal("SPACE_RATE_NOT_RENTABLE", exception.Code);
-        Assert.Equal(0, await RateCountAsync(matrix.ChildA1.Id));
+        Assert.Equal(1, await RateCountAsync(matrix.ChildA1.Id));
     }
 
     [Fact]

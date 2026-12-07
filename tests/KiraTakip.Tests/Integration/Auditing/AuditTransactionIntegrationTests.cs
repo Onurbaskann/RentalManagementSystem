@@ -56,6 +56,38 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task AuditInterceptor_ShouldLogSoftDeleteAsDeleted()
+    {
+        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), new TestAuditContext(), TestBusinessClock.Create());
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(fixture.ConnectionString)
+            .AddInterceptors(interceptor)
+            .Options;
+        await using var context = new ApplicationDbContext(
+            options,
+            new DummyHttpContextAccessor(),
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Type = CategoryType.Sector, Name = $"Audit Soft {suffix}", Code = $"ASD_{suffix}" };
+        context.Kategoriler.Add(category);
+        await context.SaveChangesAsync();
+
+        category.Name = $"Audit Soft 2 {suffix}";
+        await context.SaveChangesAsync();
+        category.IsDeleted = true;
+        await context.SaveChangesAsync();
+
+        var events = context.AuditLogs.Local
+            .Where(log => log.EntityType == nameof(Category) && log.EntityId == category.Id.ToString())
+            .OrderBy(log => log.Id)
+            .Select(log => log.EventType)
+            .ToList();
+        Assert.Equal([AuditEventTypes.EntityAdded, AuditEventTypes.EntityModified, AuditEventTypes.EntityDeleted], events);
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
     public async Task AuditInterceptor_WithoutOuterTransaction_ShouldPersistGeneratedEntityId()
     {
         var auditContext = new TestAuditContext();

@@ -159,6 +159,29 @@ public class LeaseRateFreezeTests : IDisposable
     }
 
     [Fact]
+    public async Task ApprovalPreview_ShouldSumAllMonthlyItemsButNotFirstMonthItems()
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var categoryId = await CategoryIdAsync(seed.TenantId);
+        var kat = await _harness.AddSpaceAsync(seed, 500);
+        var ofis = await SpaceTestSeed.AddChildAsync(_context, kat, $"Ofis 103 {seed.Suffix}", 80);
+        var extra = await AddExtraTypeAsync(seed);
+        var deposit = await AddExtraTypeAsync(seed, "DEP");
+        deposit.Behavior = ChargeTypeBehavior.FirstMonthOneTime;
+        await _context.SaveChangesAsync();
+        await SpaceTestSeed.AddRateAsync(_context, kat, categoryId, seed.RentChargeTypeId, 400, CalculationMethod.M2, 20);
+        await SpaceTestSeed.AddRateAsync(_context, kat, categoryId, extra.Id, 1000, CalculationMethod.Fixed, 10);
+        await SpaceTestSeed.AddRateAsync(_context, kat, categoryId, deposit.Id, 200, CalculationMethod.M2);
+        var lease = await DraftAsync(seed, [ofis.Id], []);
+
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+
+        Assert.Equal(32000m, preview.MonthlyRentAmount);
+        Assert.Equal(33000m, preview.MonthlyTotalAmount);
+        Assert.Equal(39500m, preview.MonthlyTotalWithKdv);
+    }
+
+    [Fact]
     public async Task Approve_ShouldWriteNotChargedRowForNotChargedDecision()
     {
         var seed = await _harness.SeedAsync(area: 50);

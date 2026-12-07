@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Text.Json;
 using KiraTakip.Domain.Auditing;
+using KiraTakip.Models.Entities.Interfaces;
 using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Infrastructure.Auditing;
@@ -123,6 +124,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 EventType = action switch
                 {
                     "Added" => AuditEventTypes.EntityAdded,
+                    "Modified" when IsSoftDelete(entry) => AuditEventTypes.EntityDeleted,
                     "Modified" => AuditEventTypes.EntityModified,
                     "Deleted" => AuditEventTypes.EntityDeleted,
                     _ => throw new InvalidOperationException($"Desteklenmeyen audit işlemi: {action}")
@@ -229,6 +231,12 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
         return result;
     }
+
+    private static bool IsSoftDelete(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry)
+        => entry.Entity is ISoftDeletable
+            && entry.Property(nameof(ISoftDeletable.IsDeleted)) is { IsModified: true } property
+            && property.OriginalValue is false
+            && property.CurrentValue is true;
 
     private sealed record PendingAuditEntry(PropertyEntry PrimaryKey, AuditLog AuditLog);
 }

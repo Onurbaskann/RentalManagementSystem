@@ -149,7 +149,7 @@ public class LeaseRateFreezeService(
             Guard.Conflict(
                 decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
                     || !RateValuePolicy.IsValid(
-                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value, line.Behavior)
+                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value)
                     || !LeaseRatePolicy.CanUseCalculationMethod(area.RentedArea, decision.CalculationMethod.Value),
                 $"{line.AreaName} için {line.ChargeTypeName} özel fiyat değerleri geçersiz.",
                 LeaseErrorCodes.RateDecisionInvalid);
@@ -314,10 +314,14 @@ public class LeaseRateFreezeService(
             .GroupBy(line => line.ChargeTypeId)
             .ToDictionary(group => group.Key, group => group.First());
         var composed = ChargeCompositionPolicy.Compose(details);
+        var monthly = composed
+            .Where(line => lineByType[line.ChargeTypeId].Behavior == ChargeTypeBehavior.MonthlyFixed)
+            .ToList();
         return new LeaseApprovalSummary(
             composed.Where(line => IsRentLine(lineByType[line.ChargeTypeId])).Sum(line => line.Amount),
-            composed.Any(line => lineByType[line.ChargeTypeId].Behavior == ChargeTypeBehavior.MonthlyFixed
-                && line.KdvRate > 0));
+            monthly.Any(line => line.KdvRate > 0),
+            monthly.Sum(line => line.Amount),
+            monthly.Sum(line => line.TotalAmount));
     }
 
     public async Task<IReadOnlyList<LeaseRate>> ApplyAsync(
@@ -357,7 +361,8 @@ public class LeaseRateFreezeService(
             blockers.Add(RentRateMessage);
 
         return new LeaseApprovalPreviewDto(
-            lease.Id, lease.TenantId, plan, blockers, summary.MonthlyRentAmount, summary.IsKdvApplied);
+            lease.Id, lease.TenantId, plan, blockers, summary.MonthlyRentAmount, summary.IsKdvApplied,
+            summary.MonthlyTotalAmount, summary.MonthlyTotalWithKdv);
     }
 
     public async Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(Lease lease, DateTime newEndDate)
@@ -510,7 +515,7 @@ public class LeaseRateFreezeService(
             Guard.Conflict(
                 decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
                     || !RateValuePolicy.IsValid(
-                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value, line.Behavior)
+                        decision.UnitValue.Value, decision.KdvRate.Value, decision.CalculationMethod.Value)
                     || !LeaseRatePolicy.CanUseCalculationMethod(area.RentedArea, decision.CalculationMethod.Value),
                 $"{line.AreaName} için {line.ChargeTypeName} özel fiyat değerleri geçersiz.",
                 LeaseErrorCodes.RateDecisionInvalid);

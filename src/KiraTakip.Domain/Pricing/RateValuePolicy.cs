@@ -7,14 +7,11 @@ public static class RateValuePolicy
 {
     public static bool IsValid(decimal unitValue,
                                decimal vatRate,
-                               CalculationMethod calculationMethod,
-                               ChargeTypeBehavior chargeTypeBehavior)
+                               CalculationMethod calculationMethod)
     {
         return RateValueInputRules.IsValidUnitValue(unitValue)
                 && VatPolicy.IsValidRate(vatRate)
-                && calculationMethod is CalculationMethod.Fixed or CalculationMethod.M2
-                && (chargeTypeBehavior != ChargeTypeBehavior.FirstMonthOneTime
-                    || calculationMethod == CalculationMethod.Fixed);
+                && calculationMethod is CalculationMethod.Fixed or CalculationMethod.M2;
     }
 
     public static bool IsValid(decimal? unitValue,

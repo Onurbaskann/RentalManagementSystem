@@ -51,7 +51,11 @@ public sealed record LeaseRateFreezePlan(
     public IReadOnlyList<LeaseRateFreezeLine> MissingLines => Lines.Where(line => line.IsMissing).ToList();
 }
 
-public sealed record LeaseApprovalSummary(decimal MonthlyRentAmount, bool IsKdvApplied);
+public sealed record LeaseApprovalSummary(
+    decimal MonthlyRentAmount,
+    bool IsKdvApplied,
+    decimal MonthlyTotalAmount,
+    decimal MonthlyTotalWithKdv);
 
 public sealed record LeaseApprovalPreviewDto(
     int LeaseId,
@@ -59,7 +63,9 @@ public sealed record LeaseApprovalPreviewDto(
     LeaseRateFreezePlan Plan,
     IReadOnlyList<string> BlockingMessages,
     decimal MonthlyRentAmount,
-    bool IsKdvApplied);
+    bool IsKdvApplied,
+    decimal MonthlyTotalAmount,
+    decimal MonthlyTotalWithKdv);
 
 public sealed record LeaseGroupApprovalPreviewDto(
     int GroupId,

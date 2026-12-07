@@ -6,26 +6,24 @@ namespace KiraTakip.Tests;
 public class RateValuePolicyTests
 {
     [Theory]
-    [InlineData(0, 0, CalculationMethod.Fixed, ChargeTypeBehavior.MonthlyFixed, true)]
-    [InlineData(-1, 0, CalculationMethod.Fixed, ChargeTypeBehavior.MonthlyFixed, false)]
-    [InlineData(1, -1, CalculationMethod.Fixed, ChargeTypeBehavior.MonthlyFixed, false)]
-    [InlineData(1, 101, CalculationMethod.Fixed, ChargeTypeBehavior.MonthlyFixed, false)]
-    [InlineData(1, 20, CalculationMethod.M2, ChargeTypeBehavior.MonthlyFixed, true)]
-    [InlineData(1, 20, CalculationMethod.M2, ChargeTypeBehavior.FirstMonthOneTime, false)]
-    [InlineData(1, 20, CalculationMethod.Fixed, ChargeTypeBehavior.FirstMonthOneTime, true)]
-    public void IsValid_ShouldEnforceRateValueAndChargeTypeCompatibility(
+    [InlineData(0, 0, CalculationMethod.Fixed, true)]
+    [InlineData(-1, 0, CalculationMethod.Fixed, false)]
+    [InlineData(1, -1, CalculationMethod.Fixed, false)]
+    [InlineData(1, 101, CalculationMethod.Fixed, false)]
+    [InlineData(1, 0, CalculationMethod.M2, true)]
+    [InlineData(1, 20, CalculationMethod.M2, true)]
+    [InlineData(1, 20, (CalculationMethod)0, false)]
+    public void IsValid_ShouldEnforceRateValueRules(
         decimal unitValue,
         decimal vatRate,
         CalculationMethod calculationMethod,
-        ChargeTypeBehavior chargeTypeBehavior,
         bool expected)
         => Assert.Equal(
             expected,
             RateValuePolicy.IsValid(
                 unitValue,
                 vatRate,
-                calculationMethod,
-                chargeTypeBehavior));
+                calculationMethod));
 
     [Theory]
     [InlineData(null, null, CalculationMethod.Fixed, true)]

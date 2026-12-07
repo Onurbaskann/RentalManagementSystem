@@ -6,12 +6,15 @@
     var backUrl = Model.IsRoot
         ? "/Space"
         : $"/Space/{form.RootId.ToHashId()}?node={form.ParentId.ToHashId()}&tab={SpaceTabs.Children}";
-    var backText = Model.IsRoot ? "← Alanlar" : $"← {Model.ParentName}";
+    var backText = Model.IsRoot ? "Alanlar" : Model.ParentName;
 }
 
 <div class="max-w-[1000px] mx-auto">
     <div class="page-header">
-        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">@backText</a>
+        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            @backText
+        </a>
         <div class="page-title">@(Model.IsRoot ? "Yeni Alan Ekle" : "Yeni Alt Alan Ekle")</div>
         @if (!Model.IsRoot)
         {

@@ -4,7 +4,6 @@ using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
-using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Catalog;
 using KiraTakip.Repositories.Interfaces.Charges;
@@ -24,7 +23,7 @@ public class SpaceRateService(
 {
     private const string ValueField = "UnitValue";
     private const string KdvField = "KdvRate";
-    private const string SpaceField = "SpaceId";
+    private const string MethodField = "CalculationMethod";
     private const string ForbiddenCode = "Space.Forbidden";
 
     public async Task<List<SpaceRateDto>> GetListAsync(int spaceId)
@@ -53,14 +52,9 @@ public class SpaceRateService(
 
     public async Task<int> SaveAsync(SpaceRateInput input)
     {
-        var space = await GetSpaceInScopeAsync(input.SpaceId);
-        Guard.InvalidField(
-            space.Usage == SpaceUsage.NotRentable,
-            SpaceField,
-            "Kiralanamaz alana tarife girilemez.",
-            "SPACE_RATE_NOT_RENTABLE");
+        await GetSpaceInScopeAsync(input.SpaceId);
         Guard.NotFound(await categoryRepository.GetByIdAsync(input.TenantCategoryId), "Kiracı kategorisi bulunamadı.");
-        var chargeType = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId), "Borç tipi bulunamadı.");
+        Guard.NotFound(await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId), "Borç tipi bulunamadı.");
 
         Guard.InvalidField(input.KdvRate is null, KdvField, "KDV oranı zorunludur.", "SPACE_RATE_KDV_REQUIRED");
         Guard.InvalidField(input.UnitValue is null, ValueField, "Tutar zorunludur.", "SPACE_RATE_VALUE_REQUIRED");
@@ -78,10 +72,10 @@ public class SpaceRateService(
             RateValueInputRules.InvalidUnitValueMessage,
             "SPACE_RATE_INVALID_VALUE");
         Guard.InvalidField(
-            !RateValuePolicy.IsValid(unitValue, kdvRate, input.CalculationMethod, chargeType.Behavior),
-            ValueField,
-            "Tarife değerleri geçersiz.",
-            "SPACE_RATE_INVALID_VALUE");
+            !RateValuePolicy.IsValid(unitValue, kdvRate, input.CalculationMethod),
+            MethodField,
+            "Hesaplama yöntemi geçersiz.",
+            "SPACE_RATE_INVALID_METHOD");
 
         var rate = await rateRepository.GetByKeyAsync(input.SpaceId, input.TenantCategoryId, input.ChargeTypeId);
         if (rate == null)

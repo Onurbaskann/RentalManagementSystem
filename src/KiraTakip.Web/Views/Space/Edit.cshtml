@@ -11,13 +11,19 @@
 
 <div class="max-w-[1000px] mx-auto flex flex-col gap-4" x-data="{ dirty: { basic: false, address: false, attributes: false }, guard(card, event) { if (Object.entries(this.dirty).some(([k, v]) => v && k !== card) && !confirm('@unsavedConfirm')) event.preventDefault(); } }">
     <div class="page-header">
-        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← @Model.SpaceName</a>
+        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            @Model.SpaceName
+        </a>
         <div class="page-title">Alanı Düzenle</div>
-        <div class="page-subtitle">@Model.SpaceCode</div>
+        <div class="page-subtitle tabular-nums">@Model.SpaceCode</div>
     </div>
 
     <div class="card">
-        <div class="card-title">Temel Bilgiler</div>
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="card-title mb-0">Temel Bilgiler</div>
+            <span x-show="dirty.basic" x-cloak class="badge badge-surek">Değiştirildi</span>
+        </div>
         <form method="post" action="/Space/Edit/@idHash" asp-form-write-permission="@PermissionCatalog.Space.Edit" x-on:input="dirty.basic = true" x-on:change="dirty.basic = true" x-on:submit="guard('basic', $event)">
             @Html.AntiForgeryToken()
             <input type="hidden" name="RootId" value="@rootHash" />
@@ -31,45 +37,51 @@
         </form>
     </div>
 
-        <div class="card">
-            <div class="card-title">Adres</div>
-            <form method="post" action="/Space/EditAddress/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress" x-on:input="dirty.address = true" x-on:change="dirty.address = true" x-on:submit="guard('address', $event)">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="RootId" value="@rootHash" />
-                @if (!Model.IsRoot)
-                {
-                    <div class="text-sm text-muted mb-3">Adres opsiyoneldir. Dört alanı da boşaltıp kaydederseniz adres kaldırılır; girilecekse dördü birlikte doldurulmalıdır.</div>
-                }
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                    <div class="form-group">
-                        <label class="form-label">İl@(Model.IsRoot ? " *" : "")</label>
-                        <input name="City" value="@Model.Address.City" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.CityMaxLength" class="form-control" />
-                        @Html.ValidationMessage("City", null, new { @class = "form-error" })
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">İlçe@(Model.IsRoot ? " *" : "")</label>
-                        <input name="District" value="@Model.Address.District" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.DistrictMaxLength" class="form-control" />
-                        @Html.ValidationMessage("District", null, new { @class = "form-error" })
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Mahalle@(Model.IsRoot ? " *" : "")</label>
-                        <input name="Neighborhood" value="@Model.Address.Neighborhood" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.NeighborhoodMaxLength" class="form-control" />
-                        @Html.ValidationMessage("Neighborhood", null, new { @class = "form-error" })
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Açık Adres@(Model.IsRoot ? " *" : "")</label>
-                        <input name="Address" value="@Model.Address.Address" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.AddressMaxLength" class="form-control" />
-                        @Html.ValidationMessage("Address", null, new { @class = "form-error" })
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
-            </form>
+    <div class="card">
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="card-title mb-0">Adres</div>
+            <span x-show="dirty.address" x-cloak class="badge badge-surek">Değiştirildi</span>
         </div>
+        <form method="post" action="/Space/EditAddress/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAddress" x-on:input="dirty.address = true" x-on:change="dirty.address = true" x-on:submit="guard('address', $event)">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="RootId" value="@rootHash" />
+            @if (!Model.IsRoot)
+            {
+                <div class="text-sm text-muted mb-3">Adres opsiyoneldir. Dört alanı da boşaltıp kaydederseniz adres kaldırılır; girilecekse dördü birlikte doldurulmalıdır.</div>
+            }
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                <div class="form-group">
+                    <label class="form-label">İl@(Model.IsRoot ? " *" : "")</label>
+                    <input name="City" value="@Model.Address.City" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.CityMaxLength" class="form-control" />
+                    @Html.ValidationMessage("City", null, new { @class = "form-error" })
+                </div>
+                <div class="form-group">
+                    <label class="form-label">İlçe@(Model.IsRoot ? " *" : "")</label>
+                    <input name="District" value="@Model.Address.District" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.DistrictMaxLength" class="form-control" />
+                    @Html.ValidationMessage("District", null, new { @class = "form-error" })
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mahalle@(Model.IsRoot ? " *" : "")</label>
+                    <input name="Neighborhood" value="@Model.Address.Neighborhood" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.NeighborhoodMaxLength" class="form-control" />
+                    @Html.ValidationMessage("Neighborhood", null, new { @class = "form-error" })
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Açık Adres@(Model.IsRoot ? " *" : "")</label>
+                    <input name="Address" value="@Model.Address.Address" maxlength="@KiraTakip.Domain.Spaces.SpaceAddressInputRules.AddressMaxLength" class="form-control" />
+                    @Html.ValidationMessage("Address", null, new { @class = "form-error" })
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
+        </form>
+    </div>
 
     @if (Model.Attributes.Any())
     {
         <div class="card">
-            <div class="card-title">Özellikler</div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="card-title mb-0">Özellikler</div>
+                <span x-show="dirty.attributes" x-cloak class="badge badge-surek">Değiştirildi</span>
+            </div>
             <form method="post" action="/Space/EditAttributes/@idHash" asp-form-write-permission="@PermissionCatalog.Space.EditAttributes" x-on:input="dirty.attributes = true" x-on:change="dirty.attributes = true" x-on:submit="guard('attributes', $event)">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="RootId" value="@rootHash" />
@@ -80,7 +92,7 @@
                         var recommended = Model.RecommendedAttributeIds.Contains(attr.Id);
                         if (Model.RecommendedAttributeIds.Count > 0 && (i == 0 || recommended != Model.RecommendedAttributeIds.Contains(Model.Attributes[i - 1].Id)))
                         {
-                            <div class="sm:col-span-2 text-[12.5px] font-semibold text-muted uppercase tracking-wide mb-2@(i == 0 ? "" : " mt-2")">@(recommended ? "Önerilen Özellikler" : "Diğer Özellikler")</div>
+                            <div class="sm:col-span-2 section-label@(i == 0 ? " mt-1" : " mt-3")">@(recommended ? "Önerilen Özellikler" : "Diğer Özellikler")</div>
                         }
                         var current = Model.AttributeValues.GetValueOrDefault(attr.Id) ?? string.Empty;
                         <div class="form-group">

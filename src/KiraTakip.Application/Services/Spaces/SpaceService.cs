@@ -519,6 +519,8 @@ public class SpaceService(
         links.ReservationRules.ForEach(SoftDelete);
         links.PaymentRoutings.ForEach(SoftDelete);
         SoftDelete(space);
+        if (space.ParentId is int parentId)
+            AddHistory(parentId, SpaceHistoryField.ChildDeleted, $"{space.Code} · {space.Name}", null);
         var affectedUsers = await scopeRepository.RemoveBySpaceAsync(spaceId);
         await uow.SaveChangesAsync();
         scopeCache.InvalidateManyAfterCommit(affectedUsers);

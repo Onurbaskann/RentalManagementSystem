@@ -3099,7 +3099,7 @@ namespace KiraTakip.Migrations
                     b.Property<int>("Field")
                         .HasColumnType("int")
                         .HasColumnName("Alan")
-                        .HasComment("Created=1, Type=2, Name=3, Parent=4, Area=5, Usage=6, PreAllocatable=7, Shared=8, Active=9");
+                        .HasComment("Created=1, Type=2, Name=3, Parent=4, Area=5, Usage=6, PreAllocatable=7, Shared=8, Active=9, ChildDeleted=10");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")

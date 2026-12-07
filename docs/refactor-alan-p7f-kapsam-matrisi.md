@@ -21,7 +21,7 @@ Kısaltma: Svc=`src/KiraTakip.Application/Services`, Web=`src/KiraTakip.Web/Cont
 | SpaceService.EnsureInScopeAsync | K | Controller çağrısı kalkar; servis içi yardımcı |
 | SpaceService.GetActiveOptionsAsync | G | Tek G katalog API'si (PaymentStoreRouting, E3). AdminUserService K girişinde sonucu reader kapsamıyla keser (S2/D1); metot çağırana göre gizlice farklı davranmaz |
 | SpaceScopeService.BuildAsync | B | Reader okumaz (kapsamı üreten zincir) |
-| SpaceRateService.GetListAsync, SaveAsync | K | Hedef alan `Includes`; Save'de `NotRentable` → `SPACE_RATE_NOT_RENTABLE` (S5). Controller `EnsureInScopeAsync` kalkar |
+| SpaceRateService.GetListAsync, SaveAsync | K | Hedef alan `Includes`; ~~Save'de `NotRentable` → `SPACE_RATE_NOT_RENTABLE` (S5)~~ (2026-12-04 Onur kararıyla kaldırıldı; üst tarife mirası). Controller `EnsureInScopeAsync` kalkar |
 | SpaceRateService.DeleteAsync | K | Codex 7 R03: imza `DeleteAsync(expectedSpaceId, rateId)`; `tarife.SpaceId == expectedSpaceId` **ve** alan `Includes` ayrı ayrı kontrol; controller `GetListAsync` aitlik ön kontrolü kalkar |
 | SpaceRateService.GetDescendantRatesAsync | K | Seçili alan `Includes` (K14: üst alana yetkili alt ağacın tamamına yetkilidir); alt ağaç tek sorgu `Path.StartsWith && Id != seçili`, silinmişler hariç; repo reader almaz |
 | SpaceService.GetDescendantReservationRulesAsync | K | Aynı: seçili alan `Includes`, alt ağaçtaki kendi kuralları (miras değil), silinmişler hariç |

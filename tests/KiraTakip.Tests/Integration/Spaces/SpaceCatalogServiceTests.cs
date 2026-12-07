@@ -241,4 +241,19 @@ public class SpaceCatalogServiceTests : IDisposable
         Assert.Equal(field, exception.Field);
         Assert.Empty(await _svc.Rates.GetListAsync(rootId));
     }
+
+    [Fact]
+    public async Task Delete_WritesChildDeletedHistoryOnParent()
+    {
+        var typeId = await _svc.Types.CreateAsync(TypeInput($"ZT{_uid}"));
+        var root = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}R"))).Id;
+        var child = (await _svc.Spaces.CreateAsync(Child(root, typeId, $"Z{_uid}C"))).Id;
+        var childSpace = await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == child);
+
+        await _svc.Spaces.DeleteAsync(child);
+
+        var entry = Assert.Single(await _svc.Spaces.GetHistoryAsync(root), h => h.Field == SpaceHistoryField.ChildDeleted);
+        Assert.Equal($"{childSpace.Code} · {childSpace.Name}", entry.OldValue);
+        Assert.Null(entry.NewValue);
+    }
 }

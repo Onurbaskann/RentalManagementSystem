@@ -26,7 +26,8 @@ public enum SpaceHistoryField
     Usage = 6,
     PreAllocatable = 7,
     Shared = 8,
-    Active = 9
+    Active = 9,
+    ChildDeleted = 10
 }
 
 public enum AttributeDataType

@@ -27,8 +27,9 @@
     var showReservation = selected.IsActive && selected.Usage == SpaceUsage.Reservable && canCreateReservation;
     var showActions = (selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate) || canDelete;
     var children = node.Children;
-    var directLeaves = children.Where(c => c.Children.Count == 0).ToList();
-    var groups = children.Where(c => c.Children.Count > 0).ToList();
+    var isRootNode = node.ParentId == null;
+    var directLeaves = children.Where(c => isRootNode || c.Children.Count == 0).ToList();
+    var groups = children.Where(c => !isRootNode && c.Children.Count > 0).ToList();
     var descendants = Model.Descendants;
     var tabs = new List<(string Key, string Label)>
     {
@@ -78,10 +79,10 @@
     Func<SpaceTreeNodeDto, Microsoft.AspNetCore.Html.IHtmlContent> listRow = @<tr data-href="/Space/@rootHash?node=@item.Id.ToHashId()"
         class="cursor-pointer hover:bg-slate-50 transition-colors @(item.IsActive ? string.Empty : "opacity-60")"
         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
-        <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@item.Code</a></td>
+        <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@item.Code</a></td>
         <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@item.Name</a></td>
         <td>@item.SpaceTypeName</td>
-        <td class="text-right">@item.Area.M2()</td>
+        <td class="text-right tabular-nums">@item.Area.M2()</td>
         <td>
             @if (!item.IsActive)
             {
@@ -115,10 +116,13 @@
                 {
                     <a href="/Reservation/Create?spaceId=@item.Id.ToHashId()" data-stop class="link-more">Rezerve Et</a>
                 }
-                <a href="/Space/@rootHash?node=@item.Id.ToHashId()&tab=@SpaceTabs.Rates" data-stop title="Tarifeler" aria-label="Tarifeler" class="text-[13px] font-bold text-slate-400 no-underline hover:text-primary">₺</a>
+                <a href="/Space/@rootHash?node=@item.Id.ToHashId()&tab=@SpaceTabs.Rates" data-stop title="Tarifeler" aria-label="Tarifeler" class="icon-btn icon-btn-xs">₺</a>
                 @if (item.Children.Count > 0)
                 {
-                    <span class="text-[11px] font-semibold text-slate-400">@($"{item.Children.Count} alt alan ›")</span>
+                    <span class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-400">
+                        @($"{item.Children.Count} alt alan")
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    </span>
                 }
             </span>
         </td>
@@ -131,19 +135,19 @@
                  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
             </svg>
-            <span class="text-[13px] font-bold text-primary">@item.Title</span>
+            <span class="font-display text-[13.5px] font-bold text-primary">@item.Title</span>
             @if (!string.IsNullOrEmpty(item.Code))
             {
-                <span class="text-xs text-muted">@item.Code</span>
+                <span class="text-xs text-muted tabular-nums">@item.Code</span>
             }
-            <span class="text-xs text-muted font-medium">@item.Nodes.Count alan</span>
+            <span class="badge badge-bos text-[10px] font-bold px-2 py-0.5">@item.Nodes.Count alan</span>
             @if (!item.IsActive)
             {
                 <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
             }
-            <span class="text-[11px] text-muted whitespace-nowrap ml-auto">@OccupancySummary(item.Nodes)</span>
+            <span class="text-[11px] text-muted tabular-nums whitespace-nowrap ml-auto">@OccupancySummary(item.Nodes)</span>
             <span class="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden flex-shrink-0" role="presentation">
-                <span class="block h-full bg-primary" style="width:@(SpaceDisplay.OccupiedPercent(item.Nodes).ToString(invariant))%"></span>
+                <span class="block h-full bg-danger" style="width:@(SpaceDisplay.OccupiedPercent(item.Nodes).ToString(invariant))%"></span>
             </span>
         </button>
         <div x-show="openGroups['@item.Key']" x-cloak class="card p-0 overflow-hidden rounded-t-none border-t-0">
@@ -192,7 +196,7 @@
     <a href="/Space" class="text-muted no-underline hover:text-primary transition-colors">Alanlar</a>
     @foreach (var crumb in Model.Breadcrumb)
     {
-        <span>/</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-slate-400 shrink-0" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
         @if (crumb.Id == selected.Id)
         {
             <span class="font-semibold text-slate-700">@crumb.Name</span>
@@ -208,7 +212,7 @@
     <div>
         <div class="page-title">@selected.Name</div>
         <div class="flex flex-wrap items-center gap-2 mt-1.5">
-            <span class="text-xs text-muted">@selected.Code</span>
+            <span class="text-xs text-muted tabular-nums font-medium">@selected.Code</span>
             <span class="badge badge-bireysel">@node.SpaceTypeName</span>
             <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
             @if (selected.IsActive)
@@ -226,43 +230,67 @@
         </div>
         @if (Model.Address is { } headerAddress)
         {
-            <div class="text-xs text-muted mt-1.5">
-                @headerAddress.Neighborhood, @headerAddress.District / @headerAddress.City
-                @if (Model.AddressSourceName != null)
-                {
-                    <span class="text-[11px]"> (@Model.AddressSourceName adresi)</span>
-                }
+            <div class="inline-flex items-center gap-1 text-xs text-muted mt-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 opacity-75" aria-hidden="true">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                </svg>
+                <span>
+                    @headerAddress.Neighborhood, @headerAddress.District / @headerAddress.City
+                    @if (Model.AddressSourceName != null)
+                    {
+                        <span class="text-[11px]"> (@Model.AddressSourceName adresi)</span>
+                    }
+                </span>
             </div>
         }
     </div>
     <div class="flex items-center gap-2 flex-wrap justify-end">
         @if (canEdit || canEditAddress || canEditAttributes)
         {
-            <a href="/Space/Edit/@selectedHash?rootId=@rootHash" class="btn btn-secondary">Düzenle</a>
+            <a href="/Space/Edit/@selectedHash?rootId=@rootHash" class="btn btn-secondary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                Düzenle
+            </a>
         }
         @if (showReservation)
         {
-            <a href="/Reservation/Create?spaceId=@selectedHash" class="btn btn-secondary">+ Rezervasyon Ekle</a>
+            <a href="/Reservation/Create?spaceId=@selectedHash" class="btn btn-secondary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                Rezervasyon Ekle
+            </a>
         }
         @if (showPreAllocate)
         {
-            <a href="/PreAllocation/Create?spaceId=@selectedHash" class="btn btn-secondary">Ön Tahsis Et</a>
+            <a href="/PreAllocation/Create?spaceId=@selectedHash" class="btn btn-secondary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></svg>
+                Ön Tahsis Et
+            </a>
         }
         @if (showLease)
         {
-            <a href="/Lease/Create?spaceId=@selectedHash" class="btn btn-primary">+ Sözleşme Ekle</a>
+            <a href="/Lease/Create?spaceId=@selectedHash" class="btn btn-primary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                Sözleşme Ekle
+            </a>
         }
         @if (showActions)
         {
             <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false">
-                <button type="button" class="btn btn-secondary" x-on:click="open = !open" x-bind:aria-expanded="open" aria-haspopup="true">İşlemler ▾</button>
-                <div x-show="open" x-cloak class="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-md z-20 py-1">
+                <button type="button" class="btn btn-secondary" x-on:click="open = !open" x-bind:aria-expanded="open" aria-haspopup="true">
+                    İşlemler
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="transition-transform duration-150" x-bind:class="open ? 'rotate-180' : ''" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <div x-show="open" x-cloak class="absolute right-0 mt-1 w-48 dropdown-panel z-20 py-1">
                     @if (selected.IsActive && canDeactivate)
                     {
                         <form method="post" action="/Space/Deactivate/@selectedHash" data-confirm="@($"'{selected.Name}' ve tüm alt alanları pasifleştirilsin mi?")">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="RootId" value="@rootHash" />
-                            <button type="submit" class="block w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Pasifleştir</button>
+                            <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg>
+                                Pasifleştir
+                            </button>
                         </form>
                     }
                     @if (!selected.IsActive && canActivate)
@@ -270,12 +298,22 @@
                         <form method="post" action="/Space/Activate/@selectedHash" data-confirm="@($"'{selected.Name}' etkinleştirilsin mi? Alt alanlar tek tek açılmalıdır.")">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="RootId" value="@rootHash" />
-                            <button type="submit" class="block w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50">Etkinleştir</button>
+                            <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-success shrink-0" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                                Etkinleştir
+                            </button>
                         </form>
                     }
                     @if (canDelete)
                     {
-                        <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="block px-3 py-2 text-[13px] text-red-700 no-underline hover:bg-red-50">Sil</a>
+                        @if ((selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate))
+                        {
+                            <div class="h-px bg-[var(--color-border)] my-1"></div>
+                        }
+                        <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="flex items-center gap-2 px-3 py-2 text-[13px] text-danger no-underline hover:bg-danger/10 transition-colors">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                            Sil
+                        </a>
                     }
                 </div>
             </div>
@@ -300,7 +338,7 @@
         <div class="three-col">
             <div class="card">
                 <div class="card-title">Alan Türü ve Kullanım</div>
-                <div class="text-[18px] font-bold mb-1.5">@node.SpaceTypeName</div>
+                <div class="card-value text-[20px] mb-2">@node.SpaceTypeName</div>
                 <div class="flex flex-wrap gap-1.5">
                     <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
                     @if (selected.IsShared)
@@ -315,10 +353,16 @@
             </div>
             <div class="card">
                 <div class="card-title">Yüzölçümü</div>
-                <div class="text-base font-bold">@selected.Area.M2()</div>
+                <div class="card-value text-[20px] tabular-nums">@selected.Area.M2()</div>
                 @if (children.Count > 0)
                 {
-                    <div class="text-xs text-muted mt-1.5">Doğrudan alt alanların toplamı: <span class="font-semibold text-slate-700">@Model.ChildrenArea.M2()</span></div>
+                    <div class="text-xs text-muted mt-2 flex items-center flex-wrap gap-1.5">
+                        <span>Doğrudan alt alanların toplamı: <span class="font-semibold text-slate-700 tabular-nums">@Model.ChildrenArea.M2()</span></span>
+                        @if (Model.ChildrenArea > selected.Area)
+                        {
+                            <span class="badge badge-surek">Üst alanı aşıyor</span>
+                        }
+                    </div>
                 }
             </div>
             <div class="card">
@@ -360,7 +404,7 @@
                 {
                     @if (Model.AddressSourceName != null)
                     {
-                        <div class="text-xs text-muted mb-1">@Model.AddressSourceName adresi</div>
+                        <div class="text-xs text-muted mb-2">@Model.AddressSourceName adresi</div>
                     }
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <div>
@@ -383,14 +427,28 @@
                 }
                 else
                 {
-                    <div class="text-sm text-muted">Bu alan için adres tanımlı değil.</div>
+                    <div class="empty-state empty-state-compact">
+                        <svg class="opacity-40" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <div class="text-sm">Bu alan için adres tanımlı değil.</div>
+                    </div>
                 }
             </div>
             <div class="card">
                 <div class="card-title">Alan Özellikleri</div>
                 @if (attributesWithValue.Count == 0)
                 {
-                    <div class="text-sm text-muted">Tanımlı özellik değeri yok.</div>
+                    <div class="empty-state empty-state-compact">
+                        <svg class="opacity-40" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                            <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                            <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                            <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+                        </svg>
+                        <div class="text-sm">Tanımlı özellik değeri yok.</div>
+                    </div>
                 }
                 else
                 {
@@ -446,60 +504,82 @@
          }">
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             @{
-                var kpis = new (string Label, int Count, string Filter, string Tone)[]
+                var kpis = new (string Label, int Count, string Filter, string TextTone, string DotTone)[]
                 {
-                    ("Toplam kiralanabilir", occupancy.RentableCount, SpaceDisplay.FilterAll, "text-slate-800"),
-                    ("Dolu", occupancy.Occupied, SpaceDisplay.OccupancyKey(SpaceOccupancyState.Occupied), "text-red-700"),
-                    ("Kısmen dolu", occupancy.PartiallyOccupied, SpaceDisplay.OccupancyKey(SpaceOccupancyState.PartiallyOccupied), "text-amber-700"),
-                    ("Ön tahsisli", occupancy.PreAllocated, SpaceDisplay.OccupancyKey(SpaceOccupancyState.PreAllocated), "text-sky-700"),
-                    ("Boş", occupancy.Empty, SpaceDisplay.OccupancyKey(SpaceOccupancyState.Empty), "text-green-700")
+                    ("Toplam kiralanabilir", occupancy.RentableCount, SpaceDisplay.FilterAll, "text-slate-800", "bg-primary"),
+                    ("Dolu", occupancy.Occupied, SpaceDisplay.OccupancyKey(SpaceOccupancyState.Occupied), "text-danger", "bg-danger"),
+                    ("Kısmen dolu", occupancy.PartiallyOccupied, SpaceDisplay.OccupancyKey(SpaceOccupancyState.PartiallyOccupied), "text-warning-strong", "bg-warning"),
+                    ("Ön tahsisli", occupancy.PreAllocated, SpaceDisplay.OccupancyKey(SpaceOccupancyState.PreAllocated), "text-info", "bg-info"),
+                    ("Boş", occupancy.Empty, SpaceDisplay.OccupancyKey(SpaceOccupancyState.Empty), "text-success", "bg-success")
                 };
             }
             @foreach (var kpi in kpis)
             {
-                <button type="button" x-on:click="occ = '@kpi.Filter'" class="card card-sm text-left cursor-pointer transition-colors hover:border-primary"
-                        x-bind:class="occ === '@kpi.Filter' ? 'border-primary' : ''">
-                    <div class="text-xs text-muted">@kpi.Label</div>
-                    <div class="text-[22px] font-bold @kpi.Tone">@kpi.Count</div>
+                <button type="button" x-on:click="occ = '@kpi.Filter'" class="card card-sm kpi-filter-card text-left cursor-pointer"
+                        x-bind:class="occ === '@kpi.Filter' ? 'is-active' : ''">
+                    <div class="flex items-center gap-1.5 text-xs text-muted">
+                        <span class="stat-rail-dot @kpi.DotTone"></span>
+                        <span class="truncate">@kpi.Label</span>
+                    </div>
+                    <div class="font-display text-[22px] font-bold tabular-nums leading-none mt-2 @kpi.TextTone">@kpi.Count</div>
                 </button>
             }
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
-            <input type="search" x-model="q" placeholder="Alt ağaçta kod, ad veya kiracı ara" aria-label="Alt ağaçta ara" class="form-control w-[260px] text-[13px] py-1.5 px-2.5" />
+            <div class="relative w-[260px]">
+                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                </svg>
+                <input type="search" x-model="q" placeholder="Alt ağaçta kod, ad veya kiracı ara" aria-label="Alt ağaçta ara" class="form-control w-full text-[13px] py-1.5 pl-8 pr-2.5" />
+            </div>
             <select x-model="occ" aria-label="Doluluk filtresi" class="form-control w-auto text-[13px] py-1.5 px-2.5">
                 @foreach (var option in occupancyFilters)
                 {
                     <option value="@option.Value">@option.Label</option>
                 }
             </select>
-            <div class="flex items-center gap-1 flex-wrap" role="group" aria-label="Kullanım filtresi">
+            <div class="segmented-group" role="group" aria-label="Kullanım filtresi">
                 @foreach (var chip in usageFilters)
                 {
-                    <button type="button" x-on:click="use = '@chip.Value'" class="btn btn-sm" x-bind:class="use === '@chip.Value' ? 'btn-primary' : 'btn-secondary'">@chip.Label</button>
+                    <button type="button" x-on:click="use = '@chip.Value'" class="segmented-pill" x-bind:class="use === '@chip.Value' ? 'is-active' : ''">@chip.Label</button>
                 }
             </div>
             <div x-show="view === 'list' && !searching && !filtering" x-cloak class="flex items-center gap-1">
                 <button type="button" x-on:click="setAll(true)" class="btn btn-sm btn-secondary">Tümünü Aç</button>
                 <button type="button" x-on:click="setAll(false)" class="btn btn-sm btn-secondary">Tümünü Kapat</button>
             </div>
-            <span class="text-xs text-muted" x-show="searching || filtering" x-cloak><strong x-text="matchCount"></strong> sonuç</span>
-            <div class="flex items-center gap-1 ml-auto" role="group" aria-label="Görünüm">
-                <button type="button" x-on:click="view = 'cards'" title="Kart" aria-label="Kart görünümü" class="btn btn-sm" x-bind:class="view === 'cards' ? 'btn-primary' : 'btn-secondary'">
+            <span class="text-xs text-muted tabular-nums" x-show="searching || filtering" x-cloak><strong x-text="matchCount"></strong> sonuç</span>
+            <div class="segmented-group ml-auto" role="group" aria-label="Görünüm">
+                <button type="button" x-on:click="view = 'cards'" title="Kart" aria-label="Kart görünümü" class="segmented-pill px-2" x-bind:class="view === 'cards' ? 'is-active' : ''">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>
                 </button>
-                <button type="button" x-on:click="view = 'list'" title="Liste" aria-label="Liste görünümü" class="btn btn-sm" x-bind:class="view === 'list' ? 'btn-primary' : 'btn-secondary'">
+                <button type="button" x-on:click="view = 'list'" title="Liste" aria-label="Liste görünümü" class="segmented-pill px-2" x-bind:class="view === 'list' ? 'is-active' : ''">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
                 </button>
             </div>
             @if (canCreate)
             {
-                <a href="/Space/Create?parentId=@selectedHash&rootId=@rootHash" class="btn btn-primary">+ Alt Alan Ekle</a>
+                <a href="/Space/Create?parentId=@selectedHash&rootId=@rootHash" class="btn btn-primary">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                    Alt Alan Ekle
+                </a>
             }
         </div>
 
         @if (children.Count == 0)
         {
-            <div class="card text-center py-8 text-muted">Bu alanın alt alanı yok.</div>
+            <div class="card">
+                <div class="empty-state">
+                    <svg class="opacity-35" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="3" y="14" width="7" height="7" rx="1" />
+                        <rect x="14" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                    <div class="text-sm">Bu alanın alt alanı yok.</div>
+                </div>
+            </div>
         }
         else
         {
@@ -509,7 +589,19 @@
                     <section>
                         @if (groups.Count > 0)
                         {
-                            <div class="text-[13px] font-bold text-slate-700 mb-2">Doğrudan Alt Alanlar</div>
+                            <div class="flex items-center gap-2.5 pb-2 mb-3 border-b border-[var(--color-border)]">
+                                <span class="font-display text-[14px] font-bold text-slate-800">Doğrudan Alt Alanlar</span>
+                                <span class="badge badge-bos text-[10px] font-bold px-2 py-0.5">@directLeaves.Count alt alan</span>
+                                @if (!string.IsNullOrEmpty(OccupancySummary(directLeaves)))
+                                {
+                                    <span class="ml-auto flex items-center gap-2">
+                                        <span class="text-[11px] text-muted tabular-nums whitespace-nowrap">@OccupancySummary(directLeaves)</span>
+                                        <span class="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden flex-shrink-0" role="presentation">
+                                            <span class="block h-full bg-danger" style="width:@(SpaceDisplay.OccupiedPercent(directLeaves).ToString(invariant))%"></span>
+                                        </span>
+                                    </span>
+                                }
+                            </div>
                         }
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
                             @foreach (var leaf in directLeaves)
@@ -522,13 +614,25 @@
                 @foreach (var group in groups)
                 {
                     <section>
-                        <div class="flex items-center gap-2 mb-2">
-                            <a href="/Space/@rootHash?node=@group.Id.ToHashId()" class="text-[13px] font-bold text-slate-700 no-underline hover:text-primary transition-colors">@group.Name</a>
-                            <span class="text-xs text-muted">@group.Code</span>
-                            <span class="text-xs text-muted">@group.Children.Count alt alan</span>
+                        <div class="flex items-center gap-2.5 pb-2 mb-3 border-b border-[var(--color-border)] flex-wrap">
+                            <a href="/Space/@rootHash?node=@group.Id.ToHashId()" class="font-display text-[14px] font-bold text-slate-800 no-underline hover:text-primary transition-colors inline-flex items-center gap-1 group/hdr">
+                                @group.Name
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-slate-400 group-hover/hdr:text-primary transition-transform duration-150 group-hover/hdr:translate-x-0.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                            </a>
+                            <span class="text-xs text-muted tabular-nums">@group.Code</span>
+                            <span class="badge badge-bos text-[10px] font-bold px-2 py-0.5">@group.Children.Count alt alan</span>
                             @if (!group.IsActive)
                             {
                                 <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
+                            }
+                            @if (!string.IsNullOrEmpty(OccupancySummary(group.Children)))
+                            {
+                                <span class="ml-auto flex items-center gap-2">
+                                    <span class="text-[11px] text-muted tabular-nums whitespace-nowrap">@OccupancySummary(group.Children)</span>
+                                    <span class="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden flex-shrink-0" role="presentation">
+                                        <span class="block h-full bg-danger" style="width:@(SpaceDisplay.OccupiedPercent(group.Children).ToString(invariant))%"></span>
+                                    </span>
+                                </span>
                             }
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
@@ -572,12 +676,12 @@
                                 var row = tableRows[i];
                                 var d = row.Node;
                                 var tenantLabel = tenantLabels.GetValueOrDefault(d.Id);
-                                <tr data-self="@(d.Id == node.Id ? "true" : "false")" data-search="@d.Code @d.Name @tenantLabel" data-occupancy="@SpaceDisplay.OccupancyKey(d)" data-usage="@SpaceDisplay.UsageKey(d.Usage)" data-counted="@(countedIds.Contains(d.Id) ? "true" : "false")" data-active="@(d.IsActive ? "true" : "false")" data-expiring="@(CardFor(d).IsExpiringSoon ? "true" : "false")" x-show="matches(@i.ToString(invariant))" class="@(d.IsActive ? string.Empty : "opacity-60")">
-                                    <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@d.Code</a></td>
+                                <tr data-href="/Space/@rootHash?node=@d.Id.ToHashId()" data-self="@(d.Id == node.Id ? "true" : "false")" data-search="@d.Code @d.Name @tenantLabel" data-occupancy="@SpaceDisplay.OccupancyKey(d)" data-usage="@SpaceDisplay.UsageKey(d.Usage)" data-counted="@(countedIds.Contains(d.Id) ? "true" : "false")" data-active="@(d.IsActive ? "true" : "false")" data-expiring="@(CardFor(d).IsExpiringSoon ? "true" : "false")" x-show="matches(@i.ToString(invariant))" class="cursor-pointer hover:bg-slate-50 transition-colors @(d.IsActive ? string.Empty : "opacity-60")" @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
+                                    <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@d.Code</a></td>
                                     <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@d.Name</a></td>
                                     <td class="text-xs text-muted">@row.PathLabel</td>
                                     <td>@d.SpaceTypeName</td>
-                                    <td class="text-right">@d.Area.M2()</td>
+                                    <td class="text-right tabular-nums">@d.Area.M2()</td>
                                     <td>
                                         @if (!d.IsActive)
                                         {
@@ -602,7 +706,13 @@
                         </tbody>
                     </table>
                 </div>
-                <div x-show="(searching || filtering) && matchCount === 0" x-cloak class="text-center py-6 text-muted text-sm">Aramanızla veya filtrenizle eşleşen alt alan bulunamadı.</div>
+                <div x-show="(searching || filtering) && matchCount === 0" x-cloak class="empty-state">
+                    <svg class="opacity-35" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="m21 21-4.35-4.35" />
+                    </svg>
+                    <div class="text-sm">Aramanızla veya filtrenizle eşleşen alt alan bulunamadı.</div>
+                </div>
             </div>
         }
     </div>
@@ -633,7 +743,7 @@
                                     : $"/Lease/Details/{lease.Id.ToHashId()}";
                                 <tr data-href="@leaseHref" class="cursor-pointer hover:bg-slate-50 transition-colors"
                                     @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
-                                    <td><a href="@leaseHref" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@lease.LeaseNo</a></td>
+                                    <td><a href="@leaseHref" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@lease.LeaseNo</a></td>
                                     <td>
                                         @if (Model.CanViewTenants)
                                         {
@@ -651,15 +761,27 @@
                                             <span class="text-xs text-muted"> (+@(lease.AreaCount - 1) alan)</span>
                                         }
                                     </td>
-                                    <td>@lease.StartDate.ToString("dd.MM.yyyy", invariant)</td>
-                                    <td>@lease.EndDate.ToString("dd.MM.yyyy", invariant)</td>
+                                    <td class="tabular-nums">@lease.StartDate.ToString("dd.MM.yyyy", invariant)</td>
+                                    <td class="tabular-nums">@lease.EndDate.ToString("dd.MM.yyyy", invariant)</td>
                                     <td><span class="badge @SpaceDisplay.LeaseStatusBadge(lease)">@SpaceDisplay.LeaseStatusLabel(lease)</span></td>
                                     <td class="num">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl())</td>
                                 </tr>
                             }
                             @if (!Model.LeasePage.Items.Any())
                             {
-                                <tr><td colspan="7" class="text-center py-4 text-muted">Bu alan ve alt alanları için sözleşme yok.</td></tr>
+                                <tr>
+                                    <td colspan="7">
+                                        <div class="empty-state empty-state-compact">
+                                            <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                                <polyline points="14 2 14 8 20 8" />
+                                                <line x1="16" y1="13" x2="8" y2="13" />
+                                                <line x1="16" y1="17" x2="8" y2="17" />
+                                            </svg>
+                                            <div class="text-sm">Bu alan ve alt alanları için sözleşme yok.</div>
+                                        </div>
+                                    </td>
+                                </tr>
                             }
                         </tbody>
                     </table>
@@ -694,7 +816,7 @@
                             {
                                 <tr data-href="/Reservation/Details/@reservation.Id.ToHashId()" class="cursor-pointer hover:bg-slate-50 transition-colors"
                                     @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
-                                    <td><a href="/Reservation/Details/@reservation.Id.ToHashId()" class="font-mono text-[12.5px] font-bold text-primary no-underline hover:underline">@reservation.ReservationNo</a></td>
+                                    <td><a href="/Reservation/Details/@reservation.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@reservation.ReservationNo</a></td>
                                     <td>@(string.IsNullOrWhiteSpace(reservation.Title) ? "-" : reservation.Title)</td>
                                     <td>@reservation.SpaceName</td>
                                     <td>
@@ -707,9 +829,9 @@
                                             @reservation.TenantDisplayName
                                         }
                                     </td>
-                                    <td>@reservation.StartDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
-                                    <td>@reservation.EndDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
-                                    <td>
+                                    <td class="tabular-nums">@reservation.StartDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                    <td class="tabular-nums">@reservation.EndDate.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                    <td class="tabular-nums">
                                         @SpaceDisplay.Duration(reservation.TotalDurationMinutes)
                                         @if (reservation.FreeDurationMinutes > 0)
                                         {
@@ -722,7 +844,19 @@
                             }
                             @if (!Model.ReservationPage.Items.Any())
                             {
-                                <tr><td colspan="9" class="text-center py-4 text-muted">Bu alan ve alt alanları için rezervasyon yok.</td></tr>
+                                <tr>
+                                    <td colspan="9">
+                                        <div class="empty-state empty-state-compact">
+                                            <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                                <rect x="3" y="4" width="18" height="18" rx="2" />
+                                                <line x1="16" y1="2" x2="16" y2="6" />
+                                                <line x1="8" y1="2" x2="8" y2="6" />
+                                                <line x1="3" y1="10" x2="21" y2="10" />
+                                            </svg>
+                                            <div class="text-sm">Bu alan ve alt alanları için rezervasyon yok.</div>
+                                        </div>
+                                    </td>
+                                </tr>
                             }
                         </tbody>
                     </table>
@@ -770,13 +904,16 @@
                 kdv = rateForm.KdvRate?.ToString(invariant) ?? string.Empty,
                 posted = rateForm.TenantCategoryId != 0
             };
+            var catNames = Model.TenantCategoryNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
+            var chNames = Model.ChargeTypeNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
         }
-        <script type="application/json" id="space-rate-state">@Json.Serialize(new { cells = rateCells, form = rateFormState })</script>
+        <script type="application/json" id="space-rate-state">@Json.Serialize(new { cells = rateCells, form = rateFormState, catNames, chNames })</script>
         <div class="card" x-data="{
                 state: JSON.parse(document.getElementById('space-rate-state').textContent),
                 form: null,
+                picked: false,
                 parentUnit: '',
-                init() { this.form = this.state.form; if (!this.form.posted) this.fill(); },
+                init() { this.form = this.state.form; this.picked = Boolean(this.form.posted); if (!this.form.posted) this.fill(); },
                 fill() {
                     const cell = this.state.cells[this.form.cat + '|' + this.form.ch];
                     const source = cell && (cell.own || cell.parent);
@@ -785,7 +922,8 @@
                     this.form.unit = cell && cell.own ? String(cell.own.unit) : '';
                     this.form.kdv = source ? String(source.kdv) : '';
                 },
-                pick(cat, ch) { this.form.cat = cat; this.form.ch = ch; this.fill(); }
+                pick(cat, ch) { this.form.cat = cat; this.form.ch = ch; this.picked = true; this.fill(); },
+                get activeCell() { return this.form ? this.state.cells[this.form.cat + '|' + this.form.ch] : null; }
             }">
             <div class="card-title">Alan Tarifeleri</div>
             @if (Model.TenantCategoryNames.Count > 0 && Model.ChargeTypeNames.Count > 0)
@@ -822,10 +960,10 @@
                                         var chargeTypeKey = chargeType.Key.ToHashId();
                                         var own = Model.Rates.FirstOrDefault(r => r.TenantCategoryId == category.Key && r.ChargeTypeId == chargeType.Key);
                                         var inherited = parentRows.FirstOrDefault(r => r.TenantCategoryHash == categoryKey && r.ChargeTypeHash == chargeTypeKey);
-                                        <td x-bind:class="form.cat === '@categoryKey' && form.ch === '@chargeTypeKey' ? 'bg-slate-100' : ''">
+                                        <td class="rate-matrix-cell @(canEditRate ? "rate-matrix-cell-clickable" : string.Empty)" x-bind:class="picked && form && form.cat === '@categoryKey' && form.ch === '@chargeTypeKey' ? 'is-selected' : ''">
                                             @if (canEditRate)
                                             {
-                                                <button type="button" class="text-left w-full" x-on:click="pick('@categoryKey', '@chargeTypeKey')">
+                                                <button type="button" class="text-left w-full cursor-pointer" x-on:click="pick('@categoryKey', '@chargeTypeKey')">
                                                     @await Html.PartialAsync("_RateMatrixCell", (own, inherited))
                                                 </button>
                                             }
@@ -861,8 +999,8 @@
                                 <td>@(Model.TenantCategoryNames.GetValueOrDefault(rate.TenantCategoryId))</td>
                                 <td>@(Model.ChargeTypeNames.GetValueOrDefault(rate.ChargeTypeId))</td>
                                 <td>@SpaceDisplay.Method(rate.CalculationMethod)</td>
-                                <td class="text-right">@rate.UnitValue.ToString("N2")</td>
-                                <td class="text-right">@rate.KdvRate.ToString("N2")</td>
+                                <td class="text-right tabular-nums">@rate.UnitValue.ToString("N2")</td>
+                                <td class="text-right tabular-nums">@rate.KdvRate.ToString("N2")</td>
                                 <td class="text-right">
                                     @if (canEditRate)
                                     {
@@ -886,6 +1024,15 @@
             </div>
             @if (canEditRate)
             {
+                <div x-show="picked && form" x-cloak class="flex items-center justify-between gap-2 flex-wrap px-3 py-2 mb-3 rounded-md bg-surface border border-[var(--color-border)] text-xs">
+                    <span class="text-muted">
+                        Seçili hücre:
+                        <strong class="text-primary ml-1" x-text="(state.catNames[form.cat] || '') + ' — ' + (state.chNames[form.ch] || '')"></strong>
+                    </span>
+                    <span x-show="activeCell && activeCell.own" class="badge badge-bireysel">Özel tarife düzenleniyor</span>
+                    <span x-show="activeCell && !activeCell.own && activeCell.parent" class="badge badge-bos">Üst tarifeden miras</span>
+                    <span x-show="!activeCell || (!activeCell.own && !activeCell.parent)" class="badge badge-surek">Yeni tarife</span>
+                </div>
                 <form method="post" action="/Space/EditRate/@selectedHash" asp-form-write-permission="@PermissionCatalog.Space.EditRate">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="RootId" value="@rootHash" />
@@ -894,7 +1041,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                         <div class="form-group">
                             <label class="form-label">Kiracı Kategorisi</label>
-                            <select name="TenantCategoryId" class="form-control" x-model="form.cat" x-on:change="fill()">
+                            <select name="TenantCategoryId" class="form-control" x-model="form.cat" x-on:change="picked = true; fill()">
                                 @foreach (var category in Model.TenantCategoryNames)
                                 {
                                     <option value="@category.Key.ToHashId()" selected="@(rateForm.TenantCategoryId == category.Key)">@category.Value</option>
@@ -904,7 +1051,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Borç Tipi</label>
-                            <select name="ChargeTypeId" class="form-control" x-model="form.ch" x-on:change="fill()">
+                            <select name="ChargeTypeId" class="form-control" x-model="form.ch" x-on:change="picked = true; fill()">
                                 @foreach (var chargeType in Model.ChargeTypeNames)
                                 {
                                     <option value="@chargeType.Key.ToHashId()" selected="@(rateForm.ChargeTypeId == chargeType.Key)">@chargeType.Value</option>
@@ -963,15 +1110,15 @@
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
                     <div>
                         <dt class="text-xs text-muted">Periyot ücreti</dt>
-                        <dd class="text-slate-700">@rule.PeriodRate.ToString("N2") ₺ / @rule.BillingPeriodMinutes dk</dd>
+                        <dd class="text-slate-700 tabular-nums">@rule.PeriodRate.ToString("N2") ₺ / @rule.BillingPeriodMinutes dk</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted">Ücretsiz süre</dt>
-                        <dd class="text-slate-700">@rule.FreeDurationMinutes dk</dd>
+                        <dd class="text-slate-700 tabular-nums">@rule.FreeDurationMinutes dk</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted">KDV</dt>
-                        <dd class="text-slate-700">% @rule.KdvRate.ToString("N2")</dd>
+                        <dd class="text-slate-700 tabular-nums">% @rule.KdvRate.ToString("N2")</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted">Borç tipi</dt>
@@ -1031,8 +1178,8 @@
                                         <td>@descendantRate.CategoryName</td>
                                         <td>@descendantRate.ChargeTypeName</td>
                                         <td>@SpaceDisplay.Method(descendantRate.CalculationMethod)</td>
-                                        <td class="text-right">@descendantRate.UnitValue.Tl()</td>
-                                        <td class="text-right">@descendantRate.KdvRate.Yuzde()</td>
+                                        <td class="text-right tabular-nums">@descendantRate.UnitValue.Tl()</td>
+                                        <td class="text-right tabular-nums">@descendantRate.KdvRate.Yuzde()</td>
                                     </tr>
                                 }
                             </tbody>
@@ -1067,9 +1214,9 @@
                                     <tr class="@(descendantRule.IsActive ? string.Empty : "opacity-60")">
                                         <td><a href="/Space/@rootHash?node=@descendantRule.SpaceId.ToHashId()&tab=@SpaceTabs.Rates" class="font-semibold text-slate-800 no-underline hover:text-primary" title="@descendantRule.Code">@(string.IsNullOrEmpty(descendantRule.RelativePath) ? descendantRule.Name : descendantRule.RelativePath)</a></td>
                                         <td>@descendantRule.ChargeTypeName</td>
-                                        <td class="text-right">@descendantRule.PeriodRate.Tl() / @SpaceDisplay.Duration(descendantRule.BillingPeriodMinutes)</td>
-                                        <td>@SpaceDisplay.Duration(descendantRule.FreeDurationMinutes)</td>
-                                        <td class="text-right">@descendantRule.KdvRate.Yuzde()</td>
+                                        <td class="text-right tabular-nums">@descendantRule.PeriodRate.Tl() / @SpaceDisplay.Duration(descendantRule.BillingPeriodMinutes)</td>
+                                        <td class="tabular-nums">@SpaceDisplay.Duration(descendantRule.FreeDurationMinutes)</td>
+                                        <td class="text-right tabular-nums">@descendantRule.KdvRate.Yuzde()</td>
                                         <td><span class="badge @(descendantRule.IsActive ? "badge-kirali" : "badge-gecmis")">@(descendantRule.IsActive ? "Aktif" : "Pasif")</span></td>
                                     </tr>
                                 }
@@ -1098,7 +1245,7 @@
                         @foreach (var item in Model.History)
                         {
                             <tr>
-                                <td class="text-xs text-muted">@item.ChangedAt.ToString("dd.MM.yyyy HH:mm", invariant)</td>
+                                <td class="text-xs text-muted tabular-nums">@item.ChangedAt.ToString("dd.MM.yyyy HH:mm", invariant)</td>
                                 <td>@SpaceDisplay.HistoryField(item.Field)</td>
                                 <td>@item.OldValue</td>
                                 <td>@item.NewValue</td>
@@ -1106,7 +1253,17 @@
                         }
                         @if (!Model.History.Any())
                         {
-                            <tr><td colspan="4" class="text-center py-4 text-muted">Tarihçe kaydı yok.</td></tr>
+                            <tr>
+                                <td colspan="4">
+                                    <div class="empty-state empty-state-compact">
+                                        <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
+                                        <div class="text-sm">Tarihçe kaydı yok.</div>
+                                    </div>
+                                </td>
+                            </tr>
                         }
                     </tbody>
                 </table>
