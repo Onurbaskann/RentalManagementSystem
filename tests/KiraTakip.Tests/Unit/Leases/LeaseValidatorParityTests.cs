@@ -8,6 +8,24 @@ namespace KiraTakip.Tests;
 
 public class LeaseValidatorParityTests
 {
+    [Fact]
+    public void LeaseGroup_RejectsDefaultStartDate_WithValidEndDate()
+    {
+        var group = new LeaseGroupFormViewModel
+        {
+            SpaceId = 1,
+            StartDate = default,
+            EndDate = new DateTime(2027, 2, 15),
+            DueDay = 10,
+            DueDateRuleType = DueDateRuleType.FixedDayOfMonth,
+            Members = [new() { TenantId = 1, Area = 30 }, new() { TenantId = 2, Area = 30 }]
+        };
+
+        var error = Assert.Single(new LeaseGroupFormViewModelValidator().Validate(group).Errors);
+
+        Assert.Equal(nameof(group.StartDate), error.Field);
+    }
+
     private static readonly decimal[] Rates =
     [
         -0.01m, 0m, 25m, LeaseInputRules.InflationRateMax, LeaseInputRules.InflationRateMax + 0.01m

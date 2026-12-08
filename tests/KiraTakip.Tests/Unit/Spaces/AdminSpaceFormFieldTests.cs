@@ -11,6 +11,41 @@ namespace KiraTakip.Tests.Unit.Spaces;
 
 public class AdminSpaceFormFieldTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdminSpaceType_WithBindingError_DoesNotWrite(bool edit)
+    {
+        var calls = new List<string>();
+        var controller = new AdminSpaceTypeController(
+            SpaceControllerTabRedirectTests.StubService<ISpaceTypeService>.Create(calls: calls),
+            SpaceControllerTabRedirectTests.StubService<ISpaceAttributeService>.Create());
+        var form = new SpaceTypeFormViewModel { Name = "Gönderilen ad" };
+        controller.ModelState.AddModelError(nameof(form.SortOrder), "Geçersiz sıra.");
+
+        var result = edit ? await controller.Edit(3, form) : await controller.Create(form);
+
+        Assert.Same(form, Assert.IsType<ViewResult>(result).Model);
+        Assert.Empty(calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdminSpaceAttribute_WithBindingError_DoesNotWrite(bool edit)
+    {
+        var calls = new List<string>();
+        var controller = new AdminSpaceAttributeController(
+            SpaceControllerTabRedirectTests.StubService<ISpaceAttributeService>.Create(calls: calls));
+        var form = new SpaceAttributeFormViewModel { Name = "Gönderilen ad" };
+        controller.ModelState.AddModelError(nameof(form.DataType), "Geçersiz veri tipi.");
+
+        var result = edit ? await controller.Edit(3, form) : await controller.Create(form);
+
+        Assert.Same(form, Assert.IsType<ViewResult>(result).Model);
+        Assert.Empty(calls);
+    }
+
     private static string[] FieldConstants(Type service)
         => service.GetFields(BindingFlags.NonPublic | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.Name.EndsWith("Field", StringComparison.Ordinal))

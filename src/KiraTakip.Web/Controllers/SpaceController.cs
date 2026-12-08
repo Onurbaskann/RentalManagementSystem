@@ -19,6 +19,7 @@ using KiraTakip.Web.Feedback;
 using KiraTakip.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Controllers;
 
@@ -149,6 +150,14 @@ public class SpaceController(
     [Authorize(Policy = PermissionCatalog.Space.Create)]
     public async Task<IActionResult> Create(SpaceFormViewModel model)
     {
+        ValidateParentId(model);
+        if (!ModelState.IsValid)
+        {
+            if (model.ParentId == null && !await spaceService.CanCreateRootAsync())
+                return Forbid();
+            return View(nameof(Create), await BuildCreateAsync(model));
+        }
+
         try
         {
             var address = model.ParentId == null
@@ -174,6 +183,10 @@ public class SpaceController(
     [Authorize(Policy = PermissionCatalog.Space.Edit)]
     public async Task<IActionResult> Edit(int id, SpaceFormViewModel model)
     {
+        ValidateParentId(model);
+        if (!ModelState.IsValid)
+            return View(nameof(Edit), await BuildEditAsync(id, model.RootId > 0 ? model.RootId : id, form: model));
+
         try
         {
             var result = await spaceService.UpdateAsync(new UpdateSpaceInput(
@@ -236,6 +249,15 @@ public class SpaceController(
     [Authorize(Policy = PermissionCatalog.Space.EditRate)]
     public async Task<IActionResult> EditRate(int id, SpaceRateFormViewModel model)
     {
+        if (model.Operation is not (SpaceRateOperations.Save or SpaceRateOperations.Delete))
+            ModelState.AddModelError(nameof(model.Operation), "Tarife işlemi geçersiz.");
+        if (model.Operation == SpaceRateOperations.Delete && model.RateId <= 0
+            && ModelState.GetFieldValidationState(nameof(model.RateId)) != ModelValidationState.Invalid)
+            ModelState.AddModelError(nameof(model.RateId), "Silinecek tarife seçilmelidir.");
+
+        if (!ModelState.IsValid)
+            return await RateFormWithErrorsAsync(id, model);
+
         if (model.Operation == SpaceRateOperations.Delete)
         {
             await spaceRateService.DeleteAsync(id, model.RateId);
@@ -252,8 +274,7 @@ public class SpaceController(
             catch (BusinessValidationException exception)
             {
                 ModelState.AddModelError(exception.Field, exception.Message);
-                var view = await BuildTreeAsync(model.RootId, id, SpaceTabs.Rates, model);
-                return view == null ? NotFound() : View(nameof(Tree), view);
+                return await RateFormWithErrorsAsync(id, model);
             }
         }
         return RedirectToTree(model.RootId, id, SpaceTabs.Rates);
@@ -264,6 +285,9 @@ public class SpaceController(
     [Authorize(Policy = PermissionCatalog.Space.EditAddress)]
     public async Task<IActionResult> EditAddress(int id, SpaceAddressFormViewModel model)
     {
+        if (!ModelState.IsValid)
+            return View(nameof(Edit), await BuildEditAsync(id, model.RootId > 0 ? model.RootId : id, address: model));
+
         try
         {
             await spaceService.UpdateAddressAsync(id, new SpaceAddressInput(model.City, model.District, model.Neighborhood, model.Address));
@@ -282,6 +306,16 @@ public class SpaceController(
     [Authorize(Policy = PermissionCatalog.Space.EditAttributes)]
     public async Task<IActionResult> EditAttributes(int id, SpaceAttributesFormViewModel model)
     {
+        for (var index = 0; index < model.Values.Count; index++)
+        {
+            if (model.Values[index].AttributeDefinitionId <= 0)
+                ModelState.TryAddModelError($"{nameof(model.Values)}[{index}].{nameof(SpaceAttributeValueFormItem.AttributeDefinitionId)}",
+                    "Özellik kimliği geçersiz.");
+        }
+
+        if (!ModelState.IsValid)
+            return View(nameof(Edit), await BuildEditAsync(id, model.RootId > 0 ? model.RootId : id, attributes: model));
+
         try
         {
             await spaceAttributeService.SaveValuesAsync(
@@ -294,6 +328,22 @@ public class SpaceController(
             ModelState.AddModelError(exception.Field, exception.Message);
             return View(nameof(Edit), await BuildEditAsync(id, model.RootId, attributes: model));
         }
+    }
+
+    private void ValidateParentId(SpaceFormViewModel form)
+    {
+        var field = nameof(form.ParentId);
+        if (form.ParentId.GetValueOrDefault() <= 0
+            && ModelState.TryGetValue(field, out var entry)
+            && !string.IsNullOrWhiteSpace(entry.AttemptedValue)
+            && entry.Errors.Count == 0)
+            ModelState.AddModelError(field, "Üst alan kimliği geçersiz.");
+    }
+
+    private async Task<IActionResult> RateFormWithErrorsAsync(int id, SpaceRateFormViewModel form)
+    {
+        var view = await BuildTreeAsync(form.RootId > 0 ? form.RootId : id, id, SpaceTabs.Rates, form);
+        return view == null ? NotFound() : View(nameof(Tree), view);
     }
 
     private async Task<SpaceCreateViewModel> BuildCreateAsync(SpaceFormViewModel form)

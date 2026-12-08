@@ -1,5 +1,6 @@
 using KiraTakip.Models.Entities;
 using KiraTakip.Data;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,21 @@ public class SpaceCatalogServiceTests : IDisposable
     {
         var typeId = await _svc.Types.CreateAsync(TypeInput($"ZT{_uid}"));
         return (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}R"))).Id;
+    }
+
+    [Fact]
+    public async Task SpaceType_CreateAndUpdate_RejectUndefinedDefaultUsage_WithoutWriting()
+    {
+        var input = TypeInput($"ZT{_uid}");
+        var invalid = input with { DefaultUsage = (SpaceUsage)99, DefaultIsPreAllocatable = false };
+        var create = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Types.CreateAsync(invalid));
+        Assert.Equal("DefaultUsage", create.Field);
+        Assert.False(await _ctx.SpaceTypes.AnyAsync(type => type.Code == input.Code));
+
+        var id = await _svc.Types.CreateAsync(input);
+        var update = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Types.UpdateAsync(id, invalid));
+        Assert.Equal("SpaceType.InvalidDefaultUsage", update.Code);
+        Assert.Equal(input.DefaultUsage, await _ctx.SpaceTypes.Where(type => type.Id == id).Select(type => type.DefaultUsage).SingleAsync());
     }
 
     [Fact]

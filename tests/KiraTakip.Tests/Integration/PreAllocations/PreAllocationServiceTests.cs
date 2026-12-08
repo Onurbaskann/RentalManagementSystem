@@ -126,6 +126,23 @@ public class PreAllocationServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, "StartDate", "PreAllocation.StartDateRequired")]
+    [InlineData(false, "EndDate", "PreAllocation.EndDateRequired")]
+    public async Task Create_DefaultDate_IsRejectedWithoutWriting(bool useStart, string field, string code)
+    {
+        var space = await NewRootAsync();
+        var tenant = await _t.NewTenantAsync();
+        var input = Input(space, tenant.Id);
+        input = useStart ? input with { StartDate = default } : input with { EndDate = default };
+
+        var failure = await Assert.ThrowsAsync<BusinessValidationException>(() => CreateService().CreateAsync(input));
+
+        Assert.Equal(field, failure.Field);
+        Assert.Equal(code, failure.Code);
+        Assert.Equal(0, await CountAsync(space));
+    }
+
+    [Theory]
     [InlineData("inactive", "PreAllocation.SpaceInactive")]
     [InlineData("notRentable", "PreAllocation.NotRentable")]
     [InlineData("notPreAllocatable", "PreAllocation.NotPreAllocatable")]

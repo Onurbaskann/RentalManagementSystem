@@ -58,7 +58,7 @@ public static class DbContextProvider
 
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("DefaultConnection bulunamadı.");
-        BranchDatabaseGuard.EnsureAllowed(connectionString);
+        BranchDatabaseGuard.EnsureDevelopmentDatabase(connectionString);
         return configuration;
     }
 

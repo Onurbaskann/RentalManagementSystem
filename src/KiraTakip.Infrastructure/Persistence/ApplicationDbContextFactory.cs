@@ -42,7 +42,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
 
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("DefaultConnection bulunamadı.");
-        BranchDatabaseGuard.EnsureAllowed(connectionString);
+        BranchDatabaseGuard.EnsureDevelopmentDatabase(connectionString);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(connectionString)

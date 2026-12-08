@@ -74,6 +74,10 @@
     var activeTab = tabs.Any(tab => tab.Key == Model.ActiveTab) ? Model.ActiveTab : SpaceTabs.General;
     var rule = Model.ReservationRule;
     var rateForm = Model.RateForm;
+    var invalidMethod = ViewData.ModelState["CalculationMethod"] is { Errors.Count: > 0, AttemptedValue: { } method }
+        && method != rateForm.CalculationMethod.ToString();
+    var unitText = ViewData.ModelState["UnitValue"] is { Errors.Count: > 0, AttemptedValue: { } unit } ? unit : null;
+    var kdvText = ViewData.ModelState["KdvRate"] is { Errors.Count: > 0, AttemptedValue: { } kdv } ? kdv : null;
     var invariant = CultureInfo.InvariantCulture;
     var attributesWithValue = Model.Attributes.Where(a => !string.IsNullOrWhiteSpace(Model.AttributeValues.GetValueOrDefault(a.Id))).ToList();
     Func<SpaceTreeNodeDto, Microsoft.AspNetCore.Html.IHtmlContent> listRow = @<tr data-href="/Space/@rootHash?node=@item.Id.ToHashId()"
@@ -899,10 +903,11 @@
             {
                 cat = rateForm.TenantCategoryId == 0 ? firstCategoryHash : rateForm.TenantCategoryId.ToHashId(),
                 ch = rateForm.ChargeTypeId == 0 ? firstChargeTypeHash : rateForm.ChargeTypeId.ToHashId(),
-                method = rateForm.CalculationMethod.ToString(),
-                unit = rateForm.UnitValue?.ToString(invariant) ?? string.Empty,
-                kdv = rateForm.KdvRate?.ToString(invariant) ?? string.Empty,
+                method = invalidMethod ? string.Empty : rateForm.CalculationMethod.ToString(),
+                unit = unitText ?? rateForm.UnitValue?.ToString(invariant) ?? string.Empty,
+                kdv = kdvText ?? rateForm.KdvRate?.ToString(invariant) ?? string.Empty,
                 posted = rateForm.TenantCategoryId != 0
+                    || (Microsoft.AspNetCore.Http.HttpMethods.IsPost(Context.Request.Method) && !ViewData.ModelState.IsValid)
             };
             var catNames = Model.TenantCategoryNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
             var chNames = Model.ChargeTypeNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
@@ -926,6 +931,8 @@
                 get activeCell() { return this.form ? this.state.cells[this.form.cat + '|' + this.form.ch] : null; }
             }">
             <div class="card-title">Alan Tarifeleri</div>
+            @Html.ValidationMessage("Operation", null, new { @class = "form-error" })
+            @Html.ValidationMessage("RateId", null, new { @class = "form-error" })
             @if (Model.TenantCategoryNames.Count > 0 && Model.ChargeTypeNames.Count > 0)
             {
                 <div class="table-wrapper mb-1">
@@ -1061,20 +1068,24 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Hesaplama</label>
-                            <select name="CalculationMethod" class="form-control" x-model="form.method">
-                                <option value="@CalculationMethod.Fixed" selected="@(rateForm.CalculationMethod == CalculationMethod.Fixed)">@SpaceDisplay.Method(CalculationMethod.Fixed)</option>
-                                <option value="@CalculationMethod.M2" selected="@(rateForm.CalculationMethod == CalculationMethod.M2)">@SpaceDisplay.Method(CalculationMethod.M2)</option>
+                            <select name="CalculationMethod" class="form-control" x-model="form.method" required>
+                                @if (invalidMethod)
+                                {
+                                    <option value="" selected disabled>@(ViewData.ModelState["CalculationMethod"]!.AttemptedValue)</option>
+                                }
+                                <option value="@CalculationMethod.Fixed" selected="@(!invalidMethod && rateForm.CalculationMethod == CalculationMethod.Fixed)">@SpaceDisplay.Method(CalculationMethod.Fixed)</option>
+                                <option value="@CalculationMethod.M2" selected="@(!invalidMethod && rateForm.CalculationMethod == CalculationMethod.M2)">@SpaceDisplay.Method(CalculationMethod.M2)</option>
                             </select>
                             @Html.ValidationMessage("CalculationMethod", null, new { @class = "form-error" })
                         </div>
                         <div class="form-group">
                             <label class="form-label">Birim Değer</label>
-                            <input name="@nameof(SpaceRateFormViewModel.UnitValue)" type="number" required x-model="form.unit" x-bind:placeholder="parentUnit" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(invariant)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(invariant)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(invariant)" value="@rateForm.UnitValue?.ToString(invariant)" class="form-control" />
+                            <input name="@nameof(SpaceRateFormViewModel.UnitValue)" type="@(unitText == null ? "number" : "text")" required x-model="form.unit" x-bind:placeholder="parentUnit" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(invariant)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(invariant)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(invariant)" value="@(unitText ?? rateForm.UnitValue?.ToString(invariant))" class="form-control" />
                             @Html.ValidationMessage(nameof(SpaceRateFormViewModel.UnitValue), null, new { @class = "form-error" })
                         </div>
                         <div class="form-group">
                             <label class="form-label">KDV Oranı (%)</label>
-                            <input name="@nameof(SpaceRateFormViewModel.KdvRate)" type="number" required x-model="form.kdv" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(invariant)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(invariant)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(invariant)" value="@rateForm.KdvRate?.ToString(invariant)" class="form-control" />
+                            <input name="@nameof(SpaceRateFormViewModel.KdvRate)" type="@(kdvText == null ? "number" : "text")" required x-model="form.kdv" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(invariant)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(invariant)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(invariant)" value="@(kdvText ?? rateForm.KdvRate?.ToString(invariant))" class="form-control" />
                             @Html.ValidationMessage(nameof(SpaceRateFormViewModel.KdvRate), null, new { @class = "form-error" })
                         </div>
                     </div>

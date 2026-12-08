@@ -45,7 +45,7 @@ public static class LeaseInputRules
 
     public static bool IsValidDueDay(int dueDay) => LeaseSchedulePolicy.IsValidDueDay(dueDay);
 
-    public static bool IsStartDateProvided(DateTime startDate) => startDate != default;
+    public static bool IsStartDateProvided(DateTime startDate) => FieldRules.IsDateProvided(startDate);
 
     public static bool HasDuplicateChargeType(IEnumerable<int> chargeTypeIds)
     {

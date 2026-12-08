@@ -28,6 +28,9 @@ public class AdminSpaceAttributeController(ISpaceAttributeService spaceAttribute
     [Authorize(Policy = PermissionCatalog.SpaceAttribute.Create)]
     public async Task<IActionResult> Create(SpaceAttributeFormViewModel model)
     {
+        if (!ModelState.IsValid)
+            return View(model);
+
         try
         {
             await spaceAttributeService.CreateAsync(ToInput(model));
@@ -65,6 +68,9 @@ public class AdminSpaceAttributeController(ISpaceAttributeService spaceAttribute
     public async Task<IActionResult> Edit(int id, SpaceAttributeFormViewModel model)
     {
         model.Id = id;
+        if (!ModelState.IsValid)
+            return View(model);
+
         try
         {
             await spaceAttributeService.UpdateAsync(id, ToInput(model));

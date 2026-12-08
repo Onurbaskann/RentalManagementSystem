@@ -44,6 +44,26 @@ public class SpaceServiceTests : IDisposable
         => (await _svc.Spaces.CreateAsync(Child(parentId, typeId, code, area, usage))).Id;
 
     [Fact]
+    public async Task CreateAndUpdate_RejectUndefinedUsage_WithoutWriting()
+    {
+        var typeId = await NewTypeAsync();
+        var input = Root(typeId, Code("R"));
+        var rejected = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _svc.Spaces.CreateAsync(input with { Usage = (SpaceUsage)99 }));
+        Assert.Equal("Usage", rejected.Field);
+        Assert.False(await _ctx.Spaces.AnyAsync(space => space.Code == input.Code));
+
+        var id = (await _svc.Spaces.CreateAsync(input)).Id;
+        var before = await LoadAsync(id);
+        var historyCount = await _ctx.SpaceHistories.CountAsync(history => history.SpaceId == id);
+        var update = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => _svc.Spaces.UpdateAsync(Update(before) with { Usage = (SpaceUsage)99 }));
+        Assert.Equal("Space.InvalidUsage", update.Code);
+        Assert.Equal(before.Usage, (await LoadAsync(id)).Usage);
+        Assert.Equal(historyCount, await _ctx.SpaceHistories.CountAsync(history => history.SpaceId == id));
+    }
+
+    [Fact]
     public async Task Create_BuildsPathAndDepth_ForRootAndFourLevels()
     {
         var typeId = await NewTypeAsync();

@@ -257,6 +257,8 @@ public class SpaceService(
             Guard.Conflict(!SpaceTreePolicy.CanAddChild(parent.Depth),
                 $"Alan ağacı en fazla {SpaceTreePolicy.MaxDepth + 1} seviye olabilir.", "Space.MaxDepth");
         }
+        Guard.InvalidField(!FieldRules.IsDefinedEnum(input.Usage), nameof(input.Usage),
+            "Kullanım türü geçersiz.", "Space.InvalidUsage");
         var newAddress = input.Address;
         EnsureAddressLengths(newAddress);
         if (input.ParentId == null)
@@ -337,6 +339,8 @@ public class SpaceService(
 
         var hint = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.Id), SpaceNotFound);
         EnsureInScope(hint);
+        Guard.InvalidField(!FieldRules.IsDefinedEnum(input.Usage), nameof(input.Usage),
+            "Kullanım türü geçersiz.", "Space.InvalidUsage");
         await lockRepository.AcquireRootLockAsync([SpaceTreePolicy.GetRootId(hint.Path)]);
         var space = Guard.NotFound(await spaceRepository.GetByIdAsync(input.Id), "Alan bulunamadı.");
 

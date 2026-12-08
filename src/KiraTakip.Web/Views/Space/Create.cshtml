@@ -7,6 +7,8 @@
         ? "/Space"
         : $"/Space/{form.RootId.ToHashId()}?node={form.ParentId.ToHashId()}&tab={SpaceTabs.Children}";
     var backText = Model.IsRoot ? "Alanlar" : Model.ParentName;
+    var parentValue = ViewData.ModelState["ParentId"] is { Errors.Count: > 0, AttemptedValue: { } attemptedParent }
+        ? attemptedParent : form.ParentId.ToHashId();
 }
 
 <div class="max-w-[1000px] mx-auto">
@@ -27,10 +29,11 @@
         <form method="post" action="/Space/Create" asp-form-write-permission="@PermissionCatalog.Space.Create">
             @Html.AntiForgeryToken()
             <input type="hidden" name="RootId" value="@form.RootId.ToHashId()" />
-            @if (!Model.IsRoot)
+            @if (!string.IsNullOrEmpty(parentValue))
             {
-                <input type="hidden" name="ParentId" value="@form.ParentId.ToHashId()" />
+                <input type="hidden" name="ParentId" value="@parentValue" />
             }
+            @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
             @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, Model.IsRoot, false))
             <div class="flex items-center gap-3">
                 <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Create">@(Model.IsRoot ? "Alan Ekle" : "Alt Alan Ekle")</button>

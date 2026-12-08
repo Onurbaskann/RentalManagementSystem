@@ -3,6 +3,8 @@
     var isEdit = Model.Id != 0;
     var action = isEdit ? $"/Admin/SpaceAttribute/Edit/{Model.Id.ToHashId()}" : "/Admin/SpaceAttribute/Create";
     var permission = isEdit ? PermissionCatalog.SpaceAttribute.Edit : PermissionCatalog.SpaceAttribute.Create;
+    var invalidType = ViewData.ModelState["DataType"] is { Errors.Count: > 0, AttemptedValue: { } typeText }
+        && !string.Equals(typeText, Model.DataType.ToString(), StringComparison.OrdinalIgnoreCase);
 }
 
 <div class="max-w-[600px] mx-auto">
@@ -11,7 +13,7 @@
         <div class="page-title">@(isEdit ? "Alan Özelliğini Düzenle" : "Yeni Alan Özelliği")</div>
     </div>
 
-    <div class="card" x-data="{ type: '@Model.DataType' }">
+    <div class="card" x-data="{ type: '@(invalidType ? string.Empty : Model.DataType.ToString())' }">
         <form method="post" action="@action" asp-form-write-permission="@permission">
             @Html.AntiForgeryToken()
 
@@ -27,10 +29,14 @@
             </div>
             <div class="form-group">
                 <label class="form-label">Veri Tipi <span class="text-red-500">*</span></label>
-                <select name="DataType" class="form-control" x-model="type">
+                <select name="DataType" class="form-control" x-model="type" required>
+                    @if (invalidType)
+                    {
+                        <option value="" selected disabled>@(ViewData.ModelState["DataType"]!.AttemptedValue)</option>
+                    }
                     @foreach (var dataType in new[] { AttributeDataType.Text, AttributeDataType.Number, AttributeDataType.Boolean, AttributeDataType.List })
                     {
-                        <option value="@dataType" selected="@(dataType == Model.DataType)">@SpaceDisplay.DataType(dataType)</option>
+                        <option value="@dataType" selected="@(!invalidType && dataType == Model.DataType)">@SpaceDisplay.DataType(dataType)</option>
                     }
                 </select>
                 @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.DataType), null, new { @class = "form-error" })

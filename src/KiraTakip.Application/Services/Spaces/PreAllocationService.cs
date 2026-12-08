@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -78,6 +79,11 @@ public class PreAllocationService(
         var hint = Guard.NotFound(
             await spaceRepository.GetNoTrackingAsync(input.SpaceId), SpaceNotFoundMessage, SpaceNotFoundCode);
         EnsureInScope(hint.Path);
+
+        Guard.InvalidField(!FieldRules.IsDateProvided(input.StartDate), nameof(input.StartDate),
+            "Başlangıç tarihi zorunludur.", "PreAllocation.StartDateRequired");
+        Guard.InvalidField(!FieldRules.IsDateProvided(input.EndDate), nameof(input.EndDate),
+            "Bitiş tarihi zorunludur.", "PreAllocation.EndDateRequired");
 
         var rootId = SpaceTreePolicy.GetRootId(hint.Path);
         await lockRepository.AcquireTenantPreAllocationLockAsync([input.TenantId]);

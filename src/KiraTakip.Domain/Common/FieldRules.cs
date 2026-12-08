@@ -24,4 +24,7 @@ public static class FieldRules
 
     public static bool IsDefinedEnum<TEnum>(TEnum value) where TEnum : struct, Enum
         => Enum.IsDefined(value);
+
+    public static bool IsDateProvided(DateTime? value)
+        => value.GetValueOrDefault() != default;
 }

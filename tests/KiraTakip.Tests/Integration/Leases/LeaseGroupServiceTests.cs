@@ -312,6 +312,32 @@ public class LeaseGroupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAndUpdateGroup_DefaultStartDate_IsRejectedWithoutWriting()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var service = _harness.CreateGroupService(seed.ApplicantId);
+        var input = new CreateLeaseGroupInput(seed.SpaceId, default, End, DueDateRuleType.FixedDayOfMonth,
+            10, null, false,
+            [new(null, seed.TenantId, 30, _harness.Rates(seed)), new(null, tenantB, 30, _harness.Rates(seed))],
+            seed.ApplicantId);
+
+        var create = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateGroupAsync(input));
+        Assert.Equal("StartDate", create.Field);
+        Assert.False(await _context.LeaseGroups.AnyAsync(group => group.SpaceId == seed.SpaceId));
+
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var leases = await LoadLeasesAsync(group.Id);
+        var version = await VersionAsync(group.Id);
+        var update = UpdateInput(seed, group.Id, version,
+            leases.Select(lease => (lease.Id, lease.TenantId, 30m)).ToArray()) with { StartDate = default };
+        var failure = await Assert.ThrowsAsync<BusinessValidationException>(() => service.UpdateGroupAsync(update));
+
+        Assert.Equal("Lease.StartDateRequired", failure.Code);
+        Assert.Equal(version, await VersionAsync(group.Id));
+        Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(Start, lease.StartDate));
+    }
+
+    [Fact]
     public async Task UpdateGroup_ShouldChangeAreasAndRejectSumMismatch()
     {
         var (seed, tenantB) = await SeedAsync();

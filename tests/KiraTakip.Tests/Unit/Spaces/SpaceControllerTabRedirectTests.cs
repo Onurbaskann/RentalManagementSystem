@@ -97,7 +97,7 @@ public class SpaceControllerTabRedirectTests
         return new SpaceController(
             StubService<ISpaceService>.Create(throwOnAttributes || throwOnRate ? null : throwOn, exception, canCreateRoot || permitted, calls),
             StubService<ISpaceTypeService>.Create(),
-            StubService<ISpaceAttributeService>.Create(throwOnAttributes ? throwOn : null, exception),
+            StubService<ISpaceAttributeService>.Create(throwOnAttributes ? throwOn : null, exception, calls: calls),
             StubService<ISpaceRateService>.Create(throwOnRate ? throwOn : null, exception, calls: calls),
             StubService<ITenantCategoryService>.Create(),
             StubService<IChargeTypeService>.Create(),
@@ -166,7 +166,7 @@ public class SpaceControllerTabRedirectTests
     [InlineData(SpaceRateOperations.Delete)]
     public async Task EditRate_Success_ReturnsToRatesTab(string operation)
         => AssertRedirect(
-            await CreateController().EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = operation }),
+            await CreateController().EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = operation, RateId = 5 }),
             RootId, NodeId, SpaceTabs.Rates);
 
     [Theory]
@@ -196,7 +196,79 @@ public class SpaceControllerTabRedirectTests
             nameof(ISpaceRateService.DeleteAsync), new BusinessValidationException("RateId", "Silinemez."), throwOnRate: true);
 
         await Assert.ThrowsAsync<BusinessValidationException>(
-            () => controller.EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = SpaceRateOperations.Delete }));
+            () => controller.EditRate(NodeId, new SpaceRateFormViewModel { RootId = RootId, Operation = SpaceRateOperations.Delete, RateId = 5 }));
+    }
+
+    [Theory]
+    [InlineData(nameof(SpaceController.Create), nameof(ISpaceService.CreateAsync))]
+    [InlineData(nameof(SpaceController.Edit), nameof(ISpaceService.UpdateAsync))]
+    [InlineData(nameof(SpaceController.EditAddress), nameof(ISpaceService.UpdateAddressAsync))]
+    [InlineData(nameof(SpaceController.EditAttributes), nameof(ISpaceAttributeService.SaveValuesAsync))]
+    public async Task SpaceForms_WithBindingError_DoNotCallWriteService(string action, string writeMethod)
+    {
+        var calls = new List<string>();
+        var controller = CreateController(calls: calls, canCreateRoot: true);
+        controller.ModelState.SetModelValue("SortOrder", "hatalı", "hatalı");
+        controller.ModelState.AddModelError("SortOrder", "Geçersiz değer.");
+
+        var result = action switch
+        {
+            nameof(SpaceController.Create) => await controller.Create(new SpaceFormViewModel()),
+            nameof(SpaceController.Edit) => await controller.Edit(NodeId, new SpaceFormViewModel { RootId = RootId }),
+            nameof(SpaceController.EditAddress) => await controller.EditAddress(NodeId, new SpaceAddressFormViewModel { RootId = RootId }),
+            _ => await controller.EditAttributes(NodeId, new SpaceAttributesFormViewModel { RootId = RootId })
+        };
+
+        Assert.IsType<ViewResult>(result);
+        Assert.DoesNotContain(writeMethod, calls);
+        Assert.Equal("hatalı", controller.ModelState["SortOrder"]!.AttemptedValue);
+    }
+
+    [Theory]
+    [InlineData("Unknown", 3, "Operation")]
+    [InlineData(SpaceRateOperations.Delete, 0, "RateId")]
+    public async Task EditRate_WithInvalidOperationOrRateId_DoesNotSaveOrDelete(string operation, int rateId, string field)
+    {
+        var calls = new List<string>();
+        var controller = CreateController(calls: calls);
+        var form = new SpaceRateFormViewModel { RootId = RootId, Operation = operation, RateId = rateId };
+
+        var result = Assert.IsType<ViewResult>(await controller.EditRate(NodeId, form));
+
+        Assert.Equal(SpaceTabs.Rates, Assert.IsType<SpaceTreeViewModel>(result.Model).ActiveTab);
+        Assert.True(controller.ModelState.ContainsKey(field));
+        Assert.DoesNotContain(nameof(ISpaceRateService.SaveAsync), calls);
+        Assert.DoesNotContain(nameof(ISpaceRateService.DeleteAsync), calls);
+    }
+
+    [Fact]
+    public async Task Create_WithUnboundParentHash_DoesNotCreateRoot()
+    {
+        var calls = new List<string>();
+        var controller = CreateController(calls: calls, canCreateRoot: true);
+        controller.ModelState.SetModelValue(nameof(SpaceFormViewModel.ParentId), "invalid-id", "invalid-id");
+
+        Assert.IsType<ViewResult>(await controller.Create(new SpaceFormViewModel()));
+
+        Assert.DoesNotContain(nameof(ISpaceService.CreateAsync), calls);
+        Assert.False(controller.ModelState.IsValid);
+    }
+
+    [Fact]
+    public async Task EditAttributes_WithUnboundAttributeId_DoesNotSave()
+    {
+        var calls = new List<string>();
+        var controller = CreateController(calls: calls);
+        var form = new SpaceAttributesFormViewModel
+        {
+            RootId = RootId,
+            Values = [new() { Value = "Gönderilen değer" }]
+        };
+
+        Assert.IsType<ViewResult>(await controller.EditAttributes(NodeId, form));
+
+        Assert.DoesNotContain(nameof(ISpaceAttributeService.SaveValuesAsync), calls);
+        Assert.False(controller.ModelState.IsValid);
     }
 
     [Fact]

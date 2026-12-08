@@ -17,11 +17,6 @@ public class PreAllocationController(
     ISpaceService spaceService,
     ITenantService tenantService) : Controller
 {
-    private const string TenantField = nameof(CreatePreAllocationViewModel.TenantId);
-    private const string SpaceField = nameof(CreatePreAllocationViewModel.SpaceId);
-    private const string StartField = nameof(CreatePreAllocationViewModel.StartDate);
-    private const string EndField = nameof(CreatePreAllocationViewModel.EndDate);
-    private const string HoldField = nameof(CreatePreAllocationViewModel.HoldUntil);
 
     [HttpGet]
     [Authorize(Policy = PermissionCatalog.PreAllocation.Module)]
@@ -66,17 +61,6 @@ public class PreAllocationController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreatePreAllocationViewModel model)
     {
-        if (model.SpaceId <= 0)
-            ModelState.AddModelError(SpaceField, "Alan seçilmelidir.");
-        if (model.TenantId <= 0)
-            ModelState.AddModelError(TenantField, "Kiracı seçilmelidir.");
-        if (model.StartDate is null)
-            ModelState.AddModelError(StartField, "Başlangıç tarihi zorunludur.");
-        if (model.EndDate is null)
-            ModelState.AddModelError(EndField, "Bitiş tarihi zorunludur.");
-        if (model.HoldUntil is null)
-            ModelState.AddModelError(HoldField, "Tutma süresi zorunludur.");
-
         if (ModelState.IsValid)
         {
             try

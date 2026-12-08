@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
@@ -93,6 +94,9 @@ public class SpaceTypeService(
 
     private async Task<(string Code, string Name)> ValidateAsync(SpaceTypeInput input, int? excludeId)
     {
+        Guard.InvalidField(!FieldRules.IsDefinedEnum(input.DefaultUsage), nameof(input.DefaultUsage),
+            "Varsayılan kullanım türü geçersiz.", "SpaceType.InvalidDefaultUsage");
+
         var code = input.Code?.Trim() ?? string.Empty;
         var name = input.Name?.Trim() ?? string.Empty;
         Guard.InvalidField(code.Length is 0 or > SpaceTypeInputRules.CodeMaxLength, CodeField, $"Kod zorunludur ve en fazla {SpaceTypeInputRules.CodeMaxLength} karakter olabilir.");

@@ -30,6 +30,9 @@ public class AdminSpaceTypeController(
     [Authorize(Policy = PermissionCatalog.SpaceType.Create)]
     public async Task<IActionResult> Create(SpaceTypeFormViewModel model)
     {
+        if (!ModelState.IsValid)
+            return View(await PrepareAsync(model));
+
         try
         {
             await spaceTypeService.CreateAsync(ToInput(model));
@@ -69,6 +72,9 @@ public class AdminSpaceTypeController(
     public async Task<IActionResult> Edit(int id, SpaceTypeFormViewModel model)
     {
         model.Id = id;
+        if (!ModelState.IsValid)
+            return View(await PrepareAsync(model));
+
         try
         {
             await spaceTypeService.UpdateAsync(id, ToInput(model));

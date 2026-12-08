@@ -28,8 +28,10 @@ public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
         var expected = matrix.Sites.Select(site => site.Tenant.Id).ToArray();
 
         ScopeAssert.Contains((await service.GetAllAsync()).Select(item => item.Id), expected);
-        var page = await service.GetPagedAsync(new GetPagedTenantsInput(new TableQuery { Size = 1000 }));
-        ScopeAssert.Contains(page.Items.Select(item => item.Id), expected);
+        // Sayfa boyutu en fazla 200; veritabanındaki kiracı sayısından bağımsız olsun diye matrisin ekiyle aranır.
+        var suffix = matrix.Sites[0].Tenant.TenantNo.Split('-')[1];
+        var page = await service.GetPagedAsync(new GetPagedTenantsInput(new TableQuery { Size = 100, Q = suffix }));
+        ScopeAssert.Exactly(page.Items.Select(item => item.Id), expected);
     }
 
     [Fact]

@@ -4,12 +4,16 @@
     var f = Model.Form;
     var typeDefaults = Model.Types.ToDictionary(t => t.Id.ToHashId(), t => new { usage = t.DefaultUsage.ToString(), preAllocatable = t.DefaultIsPreAllocatable });
     var rentable = SpaceUsage.Rentable.ToString();
+    var invalidUsage = ViewData.ModelState["Usage"] is { Errors.Count: > 0, AttemptedValue: { } usageText }
+        && !string.Equals(usageText, f.Usage.ToString(), StringComparison.OrdinalIgnoreCase);
+    var areaText = ViewData.ModelState["Area"] is { Errors.Count: > 0, AttemptedValue: { } area } ? area : null;
+    var orderText = ViewData.ModelState["SortOrder"] is { Errors.Count: > 0, AttemptedValue: { } order } ? order : null;
 }
 
 <script type="application/json" id="space-type-defaults">@Json.Serialize(typeDefaults)</script>
 <div x-data="{
         rentable: '@rentable',
-        usage: '@f.Usage',
+        usage: '@(invalidUsage ? string.Empty : f.Usage.ToString())',
         preAllocatable: @(f.IsPreAllocatable ? "true" : "false"),
         shared: @(f.IsShared ? "true" : "false"),
         usageDirty: false,
@@ -58,17 +62,21 @@
     </div>
     <div class="form-group">
         <label class="form-label">Kullanım <span class="text-danger">*</span></label>
-        <select name="Usage" class="form-control" x-model="usage" x-on:change="onUsage()">
+        <select name="Usage" class="form-control" x-model="usage" x-on:change="onUsage()" required>
+            @if (invalidUsage)
+            {
+                <option value="" selected disabled>@(ViewData.ModelState["Usage"]!.AttemptedValue)</option>
+            }
             @foreach (var usage in new[] { SpaceUsage.Rentable, SpaceUsage.Reservable, SpaceUsage.NotRentable })
             {
-                <option value="@usage" selected="@(usage == f.Usage)">@SpaceDisplay.Usage(usage)</option>
+                <option value="@usage" selected="@(!invalidUsage && usage == f.Usage)">@SpaceDisplay.Usage(usage)</option>
             }
         </select>
         @Html.ValidationMessage("Usage", null, new { @class = "form-error" })
     </div>
     <div class="form-group">
         <label class="form-label">Yüzölçümü (m²) <span class="text-danger">*</span></label>
-        <input name="Area" type="number" step="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaMax.ToString(CultureInfo.InvariantCulture)" value="@f.Area.ToString(CultureInfo.InvariantCulture)" class="form-control tabular-nums @(Model.AreaLocked ? "bg-surface text-muted cursor-not-allowed" : string.Empty)" @(Model.AreaLocked ? "readonly" : "") />
+        <input name="Area" type="@(areaText == null ? "number" : "text")" step="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaStep.ToString(CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Spaces.SpaceChangePolicy.AreaMax.ToString(CultureInfo.InvariantCulture)" value="@(areaText ?? f.Area.ToString(CultureInfo.InvariantCulture))" class="form-control tabular-nums @(Model.AreaLocked ? "bg-surface text-muted cursor-not-allowed" : string.Empty)" @(Model.AreaLocked ? "readonly" : "") />
         @if (Model.AreaLocked)
         {
             <p class="form-hint">Bu alanda açık sözleşme olduğu için alan (m²) değiştirilemez.</p>
@@ -77,7 +85,7 @@
     </div>
     <div class="form-group">
         <label class="form-label">Sıra</label>
-        <input name="SortOrder" type="number" value="@f.SortOrder" class="form-control w-24 tabular-nums" />
+        <input name="SortOrder" type="@(orderText == null ? "number" : "text")" value="@(orderText ?? f.SortOrder.ToString())" class="form-control w-24 tabular-nums" />
         @Html.ValidationMessage("SortOrder", null, new { @class = "form-error" })
     </div>
 </div>

@@ -27,15 +27,24 @@
             </div>
             <div class="form-group">
                 <label class="form-label">Sıra</label>
-                <input name="SortOrder" type="number" value="@Model.SortOrder" class="form-control w-24" />
+                @{ var orderText = ViewData.ModelState["SortOrder"] is { Errors.Count: > 0, AttemptedValue: { } order } ? order : null; }
+                <input name="SortOrder" type="@(orderText == null ? "number" : "text")" value="@(orderText ?? Model.SortOrder.ToString())" class="form-control w-24" />
                 @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.SortOrder), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Varsayılan Kullanım</label>
-                <select name="DefaultUsage" class="form-control">
+                @{
+                    var invalidUsage = ViewData.ModelState["DefaultUsage"] is { Errors.Count: > 0, AttemptedValue: { } usageText }
+                        && !string.Equals(usageText, Model.DefaultUsage.ToString(), StringComparison.OrdinalIgnoreCase);
+                }
+                <select name="DefaultUsage" class="form-control" required>
+                    @if (invalidUsage)
+                    {
+                        <option value="" selected disabled>@(ViewData.ModelState["DefaultUsage"]!.AttemptedValue)</option>
+                    }
                     @foreach (var usage in new[] { SpaceUsage.Rentable, SpaceUsage.Reservable, SpaceUsage.NotRentable })
                     {
-                        <option value="@usage" selected="@(usage == Model.DefaultUsage)">@SpaceDisplay.Usage(usage)</option>
+                        <option value="@usage" selected="@(!invalidUsage && usage == Model.DefaultUsage)">@SpaceDisplay.Usage(usage)</option>
                     }
                 </select>
                 @Html.ValidationMessage(nameof(SpaceTypeFormViewModel.DefaultUsage), null, new { @class = "form-error" })

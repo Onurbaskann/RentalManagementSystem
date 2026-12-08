@@ -38,7 +38,8 @@ namespace KiraTakip.Web.Hosting
 
         public static async Task SeedAsync(this WebApplication app)
         {
-            BranchDatabaseGuard.EnsureAllowed(app.Configuration.GetConnectionString("DefaultConnection"));
+            BranchDatabaseGuard.EnsureApplicationDatabase(
+                app.Configuration.GetConnectionString("DefaultConnection"), app.Environment.IsDevelopment());
 
             using (var scope = app.Services.CreateScope())
             {

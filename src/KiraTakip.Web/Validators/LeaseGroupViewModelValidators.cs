@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Enums;
@@ -15,7 +16,9 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
             LeaseGroupValidation.AddRowVersionError(input.RowVersion, errors);
         if (input.IsEdit is false && input.SpaceId is null or <= 0)
             errors.Add(new ValidationError("Lütfen bir alan seçin.", nameof(input.SpaceId)));
-        if (input.EndDate <= input.StartDate)
+        LeaseInputValidationRules.AddStartDateErrors(input.StartDate, nameof(input.StartDate), errors);
+        if (LeaseInputRules.IsStartDateProvided(input.StartDate)
+            && !LeaseSchedulePolicy.HasValidDateRange(input.StartDate, input.EndDate))
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
         LeaseInputValidationRules.AddDueDateRuleTypeErrors(
             input.DueDateRuleType, nameof(input.DueDateRuleType), errors);

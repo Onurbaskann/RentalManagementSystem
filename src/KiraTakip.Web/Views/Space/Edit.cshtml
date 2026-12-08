@@ -27,7 +27,7 @@
         <form method="post" action="/Space/Edit/@idHash" asp-form-write-permission="@PermissionCatalog.Space.Edit" x-on:input="dirty.basic = true" x-on:change="dirty.basic = true" x-on:submit="guard('basic', $event)">
             @Html.AntiForgeryToken()
             <input type="hidden" name="RootId" value="@rootHash" />
-            <input type="hidden" name="ParentId" value="@form.ParentId.ToHashId()" />
+            @Html.Hidden("ParentId", form.ParentId.ToHashId())
             @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
             @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, false, true, Model.AreaLocked))
             <div class="flex items-center gap-3">
@@ -123,6 +123,10 @@
                         </div>
                     }
                 </div>
+                @foreach (var key in ViewData.ModelState.Keys.Where(key => key.StartsWith("Values[", StringComparison.Ordinal)))
+                {
+                    @Html.ValidationMessage(key, null, new { @class = "form-error" })
+                }
                 @Html.ValidationMessage("Values", null, new { @class = "form-error" })
                 <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAttributes">Özellikleri Kaydet</button>
             </form>

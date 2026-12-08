@@ -629,6 +629,8 @@ public class LeaseGroupService(
             !scopeReader.IsSpaceInScope(space.Path),
             "Bu sözleşme yetki kapsamınızın dışındadır.",
             "Lease.OutOfScope");
+        Guard.InvalidField(!LeaseInputRules.IsStartDateProvided(startDate), nameof(CreateLeaseGroupInput.StartDate),
+            "Başlangıç tarihi zorunludur.", "Lease.StartDateRequired");
         Guard.InvalidField(
             !space.IsActive || space.Usage != SpaceUsage.Rentable,
             nameof(spaceId),
