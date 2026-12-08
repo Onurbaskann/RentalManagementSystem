@@ -37,7 +37,7 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
     private readonly Dictionary<string, SpaceType> _types = [];
     private readonly Dictionary<string, SpaceAttributeDefinition> _attributes = [];
 
-    private sealed record TypeSeed(string Code, string Name, SpaceUsage Usage, bool PreAllocatable, params string[] Attributes);
+    private sealed record TypeSeed(string Code, string Name, SpaceUsage Usage, params string[] Attributes);
 
     public async Task SeedAsync()
     {
@@ -79,17 +79,17 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
     {
         var seeds = new[]
         {
-            new TypeSeed(Campus, "Kampüs", SpaceUsage.Rentable, false),
-            new TypeSeed(Building, "Bina", SpaceUsage.Rentable, false),
-            new TypeSeed(Storey, "Kat", SpaceUsage.Rentable, false),
-            new TypeSeed(Office, "Ofis", SpaceUsage.Rentable, true, Window, Capacity, Floor),
-            new TypeSeed(OpenOffice, "Açık Ofis", SpaceUsage.Rentable, false, Capacity, Floor),
-            new TypeSeed(Desk, "Masa", SpaceUsage.Rentable, true),
-            new TypeSeed(MeetingRoom, "Toplantı Salonu", SpaceUsage.Reservable, false, Capacity, Projector),
-            new TypeSeed(EventArea, "Etkinlik Alanı", SpaceUsage.Reservable, false, Capacity, Projector),
-            new TypeSeed(Storage, "Depo", SpaceUsage.Rentable, false),
-            new TypeSeed(Parking, "Otopark Alanı", SpaceUsage.Rentable, false),
-            new TypeSeed(Technical, "Koridor/Teknik", SpaceUsage.NotRentable, false)
+            new TypeSeed(Campus, "Kampüs", SpaceUsage.Rentable),
+            new TypeSeed(Building, "Bina", SpaceUsage.Rentable),
+            new TypeSeed(Storey, "Kat", SpaceUsage.Rentable),
+            new TypeSeed(Office, "Ofis", SpaceUsage.Rentable, Window, Capacity, Floor),
+            new TypeSeed(OpenOffice, "Açık Ofis", SpaceUsage.Rentable, Capacity, Floor),
+            new TypeSeed(Desk, "Masa", SpaceUsage.Rentable),
+            new TypeSeed(MeetingRoom, "Toplantı Salonu", SpaceUsage.Reservable, Capacity, Projector),
+            new TypeSeed(EventArea, "Etkinlik Alanı", SpaceUsage.Reservable, Capacity, Projector),
+            new TypeSeed(Storage, "Depo", SpaceUsage.Rentable),
+            new TypeSeed(Parking, "Otopark Alanı", SpaceUsage.Rentable),
+            new TypeSeed(Technical, "Koridor/Teknik", SpaceUsage.NotRentable)
         };
 
         var existing = await ctx.SpaceTypes.Include(t => t.DefaultAttributes).ToListAsync();
@@ -104,8 +104,7 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
                     Code = seed.Code,
                     Name = seed.Name,
                     SortOrder = order,
-                    DefaultUsage = seed.Usage,
-                    DefaultIsPreAllocatable = seed.PreAllocatable
+                    DefaultUsage = seed.Usage
                 };
                 ctx.SpaceTypes.Add(type);
                 existing.Add(type);
@@ -134,8 +133,8 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
         var aKat1 = await AddAsync(a, Storey, "K1", "A Blok 1. Kat", 1200);
         await AddAsync(aKat1, Office, "101", "Ofis A-101", 45, values: [(Window, "True"), (Capacity, "4"), (Floor, "Halı")]);
         await AddAsync(aKat1, Office, "102", "Ofis A-102", 60, values: [(Window, "True"), (Capacity, "6"), (Floor, "Parke")]);
-        await AddAsync(aKat1, Office, "103", "Ofis A-103", 52, preAllocatable: false);
-        await AddAsync(aKat1, Office, "104", "Ofis A-104 (Paylaşımlı)", 90, shared: true);
+        await AddAsync(aKat1, Office, "103", "Ofis A-103", 52);
+        await AddAsync(aKat1, Office, "104", "Ofis A-104", 90);
         var aKat2 = await AddAsync(a, Storey, "K2", "A Blok 2. Kat", 1000);
         var ortak = await AddAsync(aKat2, OpenOffice, "ORTAK", "Ortak Çalışma Alanı", 200, values: [(Capacity, "20"), (Floor, "Halı")]);
         for (var i = 1; i <= 6; i++)
@@ -172,7 +171,7 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
         await AddAsync(d, MeetingRoom, "SEMINER", "D Blok Seminer ve Toplantı Odası", 55, values: [(Capacity, "30"), (Projector, "True")]);
         var dKat2 = await AddAsync(d, Storey, "K2", "D Blok 2. Kat", 700);
         await AddAsync(dKat2, Office, "201", "Girişim Ofisi D-201", 50);
-        await AddAsync(dKat2, Office, "202", "Girişim Ofisi D-202 (Paylaşımlı)", 75, shared: true);
+        await AddAsync(dKat2, Office, "202", "Girişim Ofisi D-202", 75);
 
         var kampus = await AddAsync(null, Campus, "ETAP2", "Teknokent 2. Etap Kampüsü", 12000, address: Address("Ege Üniversitesi Teknokent 2. Etap Yerleşkesi"));
         var eBlok = await AddAsync(kampus, Building, "E", "E Blok", 2000);
@@ -196,15 +195,11 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
         string code,
         string name,
         decimal area,
-        bool? preAllocatable = null,
-        bool shared = false,
         SpaceAddress? address = null,
         (string Attribute, string Value)[]? values = null)
     {
         var type = _types[typeCode];
         var usage = type.DefaultUsage;
-        var isShared = shared && usage == SpaceUsage.Rentable;
-        var allocatable = usage == SpaceUsage.Rentable && !isShared && (preAllocatable ?? type.DefaultIsPreAllocatable);
         var depth = parent is null ? 0 : parent.Depth + 1;
         if (depth > SpaceTreePolicy.MaxDepth)
             throw new InvalidOperationException($"Alan ağacı derinliği {SpaceTreePolicy.MaxDepth} seviyeyi aşamaz.");
@@ -219,9 +214,7 @@ public class SpaceSeedData(ApplicationDbContext ctx, IBusinessClock clock)
             Path = "/",
             Depth = depth,
             Area = area,
-            Usage = usage,
-            IsPreAllocatable = allocatable,
-            IsShared = isShared
+            Usage = usage
         };
         ctx.Spaces.Add(space);
         await ctx.SaveChangesAsync();

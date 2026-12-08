@@ -106,8 +106,7 @@ public class PreAllocationRepository(ApplicationDbContext ctx, IBusinessClock cl
             .Where(space => scope.HasGlobalAccess || roots.Any(root => space.Path.StartsWith(root)));
 
         var rows = await scoped
-            .Where(space => space.IsActive && space.Usage == SpaceUsage.Rentable
-                            && space.IsPreAllocatable && !space.IsShared)
+            .Where(space => space.IsActive && space.Usage == SpaceUsage.Rentable)
             .Select(space => new { space.Id, space.Name, space.Path })
             .ToListAsync();
 

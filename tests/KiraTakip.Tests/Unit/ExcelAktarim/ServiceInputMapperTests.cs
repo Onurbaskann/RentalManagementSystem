@@ -27,8 +27,6 @@ public class ServiceInputMapperTests
         Assert.Equal(root.Description, input.Description);
         Assert.Equal(root.Area, input.Area);
         Assert.Equal(SpaceUsage.NotRentable, input.Usage);
-        Assert.False(input.IsPreAllocatable);
-        Assert.Equal(root.IsShared, input.IsShared);
         Assert.NotNull(input.Address);
         Assert.Equal(root.Address!.City, input.Address!.City);
         Assert.Equal(root.Address.Street, input.Address.Address);
@@ -50,7 +48,7 @@ public class ServiceInputMapperTests
     }
 
     [Fact]
-    public void UnitSpace_IsRentableWithParentAndSharedFlag()
+    public void UnitSpace_IsRentableWithParent()
     {
         var plan = Plan(
             Row(2, AliKuscu, "2. Kat", "38", "30", total: "60", firm: "Firma A"),
@@ -61,9 +59,6 @@ public class ServiceInputMapperTests
 
         Assert.Equal(42, input.ParentId);
         Assert.Equal(SpaceUsage.Rentable, input.Usage);
-        Assert.Equal(unit.IsShared, input.IsShared);
-        Assert.True(input.IsShared);
-        Assert.False(input.IsPreAllocatable);
         Assert.Equal(unit.Area, input.Area);
         Assert.Null(input.Address);
     }
@@ -113,7 +108,6 @@ public class ServiceInputMapperTests
         Assert.Equal(def.Name, input.Name);
         Assert.Equal(4, input.SortOrder);
         Assert.Equal(SpaceUsage.Rentable, input.DefaultUsage);
-        Assert.Equal(def.PreAllocatable, input.DefaultIsPreAllocatable);
     }
 
     [Fact]

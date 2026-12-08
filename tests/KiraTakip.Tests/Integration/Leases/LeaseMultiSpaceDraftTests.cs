@@ -171,17 +171,6 @@ public class LeaseMultiSpaceDraftTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateDraft_ShouldRejectSharedSpaceOutsideGroupFlow()
-    {
-        var seed = await _harness.SeedAsync(isShared: true);
-
-        var ex = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            CreateDraftAsync(seed, [seed.SpaceId]));
-
-        Assert.Equal("Lease.SharedSpaceGroupOnly", ex.Code);
-    }
-
-    [Fact]
     public async Task Occupancy_ShouldBeBlockedByLeaseOnAncestorAndOnDescendant_ButNotBySibling()
     {
         var seed = await _harness.SeedAsync();

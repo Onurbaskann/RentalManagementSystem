@@ -16,10 +16,6 @@ public static class SpaceViolationMessages
         SpaceChangeViolation.UsageChangeWithOpenRecords => "Açık sözleşme, ön tahsis veya rezervasyonu olan alanın kullanımı değiştirilemez.",
         SpaceChangeViolation.UsageChangeWithOpenReservation => "Açık rezervasyonu olan alanın kullanımı değiştirilemez.",
         SpaceChangeViolation.NestedReservable => "Rezerve edilebilir alanın üstünde veya altında başka bir rezerve edilebilir alan olamaz.",
-        SpaceChangeViolation.SharedChangeWithOpenRecords => "Açık kaydı olan alanın paylaşımlı bayrağı değiştirilemez.",
-        SpaceChangeViolation.PreAllocatableRequiresRentable => "Ön tahsise açık alan kiralanabilir olmalıdır.",
-        SpaceChangeViolation.SharedRequiresRentable => "Paylaşımlı alan kiralanabilir olmalıdır.",
-        SpaceChangeViolation.PreAllocatableAndSharedConflict => "Alan hem ön tahsise açık hem paylaşımlı olamaz.",
         SpaceChangeViolation.DeactivateWithOpenRecords => "Açık sözleşme, ön tahsis veya rezervasyonu olan alan pasifleştirilemez.",
         SpaceChangeViolation.ActivateWithInactiveParent => "Üst alan pasifken alan etkinleştirilemez.",
         SpaceChangeViolation.DeleteWithOpenRecords => "Açık kaydı olan alan silinemez.",
@@ -32,8 +28,6 @@ public static class SpaceViolationMessages
     {
         SpaceChangeViolation.AreaNotPositive or SpaceChangeViolation.AreaTooManyDecimals or SpaceChangeViolation.AreaTooLarge or SpaceChangeViolation.AreaChangeWithOpenLease => "Area",
         SpaceChangeViolation.ParentChangeNotAllowed => "ParentId",
-        SpaceChangeViolation.PreAllocatableRequiresRentable or SpaceChangeViolation.PreAllocatableAndSharedConflict => "IsPreAllocatable",
-        SpaceChangeViolation.SharedRequiresRentable or SpaceChangeViolation.SharedChangeWithOpenRecords => "IsShared",
         _ => "Usage"
     };
 }

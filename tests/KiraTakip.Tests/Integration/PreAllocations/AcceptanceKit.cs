@@ -42,19 +42,19 @@ internal sealed class AcceptanceKit
         return new AcceptanceKit(ctx, seed);
     }
 
-    public async Task<Space> RootAsync(bool preAllocatable = true)
+    public async Task<Space> RootAsync()
     {
         var typeId = await Pre.NewTypeAsync();
         var id = (await Pre.Services.Spaces.CreateAsync(
-            Root(typeId, Pre.NextCode()) with { IsPreAllocatable = preAllocatable })).Id;
+            Root(typeId, Pre.NextCode()))).Id;
         return await ReloadAsync(id);
     }
 
-    public async Task<Space> ChildAsync(Space parent, bool preAllocatable = true)
+    public async Task<Space> ChildAsync(Space parent)
     {
         var typeId = await Pre.NewTypeAsync();
         var id = (await Pre.Services.Spaces.CreateAsync(
-            Child(parent.Id, typeId, Pre.NextCode()) with { IsPreAllocatable = preAllocatable })).Id;
+            Child(parent.Id, typeId, Pre.NextCode()))).Id;
         return await ReloadAsync(id);
     }
 
@@ -75,13 +75,6 @@ internal sealed class AcceptanceKit
             await _ctx.Spaces.AsNoTracking().AnyAsync(s => s.Id == fakeId),
             $"Yapay yol Id'si {fakeId} gerçek bir alana denk geliyor.");
         await SetPathAsync(spaceId, $"/{fakeId}/");
-    }
-
-    public async Task SetSharedAsync(int spaceId)
-    {
-        var space = await _ctx.Spaces.SingleAsync(s => s.Id == spaceId);
-        space.IsShared = true;
-        await _ctx.SaveChangesAsync();
     }
 
     public PreAllocationService PreService(PermissionScopeContext? scope = null)

@@ -312,7 +312,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SharedSeedAsync()
     {
-        var seed = await _harness.SeedAsync(area: 60, isShared: true);
+        var seed = await _harness.SeedAsync(area: 60);
         return (seed, await _harness.AddTenantAsync($"b{seed.Suffix}"));
     }
 

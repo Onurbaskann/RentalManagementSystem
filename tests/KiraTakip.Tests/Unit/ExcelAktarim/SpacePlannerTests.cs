@@ -141,7 +141,7 @@ public class SpacePlannerTests
 
         var space = Find(plan, "B/2/38");
         Assert.Equal(PlannedRole.Unit, space.Role);
-        Assert.True(space.IsShared);
+        Assert.Equal(ImportConstants.SharedDescription, space.Description);
         Assert.Equal(89.17m, space.Area);
         Assert.Empty(space.Children);
         Assert.Empty(plan.Spaces.Ambiguous);

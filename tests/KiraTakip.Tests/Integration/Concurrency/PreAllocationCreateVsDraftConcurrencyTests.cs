@@ -57,7 +57,7 @@ public class PreAllocationCreateVsDraftConcurrencyTests(DatabaseFixture fixture)
 
     private async Task<(Seed Seed, int PreTenant, int DraftTenant)> SetupAsync()
     {
-        var seed = await _h.SeedAsync(preAllocatable: true);
+        var seed = await _h.SeedAsync();
         var draftTenant = await _h.AddTenantAsync(seed, "d");
         return (seed, seed.TenantId, draftTenant);
     }

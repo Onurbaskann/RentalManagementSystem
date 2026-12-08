@@ -52,10 +52,9 @@ public class LeaseSpaceTreeTests : IDisposable
         int? tenantId = null,
         int? leaseId = null,
         DateTime? start = null,
-        DateTime? end = null,
-        bool shared = false)
+        DateTime? end = null)
         => harness.CreateService(actorUserId).GetSpaceTreeAsync(
-            new GetLeaseSpaceTreeInput(rootId, start ?? Start, end ?? End, tenantId, leaseId, shared));
+            new GetLeaseSpaceTreeInput(rootId, start ?? Start, end ?? End, tenantId, leaseId));
 
     [Fact]
     public async Task SpaceTree_ShouldReturnPreorderedNodesWithDepth()
@@ -123,21 +122,17 @@ public class LeaseSpaceTreeTests : IDisposable
     }
 
     [Fact]
-    public async Task SpaceTree_ShouldMarkNonRentableAndMismatchedSharingNodesNotSelectable()
+    public async Task SpaceTree_ShouldMarkOnlyNonRentableNodesNotSelectable()
     {
         var (seed, root, office1, office2) = await SeedTreeAsync();
         office1.Usage = KiraTakip.Models.Enums.SpaceUsage.NotRentable;
-        office2.IsShared = true;
         await _context.SaveChangesAsync();
 
-        var normal = await TreeAsync(_harness, seed.ApplicantId, root.Id);
-        var shared = await TreeAsync(_harness, seed.ApplicantId, root.Id, shared: true);
+        var nodes = await TreeAsync(_harness, seed.ApplicantId, root.Id);
 
-        Assert.Equal(LeaseSpaceNodeState.NotSelectable, normal.Single(node => node.Id == office1.Id).State);
-        Assert.Equal(LeaseSpaceNodeState.NotSelectable, normal.Single(node => node.Id == office2.Id).State);
-        Assert.Equal(LeaseSpaceNodeState.Selectable, normal.Single(node => node.Id == root.Id).State);
-        Assert.Equal(LeaseSpaceNodeState.Selectable, shared.Single(node => node.Id == office2.Id).State);
-        Assert.Equal(LeaseSpaceNodeState.NotSelectable, shared.Single(node => node.Id == root.Id).State);
+        Assert.Equal(LeaseSpaceNodeState.NotSelectable, nodes.Single(node => node.Id == office1.Id).State);
+        Assert.Equal(LeaseSpaceNodeState.Selectable, nodes.Single(node => node.Id == office2.Id).State);
+        Assert.Equal(LeaseSpaceNodeState.Selectable, nodes.Single(node => node.Id == root.Id).State);
     }
 
     [Fact]

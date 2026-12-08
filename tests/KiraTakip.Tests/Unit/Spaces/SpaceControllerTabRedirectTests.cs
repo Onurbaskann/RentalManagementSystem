@@ -66,7 +66,7 @@ public class SpaceControllerTabRedirectTests
             object? value = resultType == typeof(SpaceSaveResult)
                 ? new SpaceSaveResult(NodeId, [])
                 : resultType == typeof(SpaceDetailDto)
-                    ? new SpaceDetailDto(NodeId, RootId, 1, "K1", "Üst Alan", 1, null, 10m, SpaceUsage.Rentable, false, false, true, 1)
+                    ? new SpaceDetailDto(NodeId, RootId, 1, "K1", "Üst Alan", 1, null, 10m, SpaceUsage.Rentable, true, 1)
                     : resultType == typeof(SpaceAddressInput)
                         ? (args![0] is int addressSpaceId && addressSpaceId == RootId ? new SpaceAddressInput("Ankara", "Çankaya", "Kızılay", "Sok. 1") : null)
                     : resultType == typeof(SpaceEditLockInfoDto)

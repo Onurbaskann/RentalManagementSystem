@@ -36,12 +36,6 @@ public class Space : BaseEntity
     [Column("Kullanim")]
     public SpaceUsage Usage { get; set; } = SpaceUsage.Rentable;
 
-    [Column("OnTahsiseAcik")]
-    public bool IsPreAllocatable { get; set; }
-
-    [Column("Paylasimli")]
-    public bool IsShared { get; set; }
-
     public Space? Parent { get; set; }
     public SpaceType SpaceType { get; set; } = null!;
     public SpaceAddress? Address { get; set; }

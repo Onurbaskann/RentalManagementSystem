@@ -5,7 +5,7 @@ namespace KiraTakip.Tests;
 
 public class SpaceChangePolicyTests
 {
-    private static readonly SpaceState Rentable = new(1, SpaceUsage.Rentable, 100m, false, false);
+    private static readonly SpaceState Rentable = new(1, SpaceUsage.Rentable, 100m);
     private static readonly SpaceState Reservable = Rentable with { Usage = SpaceUsage.Reservable };
     private static readonly SpaceState NotRentable = Rentable with { Usage = SpaceUsage.NotRentable };
 
@@ -116,50 +116,6 @@ public class SpaceChangePolicyTests
     [Fact]
     public void Update_ShouldIgnoreReservableRelative_WhenNotMovingToReservable()
         => Assert.Empty(Update(Rentable, NotRentable, SpaceOpenRecords.None, reservableRelative: true));
-
-    [Fact]
-    public void Update_ShouldAllowPreAllocatableToggle_EvenWithOpenRecords()
-    {
-        var on = Rentable with { IsPreAllocatable = true };
-
-        Assert.Empty(Update(Rentable, on, OnSelf(Lease)));
-        Assert.Empty(Update(on, Rentable, OnSelf(PreAllocation)));
-    }
-
-    [Fact]
-    public void Update_ShouldAllowSharedToggle_WhenNoOpenRecords()
-    {
-        var shared = Rentable with { IsShared = true };
-
-        Assert.Empty(Update(Rentable, shared, SpaceOpenRecords.None));
-        Assert.Empty(Update(shared, Rentable, SpaceOpenRecords.None));
-    }
-
-    [Fact]
-    public void Update_ShouldRejectSharedToggle_WhenOpenRecords()
-    {
-        var shared = Rentable with { IsShared = true };
-
-        Assert.Equal([SpaceChangeViolation.SharedChangeWithOpenRecords], Update(Rentable, shared, OnSelf(Lease)));
-        Assert.Equal([SpaceChangeViolation.SharedChangeWithOpenRecords], Update(shared, Rentable, OnSubtree(Lease)));
-    }
-
-    [Fact]
-    public void Update_ShouldRejectFlags_WhenNotRentable()
-    {
-        var requested = NotRentable with { IsPreAllocatable = true, IsShared = true };
-
-        var violations = Update(NotRentable, requested, SpaceOpenRecords.None);
-
-        Assert.Contains(SpaceChangeViolation.PreAllocatableRequiresRentable, violations);
-        Assert.Contains(SpaceChangeViolation.SharedRequiresRentable, violations);
-        Assert.Contains(SpaceChangeViolation.PreAllocatableAndSharedConflict, violations);
-    }
-
-    [Fact]
-    public void Update_ShouldRejectPreAllocatableAndSharedTogether()
-        => Assert.Equal([SpaceChangeViolation.PreAllocatableAndSharedConflict],
-            Update(Rentable, Rentable with { IsPreAllocatable = true, IsShared = true }, SpaceOpenRecords.None));
 
     [Fact]
     public void Deactivate_ShouldRespectOpenRecords()

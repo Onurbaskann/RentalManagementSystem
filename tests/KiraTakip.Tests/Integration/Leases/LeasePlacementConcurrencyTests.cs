@@ -121,7 +121,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
     {
         await using var setup = _fixture.CreateContext();
         var harness = new LeaseServiceTestHarness(setup);
-        var seed = await harness.SeedAsync(area: 60, isShared: true);
+        var seed = await harness.SeedAsync(area: 60);
         Track(seed);
         var tenantB = await harness.AddTenantAsync($"b{seed.Suffix}");
         var tenantC = await harness.AddTenantAsync($"c{seed.Suffix}");

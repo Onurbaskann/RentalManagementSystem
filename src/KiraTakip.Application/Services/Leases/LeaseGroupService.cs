@@ -636,11 +636,6 @@ public class LeaseGroupService(
             nameof(spaceId),
             "Seçilen alan aktif ve kiralanabilir değildir.",
             "Lease.SpaceNotRentable");
-        Guard.InvalidField(
-            !space.IsShared,
-            nameof(spaceId),
-            "Paylaşımlı grup yalnız paylaşımlı alanlarda açılabilir.",
-            "Lease.GroupSpaceNotShared");
 
         Guard.InvalidField(
             members.Any(member => member.Area <= 0),

@@ -147,7 +147,7 @@ public class SpaceService(
         EnsureInScope(s);
         return new SpaceDetailDto(
             s.Id, s.ParentId, s.SpaceTypeId, s.Code, s.Name, s.SortOrder, s.Description,
-            s.Area, s.Usage, s.IsPreAllocatable, s.IsShared, s.IsActive, s.Depth);
+            s.Area, s.Usage, s.IsActive, s.Depth);
     }
 
     public async Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId)
@@ -286,7 +286,7 @@ public class SpaceService(
         else
             Guard.InvalidField(codeExists, CodeField, "Bu kod aynı üst alan altında zaten kullanılıyor.", "Space.CodeExists");
 
-        var requested = new SpaceState(input.ParentId, input.Usage, input.Area, input.IsPreAllocatable, input.IsShared);
+        var requested = new SpaceState(input.ParentId, input.Usage, input.Area);
         var hasReservableRelative = parent != null
             && input.Usage == SpaceUsage.Reservable
             && await spaceRepository.AnyReservableAsync(
@@ -307,8 +307,6 @@ public class SpaceService(
             Description = input.Description?.Trim(),
             Area = input.Area,
             Usage = input.Usage,
-            IsPreAllocatable = input.IsPreAllocatable,
-            IsShared = input.IsShared,
             Depth = parent == null ? 0 : parent.Depth + 1,
             Path = $"/{Guid.NewGuid():N}/"
         };
@@ -353,8 +351,8 @@ public class SpaceService(
             Guard.InvalidField(!newType.IsActive, SpaceTypeField, "Pasif alan türü seçilemez.", "Space.TypeInactive");
         }
 
-        var current = new SpaceState(space.ParentId, space.Usage, space.Area, space.IsPreAllocatable, space.IsShared);
-        var requested = new SpaceState(input.ParentId, input.Usage, input.Area, input.IsPreAllocatable, input.IsShared);
+        var current = new SpaceState(space.ParentId, space.Usage, space.Area);
+        var requested = new SpaceState(input.ParentId, input.Usage, input.Area);
         var hasReservableRelative = input.Usage == SpaceUsage.Reservable
             && space.Usage != SpaceUsage.Reservable
             && (await spaceRepository.AnyReservableAsync(SpaceTreePolicy.GetAncestorIds(space.Path))
@@ -373,10 +371,6 @@ public class SpaceService(
             AddHistory(space.Id, SpaceHistoryField.Area, Format(space.Area), Format(input.Area));
         if (space.Usage != input.Usage)
             AddHistory(space.Id, SpaceHistoryField.Usage, space.Usage.ToString(), input.Usage.ToString());
-        if (space.IsPreAllocatable != input.IsPreAllocatable)
-            AddHistory(space.Id, SpaceHistoryField.PreAllocatable, Format(space.IsPreAllocatable), Format(input.IsPreAllocatable));
-        if (space.IsShared != input.IsShared)
-            AddHistory(space.Id, SpaceHistoryField.Shared, Format(space.IsShared), Format(input.IsShared));
 
         space.SpaceTypeId = newType.Id;
         space.Name = name;
@@ -384,8 +378,6 @@ public class SpaceService(
         space.Description = input.Description?.Trim();
         space.Area = input.Area;
         space.Usage = input.Usage;
-        space.IsPreAllocatable = input.IsPreAllocatable;
-        space.IsShared = input.IsShared;
         await uow.SaveChangesAsync();
 
         return new SpaceSaveResult(space.Id, await GetWarningsAsync(space));

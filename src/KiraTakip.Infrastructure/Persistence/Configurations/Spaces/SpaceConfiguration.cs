@@ -29,8 +29,6 @@ internal sealed class SpaceConfiguration : IEntityTypeConfiguration<Space>
         entity.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Alanlar_UstAlan", "[UstAlanId] IS NULL OR [UstAlanId] <> [Id]");
-            t.HasCheckConstraint("CK_Alanlar_Bayraklar",
-                "(([OnTahsiseAcik] = 0 AND [Paylasimli] = 0) OR [Kullanim] = 1) AND NOT ([OnTahsiseAcik] = 1 AND [Paylasimli] = 1)");
             t.HasCheckConstraint("CK_Alanlar_Derinlik", "[Derinlik] BETWEEN 0 AND 19");
             t.HasCheckConstraint("CK_Alanlar_Yuzolcumu", "[Yuzolcumu] > 0");
         });

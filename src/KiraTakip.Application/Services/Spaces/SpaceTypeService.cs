@@ -24,7 +24,7 @@ public class SpaceTypeService(
         var defaults = await spaceTypeRepository.GetDefaultAttributeIdsAsync();
         return (await spaceTypeRepository.GetAllOrderedAsync())
             .Select(t => new SpaceTypeDto(
-                t.Id, t.Code, t.Name, t.SortOrder, t.DefaultUsage, t.DefaultIsPreAllocatable, t.IsActive,
+                t.Id, t.Code, t.Name, t.SortOrder, t.DefaultUsage, t.IsActive,
                 defaults.TryGetValue(t.Id, out var ids) ? ids : []))
             .ToList();
     }
@@ -38,8 +38,7 @@ public class SpaceTypeService(
                 Code = code,
                 Name = name,
                 SortOrder = input.SortOrder,
-                DefaultUsage = input.DefaultUsage,
-                DefaultIsPreAllocatable = input.DefaultIsPreAllocatable
+                DefaultUsage = input.DefaultUsage
             };
             await spaceTypeRepository.AddAsync(entity);
             await uow.SaveChangesAsync();
@@ -57,7 +56,6 @@ public class SpaceTypeService(
             entity.Name = name;
             entity.SortOrder = input.SortOrder;
             entity.DefaultUsage = input.DefaultUsage;
-            entity.DefaultIsPreAllocatable = input.DefaultIsPreAllocatable;
             await SyncDefaultsAsync(id, input.DefaultAttributeIds);
             await uow.SaveChangesAsync();
         });
@@ -106,10 +104,6 @@ public class SpaceTypeService(
             CodeField,
             "Bu kod zaten kullanılıyor.",
             "SpaceType.CodeExists");
-        Guard.InvalidField(
-            input.DefaultIsPreAllocatable && input.DefaultUsage != SpaceUsage.Rentable,
-            nameof(input.DefaultIsPreAllocatable),
-            "Ön tahsise açık varsayılanı yalnız kiralanabilir kullanımda seçilebilir.");
         return (code, name);
     }
 

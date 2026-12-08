@@ -45,7 +45,7 @@
                             <option value="@space.Id.ToHashId()" selected="@(Model.SpaceId == space.Id)">@space.NamePath</option>
                         }
                     </select>
-                    <div class="form-hint">Yalnız kiralanabilir, paylaşımsız ve ön tahsise açık alanlar kabul edilir.</div>
+                    <div class="form-hint">Yalnız aktif ve kiralanabilir alanlar kabul edilir.</div>
                 }
                 <span class="form-error">@FieldError("SpaceId")</span>
             </div>

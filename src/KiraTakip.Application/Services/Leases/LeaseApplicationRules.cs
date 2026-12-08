@@ -75,7 +75,7 @@ public class LeaseApplicationRules(
             isGroupFlow && spaceIds.Count != 1,
             SpaceIdsField,
             "Paylaşımlı grup tek alan içerir.",
-            "Lease.GroupSpaceNotShared");
+            "LeaseGroup.SingleSpaceRequired");
 
         var accessScope = scopeReader.SpaceScope;
         var spaces = new List<LeaseSpaceContextDto>();
@@ -99,18 +99,6 @@ public class LeaseApplicationRules(
                 SpaceIdsField,
                 "Seçilen alan kiralanabilir değildir.",
                 "Lease.SpaceNotRentable");
-            if (isGroupFlow)
-                Guard.InvalidField(
-                    !space.IsShared,
-                    SpaceIdsField,
-                    "Paylaşımlı grup yalnız paylaşımlı alanlarda açılabilir.",
-                    "Lease.GroupSpaceNotShared");
-            else
-                Guard.InvalidField(
-                    space.IsShared,
-                    SpaceIdsField,
-                    "Paylaşımlı alan yalnız paylaşımlı grup akışında kiralanabilir.",
-                    "Lease.SharedSpaceGroupOnly");
             spaces.Add(space);
         }
 
@@ -227,18 +215,6 @@ public class LeaseApplicationRules(
                 SpaceIdsField,
                 "Seçilen alan kiralanabilir değildir.",
                 "Lease.SpaceNotRentable");
-            if (request.IsGroupFlow)
-                Guard.InvalidField(
-                    !space.IsShared,
-                    SpaceIdsField,
-                    "Paylaşımlı grup yalnız paylaşımlı alanlarda açılabilir.",
-                    "Lease.GroupSpaceNotShared");
-            else
-                Guard.InvalidField(
-                    space.IsShared,
-                    SpaceIdsField,
-                    "Paylaşımlı alan yalnız paylaşımlı grup akışında kiralanabilir.",
-                    "Lease.SharedSpaceGroupOnly");
             fresh.Add(space);
         }
 

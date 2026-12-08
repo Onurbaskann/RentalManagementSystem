@@ -54,18 +54,18 @@ public class PreAllocationServiceTests : IDisposable
 
     private DateTime Day(int offset) => _clock.Now.Date.AddDays(offset);
 
-    private async Task<int> NewRootAsync(bool preAllocatable = true)
+    private async Task<int> NewRootAsync()
     {
         var typeId = await _t.NewTypeAsync();
         return (await _t.Services.Spaces.CreateAsync(
-            Root(typeId, _t.NextCode()) with { IsPreAllocatable = preAllocatable })).Id;
+            Root(typeId, _t.NextCode()))).Id;
     }
 
     private async Task<int> NewChildAsync(int parentId)
     {
         var typeId = await _t.NewTypeAsync();
         return (await _t.Services.Spaces.CreateAsync(
-            Child(parentId, typeId, _t.NextCode()) with { IsPreAllocatable = true })).Id;
+            Child(parentId, typeId, _t.NextCode()))).Id;
     }
 
     private CreatePreAllocationInput Input(int spaceId, int tenantId, int startOffset = 10, int endOffset = 20, int holdDays = 5)
@@ -145,8 +145,6 @@ public class PreAllocationServiceTests : IDisposable
     [Theory]
     [InlineData("inactive", "PreAllocation.SpaceInactive")]
     [InlineData("notRentable", "PreAllocation.NotRentable")]
-    [InlineData("notPreAllocatable", "PreAllocation.NotPreAllocatable")]
-    [InlineData("sharedNotPreAllocatable", "PreAllocation.NotPreAllocatable")]
     [InlineData("holdPast", "PreAllocation.HoldUntilNotInFuture")]
     [InlineData("holdNow", "PreAllocation.HoldUntilNotInFuture")]
     [InlineData("startAfterEnd", "PreAllocation.StartAfterEnd")]
@@ -158,9 +156,7 @@ public class PreAllocationServiceTests : IDisposable
         switch (scenario)
         {
             case "inactive": await SetSpaceAsync(space, s => s.IsActive = false); break;
-            case "notRentable": await SetSpaceAsync(space, s => { s.IsPreAllocatable = false; s.Usage = SpaceUsage.NotRentable; }); break;
-            case "notPreAllocatable": await SetSpaceAsync(space, s => s.IsPreAllocatable = false); break;
-            case "sharedNotPreAllocatable": await SetSpaceAsync(space, s => { s.IsPreAllocatable = false; s.IsShared = true; }); break;
+            case "notRentable": await SetSpaceAsync(space, s => s.Usage = SpaceUsage.NotRentable); break;
             case "holdPast": input = input with { HoldUntil = _clock.Now.AddMinutes(-1) }; break;
             case "holdNow": input = input with { HoldUntil = _clock.Now }; break;
             case "startAfterEnd": input = input with { StartDate = Day(20), EndDate = Day(10) }; break;
@@ -299,17 +295,13 @@ public class PreAllocationServiceTests : IDisposable
     [Theory]
     [InlineData("inactive")]
     [InlineData("notRentable")]
-    [InlineData("notPreAllocatable")]
-    [InlineData("shared")]
     public async Task GetCreatableSpaces_IneligibleSpace_IsNotListed(string scenario)
     {
         var space = await NewRootAsync();
         switch (scenario)
         {
             case "inactive": await SetSpaceAsync(space, s => s.IsActive = false); break;
-            case "notRentable": await SetSpaceAsync(space, s => { s.IsPreAllocatable = false; s.Usage = SpaceUsage.NotRentable; }); break;
-            case "notPreAllocatable": await SetSpaceAsync(space, s => s.IsPreAllocatable = false); break;
-            case "shared": await SetSpaceAsync(space, s => { s.IsPreAllocatable = false; s.IsShared = true; }); break;
+            case "notRentable": await SetSpaceAsync(space, s => s.Usage = SpaceUsage.NotRentable); break;
         }
 
         var options = await CreateService().GetCreatableSpacesAsync();

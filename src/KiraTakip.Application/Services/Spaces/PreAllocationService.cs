@@ -38,8 +38,6 @@ public class PreAllocationService(
     private const string ReasonTooLongCode = "PreAllocation.ReasonTooLong";
     private const string SpaceInactiveCode = "PreAllocation.SpaceInactive";
     private const string NotRentableCode = "PreAllocation.NotRentable";
-    private const string NotPreAllocatableCode = "PreAllocation.NotPreAllocatable";
-    private const string SpaceSharedCode = "PreAllocation.SpaceShared";
     private const string HoldUntilNotInFutureCode = "PreAllocation.HoldUntilNotInFuture";
     private const string StartAfterEndCode = "PreAllocation.StartAfterEnd";
 
@@ -97,8 +95,6 @@ public class PreAllocationService(
         ThrowIfViolations(PreAllocationPolicy.GetCreateViolations(
             space.IsActive,
             space.Usage,
-            space.IsPreAllocatable,
-            space.IsShared,
             now,
             input.HoldUntil,
             input.StartDate,
@@ -228,8 +224,6 @@ public class PreAllocationService(
     {
         PreAllocationViolation.SpaceInactive => SpaceInactiveCode,
         PreAllocationViolation.NotRentable => NotRentableCode,
-        PreAllocationViolation.NotPreAllocatable => NotPreAllocatableCode,
-        PreAllocationViolation.SpaceShared => SpaceSharedCode,
         PreAllocationViolation.HoldUntilNotInFuture => HoldUntilNotInFutureCode,
         _ => StartAfterEndCode
     };
@@ -238,8 +232,6 @@ public class PreAllocationService(
     {
         PreAllocationViolation.SpaceInactive => "Pasif alana ön tahsis yapılamaz.",
         PreAllocationViolation.NotRentable => "Yalnız kiralanabilir alana ön tahsis yapılabilir.",
-        PreAllocationViolation.NotPreAllocatable => "Alan ön tahsise açık değil.",
-        PreAllocationViolation.SpaceShared => "Paylaşımlı alana ön tahsis yapılamaz.",
         PreAllocationViolation.HoldUntilNotInFuture => HoldUntilMessage,
         _ => "Başlangıç tarihi bitiş tarihinden sonra olamaz."
     };

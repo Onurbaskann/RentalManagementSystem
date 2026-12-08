@@ -2,8 +2,7 @@
 @model SpaceFieldsModel
 @{
     var f = Model.Form;
-    var typeDefaults = Model.Types.ToDictionary(t => t.Id.ToHashId(), t => new { usage = t.DefaultUsage.ToString(), preAllocatable = t.DefaultIsPreAllocatable });
-    var rentable = SpaceUsage.Rentable.ToString();
+    var typeDefaults = Model.Types.ToDictionary(t => t.Id.ToHashId(), t => new { usage = t.DefaultUsage.ToString() });
     var invalidUsage = ViewData.ModelState["Usage"] is { Errors.Count: > 0, AttemptedValue: { } usageText }
         && !string.Equals(usageText, f.Usage.ToString(), StringComparison.OrdinalIgnoreCase);
     var areaText = ViewData.ModelState["Area"] is { Errors.Count: > 0, AttemptedValue: { } area } ? area : null;
@@ -12,28 +11,16 @@
 
 <script type="application/json" id="space-type-defaults">@Json.Serialize(typeDefaults)</script>
 <div x-data="{
-        rentable: '@rentable',
         usage: '@(invalidUsage ? string.Empty : f.Usage.ToString())',
-        preAllocatable: @(f.IsPreAllocatable ? "true" : "false"),
-        shared: @(f.IsShared ? "true" : "false"),
         usageDirty: false,
-        preDirty: false,
         defaults: {},
         init() { this.defaults = JSON.parse(document.getElementById('space-type-defaults').textContent); },
-        normalize() {
-            if (this.usage !== this.rentable) { this.preAllocatable = false; this.shared = false; }
-            else if (this.preAllocatable) { this.shared = false; }
-        },
         onType(id) {
             const d = this.defaults[id];
             if (!d || @(Model.IsEdit ? "true" : "false")) return;
             if (!this.usageDirty) this.usage = d.usage;
-            if (!this.preDirty) this.preAllocatable = d.preAllocatable;
-            this.normalize();
         },
-        onUsage() { this.usageDirty = true; this.normalize(); },
-        onPre(checked) { this.preDirty = true; this.preAllocatable = checked; if (checked) this.shared = false; },
-        onShared(checked) { this.shared = checked; if (checked) this.preAllocatable = false; }
+        onUsage() { this.usageDirty = true; }
     }">
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
     @if (!Model.IsEdit)
@@ -94,19 +81,6 @@
     <textarea name="Description" rows="2" maxlength="@KiraTakip.Domain.Spaces.SpaceInputRules.DescriptionMaxLength" class="form-control">@f.Description</textarea>
     @Html.ValidationMessage("Description", null, new { @class = "form-error" })
 </div>
-<div class="flex flex-wrap gap-x-6 gap-y-2 mb-4">
-    <label class="flex items-center gap-2 transition-opacity" x-bind:class="usage !== rentable ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'">
-        <input type="checkbox" name="IsPreAllocatable" value="true" checked="@f.IsPreAllocatable" :checked="preAllocatable" :disabled="usage !== rentable" x-on:change="onPre($event.target.checked)" class="w-4 h-4 accent-primary cursor-pointer disabled:cursor-not-allowed" />
-        <span class="text-sm">Ön tahsise açık</span>
-    </label>
-    <label class="flex items-center gap-2 transition-opacity" x-bind:class="usage !== rentable ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'">
-        <input type="checkbox" name="IsShared" value="true" checked="@f.IsShared" :checked="shared" :disabled="usage !== rentable" x-on:change="onShared($event.target.checked)" class="w-4 h-4 accent-primary cursor-pointer disabled:cursor-not-allowed" />
-        <span class="text-sm">Paylaşımlı</span>
-    </label>
-</div>
-<p x-show="usage !== rentable" x-cloak class="form-hint -mt-2 mb-3">Ön tahsis ve paylaşımlı seçenekleri yalnızca kiralanabilir alanlarda aktiftir.</p>
-@Html.ValidationMessage("IsPreAllocatable", null, new { @class = "form-error" })
-@Html.ValidationMessage("IsShared", null, new { @class = "form-error" })
 @if (Model.ShowAddress)
 {
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">

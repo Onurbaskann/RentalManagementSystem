@@ -15,8 +15,6 @@ public record CreateSpaceInput(
     string? Description,
     decimal Area,
     SpaceUsage Usage,
-    bool IsPreAllocatable,
-    bool IsShared,
     SpaceAddressInput? Address);
 
 public record UpdateSpaceInput(
@@ -27,9 +25,7 @@ public record UpdateSpaceInput(
     int SortOrder,
     string? Description,
     decimal Area,
-    SpaceUsage Usage,
-    bool IsPreAllocatable,
-    bool IsShared);
+    SpaceUsage Usage);
 
 public record SpaceSaveResult(int Id, IReadOnlyList<SpaceChangeWarning> Warnings);
 
@@ -138,8 +134,6 @@ public record SpaceDetailDto(
     string? Description,
     decimal Area,
     SpaceUsage Usage,
-    bool IsPreAllocatable,
-    bool IsShared,
     bool IsActive,
     int Depth);
 
@@ -227,7 +221,6 @@ public record SpaceTypeInput(
     string Name,
     int SortOrder,
     SpaceUsage DefaultUsage,
-    bool DefaultIsPreAllocatable,
     IReadOnlyList<int>? DefaultAttributeIds);
 
 public record SpaceTypeDto(
@@ -236,7 +229,6 @@ public record SpaceTypeDto(
     string Name,
     int SortOrder,
     SpaceUsage DefaultUsage,
-    bool DefaultIsPreAllocatable,
     bool IsActive,
     IReadOnlyList<int> DefaultAttributeIds);
 

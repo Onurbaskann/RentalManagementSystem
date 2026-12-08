@@ -165,7 +165,7 @@ public class SpaceController(
                 : null;
             var result = await spaceService.CreateAsync(new CreateSpaceInput(
                 model.ParentId, model.SpaceTypeId, model.Code, model.Name, model.SortOrder, model.Description,
-                model.Area, model.Usage, model.IsPreAllocatable, model.IsShared, address));
+                model.Area, model.Usage, address));
             SetSuccess("Alan eklendi.", result.Warnings);
             return model.ParentId is int parentId
                 ? RedirectToTree(model.RootId, parentId, SpaceTabs.Children)
@@ -191,7 +191,7 @@ public class SpaceController(
         {
             var result = await spaceService.UpdateAsync(new UpdateSpaceInput(
                 id, model.ParentId, model.SpaceTypeId, model.Name, model.SortOrder, model.Description,
-                model.Area, model.Usage, model.IsPreAllocatable, model.IsShared));
+                model.Area, model.Usage));
             SetSuccess("Alan güncellendi.", result.Warnings);
             return RedirectToTree(model.RootId, id, SpaceTabs.General);
         }
@@ -391,9 +391,7 @@ public class SpaceController(
                 SortOrder = detail.SortOrder,
                 Description = detail.Description,
                 Area = detail.Area,
-                Usage = detail.Usage,
-                IsPreAllocatable = detail.IsPreAllocatable,
-                IsShared = detail.IsShared
+                Usage = detail.Usage
             },
             Types = types.Where(t => t.IsActive || t.Id == detail.SpaceTypeId).ToList(),
             Address = address ?? new SpaceAddressFormViewModel

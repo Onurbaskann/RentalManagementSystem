@@ -131,7 +131,6 @@ public class LeaseService(
                 row.Name,
                 row.NamePath,
                 row.Area,
-                row.IsShared,
                 depth,
                 DetermineNodeState(row, input, records, exclusions)));
             foreach (var child in byParent[row.Id]
@@ -150,7 +149,7 @@ public class LeaseService(
         IReadOnlyList<OccupancyRecord> records,
         OccupancyExclusions exclusions)
     {
-        if (row.Usage != SpaceUsage.Rentable || row.IsShared != input.SharedOnly)
+        if (row.Usage != SpaceUsage.Rentable)
             return LeaseSpaceNodeState.NotSelectable;
 
         var blockers = SpaceOccupancyPolicy.GetBlockers(

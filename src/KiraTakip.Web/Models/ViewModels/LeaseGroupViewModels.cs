@@ -150,7 +150,7 @@ public sealed class LeaseGroupRestructureViewModel
         SpacePath = SpacePath,
         SpaceArea = SpaceArea,
         SelectedSpaces = SpaceId.HasValue
-            ? [new LeaseSpaceOptionDto(SpaceId.Value, SpacePath, SpacePath, SpaceArea, true)]
+            ? [new LeaseSpaceOptionDto(SpaceId.Value, SpacePath, SpacePath, SpaceArea)]
             : [],
         StartDate = StartDate,
         EndDate = EndDate,

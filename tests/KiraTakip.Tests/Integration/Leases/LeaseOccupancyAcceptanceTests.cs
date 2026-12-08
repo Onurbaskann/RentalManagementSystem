@@ -229,7 +229,7 @@ public class LeaseOccupancyAcceptanceTests : IDisposable
     public async Task Group_OutOfScopePreAllocationRemoval_BlocksDraftAndKeepsPreAllocation()
     {
         var harness = new LeaseServiceTestHarness(_ctx);
-        var seed = await harness.SeedAsync(area: 60, isShared: true);
+        var seed = await harness.SeedAsync(area: 60);
         var tenantB = await harness.AddTenantAsync($"b{seed.Suffix}");
         var inScopeOther = await harness.AddSpaceAsync(seed, 30);
         var outOfScope = await harness.AddSpaceAsync(seed, 20);

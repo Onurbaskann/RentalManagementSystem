@@ -8,7 +8,7 @@ public sealed record BuildingDef(string ExcelName, string Code, int Order, bool 
 
 public sealed record FloorDef(string ExcelName, string Code, int Order);
 
-public sealed record SpaceTypeDef(SpaceKind Kind, string Code, string Name, bool PreAllocatable);
+public sealed record SpaceTypeDef(SpaceKind Kind, string Code, string Name);
 
 public sealed record CategoryDef(string ExcelValue, string Code, string Name);
 
@@ -84,16 +84,16 @@ public static class ImportRules
 
     public static readonly IReadOnlyList<SpaceTypeDef> SpaceTypes =
     [
-        new(SpaceKind.Building, "BINA", "Bina", false),
-        new(SpaceKind.Storey, "KAT", "Kat", false),
-        new(SpaceKind.Office, "OFIS", "Ofis", true),
-        new(SpaceKind.OpenOffice, "ACIK_OFIS", "Açık Ofis", false),
-        new(SpaceKind.Desk, "MASA", "Masa", true),
-        new(SpaceKind.Storage, "DEPO", "Depo", false),
-        new(SpaceKind.Incubation, "KULUCKA", "Kuluçka", false),
-        new(SpaceKind.Restaurant, "RESTORAN", "Restoran", false),
-        new(SpaceKind.Lab, "LAB", "Lab", false),
-        new(SpaceKind.Workshop, "ATOLYE", "Atölye", false)
+        new(SpaceKind.Building, "BINA", "Bina"),
+        new(SpaceKind.Storey, "KAT", "Kat"),
+        new(SpaceKind.Office, "OFIS", "Ofis"),
+        new(SpaceKind.OpenOffice, "ACIK_OFIS", "Açık Ofis"),
+        new(SpaceKind.Desk, "MASA", "Masa"),
+        new(SpaceKind.Storage, "DEPO", "Depo"),
+        new(SpaceKind.Incubation, "KULUCKA", "Kuluçka"),
+        new(SpaceKind.Restaurant, "RESTORAN", "Restoran"),
+        new(SpaceKind.Lab, "LAB", "Lab"),
+        new(SpaceKind.Workshop, "ATOLYE", "Atölye")
     ];
 
     public static readonly IReadOnlyList<CategoryDef> Categories =

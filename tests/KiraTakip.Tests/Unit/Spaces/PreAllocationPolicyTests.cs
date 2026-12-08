@@ -23,15 +23,13 @@ public class PreAllocationPolicyTests
         => Assert.Empty(Violations());
 
     [Theory]
-    [InlineData(false, SpaceUsage.Rentable, true, false, 1, PreAllocationViolation.SpaceInactive)]
-    [InlineData(true, SpaceUsage.Reservable, true, false, 1, PreAllocationViolation.NotRentable)]
-    [InlineData(true, SpaceUsage.NotRentable, true, false, 1, PreAllocationViolation.NotRentable)]
-    [InlineData(true, SpaceUsage.Rentable, false, false, 1, PreAllocationViolation.NotPreAllocatable)]
-    [InlineData(true, SpaceUsage.Rentable, true, true, 1, PreAllocationViolation.SpaceShared)]
-    [InlineData(true, SpaceUsage.Rentable, true, false, 0, PreAllocationViolation.HoldUntilNotInFuture)]
-    [InlineData(true, SpaceUsage.Rentable, true, false, -5, PreAllocationViolation.HoldUntilNotInFuture)]
-    public void GetCreateViolations_ShouldReportEachViolation(bool active, SpaceUsage usage, bool preAllocatable, bool shared, int holdDays, PreAllocationViolation expected)
-        => Assert.Equal([expected], Violations(active, usage, preAllocatable, shared, Now.AddDays(holdDays)));
+    [InlineData(false, SpaceUsage.Rentable, 1, PreAllocationViolation.SpaceInactive)]
+    [InlineData(true, SpaceUsage.Reservable, 1, PreAllocationViolation.NotRentable)]
+    [InlineData(true, SpaceUsage.NotRentable, 1, PreAllocationViolation.NotRentable)]
+    [InlineData(true, SpaceUsage.Rentable, 0, PreAllocationViolation.HoldUntilNotInFuture)]
+    [InlineData(true, SpaceUsage.Rentable, -5, PreAllocationViolation.HoldUntilNotInFuture)]
+    public void GetCreateViolations_ShouldReportEachViolation(bool active, SpaceUsage usage, int holdDays, PreAllocationViolation expected)
+        => Assert.Equal([expected], Violations(active, usage, Now.AddDays(holdDays)));
 
     [Fact]
     public void GetCreateViolations_StartAfterEnd_ShouldReport()
@@ -44,9 +42,9 @@ public class PreAllocationPolicyTests
     [Fact]
     public void GetCreateViolations_MultipleProblems_ShouldReportAll()
         => Assert.Equal(
-            [PreAllocationViolation.SpaceInactive, PreAllocationViolation.NotRentable, PreAllocationViolation.NotPreAllocatable,
-             PreAllocationViolation.SpaceShared, PreAllocationViolation.HoldUntilNotInFuture, PreAllocationViolation.StartAfterEnd],
-            Violations(false, SpaceUsage.NotRentable, false, true, Now, Now.AddDays(2), Now));
+            [PreAllocationViolation.SpaceInactive, PreAllocationViolation.NotRentable,
+             PreAllocationViolation.HoldUntilNotInFuture, PreAllocationViolation.StartAfterEnd],
+            Violations(false, SpaceUsage.NotRentable, Now, Now.AddDays(2), Now));
 
     [Theory]
     [InlineData(PreAllocationStatus.Active, 5, 10, true)]
@@ -150,13 +148,11 @@ public class PreAllocationPolicyTests
     private static IReadOnlyList<PreAllocationViolation> Violations(
         bool active = true,
         SpaceUsage usage = SpaceUsage.Rentable,
-        bool preAllocatable = true,
-        bool shared = false,
         DateTime? holdUntil = null,
         DateTime? start = null,
         DateTime? end = null)
         => PreAllocationPolicy.GetCreateViolations(
-            active, usage, preAllocatable, shared, Now,
+            active, usage, Now,
             holdUntil ?? Now.AddDays(1),
             start ?? Now.AddDays(10),
             end ?? Now.AddDays(20));

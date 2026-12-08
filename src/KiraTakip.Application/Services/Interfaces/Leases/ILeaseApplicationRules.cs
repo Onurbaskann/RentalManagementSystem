@@ -37,7 +37,7 @@ public interface ILeaseApplicationRules
 {
     /// <summary>
     /// Kilitsiz doğrulama: alanlar (var, kapsamda, aktif, kiralanabilir, tekrar yok, K52 iç içe yok), kiracı, tarih ve tarife.
-    /// isGroupFlow: true = tek alan ve paylaşımlı olmalı, false = paylaşımlı alan reddedilir (K27).
+    /// isGroupFlow: true = grup tek alan içerir. Alan tekli ya da grup akışında kiralanabilir; akışı kullanıcı seçer.
     /// rentedArea boşsa her alanın kendi m²'si kullanılır (E4). Doluluk bu metotta kontrol edilmez.
     /// </summary>
     Task<IReadOnlyList<ValidatedLeaseApplication>> ValidateApplicationDataAsync(

@@ -482,7 +482,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 Id = area.SpaceId,
                 area.Space.Name,
                 area.Space.Area,
-                area.Space.IsShared,
                 area.Space.Path
             })
             .Distinct()
@@ -490,7 +489,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
 
         var names = await LoadAncestorNamesAsync(rows.Select(row => row.Path));
         return rows
-            .Select(row => new LeaseSpaceOptionDto(row.Id, row.Name, BuildNamePath(row.Path, row.Name, names), row.Area, row.IsShared))
+            .Select(row => new LeaseSpaceOptionDto(row.Id, row.Name, BuildNamePath(row.Path, row.Name, names), row.Area))
             .OrderBy(option => option.NamePath, StringComparer.CurrentCulture)
             .ToList();
     }
@@ -524,7 +523,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 space.Usage,
                 space.Area,
                 space.Path,
-                space.IsShared,
                 space.IsActive
             })
             .FirstOrDefaultAsync();
@@ -540,7 +538,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             row.Area,
             row.Path,
             BuildNamePath(row.Path, row.Name, names),
-            row.IsShared,
             row.IsActive);
     }
 
@@ -594,7 +591,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 space.Name,
                 space.Path,
                 space.Area,
-                space.IsShared,
                 space.Usage,
                 space.SortOrder
             })
@@ -609,7 +605,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 BuildNamePath(row.Path, row.Name, names),
                 row.Path,
                 row.Area,
-                row.IsShared,
                 row.Usage,
                 row.SortOrder))
             .ToList();
@@ -623,7 +618,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
 
         var rows = (await ctx.Spaces.AsNoTracking()
                 .Where(space => ids.Contains(space.Id))
-                .Select(space => new { space.Id, space.Name, space.Path, space.Area, space.IsShared })
+                .Select(space => new { space.Id, space.Name, space.Path, space.Area })
                 .ToListAsync())
             .Where(row => scope.Includes(row.Path))
             .ToList();
@@ -631,7 +626,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
 
         return rows
             .Select(row => new LeaseSpaceOptionDto(
-                row.Id, row.Name, BuildNamePath(row.Path, row.Name, names), row.Area, row.IsShared))
+                row.Id, row.Name, BuildNamePath(row.Path, row.Name, names), row.Area))
             .OrderBy(option => option.NamePath, StringComparer.CurrentCulture)
             .ToList();
     }

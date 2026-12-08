@@ -32,7 +32,7 @@ public partial class LeaseController
         if (spaceId.HasValue)
         {
             var options = await leaseService.GetSpaceOptionsAsync([spaceId.Value]);
-            if (options.Any(space => space.IsShared))
+            if (options.Count > 0)
             {
                 viewModel.SpaceId = spaceId;
                 viewModel.SelectedSpaces = options;
@@ -415,7 +415,7 @@ public partial class LeaseController
     }
 
     private static List<LeaseSpaceOptionDto> FixedSpaceOption(int? spaceId, string path, decimal area)
-        => spaceId.HasValue ? [new LeaseSpaceOptionDto(spaceId.Value, path, path, area, true)] : [];
+        => spaceId.HasValue ? [new LeaseSpaceOptionDto(spaceId.Value, path, path, area)] : [];
 
     private List<LeaseGroupMemberInput> BuildGroupMemberInputs(LeaseGroupFormViewModel viewModel)
         => viewModel.Members

@@ -79,17 +79,17 @@ internal static class SpaceTestData
     public static SpaceAddressInput Blank { get; } = new("", " ", "", "");
 
     public static SpaceTypeInput TypeInput(string code, string name = "Test Turu")
-        => new(code, name, 1, SpaceUsage.Rentable, false, null);
+        => new(code, name, 1, SpaceUsage.Rentable, null);
 
     public static CreateSpaceInput Root(int typeId, string code, decimal area = 100m, SpaceUsage usage = SpaceUsage.Rentable)
-        => new(null, typeId, code, $"Ad {code}", 1, null, area, usage, false, false, Address);
+        => new(null, typeId, code, $"Ad {code}", 1, null, area, usage, Address);
 
     public static CreateSpaceInput Child(int parentId, int typeId, string code, decimal area = 10m, SpaceUsage usage = SpaceUsage.Rentable)
-        => new(parentId, typeId, code, $"Ad {code}", 1, null, area, usage, false, false, null);
+        => new(parentId, typeId, code, $"Ad {code}", 1, null, area, usage, null);
 
     public static UpdateSpaceInput Update(Space space)
         => new(space.Id, space.ParentId, space.SpaceTypeId, space.Name, space.SortOrder, space.Description,
-            space.Area, space.Usage, space.IsPreAllocatable, space.IsShared);
+            space.Area, space.Usage);
 
     public static string NewUid() => Guid.NewGuid().ToString("N")[..8];
 

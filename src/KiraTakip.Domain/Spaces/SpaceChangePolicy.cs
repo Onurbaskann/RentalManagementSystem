@@ -5,9 +5,7 @@ namespace KiraTakip.Domain.Spaces;
 public sealed record SpaceState(
     int? ParentId,
     SpaceUsage Usage,
-    decimal Area,
-    bool IsPreAllocatable,
-    bool IsShared);
+    decimal Area);
 
 public sealed record OpenRecordFlags(bool OpenLease, bool ActivePreAllocation, bool OpenReservation)
 {
@@ -33,10 +31,6 @@ public enum SpaceChangeViolation
     UsageChangeWithOpenRecords = 4,
     UsageChangeWithOpenReservation = 5,
     NestedReservable = 6,
-    SharedChangeWithOpenRecords = 7,
-    PreAllocatableRequiresRentable = 8,
-    SharedRequiresRentable = 9,
-    PreAllocatableAndSharedConflict = 10,
     DeactivateWithOpenRecords = 11,
     ActivateWithInactiveParent = 12,
     DeleteWithOpenRecords = 13,
@@ -88,11 +82,6 @@ public static class SpaceChangePolicy
 
         if (requested.Usage != current.Usage)
             AddUsageViolations(current.Usage, requested.Usage, openRecords, hasReservableAncestorOrDescendant, violations);
-
-        if (requested.IsShared != current.IsShared && openRecords.Any)
-            violations.Add(SpaceChangeViolation.SharedChangeWithOpenRecords);
-
-        AddFlagViolations(requested, violations);
 
         return violations;
     }
@@ -149,15 +138,5 @@ public static class SpaceChangePolicy
 
         if (hasReservableAncestorOrDescendant)
             violations.Add(SpaceChangeViolation.NestedReservable);
-    }
-
-    private static void AddFlagViolations(SpaceState state, List<SpaceChangeViolation> violations)
-    {
-        if (state.IsPreAllocatable && state.Usage != SpaceUsage.Rentable)
-            violations.Add(SpaceChangeViolation.PreAllocatableRequiresRentable);
-        if (state.IsShared && state.Usage != SpaceUsage.Rentable)
-            violations.Add(SpaceChangeViolation.SharedRequiresRentable);
-        if (state.IsPreAllocatable && state.IsShared)
-            violations.Add(SpaceChangeViolation.PreAllocatableAndSharedConflict);
     }
 }

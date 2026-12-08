@@ -23,7 +23,7 @@
     var canCreateReservation = await PermissionService.HasPermissionAsync(PermissionCatalog.Reservation.Create);
     var canViewReservationRule = await PermissionService.HasPermissionAsync(PermissionCatalog.ReservationRateRule.Module);
     var showLease = selected.IsActive && selected.Usage == SpaceUsage.Rentable && canCreateLease;
-    var showPreAllocate = selected.IsPreAllocatable && selected.IsActive && !selected.IsShared && selected.Usage == SpaceUsage.Rentable && canPreAllocate;
+    var showPreAllocate = selected.IsActive && selected.Usage == SpaceUsage.Rentable && canPreAllocate;
     var showReservation = selected.IsActive && selected.Usage == SpaceUsage.Reservable && canCreateReservation;
     var showActions = (selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate) || canDelete;
     var children = node.Children;
@@ -345,14 +345,6 @@
                 <div class="card-value text-[20px] mb-2">@node.SpaceTypeName</div>
                 <div class="flex flex-wrap gap-1.5">
                     <span class="badge @SpaceDisplay.UsageBadge(selected.Usage)">@SpaceDisplay.Usage(selected.Usage)</span>
-                    @if (selected.IsShared)
-                    {
-                        <span class="badge badge-surek">Paylaşımlı</span>
-                    }
-                    @if (selected.IsPreAllocatable)
-                    {
-                        <span class="badge badge-bos">Ön tahsise açık</span>
-                    }
                 </div>
             </div>
             <div class="card">

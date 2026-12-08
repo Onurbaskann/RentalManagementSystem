@@ -66,15 +66,31 @@ public class LeaseGroupServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateGroup_ShouldRejectNonSharedSpace()
+    public async Task CreateGroup_ShouldAcceptAnyActiveRentableSpace()
     {
         var (seed, tenantB) = await SeedAsync();
         var space = await _harness.AddSpaceAsync(seed, 60);
 
-        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30), unitId: space.Id));
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30), unitId: space.Id);
 
-        Assert.Equal("Lease.GroupSpaceNotShared", exception.Code);
+        Assert.Equal(2, (await LoadLeasesAsync(group.Id)).Count);
+    }
+
+    [Fact]
+    public async Task SameSpace_ShouldAcceptGroupFlowAndSingleFlow_WhenNoConflict()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
+        await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
+            new ApproveLeaseGroupInput(
+                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
+        _context.ChangeTracker.Clear();
+
+        var single = await _harness.CreateDraftAsync(seed, End.AddDays(1), End.AddDays(366));
+
+        Assert.Equal(LeaseStatus.Draft, single.Status);
     }
 
     [Fact]
@@ -124,7 +140,7 @@ public class LeaseGroupServiceTests : IDisposable
             _harness.CreateDraftAsync(seed, new DateTime(2031, 1, 1), new DateTime(2031, 12, 31)));
 
         Assert.Equal("Lease.OpenApplicationConflict", secondGroup.Code);
-        Assert.Equal("Lease.SharedSpaceGroupOnly", single.Code);
+        Assert.Equal("Lease.OpenApplicationConflict", single.Code);
     }
 
     [Fact]
@@ -382,7 +398,7 @@ public class LeaseGroupServiceTests : IDisposable
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SeedAsync()
     {
-        var seed = await _harness.SeedAsync(area: 60, isShared: true);
+        var seed = await _harness.SeedAsync(area: 60);
         return (seed, await _harness.AddTenantAsync($"b{seed.Suffix}"));
     }
 

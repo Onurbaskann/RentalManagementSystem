@@ -6,8 +6,6 @@ public enum PreAllocationViolation
 {
     SpaceInactive = 1,
     NotRentable = 2,
-    NotPreAllocatable = 3,
-    SpaceShared = 4,
     HoldUntilNotInFuture = 5,
     StartAfterEnd = 6
 }
@@ -20,8 +18,6 @@ public static class PreAllocationPolicy
     public static IReadOnlyList<PreAllocationViolation> GetCreateViolations(
         bool spaceIsActive,
         SpaceUsage usage,
-        bool isPreAllocatable,
-        bool isShared,
         DateTime now,
         DateTime holdUntil,
         DateTime start,
@@ -34,12 +30,6 @@ public static class PreAllocationPolicy
 
         if (usage != SpaceUsage.Rentable)
             violations.Add(PreAllocationViolation.NotRentable);
-
-        if (!isPreAllocatable)
-            violations.Add(PreAllocationViolation.NotPreAllocatable);
-
-        if (isShared)
-            violations.Add(PreAllocationViolation.SpaceShared);
 
         if (holdUntil <= now)
             violations.Add(PreAllocationViolation.HoldUntilNotInFuture);

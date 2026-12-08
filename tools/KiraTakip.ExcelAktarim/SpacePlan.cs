@@ -16,7 +16,6 @@ public sealed class PlannedSpace
     public string? Description { get; set; }
     public PlannedAddress? Address { get; set; }
     public int? SourceRow { get; init; }
-    public bool IsShared { get; set; }
     public PlannedSpace? Parent { get; private set; }
     public List<PlannedSpace> Children { get; } = [];
     public int Depth { get; set; }

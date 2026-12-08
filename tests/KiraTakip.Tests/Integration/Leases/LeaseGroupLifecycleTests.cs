@@ -445,7 +445,7 @@ public class LeaseGroupLifecycleTests : IDisposable
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SeedAsync()
     {
-        var seed = await _harness.SeedAsync(area: 60, isShared: true);
+        var seed = await _harness.SeedAsync(area: 60);
         return (seed, await _harness.AddTenantAsync($"b{seed.Suffix}"));
     }
 

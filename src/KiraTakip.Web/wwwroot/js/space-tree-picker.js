@@ -49,7 +49,7 @@
             pickerOpen: {},
             pickerCollapsed: {},
             selectedSpaces: (cfg.selected || []).map(s => ({
-                id: Number(s.id), namePath: s.namePath, area: Number(s.area || 0), isShared: !!s.isShared
+                id: Number(s.id), namePath: s.namePath, area: Number(s.area || 0)
             })),
 
             pickerTenantId() { return this.pickerShared ? null : (Number(this.tenantId) || null); },
@@ -95,7 +95,6 @@
                 const tenantId = this.pickerTenantId();
                 if (tenantId) params.set('tenantId', tenantId);
                 if (this.pickerLeaseId) params.set('leaseId', this.pickerLeaseId);
-                if (this.pickerShared) params.set('shared', 'true');
                 try {
                     const response = await fetch(`${this.pickerTreeUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
                     if (!response.ok) throw new Error('Alan ağacı alınamadı.');
@@ -174,7 +173,7 @@
             toggleNode(tree, node) {
                 if (this.nodeDisabled(tree, node)) return;
                 if (this.isSelected(node.id)) { this.removeSpace(node.id); return; }
-                const entry = { id: node.id, namePath: node.namePath, area: Number(node.area || 0), isShared: !!node.isShared };
+                const entry = { id: node.id, namePath: node.namePath, area: Number(node.area || 0) };
                 this.selectedSpaces = this.pickerMultiple ? [...this.selectedSpaces, entry] : [entry];
             },
 

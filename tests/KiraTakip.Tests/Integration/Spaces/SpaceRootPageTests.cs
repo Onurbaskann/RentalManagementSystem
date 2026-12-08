@@ -18,7 +18,7 @@ public sealed class SpaceRootPageTests(DatabaseFixture fixture) : ScopeTestBase(
 
     private async Task<int> NewRootAsync(int typeId, string code, SpaceAddressInput? address = null, SpaceUsage usage = SpaceUsage.Rentable)
         => (await Global.Spaces.CreateAsync(new CreateSpaceInput(
-            null, typeId, code, $"Ad {code}", 1, null, 100m, usage, false, false, address ?? Address))).Id;
+            null, typeId, code, $"Ad {code}", 1, null, 100m, usage, address ?? Address))).Id;
 
     private async Task<int> AddChildAsync(int parentId, int typeId, string code, SpaceUsage usage = SpaceUsage.Rentable)
         => (await Global.Spaces.CreateAsync(Child(parentId, typeId, code, 10m, usage))).Id;

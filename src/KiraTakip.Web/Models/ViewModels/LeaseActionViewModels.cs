@@ -34,7 +34,6 @@ public class GetLeaseSpaceTreeViewModel
     public DateTime EndDate { get; set; }
     public int? TenantId { get; set; }
     public int? LeaseId { get; set; }
-    public bool Shared { get; set; }
 }
 
 /// <summary>Taslak açılınca dönüşecek / kaldırılacak ön tahsis önizlemesi GET sorgusu.</summary>

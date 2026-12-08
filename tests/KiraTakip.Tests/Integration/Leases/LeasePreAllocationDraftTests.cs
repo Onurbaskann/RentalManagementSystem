@@ -197,7 +197,7 @@ public class LeasePreAllocationDraftTests : IDisposable
     [Fact]
     public async Task CreateGroup_ShouldConvertMemberPreAllocationOnGroupSpaceAndRemoveOthers()
     {
-        var seed = await _harness.SeedAsync(area: 60, isShared: true);
+        var seed = await _harness.SeedAsync(area: 60);
         var tenantB = await _harness.AddTenantAsync($"b{seed.Suffix}");
         var other = await _harness.AddSpaceAsync(seed, 30);
         var preA = await _pre.AddAsync(other.Id, seed.TenantId, Hold);
@@ -237,7 +237,7 @@ public class LeasePreAllocationDraftTests : IDisposable
     [Fact]
     public async Task CreateGroup_ShouldRequireConfirmationForMemberPreAllocationRemoval()
     {
-        var seed = await _harness.SeedAsync(area: 60, isShared: true);
+        var seed = await _harness.SeedAsync(area: 60);
         var tenantB = await _harness.AddTenantAsync($"b{seed.Suffix}");
         var other = await _harness.AddSpaceAsync(seed, 30);
         var preB = await _pre.AddAsync(other.Id, tenantB, Hold);

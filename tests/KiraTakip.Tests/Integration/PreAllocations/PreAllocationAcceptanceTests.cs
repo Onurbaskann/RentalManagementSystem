@@ -14,8 +14,7 @@ namespace KiraTakip.Tests.Integration.PreAllocations;
 
 /// <summary>
 /// Q7a: analiz §3.1 (Kat 1) ve §4.1 (kurallar 1-9) kabul testleri.
-/// Kural 6'nın servis tarafı (SpaceShared) PreAllocationServiceTests'teki sharedNotPreAllocatable vakasında sınanır;
-/// burada DB check'i (CK_Alanlar_Bayraklar) doğrulanır.
+/// Kural 6: ön tahsis, aktif ve kiralanabilir her alana bayraksız yapılabilir.
 /// Kural 9 (süre dolumu, uzatma) PreAllocationServiceTests.Extend_HoldElapsedButStatusActive_IsRejected,
 /// Cancel_HoldElapsedButStatusActive_IsRejected ve PreAllocationExpirationServiceTests ile kapsanır.
 /// Kural 3'ün "kaldırıldı, neden" kısmı LeasePreAllocationDraftTests.CreateDraft_ShouldRemoveConfirmedPreAllocationOnOtherSpace ile,
@@ -96,10 +95,10 @@ public class PreAllocationAcceptanceTests : IDisposable
     }
 
     [Fact]
-    public async Task Rule1_PreAllocationIsOptional_FlaggedSpaceCanBeLeasedDirectly()
+    public async Task Rule1_PreAllocationIsOptional_SpaceCanBeLeasedDirectly()
     {
         var k = await KitAsync();
-        var office = await k.RootAsync(preAllocatable: true);
+        var office = await k.RootAsync();
         var tenant = await k.Pre.NewTenantAsync();
 
         var lease = await k.DraftAsync(tenant.Id, [office.Id]);
@@ -197,14 +196,15 @@ public class PreAllocationAcceptanceTests : IDisposable
     }
 
     [Fact]
-    public async Task Rule6_SharedSpace_CannotBePreAllocated()
+    public async Task Rule6_ActiveRentableSpace_CanBePreAllocated_WithoutAnyFlag()
     {
-        // K58 DB düzeyinde zorlanır (CK_Alanlar_Bayraklar): ön tahsise açık alan paylaşımlı yapılamaz,
-        // dolayısıyla servisin SpaceShared kodu için ayrı kurulum mümkün değil.
         var k = await KitAsync();
-        var space = await k.RootAsync(preAllocatable: true);
+        var space = await k.RootAsync();
+        var tenant = await k.Pre.NewTenantAsync();
 
-        await Assert.ThrowsAnyAsync<DbUpdateException>(() => k.SetSharedAsync(space.Id));
+        var id = await k.CreatePreAsync(space.Id, tenant.Id);
+
+        Assert.Equal(PreAllocationStatus.Active, (await k.LoadPreAsync(id)).Status);
     }
 
     [Fact]

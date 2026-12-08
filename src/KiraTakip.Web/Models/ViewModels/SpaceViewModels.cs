@@ -19,8 +19,6 @@ public class SpaceFormViewModel
     public string? Description { get; set; }
     public decimal Area { get; set; }
     public SpaceUsage Usage { get; set; } = SpaceUsage.Rentable;
-    public bool IsPreAllocatable { get; set; }
-    public bool IsShared { get; set; }
     public string City { get; set; } = string.Empty;
     public string District { get; set; } = string.Empty;
     public string Neighborhood { get; set; } = string.Empty;
@@ -252,7 +250,6 @@ public class SpaceTypeFormViewModel
     public string Name { get; set; } = string.Empty;
     public int SortOrder { get; set; } = 1;
     public SpaceUsage DefaultUsage { get; set; } = SpaceUsage.Rentable;
-    public bool DefaultIsPreAllocatable { get; set; }
     public List<int> DefaultAttributeIds { get; set; } = new();
     public List<SpaceAttributeDto> AttributeCandidates { get; set; } = new();
 }

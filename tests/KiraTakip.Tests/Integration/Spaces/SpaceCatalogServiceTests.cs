@@ -44,7 +44,7 @@ public class SpaceCatalogServiceTests : IDisposable
     public async Task SpaceType_CreateAndUpdate_RejectUndefinedDefaultUsage_WithoutWriting()
     {
         var input = TypeInput($"ZT{_uid}");
-        var invalid = input with { DefaultUsage = (SpaceUsage)99, DefaultIsPreAllocatable = false };
+        var invalid = input with { DefaultUsage = (SpaceUsage)99 };
         var create = await Assert.ThrowsAsync<BusinessValidationException>(() => _svc.Types.CreateAsync(invalid));
         Assert.Equal("DefaultUsage", create.Field);
         Assert.False(await _ctx.SpaceTypes.AnyAsync(type => type.Code == input.Code));

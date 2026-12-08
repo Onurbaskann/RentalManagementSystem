@@ -97,10 +97,7 @@ public static class SpacePlanner
 
         var sharedRowNumbers = sharedRows.Select(r => r.RowNumber).ToHashSet();
         foreach (var node in plan.All.Where(n => n.SourceRow is { } row && sharedRowNumbers.Contains(row)))
-        {
-            node.IsShared = true;
             node.Description = ImportConstants.SharedDescription;
-        }
 
         Validate(plan);
         return plan;

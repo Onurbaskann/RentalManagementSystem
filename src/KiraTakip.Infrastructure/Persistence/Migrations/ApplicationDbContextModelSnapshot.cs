@@ -2824,14 +2824,6 @@ namespace KiraTakip.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("IsPreAllocatable")
-                        .HasColumnType("bit")
-                        .HasColumnName("OnTahsiseAcik");
-
-                    b.Property<bool>("IsShared")
-                        .HasColumnType("bit")
-                        .HasColumnName("Paylasimli");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2888,8 +2880,6 @@ namespace KiraTakip.Migrations
 
                     b.ToTable("Alanlar", t =>
                         {
-                            t.HasCheckConstraint("CK_Alanlar_Bayraklar", "(([OnTahsiseAcik] = 0 AND [Paylasimli] = 0) OR [Kullanim] = 1) AND NOT ([OnTahsiseAcik] = 1 AND [Paylasimli] = 1)");
-
                             t.HasCheckConstraint("CK_Alanlar_Derinlik", "[Derinlik] BETWEEN 0 AND 19");
 
                             t.HasCheckConstraint("CK_Alanlar_UstAlan", "[UstAlanId] IS NULL OR [UstAlanId] <> [Id]");
@@ -3234,10 +3224,6 @@ namespace KiraTakip.Migrations
                     b.Property<string>("CreatedBy")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("DefaultIsPreAllocatable")
-                        .HasColumnType("bit")
-                        .HasColumnName("VarsayilanOnTahsis");
 
                     b.Property<int>("DefaultUsage")
                         .HasColumnType("int")

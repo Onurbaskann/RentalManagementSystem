@@ -18,8 +18,5 @@ public class SpaceType : BaseEntity
     [Column("VarsayilanKullanim")]
     public SpaceUsage DefaultUsage { get; set; } = SpaceUsage.Rentable;
 
-    [Column("VarsayilanOnTahsis")]
-    public bool DefaultIsPreAllocatable { get; set; }
-
     public ICollection<SpaceTypeDefaultAttribute> DefaultAttributes { get; set; } = new List<SpaceTypeDefaultAttribute>();
 }

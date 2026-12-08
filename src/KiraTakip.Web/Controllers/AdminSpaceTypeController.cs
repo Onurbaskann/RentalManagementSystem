@@ -61,7 +61,6 @@ public class AdminSpaceTypeController(
             Name = type.Name,
             SortOrder = type.SortOrder,
             DefaultUsage = type.DefaultUsage,
-            DefaultIsPreAllocatable = type.DefaultIsPreAllocatable,
             DefaultAttributeIds = type.DefaultAttributeIds.ToList()
         }));
     }
@@ -107,5 +106,5 @@ public class AdminSpaceTypeController(
     }
 
     private static SpaceTypeInput ToInput(SpaceTypeFormViewModel model)
-        => new(model.Code, model.Name, model.SortOrder, model.DefaultUsage, model.DefaultIsPreAllocatable, model.DefaultAttributeIds);
+        => new(model.Code, model.Name, model.SortOrder, model.DefaultUsage, model.DefaultAttributeIds);
 }

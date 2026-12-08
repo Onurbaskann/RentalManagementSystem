@@ -145,9 +145,6 @@ public partial class LeaseController(
 
         if (canCreateGroup && (!canCreate || tur == LeaseCreateRoutes.SharedType))
             return await CreateGroupFormAsync(spaceId, tenantId);
-        if (canCreateGroup && spaceId.HasValue
-            && (await leaseService.GetSpaceOptionsAsync([spaceId.Value])).Any(space => space.IsShared))
-            return RedirectToAction(nameof(Create), new { spaceId, tenantId, tur = LeaseCreateRoutes.SharedType });
 
         var viewModel = new CreateLeaseViewModel
         {
@@ -734,7 +731,7 @@ public partial class LeaseController(
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var nodes = await leaseService.GetSpaceTreeAsync(new GetLeaseSpaceTreeInput(
-            query.RootId, query.StartDate, query.EndDate, query.TenantId, query.LeaseId, query.Shared));
+            query.RootId, query.StartDate, query.EndDate, query.TenantId, query.LeaseId));
 
         return Json(new
         {
@@ -746,7 +743,6 @@ public partial class LeaseController(
                 name = node.Name,
                 namePath = node.NamePath,
                 area = node.Area,
-                isShared = node.IsShared,
                 depth = node.Depth,
                 state = node.State.ToString(),
                 selectable = node.IsSelectable
@@ -813,7 +809,7 @@ public partial class LeaseController(
             ? await leaseService.GetSpaceOptionsAsync(viewModel.SpaceIds)
             : viewModel.Areas
                 .Select(area => new LeaseSpaceOptionDto(
-                    area.SpaceId, area.NamePath, area.NamePath, area.Area, false))
+                    area.SpaceId, area.NamePath, area.NamePath, area.Area))
                 .ToList();
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();

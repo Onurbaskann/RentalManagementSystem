@@ -109,19 +109,13 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
         return task;
     }
 
-    public async Task<LeaseServiceTestHarness.Seed> SeedAsync(bool preAllocatable = false)
+    public async Task<LeaseServiceTestHarness.Seed> SeedAsync()
     {
         await using var ctx = Fixture.CreateContext();
         var seed = await new LeaseServiceTestHarness(ctx).SeedAsync(area: 100);
         _trash.UserIds.AddRange([seed.ApplicantId, seed.ReviewerId]);
         _trash.TenantIds.Add(seed.TenantId);
         await TrackSpaceAsync(ctx, seed.SpaceId);
-        if (preAllocatable)
-        {
-            await ctx.Spaces.Where(space => space.Id == seed.SpaceId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(space => space.IsPreAllocatable, true));
-        }
-
         return seed;
     }
 
@@ -133,17 +127,11 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
         return id;
     }
 
-    public async Task<int> AddRootAsync(LeaseServiceTestHarness.Seed seed, bool preAllocatable = false)
+    public async Task<int> AddRootAsync(LeaseServiceTestHarness.Seed seed)
     {
         await using var ctx = Fixture.CreateContext();
         var space = await new LeaseServiceTestHarness(ctx).AddSpaceAsync(seed, 40);
         await TrackSpaceAsync(ctx, space.Id);
-        if (preAllocatable)
-        {
-            await ctx.Spaces.Where(item => item.Id == space.Id)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsPreAllocatable, true));
-        }
-
         return space.Id;
     }
 

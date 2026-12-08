@@ -49,7 +49,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
     public IReadOnlyCollection<LeaseRateOverrideInput> Rates(Seed seed)
         => [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1000, CalculationMethod.Fixed, 20)];
 
-    public async Task<Seed> SeedAsync(decimal area = 50, bool isShared = false)
+    public async Task<Seed> SeedAsync(decimal area = 50)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"SNP-{suffix}", Name = $"Anlık Kiracı {suffix}" };
@@ -61,11 +61,6 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             type.Code == BorcTipiConsts.Kira);
         rentChargeType.IsActive = true;
         var space = await SpaceTestSeed.AddRootAsync(context, $"Anlık Alan {suffix}", area);
-        if (isShared)
-        {
-            space.IsShared = true;
-            await context.SaveChangesAsync();
-        }
         return new Seed(
             suffix,
             space.Id,

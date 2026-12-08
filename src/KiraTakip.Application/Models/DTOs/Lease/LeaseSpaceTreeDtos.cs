@@ -13,7 +13,7 @@ public enum LeaseSpaceNodeState
     Occupied = 3,
     /// <summary>Seçilemez: tarih aralığında başka kiracının aktif ön tahsisi var (ata/torun dahil).</summary>
     PreAllocated = 4,
-    /// <summary>Seçilemez: kiralanabilir değil ya da paylaşım türü bu forma uymuyor (yalnız yapı düğümü).</summary>
+    /// <summary>Seçilemez: kiralanabilir değil (yalnız yapı düğümü).</summary>
     NotSelectable = 5
 }
 
@@ -24,7 +24,6 @@ public sealed record LeaseSpaceTreeRow(
     string NamePath,
     string Path,
     decimal Area,
-    bool IsShared,
     SpaceUsage Usage,
     int SortOrder);
 
@@ -34,7 +33,6 @@ public sealed record LeaseSpaceTreeNodeDto(
     string Name,
     string NamePath,
     decimal Area,
-    bool IsShared,
     int Depth,
     LeaseSpaceNodeState State)
 {
@@ -46,15 +44,13 @@ public sealed record LeaseSpaceRootDto(int Id, string Name);
 /// <summary>
 /// Kök başına ağaç sorgusu. TenantId boşsa kiracının kendi ön tahsisi ayrıştırılmaz (grup formu).
 /// LeaseId verilirse o sözleşmenin kendi tuttuğu aralık doluluk sayılmaz (taslak düzenleme).
-/// SharedOnly: true = paylaşımlı alanlar seçilebilir (grup akışı), false = paylaşımsız alanlar.
 /// </summary>
 public sealed record GetLeaseSpaceTreeInput(
     int RootId,
     DateTime StartDate,
     DateTime EndDate,
     int? TenantId,
-    int? LeaseId,
-    bool SharedOnly = false);
+    int? LeaseId);
 
 /// <summary>
 /// Taslak açılınca ön tahsise ne olacağının önizlemesi. ToRemove yalnız kapsamdaki ön tahsisleri ad ve tarihle

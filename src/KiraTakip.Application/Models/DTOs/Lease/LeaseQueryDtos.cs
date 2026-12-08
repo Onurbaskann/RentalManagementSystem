@@ -71,15 +71,13 @@ public record LeaseSpaceContextDto(
     decimal Area,
     string Path,
     string NamePath,
-    bool IsShared,
     bool IsActive);
 
 public record LeaseSpaceOptionDto(
     int Id,
     string Name,
     string NamePath,
-    decimal Area,
-    bool IsShared);
+    decimal Area);
 
 public record TenantLeaseAreaPathsDto(string LeaseNo, IReadOnlyList<string> AreaPaths);
 

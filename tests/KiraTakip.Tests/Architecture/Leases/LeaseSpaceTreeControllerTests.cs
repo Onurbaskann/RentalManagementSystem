@@ -43,8 +43,8 @@ public class LeaseSpaceTreeControllerTests
     public async Task SpaceTree_ShouldReturnFlatNodeJsonFromServiceWithoutReadingScopeItself()
     {
         var service = StubLeaseService.Create(
-            new LeaseSpaceTreeNodeDto(1, null, "Bina", "Bina", 100m, false, 0, LeaseSpaceNodeState.Occupied),
-            new LeaseSpaceTreeNodeDto(2, 1, "Ofis", "Bina / Ofis", 40m, false, 1, LeaseSpaceNodeState.OwnPreAllocation));
+            new LeaseSpaceTreeNodeDto(1, null, "Bina", "Bina", 100m, 0, LeaseSpaceNodeState.Occupied),
+            new LeaseSpaceTreeNodeDto(2, 1, "Ofis", "Bina / Ofis", 40m, 1, LeaseSpaceNodeState.OwnPreAllocation));
         var controller = new LeaseController(service, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, TestBusinessClock.Create());
 
         var result = await controller.SpaceTree(new GetLeaseSpaceTreeViewModel
@@ -68,7 +68,7 @@ public class LeaseSpaceTreeControllerTests
         Assert.True(nodes[1].GetProperty("selectable").GetBoolean());
         Assert.Equal(1, nodes[1].GetProperty("depth").GetInt32());
         Assert.Equal("Bina / Ofis", nodes[1].GetProperty("namePath").GetString());
-        foreach (var name in new[] { "id", "parentId", "name", "namePath", "area", "isShared", "depth", "state", "selectable" })
+        foreach (var name in new[] { "id", "parentId", "name", "namePath", "area", "depth", "state", "selectable" })
             Assert.True(nodes[0].TryGetProperty(name, out _), name);
     }
 
