@@ -196,7 +196,9 @@ public partial class LeaseController(
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval,
-                await ReadDraftDocumentsAsync(viewModel.DocumentTypes)));
+                await ReadDraftDocumentsAsync(viewModel.DocumentTypes),
+                ToBilledAreaInputs(viewModel.BilledAreas),
+                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea)));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -228,6 +230,9 @@ public partial class LeaseController(
             LeaseId = draft.LeaseId,
             LeaseNo = draft.LeaseNo,
             SpaceIds = draft.Areas.Select(area => area.SpaceId).ToList(),
+            BilledAreas = draft.Areas.Select(area => new LeaseBilledAreaFormItem { SpaceId = area.SpaceId, BilledArea = area.RentedArea }).ToList(),
+            SavedBilledAreas = draft.Areas.Select(area => new LeaseBilledAreaFormItem { SpaceId = area.SpaceId, BilledArea = area.RentedArea }).ToList(),
+            CanEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea),
             Areas = draft.Areas,
             TenantId = draft.TenantId,
             StartDate = draft.StartDate,
@@ -253,7 +258,7 @@ public partial class LeaseController(
             CanDelete = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.DeleteDraft),
             LeaseLineItems = draft.RateOverrides.Select(ToLeaseLineItemInput).ToList()
         };
-        if (posted != null) ApplyPostedDraftFields(model, posted);
+        if (posted != null) model.ApplyPostedFields(posted);
         await PopulateDraftOptionsAsync(model, posted != null);
         if (model.CanApprove && !model.IsGrouped)
             model.ApprovalPreview = await ToApprovalPreviewViewModelAsync(
@@ -285,6 +290,7 @@ public partial class LeaseController(
     public async Task<IActionResult> UpdateDraft(LeaseDraftViewModel viewModel)
     {
         if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        var canEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         try
         {
             await leaseService.UpdateDraftAsync(new UpdateLeaseDraftInput(
@@ -293,7 +299,8 @@ public partial class LeaseController(
                 viewModel.DueDay, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
                 CurrentActorUserId(), viewModel.IsRentFree,
-                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval));
+                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
+                ToBilledAreaInputs(viewModel.BilledAreas), canEditBilledArea));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -309,6 +316,7 @@ public partial class LeaseController(
     public async Task<IActionResult> ResubmitRevision(LeaseDraftViewModel viewModel)
     {
         if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
+        var canEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         try
         {
             await leaseService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
@@ -317,7 +325,8 @@ public partial class LeaseController(
                 viewModel.DueDay, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
                 CurrentActorUserId(), viewModel.IsRentFree,
-                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval));
+                viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
+                ToBilledAreaInputs(viewModel.BilledAreas), canEditBilledArea));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -610,7 +619,6 @@ public partial class LeaseController(
             ChargeTypeCode = preview.ChargeTypeCode,
             Behavior = preview.Behavior,
             DefaultAmount = preview.Amount,
-            Amount = preview.Amount,
             UnitValue = RateValueInputRules.RoundForInput(preview.UnitValue),
             DefaultUnitValue = RateValueInputRules.RoundForInput(preview.UnitValue),
             VatRate = preview.KdvRate,
@@ -690,8 +698,14 @@ public partial class LeaseController(
             SourceType = "LeaseRateOverride"
         };
 
+    private static IReadOnlyList<LeaseSpaceAreaInput>? ToBilledAreaInputs(IReadOnlyCollection<LeaseBilledAreaFormItem> items)
+        => items.Count == 0
+            ? null
+            : items.Select(item => new LeaseSpaceAreaInput(item.SpaceId, item.BilledArea)).ToList();
+
     private async Task PopulateCreateOptionsAsync(CreateLeaseViewModel viewModel)
     {
+        viewModel.CanEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(viewModel.SpaceIds));
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
@@ -776,21 +790,6 @@ public partial class LeaseController(
         endDate = item.EndDate.ToString("yyyy-MM-dd"),
         holdUntil = item.HoldUntil
     };
-
-    private static void ApplyPostedDraftFields(LeaseDraftViewModel model, LeaseDraftViewModel posted)
-    {
-        model.SpaceIds = posted.SpaceIds;
-        model.TenantId = posted.TenantId;
-        model.StartDate = posted.StartDate;
-        model.EndDate = posted.EndDate;
-        model.DueDateRuleType = posted.DueDateRuleType;
-        model.DueDay = posted.DueDay;
-        model.Description = posted.Description;
-        model.IsRentFree = posted.IsRentFree;
-        model.LeaseLineItems = posted.LeaseLineItems;
-        model.ShownPreAllocationIds = posted.ShownPreAllocationIds;
-        model.ConfirmPreAllocationRemoval = posted.ConfirmPreAllocationRemoval;
-    }
 
     private async Task SetLeaseKindChoiceAsync(bool isShared, int? tenantId)
     {

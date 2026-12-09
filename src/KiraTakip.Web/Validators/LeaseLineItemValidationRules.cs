@@ -29,10 +29,6 @@ internal static class LeaseLineItemValidationRules
                 errors.Add(new ValidationError(
                     KiraTakip.Domain.Pricing.RateValueInputRules.InvalidUnitValueMessage,
                     $"{prefix}.{nameof(lineItem.UnitValue)}"));
-            if (lineItem.Amount < 0)
-                errors.Add(new ValidationError(
-                    "Tutar 0'dan küçük olamaz.",
-                    $"{prefix}.{nameof(lineItem.Amount)}"));
             if (lineItem.VatRate is < 0 or > 100)
                 errors.Add(new ValidationError(
                     KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,

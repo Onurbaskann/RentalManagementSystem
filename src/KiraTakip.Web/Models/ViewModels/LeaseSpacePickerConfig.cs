@@ -12,4 +12,6 @@ public sealed record LeaseSpacePickerConfig(
     int? LeaseId,
     bool ReadOnly,
     IReadOnlyList<int> ShownPreAllocationIds,
-    bool ConfirmPreAllocationRemoval);
+    bool ConfirmPreAllocationRemoval,
+    IReadOnlyDictionary<int, decimal>? BilledAreas = null,
+    IReadOnlyDictionary<int, decimal>? SavedBilledAreas = null);

@@ -42,7 +42,6 @@
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].Behavior`" :value="item.behavior" />
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].UnitValue`" :value="item.unitValue" />
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].CalculationMethod`" :value="item.calculationMethod" />
-        <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].Amount`" :value="@(Html.Raw(amountExpr))" />
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].DefaultAmount`" :value="item.defaultAmount" />
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].DefaultUnitValue`" :value="item.defaultUnitValue" />
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].VatRate`" :value="item.vatRate" />

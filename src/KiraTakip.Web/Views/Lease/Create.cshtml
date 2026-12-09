@@ -23,7 +23,7 @@
     <div x-data="leaseForm()" x-init="init()" x-cloak @@datechanged="onPickerChanged($event)">
         <form asp-action="Create" method="post" enctype="multipart/form-data" id="leaseForm"
               asp-form-write-permission="@PermissionCatalog.Lease.Create"
-              x-on:submit="submitting = true">
+              x-on:submit="confirmBilledArea($event)">
             <input type="hidden" asp-for="SourceTenantId" />
             @await Html.PartialAsync("_LeaseForm", Model, new ViewDataDictionary(ViewData)
             {

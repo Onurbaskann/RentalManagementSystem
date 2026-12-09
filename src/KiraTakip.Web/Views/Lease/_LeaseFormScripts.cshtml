@@ -14,7 +14,9 @@
     leaseId,
     readOnly,
     Model.ShownPreAllocationIds,
-    Model.ConfirmPreAllocationRemoval))
+    Model.ConfirmPreAllocationRemoval,
+    LeaseBilledAreaFormState.ToDictionary(Model.BilledAreas),
+    LeaseBilledAreaFormState.ToDictionary(Model.SavedBilledAreas)))
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('leaseForm', () => ({
@@ -29,6 +31,8 @@
             leaseId: @(leaseId?.ToString() ?? "null"),
             readOnly: @(readOnly ? "true" : "false"),
             submitting: false,
+            canEditBilledArea: @(Model.CanEditBilledArea && !readOnly ? "true" : "false"),
+            billedConfirmed: false,
             loading: false,
             error: null,
             lineItems: @Html.Raw(JsonSerializer.Serialize(Model.LeaseLineItems, jsonOptions)),
@@ -83,7 +87,23 @@
                 } catch (error) { this.error = error.message; }
                 finally { this.loading = false; }
             },
-            spaceArea() { return this.totalSelectedArea(); },
+            spaceArea() { return this.totalBilledArea(); },
+            async confirmBilledArea(event) {
+                const differing = this.canEditBilledArea && !this.billedConfirmed
+                    ? this.selectedSpaces.filter(space => this.billedChanged(space))
+                    : [];
+                if (differing.length === 0) { this.submitting = true; return; }
+                event.preventDefault();
+                const form = event.target;
+                const lines = differing.map(space => `${space.namePath} · Fiziksel ${this.m2Text(space.area)} · Faturalanan ${this.m2Text(space.billedArea)}`);
+                const confirmed = await Alpine.store('confirm').ask(
+                    'Faturalanan alanın fiziksel alandan farklı olduğunu ve sorumluluğun bende olduğunu onaylıyorum.',
+                    'Faturalanan alan farklı', false, '', null, lines);
+                if (!confirmed) return;
+                this.billedConfirmed = true;
+                this.submitting = true;
+                form.submit();
+            },
             amount(item) { return item.calculationMethod == 2 ? item.unitValue * this.spaceArea() : item.unitValue; },
             sourceLabel(source) {
                 const labels = { LeaseRateOverride: 'Sözleşme Tarifesi', SpaceRate: 'Alan Tarifesi', RateSchedule: 'Genel Tarife', ManualInput: 'Manuel Giriş' };

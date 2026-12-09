@@ -62,7 +62,7 @@
         <span class="text-muted block">Alan bilgisi (sözleşme anı)</span>
         @foreach (var area in Model.Areas)
         {
-            <strong class="block">@area.NamePath · @area.Area.M2() · @area.TypeName</strong>
+            <strong class="block @(area.RentedArea != area.Area ? "text-amber-800 bg-amber-50 rounded px-1.5 py-0.5" : "")">@area.NamePath · Fiziksel @area.Area.M2() · Faturalanan @area.RentedArea.M2() · @area.TypeName</strong>
         }
     </div>
 
@@ -83,7 +83,7 @@
     }
 
     <div x-data="leaseForm()" x-init="init()" x-cloak @@datechanged="onPickerChanged($event)">
-        <form asp-action="@editAction" method="post" id="leaseDraftForm" x-on:submit="submitting = true">
+        <form asp-action="@editAction" method="post" id="leaseDraftForm" x-on:submit="confirmBilledArea($event)">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="LeaseId" />
             <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />

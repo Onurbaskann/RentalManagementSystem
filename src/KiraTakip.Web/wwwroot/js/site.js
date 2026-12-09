@@ -58,8 +58,10 @@ document.addEventListener('alpine:init', () => {
         inputLabel: '',
         inputValue: '',
         inputMax: null,
+        lines: [],
         _resolve: null,
-        ask(message, title, needsInput = false, inputLabel = '', inputMax = null) {
+        ask(message, title, needsInput = false, inputLabel = '', inputMax = null, lines = []) {
+            this.lines = Array.isArray(lines) ? lines : [];
             this.message = message || 'Devam edilsin mi?';
             this.title = title || 'Onay';
             this.needsInput = needsInput;

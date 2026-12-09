@@ -5,5 +5,7 @@
     ["StepNumber"] = ViewData["StepNumber"]?.ToString() ?? "1",
     ["Multiple"] = ViewData["Multiple"] as bool? ?? true,
     ["FieldName"] = ViewData["FieldName"] as string ?? "SpaceIds",
-    ["StepTitle"] = ViewData["StepTitle"] as string
+    ["StepTitle"] = ViewData["StepTitle"] as string,
+    ["BilledAreaInputs"] = ViewData["BilledAreaInputs"] as bool? ?? false,
+    ["CanEditBilledArea"] = ViewData["CanEditBilledArea"] as bool? ?? false
 })

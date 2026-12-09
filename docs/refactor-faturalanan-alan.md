@@ -1,6 +1,6 @@
 # Sözleşmede faturalanan alan: analiz ve uygulama planı
 
-**Durum:** F1 tamam: Opus denetimi ONAY, commit Onur'da (2026-12-09). Sıradaki F2. **Dal:** `alan-hiyerarsisi`, taban `fe1ad36`.
+**Durum:** F1 (`1f2abf1`) ve F2 tamam; F2 ve birleşik son Opus denetimi ONAY (2026-12-09). F2 commit ve tarayıcı denemesi Onur'da. **Dal:** `alan-hiyerarsisi`, taban `fe1ad36`.
 
 ## 1. Gereksinim (Onur kararları, 2026-12-09)
 
@@ -109,3 +109,11 @@ Her fazda bir yazma ajanı (sonnet) ve bir denetçi (opus) çalışır. İki yaz
 - Testler: ilgili set 454/455; tek hata (`RestructureGroup_ShouldTerminateOldAndOpenLinkedDraftGroup`) tek başına tekrar koşuda geçti. Yeni `LeaseBilledAreaTests` ve ek tahakkuk/politika testleri.
 - Opus denetimi ONAY. Düşük notlar: yeniden üretim için faturalanan alan testi yok (kod alanlara dokunmuyor); revizyonda izinli değişiklik ayrıca sınanmıyor (aynı ortak metot); fiziksel alan doğrulama ile kilit arasında değişirse log eski değeri baz alır (K67 nedeniyle pratikte olmaz).
 - Bilinçli bırakılan: dondurulmamış çok alanlı taslakta tarife hâlâ birincil alandan çözülüyor (eski davranış, yalnız taslak önizlemesi).
+
+## 7. F2 sonucu (2026-12-09)
+
+- Uygulandı: form alan başına faturalanan m² (izinsizde kilitli ve gönderilmez), toplam faturalanan m² ve önizleme, sorumluluk onay penceresi (`$store.confirm` satır listesi), Draft/Details "Fiziksel · Faturalanan" ve fark vurgusu (grupta "Kiracı payı", vurgusuz), timeline etiketi, risk rozeti, portalda tekilde yalnız faturalanan alan. Controller izin bayrağını her POST'ta sunucuda okur.
+- Testler: F2 seti 377/377; düzeltmeler sonrası 48/48. Opus F2 ve birleşik son denetim ONAY.
+- Bilinçli bırakılan: Details çok alanlı sözleşmede yalnız ilk alanı gösterir (önceden de böyle); JS önizlemesi çok alanlı tekilde sabit ücreti bir kez sayar, servis alan başına (eski fark).
+- Onur kararı (2026-12-09): onay penceresi yalnız değer bu ekranda değiştirildiğinde açılır (sayfa açılışındaki/kayıtlı değerden farklı ve fiziksel alandan farklı). Kaldırılıp yeniden seçilen alan kayıtlı değeriyle geri gelir.
+- Kayıtlı m² düzeltmesi (2026-12-09, Codex bulgusu): taslak/revizyon formu doğrulama hatasıyla yeniden gösterilince çıkarılıp geri seçilen alan fiziksel değerle geliyordu. Kayıtlı değerler POST değerlerinden ayrı tutuluyor (`SavedBilledAreas`, `[BindNever]`, yalnız DB'den); picker kutuya POST ?? kayıtlı ?? fiziksel, karşılaştırmaya kayıtlı ?? fiziksel koyar. Sonuç: kayıtlıdan farklı gönderilip reddedilen değer için pencere yeniden kayıtta tekrar açılır (kurala uygun). Testler 166/166, Node simülasyonu, Opus denetimi ONAY. Tarayıcı denemesi Onur'da.

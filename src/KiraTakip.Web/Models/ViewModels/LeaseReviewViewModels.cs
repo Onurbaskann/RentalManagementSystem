@@ -1,6 +1,7 @@
 ﻿using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Dtos.Lease;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
@@ -20,10 +21,29 @@ public interface ILeaseFormViewModel
     List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; }
     List<TenantListItemDto> Tenants { get; set; }
     List<LeaseLineItemInputDto> LeaseLineItems { get; set; }
+    List<LeaseBilledAreaFormItem> BilledAreas { get; set; }
+    List<LeaseBilledAreaFormItem> SavedBilledAreas { get; }
+    bool CanEditBilledArea { get; set; }
+}
+
+public static class LeaseBilledAreaFormState
+{
+    public static IReadOnlyDictionary<int, decimal> ToDictionary(IEnumerable<LeaseBilledAreaFormItem> items)
+        => items.GroupBy(item => item.SpaceId).ToDictionary(group => group.Key, group => group.First().BilledArea);
+}
+
+public sealed class LeaseBilledAreaFormItem
+{
+    public int SpaceId { get; set; }
+    public decimal BilledArea { get; set; }
 }
 
 public sealed class LeaseDraftViewModel : ILeaseFormViewModel
 {
+    public List<LeaseBilledAreaFormItem> BilledAreas { get; set; } = [];
+    [BindNever]
+    public List<LeaseBilledAreaFormItem> SavedBilledAreas { get; set; } = [];
+    public bool CanEditBilledArea { get; set; }
     public int LeaseId { get; set; }
     public string LeaseNo { get; set; } = string.Empty;
     public List<int> SpaceIds { get; set; } = [];
@@ -60,6 +80,22 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public LeaseReviewHistoryDto? LatestRevision { get; set; }
     public List<LeaseDraftDocumentViewModel> Documents { get; set; } = [];
     public List<LeaseDraftDocumentTypeViewModel> DocumentTypes { get; set; } = [];
+
+    public void ApplyPostedFields(LeaseDraftViewModel posted)
+    {
+        SpaceIds = posted.SpaceIds;
+        if (posted.BilledAreas.Count > 0) BilledAreas = posted.BilledAreas;
+        TenantId = posted.TenantId;
+        StartDate = posted.StartDate;
+        EndDate = posted.EndDate;
+        DueDateRuleType = posted.DueDateRuleType;
+        DueDay = posted.DueDay;
+        Description = posted.Description;
+        IsRentFree = posted.IsRentFree;
+        LeaseLineItems = posted.LeaseLineItems;
+        ShownPreAllocationIds = posted.ShownPreAllocationIds;
+        ConfirmPreAllocationRemoval = posted.ConfirmPreAllocationRemoval;
+    }
 }
 
 public sealed record LeaseDraftDocumentViewModel(

@@ -9,6 +9,11 @@
     ViewData["UseCentralFeedback"] = true;
     var s = Model.Lease;
     var trCulture = new CultureInfo("tr-TR");
+    decimal physicalArea = s.Area?.SnapshotArea ?? s.SpaceArea;
+    decimal billedArea = s.RentedArea ?? physicalArea;
+    bool isGroupLease = s.LeaseGroupId.HasValue;
+    bool billedDiffers = !isGroupLease && billedArea != physicalArea;
+    string billedLabel = isGroupLease ? "Kiracı payı" : "Faturalanan";
 
     bool feshedildi = s.Status == LeaseStatus.Terminated;
 
@@ -185,7 +190,7 @@
             <div class="text-right">
                 <div class="text-[11.5px] font-semibold text-muted mb-2.5">Alan</div>
                 <div class="font-display text-xl font-bold mb-1">@s.SpaceName</div>
-                <div class="text-[13px] text-muted mb-2.5">@s.SpacePath • @s.SpaceArea.M2()</div>
+                <div class="text-[13px] text-muted mb-2.5">@s.SpacePath • Fiziksel @physicalArea.M2() · <span class="@(billedDiffers ? "font-semibold text-amber-800" : "")">@billedLabel @billedArea.M2()</span></div>
                 <div class="mb-3">
                     <span class="badge @sozlesmeDurumBadgeCls text-[12.5px] px-3.5 py-1.5">@sozlesmeDurumLabel</span>
                     @if (s.IsRentFree)
@@ -506,16 +511,16 @@
                                 <div class="text-[15px] font-semibold">@s.SpacePath</div>
                             </div>
                             <div>
-                                <div class="text-xs text-muted">Alan yüzölçümü</div>
-                                <div class="text-[15px] font-semibold">@s.SpaceArea.ToString("N0") m²</div>
+                                <div class="text-xs text-muted">Fiziksel alan (yüzölçümü)</div>
+                                <div class="text-[15px] font-semibold">@physicalArea.M2()</div>
                             </div>
                             <div>
                                 <div class="text-xs text-muted">Tip</div>
                                 <div class="text-[15px] font-semibold">@(s.Area?.SnapshotTypeName)</div>
                             </div>
-                            <div>
-                                <div class="text-xs text-muted">Kiralanan alan</div>
-                                <div class="text-[15px] font-semibold">@((s.RentedArea ?? s.SpaceArea).M2())</div>
+                            <div class="@(billedDiffers ? "rounded bg-amber-50 px-2 py-1" : "")">
+                                <div class="text-xs text-muted">@(isGroupLease ? "Kiracı payı" : "Faturalanan alan")</div>
+                                <div class="text-[15px] font-semibold @(billedDiffers ? "text-amber-800" : "")">@billedArea.M2()@(billedDiffers ? " · fiziksel alandan farklı" : "")</div>
                             </div>
                         </div>
                     </div>

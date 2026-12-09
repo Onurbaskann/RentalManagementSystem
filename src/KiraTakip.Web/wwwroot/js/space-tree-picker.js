@@ -36,6 +36,7 @@
     };
 
     window.spaceTreePicker = function (cfg) {
+        const savedBilled = (id, area) => cfg.savedBilledAreas && cfg.savedBilledAreas[id] != null ? Number(cfg.savedBilledAreas[id]) : Number(area || 0);
         return {
             pickerRoots: cfg.roots || [],
             pickerMultiple: cfg.multiple !== false,
@@ -48,17 +49,24 @@
             pickerTrees: {},
             pickerOpen: {},
             pickerCollapsed: {},
-            selectedSpaces: (cfg.selected || []).map(s => ({
-                id: Number(s.id), namePath: s.namePath, area: Number(s.area || 0)
-            })),
+            selectedSpaces: (cfg.selected || []).map(s => {
+                const saved = savedBilled(s.id, s.area);
+                const billed = cfg.billedAreas && cfg.billedAreas[s.id] != null ? Number(cfg.billedAreas[s.id]) : saved;
+                return { id: Number(s.id), namePath: s.namePath, area: Number(s.area || 0), billedArea: billed, savedBilledArea: saved };
+            }),
 
             pickerTenantId() { return this.pickerShared ? null : (Number(this.tenantId) || null); },
             pickerRangeValid() { return isIso(this.startDate) && isIso(this.endDate) && this.endDate > this.startDate; },
             selectedIds() { return this.selectedSpaces.map(s => s.id); },
             primarySpaceId() { return this.selectedSpaces.length ? this.selectedSpaces[0].id : null; },
             totalSelectedArea() { return this.selectedSpaces.reduce((sum, s) => sum + Number(s.area || 0), 0); },
+            totalBilledArea() { return this.selectedSpaces.reduce((sum, s) => sum + (Number(s.billedArea) || 0), 0); },
+            billedDiffers(s) { return Math.abs((Number(s.billedArea) || 0) - Number(s.area || 0)) > 0.0001; },
+            billedChanged(s) { return this.billedDiffers(s) && Math.abs((Number(s.billedArea) || 0) - Number(s.savedBilledArea ?? s.area ?? 0)) > 0.0001; },
             isSelected(id) { return this.selectedSpaces.some(s => s.id === Number(id)); },
             areaText(value) { return `${Number(value || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m²`; },
+
+            m2Text(value) { return `${Number(value || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`; },
 
             initSpaceTreePicker() {
                 const refresh = debounce(() => this.refreshPickerTrees(), 250);
@@ -173,7 +181,8 @@
             toggleNode(tree, node) {
                 if (this.nodeDisabled(tree, node)) return;
                 if (this.isSelected(node.id)) { this.removeSpace(node.id); return; }
-                const entry = { id: node.id, namePath: node.namePath, area: Number(node.area || 0) };
+                const saved = savedBilled(node.id, node.area);
+                const entry = { id: node.id, namePath: node.namePath, area: Number(node.area || 0), billedArea: saved, savedBilledArea: saved };
                 this.selectedSpaces = this.pickerMultiple ? [...this.selectedSpaces, entry] : [entry];
             },
 

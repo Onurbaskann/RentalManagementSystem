@@ -9,7 +9,6 @@ public class LeaseLineItemInputDto
     public string ChargeTypeCode { get; set; } = string.Empty;
     public ChargeTypeBehavior Behavior { get; set; }
     public decimal DefaultAmount { get; set; }
-    public decimal Amount { get; set; }
     public decimal UnitValue { get; set; }
     public decimal DefaultUnitValue { get; set; }
     public decimal VatRate { get; set; }

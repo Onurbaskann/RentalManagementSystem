@@ -30,8 +30,7 @@
                 ? "Süresi Dolmak Üzere"
                 : "Aktif";
 
-    var displayedArea = leaseDetails.RentedArea ?? leaseDetails.SpaceArea;
-    string displayedAreaText = displayedArea.M2();
+    string displayedAreaText = leaseDetails.RentedArea.M2();
     if (leaseDetails.LeaseGroupId.HasValue && leaseDetails.RentedArea.HasValue)
     {
         var snapshotArea = leaseDetails.Area?.SnapshotArea ?? 0m;

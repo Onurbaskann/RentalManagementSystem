@@ -14,7 +14,7 @@
     @await Html.PartialAsync("_LeaseKindChoice")
 }
 
-@await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData) { ["ReadOnly"] = readOnly, ["StepNumber"] = (hasKind && !readOnly ? 2 : 1).ToString() })
+@await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData) { ["ReadOnly"] = readOnly, ["StepNumber"] = (hasKind && !readOnly ? 2 : 1).ToString(), ["BilledAreaInputs"] = true, ["CanEditBilledArea"] = Model.CanEditBilledArea })
 
 <div class="card mt-4">
     @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData) { ["Number"] = step.ToString(), ["StepTitle"] = "Kiracı" })
@@ -38,9 +38,9 @@
         <span asp-validation-for="TenantId" class="form-error"></span>
     </div>
     <div class="form-group mb-0">
-        <label class="form-label">Kiralanan toplam alan (m²)</label>
-        <div class="form-control bg-slate-50" x-text="selectedSpaces.length ? areaText(totalSelectedArea()) : '—'"></div>
-        <div class="text-muted text-[12.5px] mt-1">Seçilen alanların tamamı kiralanır; kiralanan ve faturalanan m² alanların yüzölçümüdür, burada değiştirilemez.</div>
+        <label class="form-label">Toplam faturalanan m²</label>
+        <div class="form-control bg-slate-50" x-text="selectedSpaces.length ? areaText(totalBilledArea()) : '—'"></div>
+        <div class="text-muted text-[12.5px] mt-1">Fiziksel toplam alan: <span x-text="selectedSpaces.length ? areaText(totalSelectedArea()) : '—'"></span>. Faturalanan m² her alan için alan seçiminde girilir.</div>
     </div>
 </div>
 

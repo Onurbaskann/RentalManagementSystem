@@ -1,12 +1,17 @@
 ﻿using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Enums;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
 public class CreateLeaseViewModel : ILeaseFormViewModel
 {
     public List<int> SpaceIds { get; set; } = [];
+    public List<LeaseBilledAreaFormItem> BilledAreas { get; set; } = [];
+    [BindNever]
+    public List<LeaseBilledAreaFormItem> SavedBilledAreas { get; set; } = [];
+    public bool CanEditBilledArea { get; set; }
     public int TenantId { get; set; }
     public int? SourceTenantId { get; set; }
     public DateTime StartDate { get; set; }
