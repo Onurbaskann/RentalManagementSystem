@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Identity;
@@ -57,7 +58,7 @@ public class PermissionScopeCacheService(
         var spaceIds = user.HasGlobalAccess
             ? []
             : await permissionScopeRepository.GetScopeIdsAsync(userId, ScopeType.Space);
-        var spaceScope = await spaceScopeService.BuildAsync(user.HasGlobalAccess, spaceIds);
+        var spaceScope = await spaceScopeService.BuildAsync(new BuildTargetSpaceScopeInput(user.HasGlobalAccess, spaceIds));
         var dto = new UserScopeDto
         {
             GlobalAccess = spaceScope.HasGlobalAccess,

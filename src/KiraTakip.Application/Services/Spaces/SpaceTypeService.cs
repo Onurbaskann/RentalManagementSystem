@@ -47,39 +47,39 @@ public class SpaceTypeService(
             return entity.Id;
         });
 
-    public Task UpdateAsync(int id, SpaceTypeInput input)
+    public Task UpdateAsync(UpdateSpaceTypeInput input)
         => uow.ExecuteInTransactionAsync(async _ =>
         {
-            var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(id), "Alan türü bulunamadı.");
-            var (code, name) = await ValidateAsync(input, id);
+            var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(input.Id), "Alan türü bulunamadı.");
+            var (code, name) = await ValidateAsync(input.Values, input.Id);
             entity.Code = code;
             entity.Name = name;
-            entity.SortOrder = input.SortOrder;
-            entity.DefaultUsage = input.DefaultUsage;
-            await SyncDefaultsAsync(id, input.DefaultAttributeIds);
+            entity.SortOrder = input.Values.SortOrder;
+            entity.DefaultUsage = input.Values.DefaultUsage;
+            await SyncDefaultsAsync(input.Id, input.Values.DefaultAttributeIds);
             await uow.SaveChangesAsync();
         });
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<bool> ToggleStatusAsync(ToggleSpaceTypeStatusInput input)
     {
-        var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(id), "Alan türü bulunamadı.");
+        var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(input.Id), "Alan türü bulunamadı.");
         entity.IsActive = !entity.IsActive;
         await uow.SaveChangesAsync();
         return entity.IsActive;
     }
 
-    public Task<SpaceTypeDeleteResult> DeleteAsync(int id)
+    public Task<SpaceTypeDeleteResult> DeleteAsync(DeleteSpaceTypeInput input)
         => uow.ExecuteInTransactionAsync(async _ =>
         {
-            var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(id), "Alan türü bulunamadı.");
-            if (await spaceRepository.IsSpaceTypeUsedAsync(id))
+            var entity = Guard.NotFound(await spaceTypeRepository.GetByIdAsync(input.Id), "Alan türü bulunamadı.");
+            if (await spaceRepository.IsSpaceTypeUsedAsync(input.Id))
             {
                 entity.IsActive = false;
                 await uow.SaveChangesAsync();
                 return SpaceTypeDeleteResult.Deactivated;
             }
 
-            foreach (var item in await spaceTypeRepository.GetDefaultsAsync(id))
+            foreach (var item in await spaceTypeRepository.GetDefaultsAsync(input.Id))
             {
                 item.IsDeleted = true;
                 item.IsActive = false;

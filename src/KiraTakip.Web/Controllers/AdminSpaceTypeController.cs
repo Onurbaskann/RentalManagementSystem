@@ -76,7 +76,7 @@ public class AdminSpaceTypeController(
 
         try
         {
-            await spaceTypeService.UpdateAsync(id, ToInput(model));
+            await spaceTypeService.UpdateAsync(new UpdateSpaceTypeInput(id, ToInput(model)));
         }
         catch (BusinessValidationException exception)
         {
@@ -93,7 +93,7 @@ public class AdminSpaceTypeController(
     [Authorize(Policy = PermissionCatalog.SpaceType.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        await spaceTypeService.ToggleStatusAsync(id);
+        await spaceTypeService.ToggleStatusAsync(new ToggleSpaceTypeStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 

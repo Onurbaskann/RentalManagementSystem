@@ -116,7 +116,7 @@ public sealed class SpaceAddressInputRulesServiceTests : IDisposable
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}E"))).Id;
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => _svc.Spaces.UpdateAddressAsync(root, With(field, MaxLength(field) + 1)));
+            () => _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(root, With(field, MaxLength(field) + 1))));
 
         Assert.Equal(code, exception.Code);
         Assert.Equal(field, exception.Field);
@@ -134,7 +134,7 @@ public sealed class SpaceAddressInputRulesServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, $"Z{_uid}F"))).Id;
 
-        await _svc.Spaces.UpdateAddressAsync(root, With(field, MaxLength(field)));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(root, With(field, MaxLength(field))));
 
         _ctx.ChangeTracker.Clear();
         var stored = await _ctx.Set<SpaceAddress>().AsNoTracking().SingleAsync(a => a.SpaceId == root);

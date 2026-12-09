@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using KiraTakip.Models.Dtos.Space;
 using static KiraTakip.Tests.Integration.Spaces.SpaceTestData;
 
 namespace KiraTakip.Tests.Integration.Spaces;
@@ -74,7 +75,7 @@ public class SpaceConcurrencyTests(DatabaseFixture fixture) : IAsyncLifetime
             var deactivate = Task.Run(async () =>
             {
                 await using var ctx = fixture.CreateContext();
-                await new SpaceTestServices(ctx).Spaces.DeactivateAsync(parentId);
+                await new SpaceTestServices(ctx).Spaces.DeactivateAsync(new DeactivateSpaceInput(parentId));
             });
             await Task.WhenAll(create, deactivate);
 

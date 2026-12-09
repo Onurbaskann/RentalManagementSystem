@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Spaces;
@@ -90,7 +91,7 @@ public class SpaceOpenRecordsTreeTests : IDisposable
         }
 
         await AssertBusinessErrorAsync(
-            () => _t.Services.Spaces.DeactivateAsync(floor), "Space.DeactivateWithOpenRecords");
+            () => _t.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(floor)), "Space.DeactivateWithOpenRecords");
 
         Assert.True(await IsActiveAsync(floor));
         Assert.True(await IsActiveAsync(office));
@@ -105,7 +106,7 @@ public class SpaceOpenRecordsTreeTests : IDisposable
         await _t.AddAsync(office, tenant, _now.AddMinutes(-1));
         await _t.AddReservationAsync(office, tenant, _now.AddHours(-2));
 
-        await _t.Services.Spaces.DeactivateAsync(floor);
+        await _t.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(floor));
 
         Assert.False(await IsActiveAsync(floor));
         Assert.False(await IsActiveAsync(office));

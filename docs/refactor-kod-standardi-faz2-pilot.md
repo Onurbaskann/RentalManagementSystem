@@ -1,7 +1,9 @@
 # Faz 2 · Servis sözleşmeleri ve Alan / Ön Tahsis pilotu
 
-**Durum:** Claude plan denetimi şartlı onay verdi (2026-12-08). Üç şart bu plana işlendi. Pilot uygulaması Onur'un onayını bekliyor.  
-**Kaynak:** `alan-hiyerarsisi` çalışma kopyası, temel commit `ca165c2`, Faz 1 düzenlemeleri dahil.  
+**Durum:** Pilot uygulandı. Claude uygulama denetimi **ONAY** (2026-12-08).
+
+**Kaynak:** Envanter `ca165c2` ve Faz 1 çalışma kopyasından çıkarıldı. Pilot `alan-hiyerarsisi` dalında `3d6109b` temelinde uygulandı.
+
 **Ana plan:** [Kod standardı uygulama planı](refactor-kod-standardi-uygulama-plani.md#faz-2--uygulama-servislerinde-tek-dto).
 
 ## Proje geneli envanter
@@ -70,6 +72,19 @@ Mevcut `TableQuery`, `CreateSpaceInput`, `UpdateSpaceInput`, `SpaceTypeInput`, `
 4. Pilotla birlikte DTO kuralı `CLAUDE.md` Mimari Sabitler bölümüne yazılır. Aynı bölümdeki row-level kapsam maddesi, `ISpaceScopeService` girdisini çağıran kodun hazırladığı hedef atamalar olarak açıklar. `PermissionScopeCacheService` bu girdiyi scope reader'ın kullandığı kapsamı oluştururken hazırlamaya devam eder. İşlemi yapan kullanıcının kapsamı `IPermissionScopeReader` üzerinden alınır ve DTO ile aktarılmaz. Web katmanındaki `ICurrentUserPermissionService`, Application servis sözleşmesi kapsamının dışındadır.
 5. Architecture testi tek sözleşme girdisini, DTO tipini ve iki istisnayı denetler. Pilot sonunda kalan **77** ihlalin anahtarları arayüz, metot ve sıralı parametre tiplerinden oluşur. Test güncel ihlal kümesiyle geçici listeyi iki yönde karşılaştırır. Listesiz bir ihlal de silinmiş veya uyumlu hale gelmiş bir imzanın listede kalması da testi düşürür. Sonraki paketlerde liste önceki onaylı listenin alt kümesi olur. Yeni, geri dönen veya başka imzayla değiştirilen ihlal kaydı kabul edilmez.
 6. Her paket derlenir ve ilgili controller/servis testleri, DI/proxy ve yetki kapsamı testleri çalıştırılır. Pilot kapanışında sekiz arayüzdeki 33 sapmanın giderildiği ve HTTP route, binder, scope, hata kodu, `BusinessValidationException.Field` anahtarının yazımı ve harf büyüklüğü, varsayılan değer ile çıktının korunduğu doğrulanır. Örneğin Sözleşme paketinde `LeaseGroupService` içindeki `spaceId` anahtarı DTO property adına dönüşmemelidir. DB gereken testler proje guard'ı üzerinden yalnız test DB ile çalışır. Şema, migration veya seed değişikliği gerekmiyor.
+
+## Uygulama doğrulaması
+
+- Sekiz arayüzdeki 47 metot yeniden sayıldı ve CSV'de planlanan 33 DTO imzası kaynak kodla eşleştirildi. Scope DTO alan adları, ayrı `CancellationToken` ve hazır doluluk satırlarına ait `GetStatesForRowsAsync` dahil.
+- Dört controller dosyasındaki action imzaları, HTTP attribute'ları ve yetki politikaları başlangıç commit'iyle aynı. `SpaceService` (6), `SpaceTypeService` (3) ve `SpaceAttributeService` (1) explicit UoW çağrıları ile iki ön tahsis servisinin `ITransactionalService` işaretçisi korundu.
+- `CLAUDE.md` Application servis girdisi ve row-level kapsam kurallarını içeriyor. [Architecture testi](../tests/KiraTakip.Tests/Architecture/ServiceInputArchitectureTests.cs) [77 eski imzayı](../tests/KiraTakip.Tests/Architecture/LegacyServiceInputSignatures.txt) iki yönlü doğruluyor. Adres ve yetki cache fake'leri yeni DTO argümanlarını kontrol ediyor.
+- Paket A 160/160, Paket B 92/92, Paket C 215/215, Paket D 261/261. Test paketleri bazı ortak kontroller içerir. Son çözüm derlemesi başarılı. Excel aktarım projesi ve testleri bu doğrulamaya dahil.
+- Son derlemede kiralama doluluğu, açık kayıtlar, rezervasyon kilidi, alan yaşam döngüsü ve eşzamanlılık regresyon koşusu 40/40 geçti. Tam test paketi bu pilotta yeniden çalıştırılmadı.
+
+## Claude uygulama denetimi
+
+- Claude 33 dönüşümü, 77 kayıtlık geçici listeyi ve plan denetimindeki üç şartı doğruladı. Derleme başarılı. Mimari, unit fake ve Excel aktarım testleri 153/153, test DB üzerindeki pilot entegrasyon testleri 484/484 geçti. Codex'in rapor sonrası mimari kural, adres fake'i ve yetki cache'i odaklı tekrar koşusu 75/75 geçti.
+- Sonraki paketlerde geçici listenin önceki onaylı listenin alt kümesi olduğunu doğrula. Mimari test imzaları denetler. DTO alanları üzerinden çağıranın kapsamının taşınmadığı kod incelemesinde doğrulanır. Sözleşme paketinde `BusinessValidationException.Field` değerlerinin yazımını koru. `LeaseGroupService` içindeki `spaceId` buna örnek.
 
 ## İnceleme odakları
 

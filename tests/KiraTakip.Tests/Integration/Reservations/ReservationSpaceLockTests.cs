@@ -2,6 +2,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Persistence;
 using KiraTakip.Models.Dtos.Reservation;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
@@ -206,7 +207,7 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
         await using var ctx = fixture.CreateContext();
         try
         {
-            await new SpaceTestServices(ctx).Spaces.DeactivateAsync(rootId);
+            await new SpaceTestServices(ctx).Spaces.DeactivateAsync(new DeactivateSpaceInput(rootId));
             return Deactivated;
         }
         catch (BusinessException exception)

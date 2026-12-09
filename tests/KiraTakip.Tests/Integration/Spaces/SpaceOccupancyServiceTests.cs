@@ -76,12 +76,12 @@ public class SpaceOccupancyServiceTests : IDisposable
             new UnitOfWork(ctx),
             new DummyCurrentUserContext(),
             _clock,
-            new SpaceOccupancyService(
-                new SpaceRepository(ctx, _clock),
-                new LeaseRepository(ctx, _clock),
-                new PreAllocationRepository(ctx, _clock),
-                _clock),
+            CreateOccupancyService(ctx),
             new KiraTakip.Repositories.Reservations.ReservationRateOverrideRepository(ctx));
+
+    private SpaceOccupancyService CreateOccupancyService(ApplicationDbContext ctx)
+        => new(new SpaceRepository(ctx, _clock), new LeaseRepository(ctx, _clock),
+            new PreAllocationRepository(ctx, _clock), _clock);
 
     private async Task<Dictionary<int, SpaceOccupancyNodeDto>> NodesAsync(PermissionScopeContext? scope = null)
     {
@@ -221,6 +221,19 @@ public class SpaceOccupancyServiceTests : IDisposable
         Assert.Equal(oneRoot, twoRoots);
     }
 
+    [Fact]
+    public async Task GetStatesForRowsAsync_EmptyRows_DoesNotLoadRowsForRoot()
+    {
+        var typeId = await _data.NewTypeAsync();
+        var root = await NewRootAsync(typeId);
+        await NewChildAsync(root, typeId);
+        var paths = new[] { await PathOfAsync(root) };
+        var occupancy = CreateOccupancyService(_ctx);
+
+        Assert.NotEmpty(await occupancy.GetStatesAsync(new GetSpaceOccupancyStatesInput(paths)));
+        Assert.Empty(await occupancy.GetStatesForRowsAsync(new GetSpaceOccupancyStatesForRowsInput(paths, [])));
+    }
+
     private async Task<int> CountCommandsAsync(PermissionScopeContext scope)
     {
         var counter = new DbCommandCounter();
@@ -243,7 +256,7 @@ public class SpaceOccupancyServiceTests : IDisposable
         var typeId = await _data.NewTypeAsync();
         var root = await NewRootAsync(typeId);
         var child = await NewChildAsync(root, typeId);
-        await _data.Services.Spaces.DeactivateAsync(child);
+        await _data.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(child));
 
         var nodes = await NodesAsync();
 
@@ -258,9 +271,9 @@ public class SpaceOccupancyServiceTests : IDisposable
         var root = await NewRootAsync(typeId);
         var active = await NewChildAsync(root, typeId);
         var inactive = await NewChildAsync(root, typeId);
-        await _data.Services.Spaces.DeactivateAsync(root);
-        await _data.Services.Spaces.ActivateAsync(root);
-        await _data.Services.Spaces.ActivateAsync(active);
+        await _data.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(root));
+        await _data.Services.Spaces.ActivateAsync(new ActivateSpaceInput(root));
+        await _data.Services.Spaces.ActivateAsync(new ActivateSpaceInput(active));
         var tenant = await _data.NewTenantAsync();
         await AddActiveLeaseAsync(tenant.Id, active);
 

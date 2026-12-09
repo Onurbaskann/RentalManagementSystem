@@ -299,9 +299,9 @@ public class AdminUserService(
 
         var account = await userRepository.GetScopeAccountAsync(target.Id);
         var targetGlobal = account?.HasGlobalAccess ?? target.HasAccessToAllSpaces;
-        var targetScope = await spaceScopeService.BuildAsync(
+        var targetScope = await spaceScopeService.BuildAsync(new BuildTargetSpaceScopeInput(
             targetGlobal,
-            targetGlobal ? [] : targetSpaceIds);
+            targetGlobal ? [] : targetSpaceIds));
         Guard.Forbidden(
             !SpaceAssignmentPolicy.IsWithin(actorScope, targetScope),
             "Bu kullanıcının erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
@@ -317,9 +317,9 @@ public class AdminUserService(
         var ids = string.IsNullOrWhiteSpace(invitation.SpaceIds)
             ? []
             : System.Text.Json.JsonSerializer.Deserialize<List<int>>(invitation.SpaceIds) ?? [];
-        var invitationScope = await spaceScopeService.BuildAsync(
+        var invitationScope = await spaceScopeService.BuildAsync(new BuildTargetSpaceScopeInput(
             invitation.HasAccessToAllSpaces,
-            invitation.HasAccessToAllSpaces ? [] : ids);
+            invitation.HasAccessToAllSpaces ? [] : ids));
         Guard.Forbidden(
             !SpaceAssignmentPolicy.IsWithin(actorScope, invitationScope),
             "Bu davetin erişim kapsamı sizin kapsamınızın dışına çıkıyor.",

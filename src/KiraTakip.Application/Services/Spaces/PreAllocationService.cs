@@ -52,19 +52,19 @@ public class PreAllocationService(
     private const string HoldUntilMessage = "Tutma süresi gelecekte olmalıdır.";
     private const string SystemUserId = "system";
 
-    public async Task<PagedResult<PreAllocationDto>> GetPageAsync(TableQuery query, PreAllocationFilter filter)
+    public async Task<PagedResult<PreAllocationDto>> GetPageAsync(GetPreAllocationsPageInput input)
     {
         var now = clock.Now;
-        var page = await preAllocationRepository.GetPagedAsync(query, filter, now, scopeReader.SpaceScope);
+        var page = await preAllocationRepository.GetPagedAsync(input.Query, input.Filter, now, scopeReader.SpaceScope);
         foreach (var item in page.Items)
             item.DisplayStatus = GetDisplayStatus(item.Status, item.HoldUntil, now);
         return page;
     }
 
-    public async Task<PreAllocationDto> GetByIdAsync(int id)
+    public async Task<PreAllocationDto> GetByIdAsync(GetPreAllocationByIdInput input)
     {
         var item = Guard.NotFound(
-            await preAllocationRepository.GetDetailAsync(id, scopeReader.SpaceScope), NotFoundMessage, NotFoundCode);
+            await preAllocationRepository.GetDetailAsync(input.Id, scopeReader.SpaceScope), NotFoundMessage, NotFoundCode);
         item.DisplayStatus = GetDisplayStatus(item.Status, item.HoldUntil, clock.Now);
         return item;
     }
@@ -134,23 +134,23 @@ public class PreAllocationService(
         return entity.Id;
     }
 
-    public async Task ExtendAsync(int id, DateTime newHoldUntil)
+    public async Task ExtendAsync(ExtendPreAllocationInput input)
     {
-        var entity = await LockAndLoadAsync(id);
+        var entity = await LockAndLoadAsync(input.Id);
         var now = clock.Now;
         Guard.Conflict(!PreAllocationPolicy.IsActive(entity.Status, entity.HoldUntil, now), "Yalnız aktif ön tahsis uzatılabilir.", NotActiveCode);
-        Guard.InvalidField(!PreAllocationPolicy.CanExtend(entity.Status, entity.HoldUntil, newHoldUntil, now), HoldUntilField, HoldUntilMessage, HoldUntilNotInFutureCode);
+        Guard.InvalidField(!PreAllocationPolicy.CanExtend(entity.Status, entity.HoldUntil, input.NewHoldUntil, now), HoldUntilField, HoldUntilMessage, HoldUntilNotInFutureCode);
 
-        entity.HoldUntil = newHoldUntil;
+        entity.HoldUntil = input.NewHoldUntil;
         await uow.SaveChangesAsync();
     }
 
-    public async Task CancelAsync(int id, string? reason)
+    public async Task CancelAsync(CancelPreAllocationInput input)
     {
-        var trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        var trimmed = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
         Guard.InvalidField(trimmed?.Length > ReasonMaxLength, ReasonField, $"Neden en fazla {ReasonMaxLength} karakter olabilir.", ReasonTooLongCode);
 
-        var entity = await LockAndLoadAsync(id);
+        var entity = await LockAndLoadAsync(input.Id);
         var now = clock.Now;
         Guard.Conflict(!PreAllocationPolicy.CanCancel(entity.Status, entity.HoldUntil, now), "Yalnız aktif ön tahsis iptal edilebilir.", NotActiveCode);
 

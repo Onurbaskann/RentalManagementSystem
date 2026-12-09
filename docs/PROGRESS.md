@@ -4,7 +4,7 @@
 > ilgili phase/refactor dosyalarında bulunur. Tarihsel bir karar gerektiğinde
 > [`PROGRESS-HISTORY.md`](PROGRESS-HISTORY.md) yalnız ilgili bölüm için okunur; dosya artık güncellenmez.
 
-**Kod standardı refactor (2026-12-08):** Faz 1 tamamlandı, Claude uygulama denetimi ONAY (99/99). Tam test farkları [uygulama planında](refactor-kod-standardi-uygulama-plani.md). Faz 2 başlangıç envanteri hazır. 110 dönüşecek imzanın 33'ü pilotta. Claude'un şartlı onayındaki üç madde [Alan / Ön Tahsis pilot planına](refactor-kod-standardi-faz2-pilot.md) işlendi. Pilot uygulaması Onur'un onayını bekliyor.
+**Kod standardı refactor (2026-12-08):** Faz 1 tamamlandı, Claude uygulama denetimi ONAY (99/99). Tam test farkları [uygulama planında](refactor-kod-standardi-uygulama-plani.md). Faz 2 [Alan / Ön Tahsis pilotu](refactor-kod-standardi-faz2-pilot.md) tamamlandı, Claude uygulama denetimi ONAY (153/153 ve 484/484). 33 imza tek DTO'ya taşındı. Mimari test sonraki paketlere kalan 77 imzayı doğruluyor.
 
 **Alan bayrakları kaldırıldı (2026-12-08, Onur kararı):** "Ön tahsise açık" ve "Paylaşımlı" artık alanın tanımı değil, kullanıcının işlem anındaki tercihi. Ön tahsis aktif ve kiralanabilir her alana yapılabilir. Her aktif kiralanabilir alan tekli ya da grup sözleşmeyle kiralanabilir; akışı kullanıcı seçer, tarih çakışma kontrolü değişmedi. Bu karar K12/K27'deki alan düzeyi paylaşımlı işaretinin ve ön tahsis için "ön tahsise açık" şartının yerini alır. Migration `RemoveSpaceFlags` (`Alanlar.OnTahsiseAcik`, `Alanlar.Paylasimli`, `AlanTurleri.VarsayilanOnTahsis`, `CK_Alanlar_Bayraklar` düşer) test DB'ye uygulandı; canlı `DBTeknoPark`'a Onur script ile uygulayacak. Eski alan geçmişi kayıtları (`SpaceHistoryField` 7/8) okunur kalır.
 

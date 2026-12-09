@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Settings;
 using KiraTakip.Services.Interfaces.Spaces;
 using Microsoft.Extensions.Options;
@@ -42,7 +43,7 @@ public sealed class PreAllocationExpirationBackgroundService(
                 var service = candidateScope.ServiceProvider
                     .GetRequiredService<IPreAllocationExpirationService>();
                 candidateIds = await service.FindCandidatesAsync(
-                    _settings.BatchSize);
+                    new FindPreAllocationExpirationCandidatesInput(_settings.BatchSize));
             }
 
             var expiredCount = 0;
@@ -54,7 +55,7 @@ public sealed class PreAllocationExpirationBackgroundService(
                     using var itemScope = scopeFactory.CreateScope();
                     var service = itemScope.ServiceProvider
                         .GetRequiredService<IPreAllocationExpirationService>();
-                    if (await service.ExpireAsync(preAllocationId))
+                    if (await service.ExpireAsync(new ExpirePreAllocationInput(preAllocationId)))
                         expiredCount++;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

@@ -72,7 +72,7 @@ public class SpaceService(
 
         var rootPaths = roots.Select(r => r.Path).ToList();
         var rows = await spaceRepository.GetOccupancyRowsAsync(rootPaths);
-        var states = await occupancyService.GetStatesAsync(rootPaths, rows);
+        var states = await occupancyService.GetStatesForRowsAsync(new GetSpaceOccupancyStatesForRowsInput(rootPaths, rows));
         foreach (var root in roots)
         {
             var subtree = rows.Where(r => r.Path.StartsWith(root.Path, StringComparison.Ordinal)).ToList();
@@ -95,7 +95,7 @@ public class SpaceService(
 
         var rootPaths = await spaceRepository.GetPathsAsync(roots.Select(r => r.Id).ToList());
         var rows = await spaceRepository.GetOccupancyRowsAsync(rootPaths);
-        var states = await occupancyService.GetStatesAsync(rootPaths, rows);
+        var states = await occupancyService.GetStatesForRowsAsync(new GetSpaceOccupancyStatesForRowsInput(rootPaths, rows));
 
         var visibleRootIds = new Dictionary<int, int>(rows.Count);
         var namePaths = new Dictionary<int, string>(rows.Count);
@@ -126,33 +126,33 @@ public class SpaceService(
 
     public Task<List<SpaceOptionDto>> GetActiveOptionsAsync() => spaceRepository.GetActiveOptionsAsync();
 
-    public async Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId)
+    public async Task<SpaceTreeNodeDto> GetTreeAsync(GetSpaceTreeInput input)
     {
-        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.SpaceId), SpaceNotFound);
         EnsureInScope(space);
         var rows = await spaceRepository.GetTreeRowsAsync(space.Path);
-        var states = await occupancyService.GetStatesAsync([space.Path]);
+        var states = await occupancyService.GetStatesAsync(new GetSpaceOccupancyStatesInput([space.Path]));
         var nodes = rows.ToDictionary(r => r.Id, r => ToNode(r, states.GetValueOrDefault(r.Id)));
         foreach (var row in rows)
         {
-            if (row.Id != spaceId && row.ParentId is int parentId && nodes.TryGetValue(parentId, out var parent))
+            if (row.Id != input.SpaceId && row.ParentId is int parentId && nodes.TryGetValue(parentId, out var parent))
                 parent.Children.Add(nodes[row.Id]);
         }
-        return nodes[spaceId];
+        return nodes[input.SpaceId];
     }
 
-    public async Task<SpaceDetailDto> GetDetailAsync(int spaceId)
+    public async Task<SpaceDetailDto> GetDetailAsync(GetSpaceDetailInput input)
     {
-        var s = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        var s = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.SpaceId), SpaceNotFound);
         EnsureInScope(s);
         return new SpaceDetailDto(
             s.Id, s.ParentId, s.SpaceTypeId, s.Code, s.Name, s.SortOrder, s.Description,
             s.Area, s.Usage, s.IsActive, s.Depth);
     }
 
-    public async Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId)
+    public async Task<SpaceReservationRuleDto?> GetReservationRuleAsync(GetSpaceReservationRuleInput input)
     {
-        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.SpaceId), SpaceNotFound);
         EnsureInScope(space);
         var rule = await reservationRateRepository.GetActiveForSpaceAsync(space.Id, space.Path, includeSelf: true);
         return rule == null
@@ -163,9 +163,9 @@ public class SpaceService(
                 rule.SpaceId == space.Id ? rule.Id : null);
     }
 
-    public async Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(int spaceId)
+    public async Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(GetSpaceDescendantReservationRulesInput input)
     {
-        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(spaceId), SpaceNotFound);
+        var space = Guard.NotFound(await spaceRepository.GetNoTrackingAsync(input.SpaceId), SpaceNotFound);
         EnsureInScope(space);
         var rows = await reservationRateRepository.GetDescendantRulesAsync(space.Id, space.Path);
         if (rows.Count == 0)
@@ -179,16 +179,16 @@ public class SpaceService(
             .ToList();
     }
 
-    public async Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(int spaceId)
+    public async Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(GetSpaceEditLockInfoInput input)
     {
-        await EnsureInScopeAsync(spaceId);
-        return new SpaceEditLockInfoDto(SpaceChangePolicy.IsAreaLocked(await spaceRepository.GetOpenRecordsAsync(spaceId)));
+        await EnsureInScopeAsync(input.SpaceId);
+        return new SpaceEditLockInfoDto(SpaceChangePolicy.IsAreaLocked(await spaceRepository.GetOpenRecordsAsync(input.SpaceId)));
     }
 
-    public async Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId)
+    public async Task<List<SpaceHistoryDto>> GetHistoryAsync(GetSpaceHistoryInput input)
     {
-        await EnsureInScopeAsync(spaceId);
-        return await spaceRepository.GetHistoryAsync(spaceId);
+        await EnsureInScopeAsync(input.SpaceId);
+        return await spaceRepository.GetHistoryAsync(input.SpaceId);
     }
 
     public Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input)
@@ -197,30 +197,30 @@ public class SpaceService(
     public Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input)
         => uow.ExecuteInTransactionAsync(_ => UpdateCoreAsync(input));
 
-    public async Task<SpaceAddressInput?> GetAddressAsync(int spaceId)
+    public async Task<SpaceAddressInput?> GetAddressAsync(GetSpaceAddressInput input)
     {
-        await EnsureInScopeAsync(spaceId);
-        var address = (await spaceRepository.GetLinkedDefinitionsAsync(spaceId)).Address;
+        await EnsureInScopeAsync(input.SpaceId);
+        var address = (await spaceRepository.GetLinkedDefinitionsAsync(input.SpaceId)).Address;
         return address == null ? null : new SpaceAddressInput(address.City, address.District, address.Neighborhood, address.Address);
     }
 
-    public Task UpdateAddressAsync(int spaceId, SpaceAddressInput address)
-        => uow.ExecuteInTransactionAsync(_ => UpdateAddressCoreAsync(spaceId, address));
+    public Task UpdateAddressAsync(UpdateSpaceAddressInput input)
+        => uow.ExecuteInTransactionAsync(_ => UpdateAddressCoreAsync(input.SpaceId, input.Address));
 
-    public Task DeactivateAsync(int spaceId)
-        => uow.ExecuteInTransactionAsync(_ => DeactivateCoreAsync(spaceId));
+    public Task DeactivateAsync(DeactivateSpaceInput input)
+        => uow.ExecuteInTransactionAsync(_ => DeactivateCoreAsync(input.SpaceId));
 
-    public Task ActivateAsync(int spaceId)
-        => uow.ExecuteInTransactionAsync(_ => ActivateCoreAsync(spaceId));
+    public Task ActivateAsync(ActivateSpaceInput input)
+        => uow.ExecuteInTransactionAsync(_ => ActivateCoreAsync(input.SpaceId));
 
-    public Task DeleteAsync(int spaceId)
-        => uow.ExecuteInTransactionAsync(_ => DeleteCoreAsync(spaceId));
+    public Task DeleteAsync(DeleteSpaceInput input)
+        => uow.ExecuteInTransactionAsync(_ => DeleteCoreAsync(input.SpaceId));
 
-    public async Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(int spaceId)
+    public async Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(GetSpaceDeletePreviewInput input)
     {
-        await EnsureInScopeAsync(spaceId);
-        var violations = await GetDeleteViolationsAsync(spaceId);
-        var links = await spaceRepository.GetLinkedDefinitionsAsync(spaceId);
+        await EnsureInScopeAsync(input.SpaceId);
+        var violations = await GetDeleteViolationsAsync(input.SpaceId);
+        var links = await spaceRepository.GetLinkedDefinitionsAsync(input.SpaceId);
         return new SpaceDeletePreviewDto(
             violations,
             links.Address != null,

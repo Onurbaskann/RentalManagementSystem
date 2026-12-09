@@ -1,3 +1,4 @@
+using KiraTakip.Models.Common;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Space;
@@ -46,3 +47,15 @@ public class PreAllocationDto
     public string? StatusChangedBy { get; set; }
     public DateTime CreatedAt { get; set; }
 }
+
+public record FindPreAllocationExpirationCandidatesInput(int BatchSize);
+
+public record ExpirePreAllocationInput(int PreAllocationId);
+
+public record GetPreAllocationsPageInput(TableQuery Query, PreAllocationFilter Filter);
+
+public record GetPreAllocationByIdInput(int Id);
+
+public record ExtendPreAllocationInput(int Id, DateTime NewHoldUntil);
+
+public record CancelPreAllocationInput(int Id, string? Reason);

@@ -3,6 +3,7 @@ using KiraTakip.Data;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.AdminUser;
 using KiraTakip.Models.Dtos.Invitation;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Identity;
@@ -342,7 +343,7 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
 
         await using (var tx = await ctx.Database.BeginTransactionAsync())
         {
-            await spaces.DeleteAsync(space.Id);
+            await spaces.DeleteAsync(new DeleteSpaceInput(space.Id));
 
             Assert.DoesNotContain(member.Id, _host.Cache.Invalidated);
             Assert.Same(cached, await _host.Cache.GetAsync(member.Id));

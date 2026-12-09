@@ -6,6 +6,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Invitation;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Identity;
@@ -526,9 +527,10 @@ public class TenantUserService(
 
         var account = await userRepository.GetScopeAccountAsync(targetUserId);
         var targetGlobal = account?.HasGlobalAccess ?? targetHasAccessToAllSpaces;
-        var targetScope = await spaceScopeService.BuildAsync(
-            targetGlobal,
-            targetGlobal ? [] : await permissionScopeRepository.GetScopeIdsAsync(targetUserId, ScopeType.Space));
+        var targetSpaceIds = targetGlobal
+            ? []
+            : await permissionScopeRepository.GetScopeIdsAsync(targetUserId, ScopeType.Space);
+        var targetScope = await spaceScopeService.BuildAsync(new BuildTargetSpaceScopeInput(targetGlobal, targetSpaceIds));
         Guard.Forbidden(
             !SpaceAssignmentPolicy.IsWithin(actorScope, targetScope),
             "Bu kullanıcının erişim kapsamı sizin kapsamınızın dışına çıkıyor.",
@@ -544,9 +546,9 @@ public class TenantUserService(
         var ids = string.IsNullOrWhiteSpace(invitation.SpaceIds)
             ? []
             : System.Text.Json.JsonSerializer.Deserialize<List<int>>(invitation.SpaceIds) ?? [];
-        var invitationScope = await spaceScopeService.BuildAsync(
+        var invitationScope = await spaceScopeService.BuildAsync(new BuildTargetSpaceScopeInput(
             invitation.HasAccessToAllSpaces,
-            invitation.HasAccessToAllSpaces ? [] : ids);
+            invitation.HasAccessToAllSpaces ? [] : ids));
         Guard.Forbidden(
             !SpaceAssignmentPolicy.IsWithin(actorScope, invitationScope),
             "Bu davetin erişim kapsamı sizin kapsamınızın dışına çıkıyor.",

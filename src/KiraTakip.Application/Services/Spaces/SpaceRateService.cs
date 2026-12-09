@@ -26,18 +26,18 @@ public class SpaceRateService(
     private const string MethodField = "CalculationMethod";
     private const string ForbiddenCode = "Space.Forbidden";
 
-    public async Task<List<SpaceRateDto>> GetListAsync(int spaceId)
+    public async Task<List<SpaceRateDto>> GetListAsync(GetSpaceRatesInput input)
     {
-        await GetSpaceInScopeAsync(spaceId);
-        return (await rateRepository.GetBySpaceAsync(spaceId))
+        await GetSpaceInScopeAsync(input.SpaceId);
+        return (await rateRepository.GetBySpaceAsync(input.SpaceId))
             .Select(r => new SpaceRateDto(
                 r.Id, r.SpaceId, r.TenantCategoryId, r.ChargeTypeId, r.CalculationMethod, r.UnitValue, r.KdvRate))
             .ToList();
     }
 
-    public async Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(int spaceId)
+    public async Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(GetSpaceDescendantRatesInput input)
     {
-        var space = await GetSpaceInScopeAsync(spaceId);
+        var space = await GetSpaceInScopeAsync(input.SpaceId);
         var rows = await rateRepository.GetDescendantRowsAsync(space.Id, space.Path);
         if (rows.Count == 0)
             return [];
@@ -95,12 +95,12 @@ public class SpaceRateService(
         return rate.Id;
     }
 
-    public async Task DeleteAsync(int expectedSpaceId, int rateId)
+    public async Task DeleteAsync(DeleteSpaceRateInput input)
     {
-        await GetSpaceInScopeAsync(expectedSpaceId);
-        var rate = Guard.NotFound(await rateRepository.GetByIdAsync(rateId), "Tarife bulunamadı.");
-        Guard.NotFound(rate.SpaceId == expectedSpaceId ? rate : null, "Tarife bulunamadı.");
-        await rateRepository.DeleteAsync(rateId);
+        await GetSpaceInScopeAsync(input.ExpectedSpaceId);
+        var rate = Guard.NotFound(await rateRepository.GetByIdAsync(input.RateId), "Tarife bulunamadı.");
+        Guard.NotFound(rate.SpaceId == input.ExpectedSpaceId ? rate : null, "Tarife bulunamadı.");
+        await rateRepository.DeleteAsync(input.RateId);
         await uow.SaveChangesAsync();
     }
 

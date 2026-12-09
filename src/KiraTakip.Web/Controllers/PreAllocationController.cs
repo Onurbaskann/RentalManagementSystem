@@ -27,7 +27,8 @@ public class PreAllocationController(
                 ? parsed
                 : null;
 
-        var page = await preAllocationService.GetPageAsync(query, new PreAllocationFilter(status, query.TenantId, spaceRootId));
+        var filter = new PreAllocationFilter(status, query.TenantId, spaceRootId);
+        var page = await preAllocationService.GetPageAsync(new GetPreAllocationsPageInput(query, filter));
 
         return View(new PreAllocationIndexViewModel
         {
@@ -97,7 +98,7 @@ public class PreAllocationController(
         if (newHoldUntil is null)
             throw new BusinessException("Yeni tutma süresi zorunludur.");
 
-        await preAllocationService.ExtendAsync(id, newHoldUntil.Value);
+        await preAllocationService.ExtendAsync(new ExtendPreAllocationInput(id, newHoldUntil.Value));
         TempData[FeedbackTempDataKeys.SuccessMessage] = "Tutma süresi uzatıldı.";
         return RedirectToAction(nameof(Index));
     }
@@ -107,7 +108,7 @@ public class PreAllocationController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(int id, string? reason)
     {
-        await preAllocationService.CancelAsync(id, reason);
+        await preAllocationService.CancelAsync(new CancelPreAllocationInput(id, reason));
         TempData[FeedbackTempDataKeys.SuccessMessage] = "Ön tahsis iptal edildi.";
         return RedirectToAction(nameof(Index));
     }

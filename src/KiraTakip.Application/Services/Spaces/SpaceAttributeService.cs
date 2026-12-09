@@ -27,8 +27,8 @@ public class SpaceAttributeService(
     public async Task<List<SpaceAttributeDto>> GetListAsync()
         => (await attributeRepository.GetAllOrderedAsync()).Select(ToDto).ToList();
 
-    public async Task<List<SpaceAttributeDto>> GetTypeSuggestionsAsync(int spaceTypeId)
-        => (await attributeRepository.GetTypeDefaultsAsync(spaceTypeId)).Select(ToDto).ToList();
+    public async Task<List<SpaceAttributeDto>> GetTypeSuggestionsAsync(GetSpaceTypeAttributeSuggestionsInput input)
+        => (await attributeRepository.GetTypeDefaultsAsync(input.SpaceTypeId)).Select(ToDto).ToList();
 
     public async Task<int> CreateAsync(SpaceAttributeInput input)
     {
@@ -39,34 +39,34 @@ public class SpaceAttributeService(
         return entity.Id;
     }
 
-    public async Task UpdateAsync(int id, SpaceAttributeInput input)
+    public async Task UpdateAsync(UpdateSpaceAttributeInput input)
     {
-        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(id), "Özellik bulunamadı.");
-        var (code, name, options) = await ValidateAsync(input, id);
+        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(input.Id), "Özellik bulunamadı.");
+        var (code, name, options) = await ValidateAsync(input.Values, input.Id);
         Guard.Conflict(
-            entity.DataType != input.DataType && await attributeRepository.IsUsedAsync(id),
+            entity.DataType != input.Values.DataType && await attributeRepository.IsUsedAsync(input.Id),
             "Kullanımdaki özelliğin veri tipi değiştirilemez.",
             "SpaceAttribute.DataTypeLocked");
         entity.Code = code;
         entity.Name = name;
-        entity.DataType = input.DataType;
+        entity.DataType = input.Values.DataType;
         entity.Options = options;
         await uow.SaveChangesAsync();
     }
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<bool> ToggleStatusAsync(ToggleSpaceAttributeStatusInput input)
     {
-        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(id), "Özellik bulunamadı.");
+        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(input.Id), "Özellik bulunamadı.");
         entity.IsActive = !entity.IsActive;
         await uow.SaveChangesAsync();
         return entity.IsActive;
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(DeleteSpaceAttributeInput input)
     {
-        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(id), "Özellik bulunamadı.");
+        var entity = Guard.NotFound(await attributeRepository.GetByIdAsync(input.Id), "Özellik bulunamadı.");
         Guard.Conflict(
-            await attributeRepository.IsUsedAsync(id),
+            await attributeRepository.IsUsedAsync(input.Id),
             "Kullanımdaki özellik silinemez; pasifleştirin.",
             "SpaceAttribute.InUse");
         entity.IsDeleted = true;
@@ -74,10 +74,10 @@ public class SpaceAttributeService(
         await uow.SaveChangesAsync();
     }
 
-    public async Task<List<SpaceAttributeValueDto>> GetValuesAsync(int spaceId)
+    public async Task<List<SpaceAttributeValueDto>> GetValuesAsync(GetSpaceAttributeValuesInput input)
     {
-        await EnsureSpaceInScopeAsync(spaceId);
-        return (await attributeRepository.GetValuesAsync(spaceId))
+        await EnsureSpaceInScopeAsync(input.SpaceId);
+        return (await attributeRepository.GetValuesAsync(input.SpaceId))
             .Select(v => new SpaceAttributeValueDto(
                 v.AttributeDefinitionId, v.AttributeDefinition.Name, v.AttributeDefinition.DataType, v.Value))
             .OrderBy(v => v.Name)
@@ -90,22 +90,22 @@ public class SpaceAttributeService(
         Guard.Forbidden(!scopeReader.IsSpaceInScope(space.Path), "Bu alan için yetkiniz yok.", ForbiddenCode);
     }
 
-    public Task SaveValuesAsync(int spaceId, IReadOnlyList<SpaceAttributeValueInput> values)
+    public Task SaveValuesAsync(SaveSpaceAttributeValuesInput input)
         => uow.ExecuteInTransactionAsync(async _ =>
         {
-            await EnsureSpaceInScopeAsync(spaceId);
+            await EnsureSpaceInScopeAsync(input.SpaceId);
             Guard.InvalidField(
-                values.Select(v => v.AttributeDefinitionId).Distinct().Count() != values.Count,
+                input.Values.Select(v => v.AttributeDefinitionId).Distinct().Count() != input.Values.Count,
                 ValuesField,
                 "Aynı özellik birden fazla girilemez.");
 
-            var definitions = (await attributeRepository.GetByIdsAsync(values.Select(v => v.AttributeDefinitionId).ToList()))
+            var definitions = (await attributeRepository.GetByIdsAsync(input.Values.Select(v => v.AttributeDefinitionId).ToList()))
                 .ToDictionary(d => d.Id);
-            var existing = (await attributeRepository.GetValuesForUpdateAsync(spaceId))
+            var existing = (await attributeRepository.GetValuesForUpdateAsync(input.SpaceId))
                 .ToDictionary(v => v.AttributeDefinitionId);
             var kept = new HashSet<int>();
 
-            foreach (var item in values)
+            foreach (var item in input.Values)
             {
                 var definition = Guard.NotFound(
                     definitions.GetValueOrDefault(item.AttributeDefinitionId), "Özellik bulunamadı.");
@@ -121,7 +121,7 @@ public class SpaceAttributeService(
                     Guard.InvalidField(!definition.IsActive, ValuesField, $"\"{definition.Name}\" özelliği pasif.");
                     attributeRepository.AddValue(new SpaceAttributeValue
                     {
-                        SpaceId = spaceId,
+                        SpaceId = input.SpaceId,
                         AttributeDefinitionId = definition.Id,
                         Value = value
                     });

@@ -256,3 +256,57 @@ public record SpaceRateDto(
     CalculationMethod CalculationMethod,
     decimal UnitValue,
     decimal KdvRate);
+
+public record GetSpaceTreeInput(int SpaceId);
+
+public record GetSpaceDetailInput(int SpaceId);
+
+public record GetSpaceReservationRuleInput(int SpaceId);
+
+public record GetSpaceDescendantReservationRulesInput(int SpaceId);
+
+public record GetSpaceEditLockInfoInput(int SpaceId);
+
+public record GetSpaceHistoryInput(int SpaceId);
+
+public record GetSpaceAddressInput(int SpaceId);
+
+public record UpdateSpaceAddressInput(int SpaceId, SpaceAddressInput Address);
+
+public record DeactivateSpaceInput(int SpaceId);
+
+public record ActivateSpaceInput(int SpaceId);
+
+public record GetSpaceDeletePreviewInput(int SpaceId);
+
+public record DeleteSpaceInput(int SpaceId);
+
+public record UpdateSpaceAttributeInput(int Id, SpaceAttributeInput Values);
+
+public record ToggleSpaceAttributeStatusInput(int Id);
+
+public record DeleteSpaceAttributeInput(int Id);
+
+public record GetSpaceAttributeValuesInput(int SpaceId);
+
+public record SaveSpaceAttributeValuesInput(int SpaceId, IReadOnlyList<SpaceAttributeValueInput> Values);
+
+public record GetSpaceTypeAttributeSuggestionsInput(int SpaceTypeId);
+
+public record GetSpaceRatesInput(int SpaceId);
+
+public record GetSpaceDescendantRatesInput(int SpaceId);
+
+public record DeleteSpaceRateInput(int ExpectedSpaceId, int RateId);
+
+public record UpdateSpaceTypeInput(int Id, SpaceTypeInput Values);
+
+public record ToggleSpaceTypeStatusInput(int Id);
+
+public record DeleteSpaceTypeInput(int Id);
+
+public record GetSpaceOccupancyStatesInput(IReadOnlyCollection<string> RootPaths);
+
+public record GetSpaceOccupancyStatesForRowsInput(IReadOnlyCollection<string> RootPaths, IReadOnlyList<SpaceOccupancyRow> Rows);
+
+public record BuildTargetSpaceScopeInput(bool TargetHasGlobalAccess, IReadOnlyCollection<int> TargetSpaceIds);

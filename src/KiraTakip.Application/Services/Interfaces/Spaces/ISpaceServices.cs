@@ -12,47 +12,47 @@ public interface ISpaceService
     Task<bool> CanCreateRootAsync();
     Task<List<SpaceOccupancyNodeDto>> GetOccupancyNodesAsync();
     Task<List<SpaceOptionDto>> GetActiveOptionsAsync();
-    Task<SpaceTreeNodeDto> GetTreeAsync(int spaceId);
-    Task<SpaceDetailDto> GetDetailAsync(int spaceId);
-    Task<SpaceReservationRuleDto?> GetReservationRuleAsync(int spaceId);
-    Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(int spaceId);
-    Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(int spaceId);
-    Task<List<SpaceHistoryDto>> GetHistoryAsync(int spaceId);
+    Task<SpaceTreeNodeDto> GetTreeAsync(GetSpaceTreeInput input);
+    Task<SpaceDetailDto> GetDetailAsync(GetSpaceDetailInput input);
+    Task<SpaceReservationRuleDto?> GetReservationRuleAsync(GetSpaceReservationRuleInput input);
+    Task<List<SpaceDescendantReservationRuleDto>> GetDescendantReservationRulesAsync(GetSpaceDescendantReservationRulesInput input);
+    Task<SpaceEditLockInfoDto> GetEditLockInfoAsync(GetSpaceEditLockInfoInput input);
+    Task<List<SpaceHistoryDto>> GetHistoryAsync(GetSpaceHistoryInput input);
     Task<SpaceSaveResult> CreateAsync(CreateSpaceInput input);
     Task<SpaceSaveResult> UpdateAsync(UpdateSpaceInput input);
-    Task<SpaceAddressInput?> GetAddressAsync(int spaceId);
-    Task UpdateAddressAsync(int spaceId, SpaceAddressInput address);
-    Task DeactivateAsync(int spaceId);
-    Task ActivateAsync(int spaceId);
-    Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(int spaceId);
-    Task DeleteAsync(int spaceId);
+    Task<SpaceAddressInput?> GetAddressAsync(GetSpaceAddressInput input);
+    Task UpdateAddressAsync(UpdateSpaceAddressInput input);
+    Task DeactivateAsync(DeactivateSpaceInput input);
+    Task ActivateAsync(ActivateSpaceInput input);
+    Task<SpaceDeletePreviewDto> GetDeletePreviewAsync(GetSpaceDeletePreviewInput input);
+    Task DeleteAsync(DeleteSpaceInput input);
 }
 
 public interface ISpaceTypeService
 {
     Task<List<SpaceTypeDto>> GetListAsync();
     Task<int> CreateAsync(SpaceTypeInput input);
-    Task UpdateAsync(int id, SpaceTypeInput input);
-    Task<bool> ToggleStatusAsync(int id);
-    Task<SpaceTypeDeleteResult> DeleteAsync(int id);
+    Task UpdateAsync(UpdateSpaceTypeInput input);
+    Task<bool> ToggleStatusAsync(ToggleSpaceTypeStatusInput input);
+    Task<SpaceTypeDeleteResult> DeleteAsync(DeleteSpaceTypeInput input);
 }
 
 public interface ISpaceAttributeService
 {
     Task<List<SpaceAttributeDto>> GetListAsync();
     Task<int> CreateAsync(SpaceAttributeInput input);
-    Task UpdateAsync(int id, SpaceAttributeInput input);
-    Task<bool> ToggleStatusAsync(int id);
-    Task DeleteAsync(int id);
-    Task<List<SpaceAttributeValueDto>> GetValuesAsync(int spaceId);
-    Task SaveValuesAsync(int spaceId, IReadOnlyList<SpaceAttributeValueInput> values);
-    Task<List<SpaceAttributeDto>> GetTypeSuggestionsAsync(int spaceTypeId);
+    Task UpdateAsync(UpdateSpaceAttributeInput input);
+    Task<bool> ToggleStatusAsync(ToggleSpaceAttributeStatusInput input);
+    Task DeleteAsync(DeleteSpaceAttributeInput input);
+    Task<List<SpaceAttributeValueDto>> GetValuesAsync(GetSpaceAttributeValuesInput input);
+    Task SaveValuesAsync(SaveSpaceAttributeValuesInput input);
+    Task<List<SpaceAttributeDto>> GetTypeSuggestionsAsync(GetSpaceTypeAttributeSuggestionsInput input);
 }
 
 public interface ISpaceRateService
 {
-    Task<List<SpaceRateDto>> GetListAsync(int spaceId);
-    Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(int spaceId);
+    Task<List<SpaceRateDto>> GetListAsync(GetSpaceRatesInput input);
+    Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(GetSpaceDescendantRatesInput input);
     Task<int> SaveAsync(SpaceRateInput input);
-    Task DeleteAsync(int expectedSpaceId, int rateId);
+    Task DeleteAsync(DeleteSpaceRateInput input);
 }

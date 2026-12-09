@@ -73,7 +73,7 @@ public class AdminSpaceAttributeController(ISpaceAttributeService spaceAttribute
 
         try
         {
-            await spaceAttributeService.UpdateAsync(id, ToInput(model));
+            await spaceAttributeService.UpdateAsync(new UpdateSpaceAttributeInput(id, ToInput(model)));
         }
         catch (BusinessValidationException exception)
         {
@@ -90,7 +90,7 @@ public class AdminSpaceAttributeController(ISpaceAttributeService spaceAttribute
     [Authorize(Policy = PermissionCatalog.SpaceAttribute.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        await spaceAttributeService.ToggleStatusAsync(id);
+        await spaceAttributeService.ToggleStatusAsync(new ToggleSpaceAttributeStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 

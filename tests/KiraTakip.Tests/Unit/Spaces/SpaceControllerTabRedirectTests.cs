@@ -68,7 +68,7 @@ public class SpaceControllerTabRedirectTests
                 : resultType == typeof(SpaceDetailDto)
                     ? new SpaceDetailDto(NodeId, RootId, 1, "K1", "Üst Alan", 1, null, 10m, SpaceUsage.Rentable, true, 1)
                     : resultType == typeof(SpaceAddressInput)
-                        ? (args![0] is int addressSpaceId && addressSpaceId == RootId ? new SpaceAddressInput("Ankara", "Çankaya", "Kızılay", "Sok. 1") : null)
+                        ? (args![0] is GetSpaceAddressInput { SpaceId: RootId } ? new SpaceAddressInput("Ankara", "Çankaya", "Kızılay", "Sok. 1") : null)
                     : resultType == typeof(SpaceEditLockInfoDto)
                         ? new SpaceEditLockInfoDto(_canCreateRoot)
                     : resultType == typeof(SpaceTreeNodeDto)
@@ -309,7 +309,9 @@ public class SpaceControllerTabRedirectTests
     {
         var model = Assert.IsType<SpaceTreeViewModel>(Assert.IsType<ViewResult>(await CreateController().Tree(RootId, RootId, null)).Model);
 
-        Assert.Equal("Ankara", model.Address!.City);
+        var address = Assert.IsType<SpaceAddressInput>(model.Address);
+        Assert.Equal(("Ankara", "Çankaya", "Kızılay", "Sok. 1"),
+            (address.City, address.District, address.Neighborhood, address.Address));
         Assert.Null(model.AddressSourceName);
     }
 

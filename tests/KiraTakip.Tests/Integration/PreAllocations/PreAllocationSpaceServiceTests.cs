@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -45,7 +46,7 @@ public class PreAllocationSpaceServiceTests : IDisposable
         await _t.AddAsync(space, tenant, _now.AddDays(1));
 
         await AssertBusinessErrorAsync(
-            () => _t.Services.Spaces.DeactivateAsync(space), "Space.DeactivateWithOpenRecords");
+            () => _t.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(space)), "Space.DeactivateWithOpenRecords");
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class PreAllocationSpaceServiceTests : IDisposable
         var (space, tenant) = await NewSpaceAndTenantAsync();
         await _t.AddAsync(space, tenant, _now.AddMinutes(-1));
 
-        await _t.Services.Spaces.DeactivateAsync(space);
+        await _t.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(space));
 
         Assert.False((await LoadAsync(space)).IsActive);
     }
@@ -91,7 +92,7 @@ public class PreAllocationSpaceServiceTests : IDisposable
         var (space, tenant) = await NewSpaceAndTenantAsync();
         await _t.AddAsync(space, tenant, _now.AddMinutes(-1), status);
 
-        await AssertBusinessErrorAsync(() => _t.Services.Spaces.DeleteAsync(space), "Space.DeleteWithHistory");
+        await AssertBusinessErrorAsync(() => _t.Services.Spaces.DeleteAsync(new DeleteSpaceInput(space)), "Space.DeleteWithHistory");
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public class PreAllocationSpaceServiceTests : IDisposable
         var (space, tenant) = await NewSpaceAndTenantAsync();
         await _t.AddAsync(space, tenant, _now.AddDays(1));
 
-        await AssertBusinessErrorAsync(() => _t.Services.Spaces.DeleteAsync(space), "Space.DeleteWithOpenRecords");
+        await AssertBusinessErrorAsync(() => _t.Services.Spaces.DeleteAsync(new DeleteSpaceInput(space)), "Space.DeleteWithOpenRecords");
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public class PreAllocationSpaceServiceTests : IDisposable
         item.IsDeleted = true;
         await _ctx.SaveChangesAsync();
 
-        await _t.Services.Spaces.DeleteAsync(space);
+        await _t.Services.Spaces.DeleteAsync(new DeleteSpaceInput(space));
 
         Assert.True((await _ctx.Spaces.IgnoreQueryFilters().SingleAsync(s => s.Id == space)).IsDeleted);
     }

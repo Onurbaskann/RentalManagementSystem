@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Spaces;
@@ -58,9 +59,9 @@ public class PreAllocationExpirationServiceTests : IDisposable
         var future = await SeedAsync(space, tenant, holdMinutes: 60);
         var cancelled = await SeedAsync(space, tenant, holdMinutes: 10, PreAllocationStatus.Cancelled);
 
-        var before = await CreateService().FindCandidatesAsync(1000);
+        var before = await CreateService().FindCandidatesAsync(new FindPreAllocationExpirationCandidatesInput(1000));
         _time.Advance(TimeSpan.FromMinutes(10));
-        var after = await CreateService().FindCandidatesAsync(1000);
+        var after = await CreateService().FindCandidatesAsync(new FindPreAllocationExpirationCandidatesInput(1000));
 
         Assert.DoesNotContain(elapsed.Id, before);
         Assert.Contains(elapsed.Id, after);
@@ -75,9 +76,9 @@ public class PreAllocationExpirationServiceTests : IDisposable
         for (var i = 0; i < 3; i++)
             await SeedAsync(space, tenant, holdMinutes: -5 - i);
 
-        Assert.Equal(2, (await CreateService().FindCandidatesAsync(2)).Count);
+        Assert.Equal(2, (await CreateService().FindCandidatesAsync(new FindPreAllocationExpirationCandidatesInput(2))).Count);
         await AssertBusinessErrorAsync(
-            () => CreateService().FindCandidatesAsync(0), "PreAllocation.ExpirationInvalidBatchSize");
+            () => CreateService().FindCandidatesAsync(new FindPreAllocationExpirationCandidatesInput(0)), "PreAllocation.ExpirationInvalidBatchSize");
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public class PreAllocationExpirationServiceTests : IDisposable
         var item = await SeedAsync(space, tenant, holdMinutes: 10);
         _time.Advance(TimeSpan.FromMinutes(10));
 
-        Assert.True(await CreateService().ExpireAsync(item.Id));
+        Assert.True(await CreateService().ExpireAsync(new ExpirePreAllocationInput(item.Id)));
 
         var saved = await LoadAsync(item.Id);
         Assert.Equal(PreAllocationStatus.Expired, saved.Status);
@@ -102,7 +103,7 @@ public class PreAllocationExpirationServiceTests : IDisposable
         var (space, tenant) = await NewSpaceAndTenantAsync();
         var item = await SeedAsync(space, tenant, holdMinutes: 10);
 
-        Assert.False(await CreateService().ExpireAsync(item.Id));
+        Assert.False(await CreateService().ExpireAsync(new ExpirePreAllocationInput(item.Id)));
         Assert.Equal(PreAllocationStatus.Active, (await LoadAsync(item.Id)).Status);
     }
 
@@ -112,13 +113,13 @@ public class PreAllocationExpirationServiceTests : IDisposable
         var (space, tenant) = await NewSpaceAndTenantAsync();
         var item = await SeedAsync(space, tenant, holdMinutes: -5);
         var service = CreateService();
-        var candidates = await service.FindCandidatesAsync(1000);
+        var candidates = await service.FindCandidatesAsync(new FindPreAllocationExpirationCandidatesInput(1000));
         Assert.Contains(item.Id, candidates);
 
         await new PreAllocationRepository(_ctx, TestBusinessClock.Create()).TryChangeStatusAsync(
             [item.Id], PreAllocationStatus.Cancelled, null, "Elle iptal", _clock.Now, "user");
 
-        Assert.False(await service.ExpireAsync(item.Id));
+        Assert.False(await service.ExpireAsync(new ExpirePreAllocationInput(item.Id)));
         var saved = await LoadAsync(item.Id);
         Assert.Equal(PreAllocationStatus.Cancelled, saved.Status);
         Assert.Equal("Elle iptal", saved.StatusReason);
@@ -134,15 +135,15 @@ public class PreAllocationExpirationServiceTests : IDisposable
         await _ctx.PreAllocations.Where(p => p.Id == item.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.HoldUntil, newHold));
 
-        Assert.False(await CreateService().ExpireAsync(item.Id));
+        Assert.False(await CreateService().ExpireAsync(new ExpirePreAllocationInput(item.Id)));
         Assert.Equal(PreAllocationStatus.Active, (await LoadAsync(item.Id)).Status);
     }
 
     [Fact]
     public async Task Expire_MissingOrInvalidId_ReturnsFalseOrRejects()
     {
-        Assert.False(await CreateService().ExpireAsync(int.MaxValue));
-        await AssertBusinessErrorAsync(() => CreateService().ExpireAsync(0), "PreAllocation.ExpirationInvalidId");
+        Assert.False(await CreateService().ExpireAsync(new ExpirePreAllocationInput(int.MaxValue)));
+        await AssertBusinessErrorAsync(() => CreateService().ExpireAsync(new ExpirePreAllocationInput(0)), "PreAllocation.ExpirationInvalidId");
     }
 
     [Fact]

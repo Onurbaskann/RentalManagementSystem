@@ -1,6 +1,7 @@
 ﻿using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Leases;
@@ -219,7 +220,7 @@ public class LeaseOccupancyAcceptanceTests : IDisposable
             Assert.Equal(LeaseErrorCodes.SpaceOccupied, blockedLease.Code);
 
             var freePre = await k.CreatePreAsync(space.Id, otherTenant.Id, jul1, End);
-            await k.PreService().CancelAsync(freePre, null);
+            await k.PreService().CancelAsync(new CancelPreAllocationInput(freePre, null));
             var free = await k.DraftAsync((await k.Pre.NewTenantAsync()).Id, [space.Id], start: jul1);
             Assert.Equal(LeaseStatus.Draft, free.Status);
         }

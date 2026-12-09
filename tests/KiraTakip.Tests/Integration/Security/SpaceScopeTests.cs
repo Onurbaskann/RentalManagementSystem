@@ -1,4 +1,5 @@
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Tests.Integration.Spaces;
 using Microsoft.EntityFrameworkCore;
@@ -57,10 +58,10 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var matrix = await SeedAsync();
         var spaces = new SpaceTestServices(Ctx, matrix.ScopeA()).Spaces;
 
-        Assert.Equal(matrix.RootA.Id, (await spaces.GetDetailAsync(matrix.RootA.Id)).Id);
-        Assert.Equal(matrix.ChildA2.Id, (await spaces.GetDetailAsync(matrix.ChildA2.Id)).Id);
+        Assert.Equal(matrix.RootA.Id, (await spaces.GetDetailAsync(new GetSpaceDetailInput(matrix.RootA.Id))).Id);
+        Assert.Equal(matrix.ChildA2.Id, (await spaces.GetDetailAsync(new GetSpaceDetailInput(matrix.ChildA2.Id))).Id);
         foreach (var hidden in new[] { matrix.RootB.Id, matrix.PrefixRoot.Id })
-            await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(hidden), ErrorType.Forbidden, Forbidden);
+            await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(new GetSpaceDetailInput(hidden)), ErrorType.Forbidden, Forbidden);
     }
 
     [Fact]
@@ -69,9 +70,9 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var matrix = await SeedAsync();
         var spaces = new SpaceTestServices(Ctx, matrix.ScopeA1()).Spaces;
 
-        Assert.Equal(matrix.ChildA1.Id, (await spaces.GetDetailAsync(matrix.ChildA1.Id)).Id);
+        Assert.Equal(matrix.ChildA1.Id, (await spaces.GetDetailAsync(new GetSpaceDetailInput(matrix.ChildA1.Id))).Id);
         foreach (var hidden in new[] { matrix.ChildA2.Id, matrix.RootA.Id })
-            await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(hidden), ErrorType.Forbidden, Forbidden);
+            await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(new GetSpaceDetailInput(hidden)), ErrorType.Forbidden, Forbidden);
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var matrix = await SeedAsync();
 
         await ScopeAssert.RejectsAsync(
-            () => new SpaceTestServices(Ctx, matrix.ScopeNone()).Spaces.GetDetailAsync(matrix.ChildA1.Id),
+            () => new SpaceTestServices(Ctx, matrix.ScopeNone()).Spaces.GetDetailAsync(new GetSpaceDetailInput(matrix.ChildA1.Id)),
             ErrorType.Forbidden, Forbidden);
     }
 
@@ -91,7 +92,7 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var spaces = new SpaceTestServices(Ctx, matrix.ScopeGlobal()).Spaces;
 
         foreach (var id in new[] { matrix.RootA.Id, matrix.RootB.Id, matrix.PrefixRoot.Id, matrix.ChildA1.Id })
-            Assert.Equal(id, (await spaces.GetDetailAsync(id)).Id);
+            Assert.Equal(id, (await spaces.GetDetailAsync(new GetSpaceDetailInput(id))).Id);
     }
 
     [Fact]
@@ -100,9 +101,9 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var matrix = await SeedAsync();
         var spaces = new SpaceTestServices(Ctx, matrix.ScopeA1()).Spaces;
 
-        await ScopeAssert.RejectsAsync(() => spaces.GetTreeAsync(matrix.RootA.Id), ErrorType.Forbidden, Forbidden);
-        await ScopeAssert.RejectsAsync(() => spaces.GetTreeAsync(matrix.ChildA2.Id), ErrorType.Forbidden, Forbidden);
-        Assert.Equal(matrix.ChildA1.Id, (await spaces.GetTreeAsync(matrix.ChildA1.Id)).Id);
+        await ScopeAssert.RejectsAsync(() => spaces.GetTreeAsync(new GetSpaceTreeInput(matrix.RootA.Id)), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => spaces.GetTreeAsync(new GetSpaceTreeInput(matrix.ChildA2.Id)), ErrorType.Forbidden, Forbidden);
+        Assert.Equal(matrix.ChildA1.Id, (await spaces.GetTreeAsync(new GetSpaceTreeInput(matrix.ChildA1.Id))).Id);
     }
 
     [Fact]
@@ -166,7 +167,7 @@ public sealed class SpaceScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
         var originalName = await StoredNameAsync(hidden.Id);
 
         Assert.DoesNotContain(hidden.Id, (await spaces.GetRootsAsync()).Select(row => row.Id));
-        await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(hidden.Id), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => spaces.GetDetailAsync(new GetSpaceDetailInput(hidden.Id)), ErrorType.Forbidden, Forbidden);
         await ScopeAssert.RejectsAsync(
             () => spaces.UpdateAsync(SpaceTestData.Update(hidden) with { Name = "Yetkisiz ad" }),
             ErrorType.Forbidden, Forbidden);

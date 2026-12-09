@@ -209,7 +209,7 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
         await using var ctx = Fixture.CreateContext();
         var service = Proxy<IPreAllocationExpirationService>(ctx, new PreAllocationExpirationService(
             new PreAllocationRepository(ctx, TestBusinessClock.Create()), new SpaceLockRepository(ctx), TestBusinessClock.At(at)));
-        return await service.ExpireAsync(preAllocationId);
+        return await service.ExpireAsync(new ExpirePreAllocationInput(preAllocationId));
     }
 
     public async Task<LockHolder> HoldLocksAsync(IReadOnlyCollection<int> tenantIds, IReadOnlyCollection<int> rootIds)

@@ -13,29 +13,28 @@ public class SpaceOccupancyService(
     IPreAllocationRepository preAllocationRepository,
     IBusinessClock clock) : ISpaceOccupancyService
 {
-    public async Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(IReadOnlyCollection<string> rootPaths)
+    public async Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(GetSpaceOccupancyStatesInput input)
     {
-        if (rootPaths.Count == 0)
+        if (input.RootPaths.Count == 0)
             return new Dictionary<int, SpaceOccupancyState>();
 
-        var rows = await spaceRepository.GetOccupancyRowsAsync(rootPaths);
-        return await GetStatesAsync(rootPaths, rows);
+        var rows = await spaceRepository.GetOccupancyRowsAsync(input.RootPaths);
+        return await GetStatesForRowsAsync(new GetSpaceOccupancyStatesForRowsInput(input.RootPaths, rows));
     }
 
-    public async Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(
-        IReadOnlyCollection<string> rootPaths, IReadOnlyList<SpaceOccupancyRow> rows)
+    public async Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesForRowsAsync(GetSpaceOccupancyStatesForRowsInput input)
     {
-        if (rows.Count == 0)
+        if (input.Rows.Count == 0)
             return new Dictionary<int, SpaceOccupancyState>();
 
         var now = clock.Now;
         var today = now.Date;
-        var records = (await leaseRepository.GetLeaseOccupancyAsync(rootPaths, today, today))
-            .Concat(await preAllocationRepository.GetActiveByPathsAsync(rootPaths, now))
+        var records = (await leaseRepository.GetLeaseOccupancyAsync(input.RootPaths, today, today))
+            .Concat(await preAllocationRepository.GetActiveByPathsAsync(input.RootPaths, now))
             .ToList();
 
         return SpaceOccupancyPolicy.DetermineStates(
-            rows.Select(r => (r.Id, r.Path, r.Usage, r.IsActive)).ToList(),
+            input.Rows.Select(r => (r.Id, r.Path, r.Usage, r.IsActive)).ToList(),
             records,
             today,
             now);

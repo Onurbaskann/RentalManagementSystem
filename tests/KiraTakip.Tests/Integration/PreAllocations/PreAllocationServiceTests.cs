@@ -421,7 +421,7 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(space, tenant.Id);
         var newHold = _clock.Now.AddDays(3);
 
-        await CreateService().ExtendAsync(item.Id, newHold);
+        await CreateService().ExtendAsync(new ExtendPreAllocationInput(item.Id, newHold));
 
         var saved = await LoadAsync(item.Id);
         Assert.Equal(newHold, saved.HoldUntil);
@@ -437,7 +437,7 @@ public class PreAllocationServiceTests : IDisposable
         var original = item.HoldUntil;
 
         await AssertBusinessErrorAsync(
-            () => CreateService().ExtendAsync(item.Id, _clock.Now), "PreAllocation.HoldUntilNotInFuture");
+            () => CreateService().ExtendAsync(new ExtendPreAllocationInput(item.Id, _clock.Now)), "PreAllocation.HoldUntilNotInFuture");
 
         Assert.Equal(original, (await LoadAsync(item.Id)).HoldUntil);
     }
@@ -451,7 +451,7 @@ public class PreAllocationServiceTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(10));
 
         await AssertBusinessErrorAsync(
-            () => CreateService().ExtendAsync(item.Id, _clock.Now.AddDays(1)), "PreAllocation.NotActive");
+            () => CreateService().ExtendAsync(new ExtendPreAllocationInput(item.Id, _clock.Now.AddDays(1))), "PreAllocation.NotActive");
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(space, tenant.Id, status: PreAllocationStatus.Cancelled);
 
         await AssertBusinessErrorAsync(
-            () => CreateService().ExtendAsync(item.Id, _clock.Now.AddDays(1)), "PreAllocation.NotActive");
+            () => CreateService().ExtendAsync(new ExtendPreAllocationInput(item.Id, _clock.Now.AddDays(1))), "PreAllocation.NotActive");
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public class PreAllocationServiceTests : IDisposable
         var original = item.HoldUntil;
 
         var exception = await AssertBusinessErrorAsync(
-            () => CreateService(TestScopes.For(PathOf(allowed))).ExtendAsync(item.Id, _clock.Now.AddDays(1)),
+            () => CreateService(TestScopes.For(PathOf(allowed))).ExtendAsync(new ExtendPreAllocationInput(item.Id, _clock.Now.AddDays(1))),
             "PreAllocation.Forbidden");
 
         Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
@@ -485,7 +485,7 @@ public class PreAllocationServiceTests : IDisposable
     [Fact]
     public async Task Extend_Missing_IsNotFound()
         => await AssertBusinessErrorAsync(
-            () => CreateService().ExtendAsync(int.MaxValue, _clock.Now.AddDays(1)), "PreAllocation.NotFound");
+            () => CreateService().ExtendAsync(new ExtendPreAllocationInput(int.MaxValue, _clock.Now.AddDays(1))), "PreAllocation.NotFound");
 
     [Fact]
     public async Task Cancel_ActiveRecord_SetsCancelledWithReason()
@@ -494,7 +494,7 @@ public class PreAllocationServiceTests : IDisposable
         var tenant = await _t.NewTenantAsync();
         var item = await SeedAsync(space, tenant.Id);
 
-        await CreateService().CancelAsync(item.Id, "  Vazgecildi  ");
+        await CreateService().CancelAsync(new CancelPreAllocationInput(item.Id, "  Vazgecildi  "));
 
         var saved = await LoadAsync(item.Id);
         Assert.Equal(PreAllocationStatus.Cancelled, saved.Status);
@@ -511,7 +511,7 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(space, tenant.Id);
 
         await AssertBusinessErrorAsync(
-            () => CreateService().CancelAsync(item.Id, new string('x', 501)), "PreAllocation.ReasonTooLong");
+            () => CreateService().CancelAsync(new CancelPreAllocationInput(item.Id, new string('x', 501))), "PreAllocation.ReasonTooLong");
 
         Assert.Equal(PreAllocationStatus.Active, (await LoadAsync(item.Id)).Status);
     }
@@ -524,7 +524,7 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(space, tenant.Id, holdMinutes: 10);
         _time.Advance(TimeSpan.FromMinutes(10));
 
-        await AssertBusinessErrorAsync(() => CreateService().CancelAsync(item.Id, null), "PreAllocation.NotActive");
+        await AssertBusinessErrorAsync(() => CreateService().CancelAsync(new CancelPreAllocationInput(item.Id, null)), "PreAllocation.NotActive");
 
         Assert.Equal(PreAllocationStatus.Active, (await LoadAsync(item.Id)).Status);
     }
@@ -536,7 +536,7 @@ public class PreAllocationServiceTests : IDisposable
         var tenant = await _t.NewTenantAsync();
         var item = await SeedAsync(space, tenant.Id, status: PreAllocationStatus.Cancelled);
 
-        await AssertBusinessErrorAsync(() => CreateService().CancelAsync(item.Id, null), "PreAllocation.NotActive");
+        await AssertBusinessErrorAsync(() => CreateService().CancelAsync(new CancelPreAllocationInput(item.Id, null)), "PreAllocation.NotActive");
     }
 
     [Fact]
@@ -548,7 +548,7 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(denied, tenant.Id);
 
         await AssertBusinessErrorAsync(
-            () => CreateService(TestScopes.For(PathOf(allowed))).CancelAsync(item.Id, null), "PreAllocation.Forbidden");
+            () => CreateService(TestScopes.For(PathOf(allowed))).CancelAsync(new CancelPreAllocationInput(item.Id, null)), "PreAllocation.Forbidden");
 
         Assert.Equal(PreAllocationStatus.Active, (await LoadAsync(item.Id)).Status);
     }
@@ -566,7 +566,7 @@ public class PreAllocationServiceTests : IDisposable
         await SetSpaceAsync(prefixed, s => s.Path = $"/{allowed}0/");
 
         var page = await CreateService(TestScopes.For(PathOf(allowed)))
-            .GetPageAsync(new TableQuery(), new PreAllocationFilter());
+            .GetPageAsync(new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter()));
 
         Assert.Equal([mine.Id], page.Items.Select(i => i.Id).ToList());
         Assert.DoesNotContain(page.Items, i => i.Id == prefixedItem.Id);
@@ -584,7 +584,7 @@ public class PreAllocationServiceTests : IDisposable
         var childPath = (await _ctx.Spaces.AsNoTracking().SingleAsync(s => s.Id == childA)).Path;
 
         var page = await CreateService(TestScopes.For(childPath))
-            .GetPageAsync(new TableQuery(), new PreAllocationFilter());
+            .GetPageAsync(new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter()));
 
         Assert.Equal([inA.Id], page.Items.Select(i => i.Id).ToList());
     }
@@ -601,13 +601,13 @@ public class PreAllocationServiceTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(5));
         var service = CreateService(TestScopes.For(PathOf(space)));
 
-        var all = await service.GetPageAsync(new TableQuery(), new PreAllocationFilter());
+        var all = await service.GetPageAsync(new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter()));
         var onlyElapsed = await service.GetPageAsync(
-            new TableQuery(), new PreAllocationFilter(PreAllocationDisplayStatus.HoldElapsed));
+            new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter(PreAllocationDisplayStatus.HoldElapsed)));
         var onlyActive = await service.GetPageAsync(
-            new TableQuery(), new PreAllocationFilter(PreAllocationDisplayStatus.Active));
+            new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter(PreAllocationDisplayStatus.Active)));
         var byTenant = await service.GetPageAsync(
-            new TableQuery(), new PreAllocationFilter(TenantId: other.Id));
+            new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter(TenantId: other.Id)));
 
         Assert.Equal(PreAllocationDisplayStatus.Active, all.Items.Single(i => i.Id == active.Id).DisplayStatus);
         Assert.Equal(PreAllocationDisplayStatus.HoldElapsed, all.Items.Single(i => i.Id == elapsed.Id).DisplayStatus);
@@ -626,7 +626,7 @@ public class PreAllocationServiceTests : IDisposable
             await SeedAsync(space, tenant.Id);
 
         var page = await CreateService(TestScopes.For(PathOf(space)))
-            .GetPageAsync(new TableQuery { Page = 2, Size = 2 }, new PreAllocationFilter());
+            .GetPageAsync(new GetPreAllocationsPageInput(new TableQuery { Page = 2, Size = 2 }, new PreAllocationFilter()));
 
         Assert.Equal(3, page.Total);
         Assert.Single(page.Items);
@@ -640,7 +640,7 @@ public class PreAllocationServiceTests : IDisposable
         var tenant = await _t.NewTenantAsync();
         var item = await SeedAsync(space, tenant.Id);
 
-        var dto = await CreateService(TestScopes.For(PathOf(space))).GetByIdAsync(item.Id);
+        var dto = await CreateService(TestScopes.For(PathOf(space))).GetByIdAsync(new GetPreAllocationByIdInput(item.Id));
 
         Assert.Equal(item.Id, dto.Id);
         Assert.Equal(tenant.Name, dto.TenantName);
@@ -656,6 +656,6 @@ public class PreAllocationServiceTests : IDisposable
         var item = await SeedAsync(denied, tenant.Id);
 
         await AssertBusinessErrorAsync(
-            () => CreateService(TestScopes.For(PathOf(allowed))).GetByIdAsync(item.Id), "PreAllocation.NotFound");
+            () => CreateService(TestScopes.For(PathOf(allowed))).GetByIdAsync(new GetPreAllocationByIdInput(item.Id)), "PreAllocation.NotFound");
     }
 }

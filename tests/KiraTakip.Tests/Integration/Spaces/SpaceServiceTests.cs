@@ -81,7 +81,7 @@ public class SpaceServiceTests : IDisposable
         Assert.Equal(4, leaf.Depth);
         Assert.Equal(c, leaf.ParentId);
 
-        var tree = await _svc.Spaces.GetTreeAsync(root);
+        var tree = await _svc.Spaces.GetTreeAsync(new GetSpaceTreeInput(root));
         Assert.Equal(d, tree.Children[0].Children[0].Children[0].Children[0].Id);
         Assert.True(await _ctx.SpaceAddresses.AnyAsync(x => x.SpaceId == root));
     }
@@ -92,9 +92,9 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
 
-        await _svc.Spaces.UpdateAddressAsync(root, new SpaceAddressInput("Izmir", "Konak", "Yeni Mah.", "Yeni Sk. 2"));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(root, new SpaceAddressInput("Izmir", "Konak", "Yeni Mah.", "Yeni Sk. 2")));
 
-        var saved = await _svc.Spaces.GetAddressAsync(root);
+        var saved = await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(root));
         Assert.Equal("Izmir", saved!.City);
         Assert.Equal("Yeni Sk. 2", saved.Address);
     }
@@ -117,10 +117,10 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
 
-        await AssertBusinessErrorAsync(() => _svc.Spaces.UpdateAddressAsync(root, Blank), "Space.AddressRequired");
+        await AssertBusinessErrorAsync(() => _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(root, Blank)), "Space.AddressRequired");
         await AssertBusinessErrorAsync(
-            () => _svc.Spaces.UpdateAddressAsync(root, Address with { District = " " }), "Space.AddressRequired");
-        Assert.NotNull(await _svc.Spaces.GetAddressAsync(root));
+            () => _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(root, Address with { District = " " })), "Space.AddressRequired");
+        Assert.NotNull(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(root)));
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class SpaceServiceTests : IDisposable
 
         var child = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("A")) with { Address = Address })).Id;
 
-        var saved = await _svc.Spaces.GetAddressAsync(child);
+        var saved = await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child));
         Assert.Equal(Address, saved);
     }
 
@@ -144,8 +144,8 @@ public class SpaceServiceTests : IDisposable
         var none = await AddChildAsync(root, typeId, Code("A"));
         var blank = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("B")) with { Address = Blank })).Id;
 
-        Assert.Null(await _svc.Spaces.GetAddressAsync(none));
-        Assert.Null(await _svc.Spaces.GetAddressAsync(blank));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(none)));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(blank)));
         Assert.False(await _ctx.SpaceAddresses.IgnoreQueryFilters().AnyAsync(a => a.SpaceId == none || a.SpaceId == blank));
     }
 
@@ -166,24 +166,24 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         var child = await AddChildAsync(root, typeId, Code("A"));
-        Assert.Null(await _svc.Spaces.GetAddressAsync(child));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
 
-        await _svc.Spaces.UpdateAddressAsync(child, Address);
-        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, Address));
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
 
         var changed = new SpaceAddressInput("Izmir", "Konak", "Yeni Mah.", "Yeni Sk. 2");
-        await _svc.Spaces.UpdateAddressAsync(child, changed);
-        Assert.Equal(changed, await _svc.Spaces.GetAddressAsync(child));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, changed));
+        Assert.Equal(changed, await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
         Assert.Equal(1, await _ctx.SpaceAddresses.CountAsync(a => a.SpaceId == child));
 
-        await _svc.Spaces.UpdateAddressAsync(child, Blank);
-        Assert.Null(await _svc.Spaces.GetAddressAsync(child));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, Blank));
+        Assert.Null(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
         Assert.True((await _ctx.SpaceAddresses.IgnoreQueryFilters().SingleAsync(a => a.SpaceId == child)).IsDeleted);
-        Assert.NotNull(await _svc.Spaces.GetAddressAsync(root));
+        Assert.NotNull(await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(root)));
 
-        await _svc.Spaces.UpdateAddressAsync(child, Blank);
-        await _svc.Spaces.UpdateAddressAsync(child, Address);
-        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, Blank));
+        await _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, Address));
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
     }
 
     [Fact]
@@ -194,8 +194,8 @@ public class SpaceServiceTests : IDisposable
         var child = (await _svc.Spaces.CreateAsync(Child(root, typeId, Code("A")) with { Address = Address })).Id;
 
         await AssertBusinessErrorAsync(
-            () => _svc.Spaces.UpdateAddressAsync(child, Address with { City = "" }), "Space.AddressIncomplete");
-        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(child));
+            () => _svc.Spaces.UpdateAddressAsync(new UpdateSpaceAddressInput(child, Address with { City = "" })), "Space.AddressIncomplete");
+        Assert.Equal(Address, await _svc.Spaces.GetAddressAsync(new GetSpaceAddressInput(child)));
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class SpaceServiceTests : IDisposable
         var b = await AddChildAsync(a, typeId, Code("B"));
         var sibling = await AddChildAsync(root, typeId, Code("S"));
 
-        await _svc.Spaces.DeactivateAsync(a);
+        await _svc.Spaces.DeactivateAsync(new DeactivateSpaceInput(a));
 
         _ctx.ChangeTracker.Clear();
         Assert.True((await LoadAsync(root)).IsActive);
@@ -275,11 +275,11 @@ public class SpaceServiceTests : IDisposable
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         var a = await AddChildAsync(root, typeId, Code("A"));
         var b = await AddChildAsync(a, typeId, Code("B"));
-        await _svc.Spaces.DeactivateAsync(a);
+        await _svc.Spaces.DeactivateAsync(new DeactivateSpaceInput(a));
 
-        await AssertBusinessErrorAsync(() => _svc.Spaces.ActivateAsync(b), "Space.ActivateWithInactiveParent");
+        await AssertBusinessErrorAsync(() => _svc.Spaces.ActivateAsync(new ActivateSpaceInput(b)), "Space.ActivateWithInactiveParent");
 
-        await _svc.Spaces.ActivateAsync(a);
+        await _svc.Spaces.ActivateAsync(new ActivateSpaceInput(a));
 
         _ctx.ChangeTracker.Clear();
         Assert.True((await LoadAsync(a)).IsActive);
@@ -292,7 +292,7 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         var a = await AddChildAsync(root, typeId, Code("A"));
-        await _svc.Spaces.DeactivateAsync(a);
+        await _svc.Spaces.DeactivateAsync(new DeactivateSpaceInput(a));
 
         await AssertBusinessErrorAsync(() => AddChildAsync(a, typeId, Code("B")), "Space.ParentInactive");
     }
@@ -304,9 +304,9 @@ public class SpaceServiceTests : IDisposable
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         await AddChildAsync(root, typeId, Code("A"));
 
-        var preview = await _svc.Spaces.GetDeletePreviewAsync(root);
+        var preview = await _svc.Spaces.GetDeletePreviewAsync(new GetSpaceDeletePreviewInput(root));
         Assert.False(preview.CanDelete);
-        await AssertBusinessErrorAsync(() => _svc.Spaces.DeleteAsync(root), "Space.DeleteWithChildren");
+        await AssertBusinessErrorAsync(() => _svc.Spaces.DeleteAsync(new DeleteSpaceInput(root)), "Space.DeleteWithChildren");
     }
 
     [Fact]
@@ -315,20 +315,20 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         var attributeId = await _svc.Attributes.CreateAsync(new SpaceAttributeInput($"ZA{_uid}", "Ozellik", AttributeDataType.Text, null));
-        await _svc.Attributes.SaveValuesAsync(root, [new SpaceAttributeValueInput(attributeId, "deger")]);
+        await _svc.Attributes.SaveValuesAsync(new SaveSpaceAttributeValuesInput(root, [new SpaceAttributeValueInput(attributeId, "deger")]));
         var category = new Category { Type = CategoryType.Tenant, Name = $"K{_uid}", Code = $"ZK{_uid}", Order = 1 };
         var chargeType = new ChargeType { Name = $"B{_uid}", Code = $"ZB{_uid}", SortOrder = 1 };
         _ctx.AddRange(category, chargeType);
         await _ctx.SaveChangesAsync();
         await _svc.Rates.SaveAsync(new SpaceRateInput(root, category.Id, chargeType.Id, CalculationMethod.Fixed, 10m, 20m));
 
-        var preview = await _svc.Spaces.GetDeletePreviewAsync(root);
+        var preview = await _svc.Spaces.GetDeletePreviewAsync(new GetSpaceDeletePreviewInput(root));
         Assert.True(preview.CanDelete);
         Assert.True(preview.HasAddress);
         Assert.Single(preview.AttributeNames);
         Assert.Single(preview.RateDescriptions);
 
-        await _svc.Spaces.DeleteAsync(root);
+        await _svc.Spaces.DeleteAsync(new DeleteSpaceInput(root));
 
         _ctx.ChangeTracker.Clear();
         Assert.True((await _ctx.Spaces.IgnoreQueryFilters().SingleAsync(s => s.Id == root)).IsDeleted);
@@ -362,7 +362,7 @@ public class SpaceServiceTests : IDisposable
 
         await _svc.Spaces.UpdateAsync(Update(await LoadAsync(root)) with { Name = "Yeni Ad", SpaceTypeId = newTypeId });
 
-        var history = await _svc.Spaces.GetHistoryAsync(root);
+        var history = await _svc.Spaces.GetHistoryAsync(new GetSpaceHistoryInput(root));
         Assert.Contains(history, h => h.Field == SpaceHistoryField.Created);
         var name = Assert.Single(history, h => h.Field == SpaceHistoryField.Name);
         Assert.Equal($"Ad {Code("R")}", name.OldValue);
@@ -398,7 +398,7 @@ public class SpaceServiceTests : IDisposable
         var tenant = await data.NewTenantAsync();
         await data.AddAsync(held, tenant.Id, TestBusinessClock.Create().Now.AddDays(1));
 
-        var tree = await _svc.Spaces.GetTreeAsync(root);
+        var tree = await _svc.Spaces.GetTreeAsync(new GetSpaceTreeInput(root));
 
         Assert.Equal(SpaceOccupancyState.PartiallyOccupied, tree.OccupancyState);
         Assert.Equal(SpaceOccupancyState.PreAllocated, tree.Children.Single(c => c.Id == held).OccupancyState);
@@ -410,7 +410,7 @@ public class SpaceServiceTests : IDisposable
     {
         var (_, child, _) = await NewRuleTreeAsync();
 
-        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(child));
+        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(new GetSpaceReservationRuleInput(child)));
 
         Assert.Equal(250m, rule.PeriodRate);
         Assert.Equal(30, rule.BillingPeriodMinutes);
@@ -426,7 +426,7 @@ public class SpaceServiceTests : IDisposable
     {
         var (_, _, grandChild) = await NewRuleTreeAsync();
 
-        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(grandChild));
+        var rule = Assert.IsType<SpaceReservationRuleDto>(await _svc.Spaces.GetReservationRuleAsync(new GetSpaceReservationRuleInput(grandChild)));
 
         Assert.Equal($"Ad {Code("A")}", rule.InheritedFromName);
         Assert.Equal(250m, rule.PeriodRate);
@@ -447,7 +447,7 @@ public class SpaceServiceTests : IDisposable
         });
         await _ctx.SaveChangesAsync();
 
-        var fromRoot = await _svc.Spaces.GetDescendantReservationRulesAsync(root);
+        var fromRoot = await _svc.Spaces.GetDescendantReservationRulesAsync(new GetSpaceDescendantReservationRulesInput(root));
         Assert.Equal([child, grandChild], fromRoot.Select(r => r.SpaceId));
         var deep = fromRoot[1];
         Assert.Equal($"Ad {Code("A")} / Ad {Code("B")}", deep.RelativePath);
@@ -455,9 +455,9 @@ public class SpaceServiceTests : IDisposable
         Assert.False(deep.IsActive);
         Assert.True(fromRoot[0].IsActive);
 
-        var fromChild = Assert.Single(await _svc.Spaces.GetDescendantReservationRulesAsync(child));
+        var fromChild = Assert.Single(await _svc.Spaces.GetDescendantReservationRulesAsync(new GetSpaceDescendantReservationRulesInput(child)));
         Assert.Equal(grandChild, fromChild.SpaceId);
-        Assert.Empty(await _svc.Spaces.GetDescendantReservationRulesAsync(grandChild));
+        Assert.Empty(await _svc.Spaces.GetDescendantReservationRulesAsync(new GetSpaceDescendantReservationRulesInput(grandChild)));
     }
 
     [Fact]
@@ -466,7 +466,7 @@ public class SpaceServiceTests : IDisposable
         var (root, child, _) = await NewRuleTreeAsync();
         var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(child)).Path));
 
-        await AssertBusinessErrorAsync(() => scoped.Spaces.GetDescendantReservationRulesAsync(root), "Space.Forbidden");
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetDescendantReservationRulesAsync(new GetSpaceDescendantReservationRulesInput(root)), "Space.Forbidden");
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
         var child = await AddChildAsync(root, typeId, Code("A"));
-        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(root)).HasOpenLeaseForAreaLock);
+        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(new GetSpaceEditLockInfoInput(root))).HasOpenLeaseForAreaLock);
 
         var today = TestBusinessClock.Create().Today;
         var tenant = new Tenant { TenantCategory = TestTenantCategory.New(), TenantNo = $"EL{_uid}", Name = $"Kilit Kiraci {_uid}" };
@@ -492,8 +492,8 @@ public class SpaceServiceTests : IDisposable
         });
         await _ctx.SaveChangesAsync();
 
-        Assert.True((await _svc.Spaces.GetEditLockInfoAsync(child)).HasOpenLeaseForAreaLock);
-        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(root)).HasOpenLeaseForAreaLock);
+        Assert.True((await _svc.Spaces.GetEditLockInfoAsync(new GetSpaceEditLockInfoInput(child))).HasOpenLeaseForAreaLock);
+        Assert.False((await _svc.Spaces.GetEditLockInfoAsync(new GetSpaceEditLockInfoInput(root))).HasOpenLeaseForAreaLock);
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public class SpaceServiceTests : IDisposable
         var other = (await _svc.Spaces.CreateAsync(Root(typeId, Code("O")))).Id;
         var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(root)).Path));
 
-        await AssertBusinessErrorAsync(() => scoped.Spaces.GetEditLockInfoAsync(other), "Space.Forbidden");
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetEditLockInfoAsync(new GetSpaceEditLockInfoInput(other)), "Space.Forbidden");
     }
 
     [Fact]
@@ -513,7 +513,7 @@ public class SpaceServiceTests : IDisposable
         var typeId = await NewTypeAsync();
         var root = (await _svc.Spaces.CreateAsync(Root(typeId, Code("R")))).Id;
 
-        Assert.Null(await _svc.Spaces.GetReservationRuleAsync(root));
+        Assert.Null(await _svc.Spaces.GetReservationRuleAsync(new GetSpaceReservationRuleInput(root)));
     }
 
     [Fact]
@@ -524,8 +524,8 @@ public class SpaceServiceTests : IDisposable
         var other = (await _svc.Spaces.CreateAsync(Root(typeId, Code("O")))).Id;
         var scoped = new SpaceTestServices(_ctx, TestScopes.For((await LoadAsync(root)).Path));
 
-        await AssertBusinessErrorAsync(() => scoped.Spaces.GetReservationRuleAsync(other), "Space.Forbidden");
-        var missing = await Assert.ThrowsAsync<BusinessException>(() => _svc.Spaces.GetReservationRuleAsync(int.MaxValue));
+        await AssertBusinessErrorAsync(() => scoped.Spaces.GetReservationRuleAsync(new GetSpaceReservationRuleInput(other)), "Space.Forbidden");
+        var missing = await Assert.ThrowsAsync<BusinessException>(() => _svc.Spaces.GetReservationRuleAsync(new GetSpaceReservationRuleInput(int.MaxValue)));
         Assert.Equal(ErrorType.NotFound, missing.ErrorType);
     }
 

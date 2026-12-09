@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="Architecture/LegacyServiceInputSignatures.txt" LogicalName="LegacyServiceInputSignatures.txt" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Castle.DynamicProxy;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Repositories.Interfaces.Identity;
 using KiraTakip.Services.Identity;
 using KiraTakip.Services.Interfaces.Spaces;
@@ -214,6 +215,7 @@ public class PermissionScopeCacheConcurrencyTests
 
     private sealed class LoaderInterceptor : IInterceptor
     {
+        private const int AssignedSpaceId = 17;
         private readonly ConcurrentQueue<Gate> _holds = new();
         private int _loadCalls;
 
@@ -231,14 +233,17 @@ public class PermissionScopeCacheConcurrencyTests
             invocation.ReturnValue = invocation.Method.Name switch
             {
                 "GetScopeAccountAsync" => Task.FromResult<UserScopeAccountDto?>(new UserScopeAccountDto(false)),
-                "GetScopeIdsAsync" => Task.FromResult(new List<int>()),
-                "BuildAsync" => BuildAsync(),
+                "GetScopeIdsAsync" => Task.FromResult(new List<int> { AssignedSpaceId }),
+                nameof(ISpaceScopeService.BuildAsync) => BuildAsync(
+                    Assert.IsType<BuildTargetSpaceScopeInput>(invocation.Arguments[0])),
                 _ => throw new NotSupportedException(invocation.Method.Name)
             };
         }
 
-        private async Task<SpaceAccessScope> BuildAsync()
+        private async Task<SpaceAccessScope> BuildAsync(BuildTargetSpaceScopeInput input)
         {
+            Assert.False(input.TargetHasGlobalAccess);
+            Assert.Equal(AssignedSpaceId, Assert.Single(input.TargetSpaceIds));
             var order = Interlocked.Increment(ref _loadCalls);
             if (_holds.TryDequeue(out var gate))
             {

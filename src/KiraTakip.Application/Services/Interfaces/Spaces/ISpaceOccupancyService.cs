@@ -5,7 +5,6 @@ namespace KiraTakip.Services.Interfaces.Spaces;
 
 public interface ISpaceOccupancyService
 {
-    Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(IReadOnlyCollection<string> rootPaths);
-    Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(
-        IReadOnlyCollection<string> rootPaths, IReadOnlyList<SpaceOccupancyRow> rows);
+    Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesAsync(GetSpaceOccupancyStatesInput input);
+    Task<IReadOnlyDictionary<int, SpaceOccupancyState>> GetStatesForRowsAsync(GetSpaceOccupancyStatesForRowsInput input);
 }

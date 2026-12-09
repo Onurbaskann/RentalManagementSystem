@@ -139,8 +139,8 @@ public class SpaceRateBindingTests
     {
         public List<SpaceRateInput> Saved { get; } = [];
 
-        public Task<List<SpaceRateDto>> GetListAsync(int spaceId) => Task.FromResult<List<SpaceRateDto>>([]);
-        public Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(int spaceId)
+        public Task<List<SpaceRateDto>> GetListAsync(GetSpaceRatesInput input) => Task.FromResult<List<SpaceRateDto>>([]);
+        public Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(GetSpaceDescendantRatesInput input)
             => Task.FromResult<List<SpaceDescendantRateDto>>([]);
 
         public Task<int> SaveAsync(SpaceRateInput input)
@@ -149,7 +149,7 @@ public class SpaceRateBindingTests
             return Task.FromResult(1);
         }
 
-        public Task DeleteAsync(int expectedSpaceId, int rateId)
+        public Task DeleteAsync(DeleteSpaceRateInput input)
             => throw new InvalidOperationException("Kaydetme isteğinde silme çağrılmamalı.");
     }
 }

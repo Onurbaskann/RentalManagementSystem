@@ -47,9 +47,9 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var (matrix, rateType, categoryId) = await SeedRatesAsync();
         await SpaceTestSeed.AddRateAsync(Ctx, matrix.RootB, categoryId, rateType.Id, 100m);
 
-        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeA()).GetListAsync(matrix.RootB.Id), ErrorType.Forbidden, Forbidden);
-        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeA()).GetListAsync(matrix.PrefixRoot.Id), ErrorType.Forbidden, Forbidden);
-        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeNone()).GetListAsync(matrix.ChildA1.Id), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeA()).GetListAsync(new GetSpaceRatesInput(matrix.RootB.Id)), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeA()).GetListAsync(new GetSpaceRatesInput(matrix.PrefixRoot.Id)), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => Rates(matrix.ScopeNone()).GetListAsync(new GetSpaceRatesInput(matrix.ChildA1.Id)), ErrorType.Forbidden, Forbidden);
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         await SpaceTestSeed.AddRateAsync(Ctx, matrix.ChildA1, categoryId, rateType.Id, 100m);
         await SpaceTestSeed.AddRateAsync(Ctx, matrix.RootB, categoryId, rateType.Id, 200m);
 
-        Assert.Single(await Rates(matrix.ScopeA1()).GetListAsync(matrix.ChildA1.Id));
-        Assert.Single(await Rates(matrix.ScopeGlobal()).GetListAsync(matrix.RootB.Id));
+        Assert.Single(await Rates(matrix.ScopeA1()).GetListAsync(new GetSpaceRatesInput(matrix.ChildA1.Id)));
+        Assert.Single(await Rates(matrix.ScopeGlobal()).GetListAsync(new GetSpaceRatesInput(matrix.RootB.Id)));
     }
 
     [Fact]
@@ -108,9 +108,9 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var rate = await SpaceTestSeed.AddRateAsync(Ctx, matrix.RootB, categoryId, rateType.Id, 100m);
 
         await ScopeAssert.RejectsAsync(
-            () => Rates(matrix.ScopeA1()).DeleteAsync(matrix.RootB.Id, rate.Id), ErrorType.Forbidden, Forbidden);
+            () => Rates(matrix.ScopeA1()).DeleteAsync(new DeleteSpaceRateInput(matrix.RootB.Id, rate.Id)), ErrorType.Forbidden, Forbidden);
         await ScopeAssert.RejectsAsync(
-            () => Rates(matrix.ScopeNone()).DeleteAsync(matrix.RootB.Id, rate.Id), ErrorType.Forbidden, Forbidden);
+            () => Rates(matrix.ScopeNone()).DeleteAsync(new DeleteSpaceRateInput(matrix.RootB.Id, rate.Id)), ErrorType.Forbidden, Forbidden);
 
         Assert.Equal(1, await RateCountAsync(matrix.RootB.Id));
     }
@@ -122,7 +122,7 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var foreignRate = await SpaceTestSeed.AddRateAsync(Ctx, matrix.RootB, categoryId, rateType.Id, 100m);
 
         await ScopeAssert.RejectsAsync(
-            () => Rates(matrix.ScopeA1()).DeleteAsync(matrix.ChildA1.Id, foreignRate.Id), ErrorType.NotFound);
+            () => Rates(matrix.ScopeA1()).DeleteAsync(new DeleteSpaceRateInput(matrix.ChildA1.Id, foreignRate.Id)), ErrorType.NotFound);
 
         Assert.Equal(1, await RateCountAsync(matrix.RootB.Id));
     }
@@ -134,7 +134,7 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var rateOfA2 = await SpaceTestSeed.AddRateAsync(Ctx, matrix.ChildA2, categoryId, rateType.Id, 100m);
 
         await ScopeAssert.RejectsAsync(
-            () => Rates(matrix.ScopeA()).DeleteAsync(matrix.ChildA1.Id, rateOfA2.Id), ErrorType.NotFound);
+            () => Rates(matrix.ScopeA()).DeleteAsync(new DeleteSpaceRateInput(matrix.ChildA1.Id, rateOfA2.Id)), ErrorType.NotFound);
 
         Assert.Equal(1, await RateCountAsync(matrix.ChildA2.Id));
     }
@@ -145,7 +145,7 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var (matrix, rateType, categoryId) = await SeedRatesAsync();
         var rate = await SpaceTestSeed.AddRateAsync(Ctx, matrix.ChildA1, categoryId, rateType.Id, 100m);
 
-        await Rates(matrix.ScopeA1()).DeleteAsync(matrix.ChildA1.Id, rate.Id);
+        await Rates(matrix.ScopeA1()).DeleteAsync(new DeleteSpaceRateInput(matrix.ChildA1.Id, rate.Id));
 
         Assert.Equal(0, await RateCountAsync(matrix.ChildA1.Id));
     }
@@ -172,11 +172,11 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var rate = await SpaceTestSeed.AddRateAsync(Ctx, matrix.PrefixRoot, categoryId, rateType.Id, 100m);
         var service = Rates(matrix.ScopeNumericPrefix());
 
-        await ScopeAssert.RejectsAsync(() => service.GetListAsync(matrix.PrefixRoot.Id), ErrorType.Forbidden, Forbidden);
+        await ScopeAssert.RejectsAsync(() => service.GetListAsync(new GetSpaceRatesInput(matrix.PrefixRoot.Id)), ErrorType.Forbidden, Forbidden);
         await ScopeAssert.RejectsAsync(
             () => service.SaveAsync(Input(matrix.PrefixRoot, categoryId, rateType.Id, 300m)), ErrorType.Forbidden, Forbidden);
         await ScopeAssert.RejectsAsync(
-            () => service.DeleteAsync(matrix.PrefixRoot.Id, rate.Id), ErrorType.Forbidden, Forbidden);
+            () => service.DeleteAsync(new DeleteSpaceRateInput(matrix.PrefixRoot.Id, rate.Id)), ErrorType.Forbidden, Forbidden);
 
         Assert.Equal(1, await RateCountAsync(matrix.PrefixRoot.Id));
     }

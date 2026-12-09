@@ -273,13 +273,13 @@ public class PreAllocationAcceptanceTests : IDisposable
         var scope = TestScopes.For(kat1.Path);
         var service = k.PreService(scope);
 
-        var page = await service.GetPageAsync(new TableQuery(), new PreAllocationFilter());
+        var page = await service.GetPageAsync(new GetPreAllocationsPageInput(new TableQuery(), new PreAllocationFilter()));
         Assert.Contains(page.Items, i => i.Id == mine);
         Assert.DoesNotContain(page.Items, i => i.Id == theirs || i.Id == prefixed);
 
         foreach (var hidden in new[] { theirs, prefixed })
         {
-            var detail = await Assert.ThrowsAnyAsync<BusinessException>(() => service.GetByIdAsync(hidden));
+            var detail = await Assert.ThrowsAnyAsync<BusinessException>(() => service.GetByIdAsync(new GetPreAllocationByIdInput(hidden)));
             Assert.Equal("PreAllocation.NotFound", detail.Code);
         }
 

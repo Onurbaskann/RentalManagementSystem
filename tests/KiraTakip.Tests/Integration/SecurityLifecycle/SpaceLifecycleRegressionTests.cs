@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Spaces;
@@ -162,7 +163,7 @@ public class SpaceLifecycleRegressionTests : IDisposable
         _ctx.PaymentStoreRoutings.AddRange(spaceRouting, generalRouting);
         await _ctx.SaveChangesAsync();
 
-        var preview = await _svc.Spaces.GetDeletePreviewAsync(space.Id);
+        var preview = await _svc.Spaces.GetDeletePreviewAsync(new GetSpaceDeletePreviewInput(space.Id));
         Assert.True(preview.CanDelete);
         Assert.Equal([spaceChargeType.Name], preview.ReservationRuleDescriptions);
         Assert.Equal([$"{spaceChargeType.Name} / {store.Name}"], preview.PaymentRoutingDescriptions);
@@ -170,7 +171,7 @@ public class SpaceLifecycleRegressionTests : IDisposable
         Assert.Equal([rule.Id], links.ReservationRules.Select(r => r.Id));
         Assert.Equal([spaceRouting.Id], links.PaymentRoutings.Select(r => r.Id));
 
-        await _svc.Spaces.DeleteAsync(space.Id);
+        await _svc.Spaces.DeleteAsync(new DeleteSpaceInput(space.Id));
 
         _ctx.ChangeTracker.Clear();
         var storedRule = await _ctx.RezervasyonTarifeler.IgnoreQueryFilters().SingleAsync(r => r.Id == rule.Id);

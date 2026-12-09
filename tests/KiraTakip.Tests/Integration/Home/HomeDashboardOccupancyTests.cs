@@ -1,6 +1,7 @@
 using System.Reflection;
 using KiraTakip.Data;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Identity;
@@ -178,7 +179,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var root = await _data.NewRootAsync(typeId);
         var a = await NewChildAsync(root, typeId);
         var b = await NewChildAsync(root, typeId);
-        await _data.Services.Spaces.DeactivateAsync(b);
+        await _data.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(b));
 
         var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
 
