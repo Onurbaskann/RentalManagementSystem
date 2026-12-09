@@ -28,7 +28,8 @@ public enum LeaseReviewActionType
     RevisionRequested = 3,
     Resubmitted = 4,
     Approved = 5,
-    Deleted = 6
+    Deleted = 6,
+    BilledAreaChanged = 7
 }
 
 public enum LeaseActivityType

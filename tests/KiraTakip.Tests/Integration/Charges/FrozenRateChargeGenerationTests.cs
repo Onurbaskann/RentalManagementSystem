@@ -201,14 +201,24 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
         Assert.True(charges[2].ExpectedAmount < 3000m);
     }
 
-    [Fact]
-    public async Task SingleArea_SpaceRateRow_ShouldApplyRentedAreaShare()
+    [Theory]
+    [InlineData(false, 6000)]
+    [InlineData(true, 2000)]
+    public async Task SingleArea_FixedSpaceRateRow_ShouldApplyRentedAreaShareOnlyInLeaseGroup(bool inGroup, decimal expected)
     {
         var context = await ContextAsync();
         var type = await AddTypeAsync(ChargeTypeBehavior.MonthlyFixed, "Aidat");
         var space = await SpaceTestSeed.AddChildAsync(_ctx, context.Parent, "Ofis", 60);
         var spaceRate = await SpaceTestSeed.AddRateAsync(_ctx, context.Parent, context.Category.Id, type.Id, 6000m);
         var lease = await LeaseAsync(context, Jan, new DateTime(2026, 1, 31), (space, 20m));
+        if (inGroup)
+        {
+            var group = new LeaseGroup { SpaceId = space.Id };
+            _ctx.LeaseGroups.Add(group);
+            await _ctx.SaveChangesAsync();
+            lease.LeaseGroupId = group.Id;
+        }
+
         _ctx.SozlesmeTarifeler.Add(new LeaseRate
         {
             LeaseId = lease.Id,
@@ -228,7 +238,7 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
 
         var item = Assert.Single(Assert.Single(await GenerateAsync(lease)).LineItems);
 
-        Assert.Equal(2000m, item.Amount);
+        Assert.Equal(expected, item.Amount);
         Assert.Equal(LineItemSourceType.SpaceRate, item.SourceType);
     }
 

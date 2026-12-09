@@ -71,6 +71,7 @@ Rol seed'i: "Tesis ve Operasyon Sorumlusu" dört izni de alır; Finans rolü alm
 | `Internal.Lease.ResubmitRevision` | `POST Lease/ResubmitRevision` — revizyon istenen başvuruyu yeniden gönder (eski: `Lease.Create`); `Lease.Create` sahiplerine |
 | `Internal.Lease.UploadDraftDocument` | `POST Lease/UploadDraftDocument` — başvuru belgesi yükle (eski: `Lease.Create`); `Lease.Create` sahiplerine |
 | `Internal.Lease.UpdateDueDate` | `POST Lease/UpdateDueDate` — vade günü düzenle (eski: `Lease.Edit`); `Lease.Edit` sahiplerine |
+| `Internal.Lease.EditBilledArea` | Tekli başvuru taslağında (`POST Lease/Create`, `UpdateDraft`, `ResubmitRevision`) alan başına faturalanan m²'yi değiştirme — endpoint değil alan düzeyinde izin; yetkisiz kullanıcı kayıtlı değeri aynen gönderebilir; yeni izin, rollere yönetim ekranından verilir (seed'de yalnız Tesis ve Operasyon rolü) |
 | `Internal.ReservationRateRule.ToggleStatus` | `POST Admin/ReservationRateOverride/ToggleStatus` — kural aktif/pasif (eski: `ReservationRateRule.Edit`); `ReservationRateRule.Edit` sahiplerine |
 | `Internal.ChargeType.ToggleStatus` | `POST Admin/ChargeType/ToggleStatus/{id} — aktif/pasif` (eski: `ChargeType.Edit`); `ChargeType.Edit` sahiplerine |
 | `Internal.ChargeType.ChangeSortOrder` | `POST Admin/ChargeType/ChangeSortOrder/{id} — sıra değiştir` (eski: `ChargeType.Edit`); `ChargeType.Edit` sahiplerine |

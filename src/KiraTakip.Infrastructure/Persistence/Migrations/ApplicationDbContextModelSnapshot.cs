@@ -1558,7 +1558,7 @@ namespace KiraTakip.Migrations
                     b.Property<int>("ActionType")
                         .HasColumnType("int")
                         .HasColumnName("IslemTipi")
-                        .HasComment("DraftCreated=1, DraftUpdated=2, RevisionRequested=3, Resubmitted=4, Approved=5, Deleted=6");
+                        .HasComment("DraftCreated=1, DraftUpdated=2, RevisionRequested=3, Resubmitted=4, Approved=5, Deleted=6, BilledAreaChanged=7");
 
                     b.Property<string>("ActorUserId")
                         .IsRequired()

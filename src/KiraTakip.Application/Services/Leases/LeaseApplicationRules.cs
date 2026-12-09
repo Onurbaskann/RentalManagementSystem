@@ -39,6 +39,7 @@ public class LeaseApplicationRules(
     ILeaseRateFreezeService rateFreezeService) : ILeaseApplicationRules
 {
     private const string SpaceIdsField = "SpaceIds";
+    private const string BilledAreasField = "BilledAreas";
 
     public async Task<IReadOnlyList<ValidatedLeaseApplication>> ValidateApplicationDataAsync(
         IReadOnlyList<int> spaceIds,
@@ -49,7 +50,8 @@ public class LeaseApplicationRules(
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         bool isRentFree,
         decimal? rentedArea = null,
-        bool isGroupFlow = false)
+        bool isGroupFlow = false,
+        LeaseBilledAreaRequest? billedAreas = null)
     {
         Guard.InvalidField(
             !LeaseSchedulePolicy.HasValidDateRange(startDate, endDate),
@@ -117,14 +119,36 @@ public class LeaseApplicationRules(
             "Seçilen kiracı yetki kapsamınızın dışındadır.",
             "Lease.TenantOutOfScope");
 
+        var inputs = billedAreas?.Inputs ?? [];
+        Guard.InvalidField(
+            inputs.Any(input => spaces.All(space => space.SpaceId != input.SpaceId)),
+            BilledAreasField,
+            "Faturalanan m² seçili olmayan bir alan için girilemez.",
+            LeaseErrorCodes.BilledAreaSpaceNotSelected);
+        Guard.InvalidField(
+            inputs.GroupBy(input => input.SpaceId).Any(group => group.Count() > 1),
+            BilledAreasField,
+            "Aynı alan için birden fazla faturalanan m² girilemez.",
+            LeaseErrorCodes.BilledAreaDuplicate);
         var validated = spaces
-            .Select(space => new ValidatedLeaseApplication(space, rentedArea ?? space.Area))
+            .Select(space => new ValidatedLeaseApplication(
+                space,
+                inputs.FirstOrDefault(input => input.SpaceId == space.SpaceId)?.BilledArea
+                    ?? rentedArea
+                    ?? billedAreas?.StoredAreas.GetValueOrDefault(space.SpaceId, space.Area)
+                    ?? space.Area))
             .ToList();
         Guard.InvalidField(
             validated.Any(item => item.RentedArea <= 0),
             "RentedArea",
             "Kiralanan m² sıfırdan büyük olmalıdır.",
             "Lease.RentedAreaRequired");
+        Guard.InvalidField(
+            billedAreas is { CanEdit: false }
+                && validated.Any(item => item.RentedArea != billedAreas.StoredAreas.GetValueOrDefault(item.Space.SpaceId, item.Space.Area)),
+            BilledAreasField,
+            "Faturalanan m² değerini değiştirme yetkiniz bulunmuyor.",
+            LeaseErrorCodes.BilledAreaForbidden);
         await EnsureRateOverridesAsync(rateOverrides, validated.Sum(item => item.RentedArea), isRentFree);
 
         return validated;

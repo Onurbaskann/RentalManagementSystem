@@ -58,6 +58,9 @@ public sealed record LeaseDraftDocumentUploadInput(
     string MimeType,
     byte[] Content);
 
+/// <summary>Tekli başvuruda bir alan için faturalanan m² (LeaseArea.RentedArea).</summary>
+public sealed record LeaseSpaceAreaInput(int SpaceId, decimal BilledArea);
+
 public sealed record CreateLeaseDraftInput(
     IReadOnlyList<int> SpaceIds,
     int TenantId,
@@ -71,7 +74,9 @@ public sealed record CreateLeaseDraftInput(
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
-    IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null);
+    IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null,
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    bool CanEditBilledArea = false);
 
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
@@ -87,7 +92,9 @@ public sealed record UpdateLeaseDraftInput(
     string ActorUserId,
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
-    bool ConfirmPreAllocationRemoval = false);
+    bool ConfirmPreAllocationRemoval = false,
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    bool CanEditBilledArea = false);
 
 public sealed record ResubmitLeaseRevisionInput(
     int LeaseId,
@@ -104,7 +111,9 @@ public sealed record ResubmitLeaseRevisionInput(
     string ActorUserId,
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
-    bool ConfirmPreAllocationRemoval = false);
+    bool ConfirmPreAllocationRemoval = false,
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    bool CanEditBilledArea = false);
 
 public sealed record RequestLeaseRevisionInput(
     int LeaseId,

@@ -89,8 +89,16 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_ctx, seed.Parent, seed.Category.Id, chargeTypeId, value, method, 20);
     }
 
-    private async Task<Lease> AddLeaseAsync(Seed seed, decimal? rentedArea)
+    private async Task<Lease> AddLeaseAsync(Seed seed, decimal? rentedArea, bool inGroup = false)
     {
+        LeaseGroup? group = null;
+        if (inGroup)
+        {
+            group = new LeaseGroup { SpaceId = seed.Space.Id };
+            _ctx.Set<LeaseGroup>().Add(group);
+            await _ctx.SaveChangesAsync();
+        }
+
         var tenant = new Tenant { TenantNo = $"T{Guid.NewGuid():N}"[..12], Name = $"Kiracı {Guid.NewGuid():N}"[..20], TenantCategoryId = seed.Category.Id };
         _ctx.Tenants.Add(tenant);
         await _ctx.SaveChangesAsync();
@@ -101,7 +109,8 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
             TenantId = tenant.Id,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2026, 1, 31),
-            Status = LeaseStatus.Active
+            Status = LeaseStatus.Active,
+            LeaseGroupId = group?.Id
         };
         _ctx.Leases.Add(lease);
         await _ctx.SaveChangesAsync();
@@ -131,15 +140,37 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
     }
 
     [Fact]
-    public async Task FixedUpperLayerRate_ShouldBeProportionalToRentedArea()
+    public async Task FixedUpperLayerRate_InLeaseGroup_ShouldBeProportionalToRentedArea()
     {
         var seed = await SeedAsync();
         await AddPropertyRateAsync(seed, seed.Fee.Id, 6000m, CalculationMethod.Fixed);
-        var a = await AddLeaseAsync(seed, 20m);
-        var b = await AddLeaseAsync(seed, 40m);
+        var a = await AddLeaseAsync(seed, 20m, inGroup: true);
+        var b = await AddLeaseAsync(seed, 40m, inGroup: true);
 
         Assert.Equal(2000m, await GenerateAndGetAmountAsync(a, seed.Fee.Id));
         Assert.Equal(4000m, await GenerateAndGetAmountAsync(b, seed.Fee.Id));
+    }
+
+    [Fact]
+    public async Task FixedUpperLayerRate_SingleLease_ShouldIgnoreBilledArea()
+    {
+        var seed = await SeedAsync(unitArea: 7m);
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 1000m, CalculationMethod.Fixed);
+        var billed = await AddLeaseAsync(seed, 5m);
+        var physical = await AddLeaseAsync(seed, null);
+
+        Assert.Equal(1000m, await GenerateAndGetAmountAsync(billed, seed.Fee.Id));
+        Assert.Equal(1000m, await GenerateAndGetAmountAsync(physical, seed.Fee.Id));
+    }
+
+    [Fact]
+    public async Task FixedUpperLayerRate_InLeaseGroup_ShouldProrateFixedFeeByBilledArea()
+    {
+        var seed = await SeedAsync(unitArea: 7m);
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 1000m, CalculationMethod.Fixed);
+        var member = await AddLeaseAsync(seed, 5m, inGroup: true);
+
+        Assert.Equal(714.29m, await GenerateAndGetAmountAsync(member, seed.Fee.Id));
     }
 
     [Fact]
@@ -153,7 +184,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         await _ctx.SaveChangesAsync();
 
         Assert.Equal(1500m, await GenerateAndGetAmountAsync(a, seed.Fee.Id));
-        Assert.Equal(4000m, await GenerateAndGetAmountAsync(b, seed.Fee.Id));
+        Assert.Equal(6000m, await GenerateAndGetAmountAsync(b, seed.Fee.Id));
     }
 
     [Fact]
@@ -190,7 +221,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
     {
         var seed = await SeedAsync();
         await AddPropertyRateAsync(seed, seed.Fee.Id, 6000m, CalculationMethod.Fixed);
-        var a = await AddLeaseAsync(seed, 20m);
+        var a = await AddLeaseAsync(seed, 20m, inGroup: true);
         var b = await AddLeaseAsync(seed, 40m);
         var c = await AddLeaseAsync(seed, null);
         _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, b.Id, seed.Fee.Id, 1500m, CalculationMethod.Fixed, 20));
@@ -206,5 +237,100 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         Assert.Equal(6000m, batch[c.Id]);
         Assert.Equal(2000m, await statistics.GetMonthlyAmountAsync(leases.Single(l => l.Id == a.Id)));
         Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(leases.Single(l => l.Id == b.Id)));
+    }
+
+    private async Task<(Lease Lease, Space Second)> AddTwoAreaLeaseAsync(Seed seed, decimal firstBilled, decimal secondBilled)
+    {
+        var second = await SpaceTestSeed.AddChildAsync(_ctx, seed.Parent, "Alan 2", 40m);
+        var lease = await AddLeaseAsync(seed, firstBilled);
+        _ctx.LeaseAreas.Add(new LeaseArea
+        {
+            LeaseId = lease.Id,
+            SpaceId = second.Id,
+            RentedArea = secondBilled,
+            SnapshotPath = second.Path
+        });
+        await _ctx.SaveChangesAsync();
+        return (lease, second);
+    }
+
+    private async Task<(decimal Single, decimal Batch)> StatisticsAmountsAsync(Lease lease)
+    {
+        var loaded = await _ctx.Leases.Include(l => l.Areas).ThenInclude(area => area.Space)
+            .SingleAsync(l => l.Id == lease.Id);
+        var statistics = CreateStatistics();
+        return (await statistics.GetMonthlyAmountAsync(loaded), (await statistics.GetMonthlyAmountsAsync([loaded]))[lease.Id]);
+    }
+
+    [Theory]
+    [InlineData(CalculationMethod.M2, 100, 3000)]
+    [InlineData(CalculationMethod.Fixed, 1000, 2000)]
+    public async Task Statistics_MultiAreaLease_ShouldSumPerAreaBilledAreaForSingleBatchAndFrozen(
+        CalculationMethod method, decimal unitValue, decimal expected)
+    {
+        var seed = await SeedAsync();
+        await AddPropertyRateAsync(seed, seed.Fee.Id, unitValue, method);
+        var (lease, _) = await AddTwoAreaLeaseAsync(seed, 20m, 10m);
+
+        var (unfrozenSingle, unfrozenBatch) = await StatisticsAmountsAsync(lease);
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
+        var (frozenSingle, frozenBatch) = await StatisticsAmountsAsync(lease);
+
+        Assert.Equal(expected, unfrozenSingle);
+        Assert.Equal(expected, unfrozenBatch);
+        var frozenExpected = expected + 2 * 1000m;
+        Assert.Equal(frozenExpected, frozenSingle);
+        Assert.Equal(frozenExpected, frozenBatch);
+    }
+
+    [Fact]
+    public async Task Statistics_MultiAreaLeaseInGroup_ShouldProrateFixedFeePerAreaInAllPaths()
+    {
+        var seed = await SeedAsync();
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 1000m, CalculationMethod.Fixed);
+        var (lease, _) = await AddTwoAreaLeaseAsync(seed, 30m, 10m);
+        var group = new LeaseGroup { SpaceId = seed.Space.Id };
+        _ctx.LeaseGroups.Add(group);
+        await _ctx.SaveChangesAsync();
+        lease.LeaseGroupId = group.Id;
+        await _ctx.SaveChangesAsync();
+
+        var (unfrozenSingle, unfrozenBatch) = await StatisticsAmountsAsync(lease);
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
+        var (frozenSingle, frozenBatch) = await StatisticsAmountsAsync(lease);
+
+        // Dondurma yardımcısı her alana 1.000 TL sabit kira kararı ekler
+        Assert.Equal(750m, unfrozenSingle);
+        Assert.Equal(750m, unfrozenBatch);
+        Assert.Equal(750m + 2 * 1000m, frozenSingle);
+        Assert.Equal(750m + 2 * 1000m, frozenBatch);
+    }
+
+    [Fact]
+    public async Task Preview_ShouldUseBilledAreaOfRequestedSpace()
+    {
+        var seed = await SeedAsync(unitArea: 60m);
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 100m, CalculationMethod.M2);
+        var (lease, _) = await AddTwoAreaLeaseAsync(seed, 20m, 10m);
+
+        var items = await CreateGeneration().ComposeLineItemsAsync(new ComposeLeaseLineItemsInput(
+            seed.Space.Id, lease.TenantId, new DateTime(2026, 1, 1), lease.Id));
+
+        var fee = Assert.Single(items, item => item.ChargeTypeId == seed.Fee.Id);
+        Assert.Equal(20m, fee.Multiplier);
+        Assert.Equal(2000m, fee.Amount);
+    }
+
+    [Fact]
+    public async Task Preview_SingleLease_ShouldNotScaleFixedFeeByBilledArea()
+    {
+        var seed = await SeedAsync(unitArea: 7m);
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 1000m, CalculationMethod.Fixed);
+        var lease = await AddLeaseAsync(seed, 5m);
+
+        var items = await CreateGeneration().ComposeLineItemsAsync(new ComposeLeaseLineItemsInput(
+            seed.Space.Id, lease.TenantId, new DateTime(2026, 1, 1), lease.Id));
+
+        Assert.Equal(1000m, Assert.Single(items, item => item.ChargeTypeId == seed.Fee.Id).Amount);
     }
 }

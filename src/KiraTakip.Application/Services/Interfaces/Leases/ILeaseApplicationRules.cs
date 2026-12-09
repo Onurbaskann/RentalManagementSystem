@@ -7,6 +7,15 @@ namespace KiraTakip.Services.Interfaces.Leases;
 
 public sealed record ValidatedLeaseApplication(LeaseSpaceContextDto Space, decimal RentedArea);
 
+/// <summary>
+/// Tekli başvuruda alan başına faturalanan m²: Inputs boşsa kayıtlı değerler korunur;
+/// StoredAreas başvuruda zaten kayıtlı alanların RentedArea değeridir (kayıtsız alan için fiziksel alan geçerlidir).
+/// </summary>
+public sealed record LeaseBilledAreaRequest(
+    IReadOnlyList<LeaseSpaceAreaInput>? Inputs,
+    bool CanEdit,
+    IReadOnlyDictionary<int, decimal> StoredAreas);
+
 /// <summary>Taslak yerleştirme girdisi: alanlar, kiracılar (grupta tüm üyeler), dönem ve kullanıcıya gösterilen kaldırılacak ön tahsis listesi.</summary>
 public sealed record LeasePlacementRequest(
     IReadOnlyList<LeaseSpaceContextDto> Spaces,
@@ -49,7 +58,8 @@ public interface ILeaseApplicationRules
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         bool isRentFree,
         decimal? rentedArea = null,
-        bool isGroupFlow = false);
+        bool isGroupFlow = false,
+        LeaseBilledAreaRequest? billedAreas = null);
 
     /// <summary>
     /// Spec §6.3 adım 3-6: kiracı kilidi, ön tahsis planı, kök kilitleri (Exclusive), liste karşılaştırması,

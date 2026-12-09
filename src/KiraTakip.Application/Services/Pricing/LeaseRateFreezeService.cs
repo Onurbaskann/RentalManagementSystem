@@ -98,7 +98,8 @@ public class LeaseRateFreezeService(
             input.FreezeYear,
             areas.Select(area => new LeaseRateFreezeArea(
                 area.Id, area.SpaceId, area.SnapshotName, area.SnapshotPath, area.RentedArea, area.SnapshotArea)).ToList(),
-            lines);
+            lines,
+            input.Lease.LeaseGroupId != null);
     }
 
     public void ValidateDecisions(LeaseRateFreezePlanDecisionsInput input)
@@ -297,7 +298,8 @@ public class LeaseRateFreezeService(
                 item.Method!.Value,
                 area.SpaceArea,
                 area.RentedArea,
-                item.Source == LeaseRateSource.LeaseSpecific);
+                item.Source == LeaseRateSource.LeaseSpecific,
+                input.Plan.IsInLeaseGroup);
             details.Add(new ChargeDetailInput(
                 item.Line.LeaseAreaId,
                 item.Line.ChargeTypeId,
@@ -440,7 +442,8 @@ public class LeaseRateFreezeService(
                     ? 0m
                     : LeaseRatePolicy.CalculateBaseAmount(
                         line.CalculationMethod.Value, line.UnitValue.Value, area.SpaceArea, area.RentedArea,
-                        line.Source == LeaseRateSource.LeaseSpecific);
+                        line.Source == LeaseRateSource.LeaseSpecific,
+                        plan.IsInLeaseGroup);
                 return new LeaseExtensionRateLineDto(
                     line,
                     old?.Source,

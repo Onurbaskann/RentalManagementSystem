@@ -70,7 +70,8 @@ public sealed record LeaseRateFreezePlan(
     DateTime EffectiveFrom,
     int FreezeYear,
     IReadOnlyList<LeaseRateFreezeArea> Areas,
-    IReadOnlyList<LeaseRateFreezeLine> Lines)
+    IReadOnlyList<LeaseRateFreezeLine> Lines,
+    bool IsInLeaseGroup)
 {
     public IReadOnlyList<LeaseRateFreezeLine> MissingLines => Lines.Where(line => line.IsMissing).ToList();
 }

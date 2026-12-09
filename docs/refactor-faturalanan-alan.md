@@ -1,6 +1,6 @@
 # Sözleşmede faturalanan alan: analiz ve uygulama planı
 
-**Durum:** Plan onaylandı (Onur, 2026-12-09). F1 uygulamada. **Dal:** `alan-hiyerarsisi`, taban `fe1ad36`.
+**Durum:** F1 tamam: Opus denetimi ONAY, commit Onur'da (2026-12-09). Sıradaki F2. **Dal:** `alan-hiyerarsisi`, taban `fe1ad36`.
 
 ## 1. Gereksinim (Onur kararları, 2026-12-09)
 
@@ -84,7 +84,7 @@ Her fazda bir yazma ajanı (sonnet) ve bir denetçi (opus) çalışır. İki yaz
 | Faz | Kapsam | Ana dosyalar |
 |---|---|---|
 | F1 · Servis ve izin | §3 madde 1–7. Karar 1'e göre `LeaseRatePolicy` değişikliği. Testler | `LeaseReviewDtos.cs`, `LeaseService.cs`, `LeaseApplicationRules.cs`, `StatisticsService.cs`, `ChargeGenerationService.cs`, `LeaseRatePolicy.cs`, `LeaseReviewActionType` enum, `PermissionCatalog.cs`, `SeedDataService.cs`, `docs/permission-catalog.md`, testler |
-| F2 · Ekranlar | §3 madde 8–11. Controller eşlemesi ve izin bayrağı | `LeaseController.cs`, `_LeaseForm.cshtml`, `_LeaseFormScripts.cshtml`, `_LeaseLineItemFields.cshtml`, `_SpaceTreePicker.cshtml`, `space-tree-picker.js`, `_ConfirmDialog.cshtml`, `site.js`, `Draft.cshtml`, `Details.cshtml`, `TenantLease/Details.cshtml`, ilgili ViewModel'ler |
+| F2 · Ekranlar | §3 madde 8–11. Controller eşlemesi ve izin bayrağı. F1'den devredilen iki iş: izni `PermissionTreePickerViewModelFactory` risk rozeti listesine eklemek ve `_LeaseReviewTimeline.cshtml` içine `BilledAreaChanged` etiketini ("Faturalanan alan değişti") eklemek | `LeaseController.cs`, `_LeaseForm.cshtml`, `_LeaseFormScripts.cshtml`, `_LeaseLineItemFields.cshtml`, `_SpaceTreePicker.cshtml`, `space-tree-picker.js`, `_ConfirmDialog.cshtml`, `site.js`, `Draft.cshtml`, `Details.cshtml`, `TenantLease/Details.cshtml`, ilgili ViewModel'ler |
 
 ### Kabul testleri (F1)
 - Taslakta farklı değer yazılır ve düzenleme ile revizyonda korunur. Bugün ezilen akış, regresyon testiyle sabitlenir.
@@ -100,3 +100,12 @@ Her fazda bir yazma ajanı (sonnet) ve bir denetçi (opus) çalışır. İki yaz
 ### Kabul (F2)
 - Derleme ve Web testleri geçer.
 - Onur tarayıcıda dener: form kilidi, onay penceresi, onay önizlemesi, sözleşme detayı ve portal.
+
+## 6. F1 sonucu (2026-12-09)
+
+- Uygulandı: alan başına `BilledAreas` + `CanEditBilledArea` (opsiyonel; Web değişmeden eski davranış), kayıtlı değer kuralı ve `Lease.BilledAreaForbidden`, taslak/revizyonda ezilme düzeltmesi, `BilledAreaChanged = 7` log, sabit ücretin yalnız grupta oranlanması (`isInLeaseGroup`), çok alanlı istatistik/önizleme/yeniden üretim tutarlılığı, `Internal.Lease.EditBilledArea` izni. Kullanılmayan `GetRentedAreaAsync`/`GetRentedAreasAsync` silindi.
+- Plandan sapma (Onur onayı): enum kolon yorumu `HasComment` ile üretildiği için yalnız yorum değiştiren migration `20261209093559_BilledAreaChangedComment` eklendi. Canlı script `canli-BilledAreaChangedComment.sql`, `canli-RemoveSpaceFlags.sql` sonrasında çalıştırılır.
+- Seed: izin "Tesis ve Operasyon" geliştirme rolüne de verildi; Onur kalmasını kabul etti.
+- Testler: ilgili set 454/455; tek hata (`RestructureGroup_ShouldTerminateOldAndOpenLinkedDraftGroup`) tek başına tekrar koşuda geçti. Yeni `LeaseBilledAreaTests` ve ek tahakkuk/politika testleri.
+- Opus denetimi ONAY. Düşük notlar: yeniden üretim için faturalanan alan testi yok (kod alanlara dokunmuyor); revizyonda izinli değişiklik ayrıca sınanmıyor (aynı ortak metot); fiziksel alan doğrulama ile kilit arasında değişirse log eski değeri baz alır (K67 nedeniyle pratikte olmaz).
+- Bilinçli bırakılan: dondurulmamış çok alanlı taslakta tarife hâlâ birincil alandan çözülüyor (eski davranış, yalnız taslak önizlemesi).

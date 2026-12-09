@@ -127,8 +127,6 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     /// <summary>Tarife çözümü için filtresiz iç sorgu: (SpaceId, TenantId) — ilk alan satırı. Kapsam okunmaz (I).</summary>
     Task<LeasePricingIdentityDto?> GetPricingIdentityAsync(int leaseId);
     Task<List<string>> GetExistingLeaseNosAsync();
-    Task<decimal?> GetRentedAreaAsync(int leaseId);
-    Task<Dictionary<int, decimal>> GetRentedAreasAsync(IReadOnlyCollection<int> leaseIds);
     // Dondurulmuş tarifeden aylık tutar hesabı için alan m², kiralanan alan ve sözleşme başlangıcı; tek sorgu.
     Task<List<FrozenAreaPricingInfo>> GetAreaPricingInfosAsync(IReadOnlyCollection<int> leaseIds);
 

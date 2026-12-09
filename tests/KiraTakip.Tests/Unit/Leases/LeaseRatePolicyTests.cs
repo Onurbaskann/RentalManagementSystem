@@ -33,15 +33,16 @@ public class LeaseRatePolicyTests
     [Fact]
     public void CalculateMultiplier_M2_ShouldUseRentedAreaOrUnitArea()
     {
-        Assert.Equal(20m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.M2, 60m, 20m, false));
-        Assert.Equal(60m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.M2, 60m, null, false));
+        Assert.Equal(20m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.M2, 60m, 20m, false, false));
+        Assert.Equal(20m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.M2, 60m, 20m, false, true));
+        Assert.Equal(60m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.M2, 60m, null, false, false));
     }
 
     [Fact]
-    public void CalculateMultiplier_FixedUpperLayer_ShouldScaleByAreaRatio()
+    public void CalculateMultiplier_FixedUpperLayerInGroup_ShouldScaleByAreaRatio()
     {
-        var third = LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 20m, false);
-        var twoThirds = LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 40m, false);
+        var third = LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 20m, false, true);
+        var twoThirds = LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 40m, false, true);
 
         Assert.Equal(2000m, Math.Round(6000m * third, 2));
         Assert.Equal(4000m, Math.Round(6000m * twoThirds, 2));
@@ -50,14 +51,32 @@ public class LeaseRatePolicyTests
     [Fact]
     public void CalculateMultiplier_Fixed_ShouldReturnOne_ForLeaseRateSourceOrNullRentedArea()
     {
-        Assert.Equal(1m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 20m, true));
-        Assert.Equal(1m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, null, false));
+        Assert.Equal(1m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, 20m, true, true));
+        Assert.Equal(1m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 60m, null, false, true));
+    }
+
+    [Fact]
+    public void CalculateMultiplier_Fixed_ShouldReturnOne_WhenNotInLeaseGroup()
+    {
+        Assert.Equal(1m, LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 7m, 5m, false, false));
+        Assert.Equal(1000m, LeaseRatePolicy.CalculateBaseAmount(CalculationMethod.Fixed, 1000m, 7m, 5m, false, false));
+    }
+
+    [Fact]
+    public void CalculateBaseAmount_Fixed_ShouldProrateByBilledAreaInLeaseGroup()
+        => Assert.Equal(714.29m, LeaseRatePolicy.CalculateBaseAmount(CalculationMethod.Fixed, 1000m, 7m, 5m, false, true));
+
+    [Fact]
+    public void CalculateBaseAmount_M2_ShouldUseBilledArea_RegardlessOfGroup()
+    {
+        Assert.Equal(500m, LeaseRatePolicy.CalculateBaseAmount(CalculationMethod.M2, 100m, 7m, 5m, false, false));
+        Assert.Equal(500m, LeaseRatePolicy.CalculateBaseAmount(CalculationMethod.M2, 100m, 7m, 5m, false, true));
     }
 
     [Fact]
     public void CalculateMultiplier_Fixed_ShouldThrow_WhenUnitAreaNotPositive()
         => Assert.Throws<ArgumentOutOfRangeException>(
-            () => LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 0m, 20m, false));
+            () => LeaseRatePolicy.CalculateMultiplier(CalculationMethod.Fixed, 0m, 20m, false, true));
 
     [Theory]
     [InlineData(CalculationMethod.M2, 100, 50, 5000)]

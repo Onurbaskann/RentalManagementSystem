@@ -8,27 +8,31 @@ public sealed record FrozenAreaPricingInfo(
     int LeaseAreaId,
     decimal SpaceArea,
     decimal RentedArea,
-    DateTime LeaseStartDate);
+    DateTime LeaseStartDate,
+    int SpaceId,
+    bool IsInLeaseGroup);
 
 public static class FrozenRateAmountPolicy
 {
-    public static decimal BaseAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea)
+    public static decimal BaseAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea, bool isInLeaseGroup)
         => LeaseRatePolicy.CalculateBaseAmount(
             rate.CalculationMethod!.Value,
             rate.UnitValue!.Value,
             spaceArea,
             rentedArea,
-            rate.Source == LeaseRateSource.LeaseSpecific);
+            rate.Source == LeaseRateSource.LeaseSpecific,
+            isInLeaseGroup);
 
-    public static decimal Multiplier(LeaseRate rate, decimal spaceArea, decimal rentedArea)
+    public static decimal Multiplier(LeaseRate rate, decimal spaceArea, decimal rentedArea, bool isInLeaseGroup)
         => LeaseRatePolicy.CalculateMultiplier(
             rate.CalculationMethod!.Value,
             spaceArea,
             rentedArea,
-            rate.Source == LeaseRateSource.LeaseSpecific);
+            rate.Source == LeaseRateSource.LeaseSpecific,
+            isInLeaseGroup);
 
-    public static decimal FullMonthAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea)
-        => Math.Round(BaseAmount(rate, spaceArea, rentedArea), 2);
+    public static decimal FullMonthAmount(LeaseRate rate, decimal spaceArea, decimal rentedArea, bool isInLeaseGroup)
+        => Math.Round(BaseAmount(rate, spaceArea, rentedArea, isInLeaseGroup), 2);
 
     public static decimal MonthlyTotal(
         IReadOnlyCollection<LeaseRate> frozenRates,
@@ -58,7 +62,7 @@ public static class FrozenRateAmountPolicy
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var area = areas[key.LeaseAreaId];
-            total += FullMonthAmount(ratesById[selection.Row!.Id], area.SpaceArea, area.RentedArea);
+            total += FullMonthAmount(ratesById[selection.Row!.Id], area.SpaceArea, area.RentedArea, area.IsInLeaseGroup);
         }
 
         return total;

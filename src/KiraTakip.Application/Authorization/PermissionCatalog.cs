@@ -90,7 +90,8 @@ public static class PermissionCatalog
         public const string ResubmitRevision = "Internal.Lease.ResubmitRevision";
         public const string UploadDraftDocument = "Internal.Lease.UploadDraftDocument";
         public const string UpdateDueDate = "Internal.Lease.UpdateDueDate";
-        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Extend, "Süre Uzat"), new(Terminate, "Feshet"), new(OverrideRate, "Elle Müdahale"), new(Approve, "Onayla"), new(RequestRevision, "Revizyon İste"), new(DeleteDraft, "Başvuru Sil"), new(CreateGroup, "Paylaşımlı Grup Oluştur"), new(UpdateGroup, "Grup Taslağı Düzenle"), new(ResubmitGroup, "Grubu Yeniden Gönder"), new(DeleteGroupDraft, "Grup Taslağı Sil"), new(ApproveGroup, "Grup Onayla"), new(ExtendGroup, "Grubu Uzat"), new(TerminateGroup, "Grubu Feshet"), new(RestructureGroup, "Grubu Yeniden Yapılandır"), new(UpdateDraft, "Başvuru Taslağı Düzenle"), new(ResubmitRevision, "Revizyonu Yeniden Gönder"), new(UploadDraftDocument, "Başvuru Belgesi Yükle"), new(UpdateDueDate, "Vade Günü Düzenle")];
+        public const string EditBilledArea = "Internal.Lease.EditBilledArea";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Extend, "Süre Uzat"), new(Terminate, "Feshet"), new(OverrideRate, "Elle Müdahale"), new(Approve, "Onayla"), new(RequestRevision, "Revizyon İste"), new(DeleteDraft, "Başvuru Sil"), new(CreateGroup, "Paylaşımlı Grup Oluştur"), new(UpdateGroup, "Grup Taslağı Düzenle"), new(ResubmitGroup, "Grubu Yeniden Gönder"), new(DeleteGroupDraft, "Grup Taslağı Sil"), new(ApproveGroup, "Grup Onayla"), new(ExtendGroup, "Grubu Uzat"), new(TerminateGroup, "Grubu Feshet"), new(RestructureGroup, "Grubu Yeniden Yapılandır"), new(UpdateDraft, "Başvuru Taslağı Düzenle"), new(ResubmitRevision, "Revizyonu Yeniden Gönder"), new(UploadDraftDocument, "Başvuru Belgesi Yükle"), new(UpdateDueDate, "Vade Günü Düzenle"), new(EditBilledArea, "Faturalanan Alanı Değiştir")];
     }
 
     public static class Payment
@@ -398,7 +399,7 @@ public static class PermissionCatalog
         Tenant.Module, Tenant.Create, Tenant.Edit, Tenant.Delete,
         Lease.Module, Lease.Create, Lease.Edit, Lease.Extend, Lease.Terminate, Lease.OverrideRate,
         Lease.Approve, Lease.RequestRevision, Lease.DeleteDraft,
-        Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate,
+        Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate, Lease.EditBilledArea,
         Lease.CreateGroup, Lease.UpdateGroup, Lease.ResubmitGroup, Lease.DeleteGroupDraft, Lease.ApproveGroup,
         Lease.ExtendGroup, Lease.TerminateGroup, Lease.RestructureGroup,
         Payment.Module, Payment.Create, Payment.UploadReceipt, Payment.Approve, Payment.Reject,

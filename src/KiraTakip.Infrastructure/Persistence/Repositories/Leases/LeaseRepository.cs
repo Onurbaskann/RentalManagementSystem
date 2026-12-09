@@ -969,25 +969,6 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .Select(lease => lease.LeaseNo)
             .ToListAsync();
 
-    public async Task<decimal?> GetRentedAreaAsync(int leaseId)
-        => await ctx.LeaseAreas
-            .AsNoTracking()
-            .Where(area => area.LeaseId == leaseId)
-            .OrderBy(area => area.Id)
-            .Select(area => (decimal?)area.RentedArea)
-            .FirstOrDefaultAsync();
-
-    public async Task<Dictionary<int, decimal>> GetRentedAreasAsync(IReadOnlyCollection<int> leaseIds)
-    {
-        var ids = leaseIds.ToList();
-        return await ctx.LeaseAreas
-            .AsNoTracking()
-            .Where(area => ids.Contains(area.LeaseId))
-            .GroupBy(area => area.LeaseId)
-            .Select(group => new { LeaseId = group.Key, Rented = group.Sum(area => area.RentedArea) })
-            .ToDictionaryAsync(row => row.LeaseId, row => row.Rented);
-    }
-
     public async Task<List<FrozenAreaPricingInfo>> GetAreaPricingInfosAsync(IReadOnlyCollection<int> leaseIds)
     {
         var ids = leaseIds.ToList();
@@ -999,7 +980,9 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 area.Id,
                 area.Space.Area,
                 area.RentedArea,
-                area.Lease.StartDate))
+                area.Lease.StartDate,
+                area.SpaceId,
+                area.Lease.LeaseGroupId != null))
             .ToListAsync();
     }
 

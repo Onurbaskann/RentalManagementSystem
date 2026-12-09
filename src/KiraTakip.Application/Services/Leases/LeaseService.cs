@@ -247,7 +247,9 @@ public class LeaseService(
             input.EndDate,
             input.DueDay,
             input.RateOverrides,
-            input.IsRentFree);
+            input.IsRentFree,
+            billedAreas: new LeaseBilledAreaRequest(
+                input.BilledAreas, input.CanEditBilledArea, new Dictionary<int, decimal>()));
         var plan = await rules.PlaceAsync(new LeasePlacementRequest(
             validated.Select(item => item.Space).ToList(),
             [input.TenantId],
@@ -272,9 +274,7 @@ public class LeaseService(
         await leaseRepository.AddAsync(lease);
         await uow.SaveChangesAsync();
 
-        await leaseRepository.ReplaceLeaseAreasAsync(
-            lease.Id,
-            plan.Spaces.Select(space => (space, space.Area)).ToList());
+        await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, ToAreaRows(plan, validated));
         await leaseRateRepository.ReplaceAsync(
             lease.Id,
             lease.TenantId,
@@ -288,6 +288,7 @@ public class LeaseService(
             ActorUserId = input.ActorUserId,
             ActionDate = clock.Now
         });
+        await AddBilledAreaChangesAsync(lease, validated, new Dictionary<int, decimal>(), input.ActorUserId);
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
             plan,
@@ -343,7 +344,10 @@ public class LeaseService(
             input.IsRentFree,
             input.ShownPreAllocationIds,
             input.ConfirmPreAllocationRemoval,
-            LeaseApplicationLifecycle.CanEditDraft);
+            LeaseApplicationLifecycle.CanEditDraft,
+            input.BilledAreas,
+            input.CanEditBilledArea,
+            input.ActorUserId);
         await AddReviewAsync(
             lease,
             LeaseReviewActionType.DraftUpdated,
@@ -379,7 +383,10 @@ public class LeaseService(
             input.IsRentFree,
             input.ShownPreAllocationIds,
             input.ConfirmPreAllocationRemoval,
-            status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft));
+            status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
+            input.BilledAreas,
+            input.CanEditBilledArea,
+            input.ActorUserId);
         lease.Status = LeaseStatus.Draft;
         await AddReviewAsync(
             lease,
@@ -649,7 +656,7 @@ public class LeaseService(
             LeaseErrorCodes.RegenerationPreviewChanged);
         await rules.EnsureRateOverridesAsync(
             input.RateOverrides,
-            lease.Areas.OrderBy(area => area.Id).Select(area => area.RentedArea).FirstOrDefault(),
+            lease.Areas.Sum(area => area.RentedArea),
             lease.IsRentFree);
         await TouchGroupAsync(lease);
 
@@ -860,10 +867,14 @@ public class LeaseService(
         bool isRentFree,
         IReadOnlyList<int>? shownPreAllocationIds,
         bool confirmPreAllocationRemoval,
-        Func<LeaseStatus, bool> canProceed)
+        Func<LeaseStatus, bool> canProceed,
+        IReadOnlyList<LeaseSpaceAreaInput>? billedAreas,
+        bool canEditBilledArea,
+        string actorUserId)
     {
         LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         var currentPaths = await leaseRepository.GetSpacePathsByLeaseAsync(lease.Id, scopeReader.SpaceScope);
+        var storedAreas = lease.Areas.ToDictionary(area => area.SpaceId, area => area.RentedArea);
         var validated = await rules.ValidateApplicationDataAsync(
             spaceIds,
             tenantId,
@@ -871,7 +882,8 @@ public class LeaseService(
             endDate,
             dueDay,
             rateOverrides,
-            isRentFree);
+            isRentFree,
+            billedAreas: new LeaseBilledAreaRequest(billedAreas, canEditBilledArea, storedAreas));
         var plan = await rules.PlaceAsync(new LeasePlacementRequest(
             validated.Select(item => item.Space).ToList(),
             [tenantId],
@@ -892,15 +904,50 @@ public class LeaseService(
         lease.DueDay = dueDay;
         lease.Description = description;
         lease.IsRentFree = isRentFree;
-        await leaseRepository.ReplaceLeaseAreasAsync(
-            lease.Id,
-            plan.Spaces.Select(space => (space, space.Area)).ToList());
+        await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, ToAreaRows(plan, validated));
         await leaseRateRepository.ReplaceAsync(
             lease.Id,
             lease.TenantId,
             lease.StartDate,
             BuildRateOverrides(lease.Id, rateOverrides));
+        await AddBilledAreaChangesAsync(lease, validated, storedAreas, actorUserId);
         return plan;
+    }
+
+    private static List<(LeaseSpaceContextDto Space, decimal RentedArea)> ToAreaRows(
+        LeasePlacementPlan plan,
+        IReadOnlyList<ValidatedLeaseApplication> validated)
+    {
+        var bySpace = validated.ToDictionary(item => item.Space.SpaceId);
+        return plan.Spaces
+            .Select(space =>
+            {
+                var item = bySpace[space.SpaceId];
+                return (space, item.RentedArea == item.Space.Area ? space.Area : item.RentedArea);
+            })
+            .ToList();
+    }
+
+    private async Task AddBilledAreaChangesAsync(
+        Lease lease,
+        IReadOnlyList<ValidatedLeaseApplication> validated,
+        IReadOnlyDictionary<int, decimal> storedAreas,
+        string actorUserId)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        foreach (var item in validated)
+        {
+            var stored = storedAreas.GetValueOrDefault(item.Space.SpaceId, item.Space.Area);
+            if (item.RentedArea == stored) continue;
+
+            await AddReviewAsync(
+                lease,
+                LeaseReviewActionType.BilledAreaChanged,
+                lease.Status,
+                lease.Status,
+                actorUserId,
+                $"{item.Space.Name}: {stored.ToString("N2", culture)} → {item.RentedArea.ToString("N2", culture)} m²");
+        }
     }
 
     /// <summary>Sözleşme yalnız tüm alanları kapsamdaysa görünür (K32). Lease.Areas (Space yüklü) dolu olmalıdır.</summary>

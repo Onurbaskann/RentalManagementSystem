@@ -18,12 +18,13 @@ public static class LeaseRatePolicy
         CalculationMethod calculationMethod,
         decimal unitArea,
         decimal? rentedArea,
-        bool isLeaseRateSource)
+        bool isLeaseRateSource,
+        bool isInLeaseGroup)
     {
         if (calculationMethod == CalculationMethod.M2)
             return rentedArea ?? unitArea;
 
-        if (isLeaseRateSource || rentedArea is null)
+        if (isLeaseRateSource || !isInLeaseGroup || rentedArea is null)
             return 1m;
 
         if (unitArea <= 0)
@@ -43,6 +44,7 @@ public static class LeaseRatePolicy
         decimal unitValue,
         decimal unitArea,
         decimal? rentedArea,
-        bool isLeaseRateSource)
-        => Math.Round(unitValue * CalculateMultiplier(calculationMethod, unitArea, rentedArea, isLeaseRateSource), 2);
+        bool isLeaseRateSource,
+        bool isInLeaseGroup)
+        => Math.Round(unitValue * CalculateMultiplier(calculationMethod, unitArea, rentedArea, isLeaseRateSource, isInLeaseGroup), 2);
 }

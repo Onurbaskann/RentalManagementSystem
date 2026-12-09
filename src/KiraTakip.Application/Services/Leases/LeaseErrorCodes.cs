@@ -11,6 +11,9 @@ public static class LeaseErrorCodes
     public const string PreAllocationRemovalNotConfirmed = "Lease.PreAllocationRemovalNotConfirmed";
     public const string SpaceNotRentable = "Lease.SpaceNotRentable";
     public const string OverrideRateForbidden = "Lease.OverrideRateForbidden";
+    public const string BilledAreaForbidden = "Lease.BilledAreaForbidden";
+    public const string BilledAreaSpaceNotSelected = "Lease.BilledAreaSpaceNotSelected";
+    public const string BilledAreaDuplicate = "Lease.BilledAreaDuplicate";
     public const string TerminationDateOutOfRange = "Lease.TerminationDateOutOfRange";
     public const string PositiveRentRateRequired = "Lease.PositiveRentRateRequired";
     public const string ActiveRentChargeTypeRequired = "Lease.ActiveRentChargeTypeRequired";

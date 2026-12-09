@@ -117,8 +117,8 @@ public class ChargeGenerationService(
                 var area = areas[rate.LeaseAreaId];
                 var method = rate.CalculationMethod!.Value;
                 var unitArea = spaceAreas[area.SpaceId];
-                var multiplierBase = FrozenRateAmountPolicy.Multiplier(rate, unitArea, area.RentedArea);
-                var baseAmount = FrozenRateAmountPolicy.BaseAmount(rate, unitArea, area.RentedArea);
+                var multiplierBase = FrozenRateAmountPolicy.Multiplier(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
+                var baseAmount = FrozenRateAmountPolicy.BaseAmount(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
                 var lineItemProRata = ChargeProrationPolicy.ResolveLineItemMultiplier(behavior, proRata);
                 var calculation = ChargeAmountPolicy.Calculate(baseAmount, lineItemProRata, rate.KdvRate!.Value);
 
@@ -487,9 +487,12 @@ public class ChargeGenerationService(
                 "Lease.PricingContextMismatch");
         }
 
-        var rentedArea = input.LeaseId.HasValue
-            ? await leaseRepository.GetRentedAreaAsync(input.LeaseId.Value)
+        var leaseArea = input.LeaseId.HasValue
+            ? (await leaseRepository.GetAreaPricingInfosAsync([input.LeaseId.Value]))
+                .FirstOrDefault(info => info.SpaceId == input.SpaceId)
             : null;
+        var rentedArea = leaseArea?.RentedArea;
+        var isInLeaseGroup = leaseArea?.IsInLeaseGroup ?? false;
 
         var activeChargeTypes = await chargeTypeRepository.GetActiveGenerationTypesAsync();
         var previewList = new List<ChargeLineItemPreview>();
@@ -528,7 +531,8 @@ public class ChargeGenerationService(
                     snapshot.CalculationMethod,
                     space.Area,
                     rentedArea,
-                    snapshot.SourceType == LineItemSourceType.LeaseRateOverride);
+                    snapshot.SourceType == LineItemSourceType.LeaseRateOverride,
+                    isInLeaseGroup);
                 var calculation = ChargeAmountPolicy.Calculate(
                     snapshot.UnitValue,
                     multiplierBase,

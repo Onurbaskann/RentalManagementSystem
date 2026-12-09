@@ -189,6 +189,22 @@ public class PermissionTests
     }
 
     [Fact]
+    public void PermissionCatalog_EditBilledArea_IsInternalOnlyWithDisplayName()
+    {
+        var leaseModule = Assert.Single(
+            PermissionCatalog.AllModules,
+            module => module.Path == PermissionCatalog.Lease.Module);
+
+        Assert.Equal("Internal.Lease.EditBilledArea", PermissionCatalog.Lease.EditBilledArea);
+        Assert.Contains(PermissionCatalog.Lease.EditBilledArea, leaseModule.Actions);
+        Assert.Contains(PermissionCatalog.Lease.EditBilledArea, PermissionCatalog.InternalAll);
+        Assert.DoesNotContain(PermissionCatalog.Lease.EditBilledArea, PermissionCatalog.TenantAll);
+        Assert.Equal(
+            "Faturalanan Alanı Değiştir",
+            Assert.Single(leaseModule.ActionDefinitions, x => x.Path == PermissionCatalog.Lease.EditBilledArea).DisplayName);
+    }
+
+    [Fact]
     public void PermissionCatalog_LeaseGroupPermissions_AreConsistentAndInternalOnly()
     {
         var expected = new (string Path, string Label)[]
