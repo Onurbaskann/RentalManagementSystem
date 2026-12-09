@@ -2,6 +2,10 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Lease;
 
+public sealed record GetLeaseReviewHistoryInput(int LeaseId);
+
+public sealed record GetLeaseApprovalPreviewInput(int LeaseId);
+
 public sealed record LeaseReviewHistoryDto(
     int Id,
     LeaseReviewActionType ActionType,

@@ -16,10 +16,9 @@ internal static class ApprovalDecisions
             .Where(lease => lease.Id == leaseId)
             .Select(lease => lease.StartDate)
             .SingleAsync();
-        var plan = await new LeaseServiceTestHarness(context).CreateFreezeService().BuildPlanAsync(
-            leaseId,
-            new DateTime(start.Year, start.Month, 1),
-            TestBusinessClock.Create().Today.Year);
+        var plan = await new LeaseServiceTestHarness(context).CreateFreezeService().BuildPlanByIdAsync(
+            new BuildLeaseRateFreezePlanByIdInput(
+                leaseId, new DateTime(start.Year, start.Month, 1), TestBusinessClock.Create().Today.Year));
         var given = explicitDecisions ?? [];
         var givenKeys = given.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();
         return given

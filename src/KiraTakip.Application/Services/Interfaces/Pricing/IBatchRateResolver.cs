@@ -1,3 +1,5 @@
+using KiraTakip.Models.Dtos.Pricing;
+
 namespace KiraTakip.Services.Interfaces.Pricing;
 
 public record RateResolutionRequest(
@@ -14,6 +16,5 @@ public record RateResolutionRequest(
 // IRateResolverService'i kullanmaya devam eder.
 public interface IBatchRateResolver
 {
-    Task<Dictionary<(int LeaseId, int ChargeTypeId), RateSnapshot?>> ResolveManyAsync(
-        IReadOnlyCollection<RateResolutionRequest> requests);
+    Task<Dictionary<(int LeaseId, int ChargeTypeId), RateSnapshot?>> ResolveManyAsync(ResolveRatesBatchInput input);
 }

@@ -75,7 +75,7 @@ public partial class LeaseController(
         var viewModel = new LeaseDetailsViewModel
         {
             Lease = leaseDetails,
-            GroupId = (await leaseGroupService.GetLinkByLeaseIdAsync(id))?.GroupId,
+            GroupId = (await leaseGroupService.GetLinkByLeaseIdAsync(new GetLeaseGroupLinkByLeaseIdInput(id)))?.GroupId,
             RemainingDays = statisticsService.GetRemainingDays(lease),
             MonthlyAmount = await statisticsService.GetMonthlyAmountAsync(lease),
             AnnualAmount = await statisticsService.GetAnnualAmountAsync(lease),
@@ -220,7 +220,7 @@ public partial class LeaseController(
 
         var actorUserId = CurrentActorUserId();
         var isOwner = string.Equals(draft.OwnerUserId, actorUserId, StringComparison.Ordinal);
-        var groupLink = await leaseGroupService.GetLinkByLeaseIdAsync(id);
+        var groupLink = await leaseGroupService.GetLinkByLeaseIdAsync(new GetLeaseGroupLinkByLeaseIdInput(id));
         var model = new LeaseDraftViewModel
         {
             GroupId = groupLink?.GroupId,
@@ -242,7 +242,7 @@ public partial class LeaseController(
             CreatedAt = draft.CreatedAt,
             UpdatedAt = draft.UpdatedAt,
             LatestRevision = draft.LatestRevision,
-            ReviewHistory = await leaseService.GetReviewHistoryAsync(id),
+            ReviewHistory = await leaseService.GetReviewHistoryAsync(new GetLeaseReviewHistoryInput(id)),
             CanEdit = isOwner && await permissionService.HasPermissionAsync(
                 draft.Status == LeaseStatus.RevisionRequested
                     ? PermissionCatalog.Lease.ResubmitRevision
@@ -257,7 +257,7 @@ public partial class LeaseController(
         await PopulateDraftOptionsAsync(model, posted != null);
         if (model.CanApprove && !model.IsGrouped)
             model.ApprovalPreview = await ToApprovalPreviewViewModelAsync(
-                await leaseService.GetApprovalPreviewAsync(id));
+                await leaseService.GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(id)));
         var documents = await documentService.GetListAsync(
             new GetDocumentsInput(DocumentOwnerType.Lease, id));
         model.Documents = documents.Select(document => new LeaseDraftDocumentViewModel(
@@ -374,7 +374,7 @@ public partial class LeaseController(
             .ToList();
         return sourceIds.Count == 0
             ? new Dictionary<int, string>()
-            : (await leaseService.GetSpaceOptionsAsync(sourceIds)).ToDictionary(option => option.Id, option => option.Name);
+            : (await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(sourceIds))).ToDictionary(option => option.Id, option => option.Name);
     }
 
     private void SetRetainedChargesWarning(IEnumerable<RetainedChargeDto> retained)
@@ -466,7 +466,7 @@ public partial class LeaseController(
             return Forbid();
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var preview = await leaseService.GetExtensionPreviewAsync(query.LeaseId, query.NewEndDate);
+        var preview = await leaseService.GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(query.LeaseId, query.NewEndDate));
         return PartialView("_LeaseExtensionPreview", new LeaseExtensionPreviewViewModel
         {
             Members = [await ToExtensionMemberAsync(string.Empty, preview)],
@@ -487,7 +487,7 @@ public partial class LeaseController(
         var spaceIds = preview.Rates.Select(rate => rate.SpaceId).Distinct().ToList();
         var spaceNames = spaceIds.Count == 0
             ? new Dictionary<int, string>()
-            : (await leaseService.GetSpaceOptionsAsync(spaceIds)).ToDictionary(option => option.Id, option => option.NamePath);
+            : (await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(spaceIds))).ToDictionary(option => option.Id, option => option.NamePath);
         return PartialView("_LeaseRegenerationPreview", new LeaseRegenerationPreviewViewModel
         {
             Preview = preview,
@@ -692,7 +692,7 @@ public partial class LeaseController(
 
     private async Task PopulateCreateOptionsAsync(CreateLeaseViewModel viewModel)
     {
-        viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(viewModel.SpaceIds);
+        viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(viewModel.SpaceIds));
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
@@ -806,7 +806,7 @@ public partial class LeaseController(
     private async Task PopulateDraftOptionsAsync(LeaseDraftViewModel viewModel, bool fromPostedSpaces)
     {
         viewModel.SelectedSpaces = fromPostedSpaces
-            ? await leaseService.GetSpaceOptionsAsync(viewModel.SpaceIds)
+            ? await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(viewModel.SpaceIds))
             : viewModel.Areas
                 .Select(area => new LeaseSpaceOptionDto(
                     area.SpaceId, area.NamePath, area.NamePath, area.Area))

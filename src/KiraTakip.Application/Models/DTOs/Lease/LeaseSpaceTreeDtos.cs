@@ -2,6 +2,8 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Lease;
 
+public sealed record GetLeaseSpaceOptionsInput(IReadOnlyCollection<int> SpaceIds);
+
 /// <summary>Sözleşme formundaki ağaç seçicide bir düğümün seçilebilirlik durumu (verilen tarih aralığına göre).</summary>
 public enum LeaseSpaceNodeState
 {

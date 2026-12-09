@@ -216,7 +216,7 @@ public class LeaseSpaceTreeTests : IDisposable
         var scoped = new LeaseServiceTestHarness(_context, TestScopes.For(office1.Path));
 
         var options = await scoped.CreateService(seed.ApplicantId)
-            .GetSpaceOptionsAsync([root.Id, office1.Id, office2.Id]);
+            .GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput([root.Id, office1.Id, office2.Id]));
 
         var option = Assert.Single(options);
         Assert.Equal(office1.Id, option.Id);

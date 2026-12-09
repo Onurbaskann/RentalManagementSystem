@@ -1,4 +1,5 @@
-﻿using KiraTakip.Models.Enums;
+﻿using KiraTakip.Models.Dtos.Pricing;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Services.Interfaces.Pricing;
 
@@ -12,5 +13,5 @@ public class RateSnapshot
 
 public interface IRateResolverService
 {
-    Task<RateSnapshot?> ResolveAsync(int? leaseId, int? tenantId, int unitId, int chargeTypeId, DateTime donem);
+    Task<RateSnapshot?> ResolveAsync(ResolveRateInput input);
 }

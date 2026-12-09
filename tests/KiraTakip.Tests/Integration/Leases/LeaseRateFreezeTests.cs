@@ -96,7 +96,7 @@ public class LeaseRateFreezeTests : IDisposable
         await AddScheduleAsync(seed, FreezeYear - 1, 500);
         var lease = await DraftAsync(seed, [seed.SpaceId], []);
 
-        var plan = await _harness.CreateFreezeService().BuildPlanAsync(lease.Id, Start, FreezeYear);
+        var plan = await _harness.CreateFreezeService().BuildPlanByIdAsync(new BuildLeaseRateFreezePlanByIdInput(lease.Id, Start, FreezeYear));
 
         var line = Assert.Single(plan.Lines, item => item.ChargeTypeId == seed.RentChargeTypeId);
         Assert.True(line.IsMissing);
@@ -138,7 +138,7 @@ public class LeaseRateFreezeTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_context, acikOfis, categoryId, seed.RentChargeTypeId, 250, CalculationMethod.M2);
         var lease = await DraftAsync(seed, [ofis.Id, masa.Id], []);
 
-        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
         await ApproveAsync(lease, seed);
 
         Assert.Equal(34500m, preview.MonthlyRentAmount);
@@ -174,7 +174,7 @@ public class LeaseRateFreezeTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_context, kat, categoryId, deposit.Id, 200, CalculationMethod.M2);
         var lease = await DraftAsync(seed, [ofis.Id], []);
 
-        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
 
         Assert.Equal(32000m, preview.MonthlyRentAmount);
         Assert.Equal(33000m, preview.MonthlyTotalAmount);
@@ -334,7 +334,7 @@ public class LeaseRateFreezeTests : IDisposable
         await AddRoutingAsync(seed.RentChargeTypeId, second.Id, storeB);
         var lease = await DraftAsync(seed, [seed.SpaceId, second.Id], _harness.Rates(seed));
 
-        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() => ApproveAsync(lease, seed));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
@@ -387,7 +387,7 @@ public class LeaseRateFreezeTests : IDisposable
         await AddRoutingAsync(seed.RentChargeTypeId, second.Id, store);
         var lease = await DraftAsync(seed, [seed.SpaceId, second.Id], _harness.Rates(seed));
 
-        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
         await ApproveAsync(lease, seed);
 
         Assert.DoesNotContain(preview.BlockingMessages, message => message.Contains("ayrı sözleşme yapın"));
@@ -402,7 +402,7 @@ public class LeaseRateFreezeTests : IDisposable
         await AddRoutingAsync(seed.RentChargeTypeId, second.Id, storeB);
         var lease = await DraftAsync(seed, [seed.SpaceId, second.Id], _harness.Rates(seed));
 
-        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(lease.Id);
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() => ApproveAsync(lease, seed));
 
         Assert.Contains(preview.BlockingMessages, message => message.Contains("ayrı sözleşme yapın"));

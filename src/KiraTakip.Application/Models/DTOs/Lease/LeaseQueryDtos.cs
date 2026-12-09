@@ -12,6 +12,12 @@ public record GetPagedLeasesInput(
 public record GetTerminatedLeaseCountInput();
 
 public record GetLeaseDetailsInput(int LeaseId);
+
+public sealed record FindLeaseExpirationCandidatesInput(int BatchSize);
+
+public sealed record ExpireLeaseInput(int LeaseId);
+
+public sealed record GetLeaseDepositRefundStatusInput(int LeaseId);
 public record GetTenantLeaseDetailsInput(
     int LeaseId,
     int TenantId);

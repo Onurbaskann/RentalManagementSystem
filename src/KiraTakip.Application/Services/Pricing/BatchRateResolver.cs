@@ -1,5 +1,6 @@
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Pricing;
@@ -15,21 +16,20 @@ public class BatchRateResolver(
     IRateScheduleRepository rateScheduleRepository,
     ILeaseRepository leaseRepository) : IBatchRateResolver
 {
-    public async Task<Dictionary<(int LeaseId, int ChargeTypeId), RateSnapshot?>> ResolveManyAsync(
-        IReadOnlyCollection<RateResolutionRequest> requests)
+    public async Task<Dictionary<(int LeaseId, int ChargeTypeId), RateSnapshot?>> ResolveManyAsync(ResolveRatesBatchInput input)
     {
         var result = new Dictionary<(int, int), RateSnapshot?>();
-        if (requests.Count == 0) return result;
+        if (input.Requests.Count == 0) return result;
 
-        var leaseIds = requests.Select(r => r.LeaseId).Distinct().ToList();
-        var chargeTypeIds = requests.Select(r => r.ChargeTypeId).Distinct().ToList();
+        var leaseIds = input.Requests.Select(r => r.LeaseId).Distinct().ToList();
+        var chargeTypeIds = input.Requests.Select(r => r.ChargeTypeId).Distinct().ToList();
 
         // Kademe 0: sözleşme override — RateResolverService.ResolveAsync ile aynı.
         var leaseRateLookup = (await leaseRateRepository.GetRatesAsync(leaseIds, chargeTypeIds))
             .ToDictionary(r => (r.LeaseId, r.ChargeTypeId), r => r.Rate);
 
         var remaining = new List<RateResolutionRequest>();
-        foreach (var request in requests)
+        foreach (var request in input.Requests)
         {
             var key = (request.LeaseId, request.ChargeTypeId);
             if (leaseRateLookup.TryGetValue(key, out var rate))

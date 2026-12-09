@@ -22,20 +22,20 @@ public interface ILeaseService
     /// </summary>
     Task<IReadOnlyList<LeaseSpaceTreeNodeDto>> GetSpaceTreeAsync(GetLeaseSpaceTreeInput input);
     /// <summary>Verilen alanların seçici gösterimi (yalnız kapsamdakiler).</summary>
-    Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(IReadOnlyCollection<int> spaceIds);
+    Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(GetLeaseSpaceOptionsInput input);
     /// <summary>Taslak açılınca dönüşecek / kaldırılacak aktif ön tahsisler (yazma yok, kilit yok; kaldırılacak liste ShownPreAllocationIds ile karşılaştırılır).</summary>
     Task<LeasePreAllocationPreviewDto> GetPreAllocationPreviewAsync(GetLeasePreAllocationPreviewInput input);
     Task<Lease> CreateDraftAsync(CreateLeaseDraftInput input);
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input);
-    Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(int leaseId);
+    Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(GetLeaseReviewHistoryInput input);
     Task UpdateDraftAsync(UpdateLeaseDraftInput input);
     Task ResubmitRevisionAsync(ResubmitLeaseRevisionInput input);
     Task RequestRevisionAsync(RequestLeaseRevisionInput input);
     Task ApproveAsync(ApproveLeaseInput input);
-    Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(int leaseId);
+    Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(GetLeaseApprovalPreviewInput input);
     Task DeleteDraftAsync(DeleteLeaseDraftInput input);
     Task ExtendAsync(ExtendLeaseInput input);
-    Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(int leaseId, DateTime newEndDate);
+    Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(GetLeaseExtensionPreviewInput input);
     Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input);
     Task UpdateDueDateAsync(UpdateLeaseDueDateInput input);
     Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input);

@@ -159,7 +159,7 @@ public sealed class LeaseExtensionTests : IDisposable
         var before = await _ctx.SozlesmeTarifeler.CountAsync(rate => rate.LeaseId == setup.Lease.Id);
 
         var preview = await _harness.CreateService(setup.Seed.ReviewerId)
-            .GetExtensionPreviewAsync(setup.Lease.Id, new DateTime(2026, 6, 30));
+            .GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(setup.Lease.Id, new DateTime(2026, 6, 30)));
 
         Assert.Equal(Apr, preview.EffectiveFrom);
         Assert.Equal(TestBusinessClock.Create().Today.Year, preview.FreezeYear);
@@ -196,9 +196,9 @@ public sealed class LeaseExtensionTests : IDisposable
         var newEnd = new DateTime(2027, 6, 30);
 
         var november = await FreezeAt(new DateTimeOffset(2026, 11, 15, 9, 0, 0, TimeSpan.Zero))
-            .GetExtensionPreviewAsync(lease, newEnd);
+            .GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEnd));
         var january = await FreezeAt(new DateTimeOffset(2027, 1, 5, 9, 0, 0, TimeSpan.Zero))
-            .GetExtensionPreviewAsync(lease, newEnd);
+            .GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEnd));
 
         Assert.Equal(new DateTime(2027, 1, 1), november.EffectiveFrom);
         Assert.Equal(2026, november.FreezeYear);
@@ -537,7 +537,7 @@ public sealed class LeaseExtensionTests : IDisposable
         var outOfScope = new LeaseServiceTestHarness(_ctx, TestScopes.For()).CreateService(setup.Seed.ReviewerId);
 
         var preview = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            outOfScope.GetExtensionPreviewAsync(setup.Lease.Id, new DateTime(2026, 6, 30)));
+            outOfScope.GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(setup.Lease.Id, new DateTime(2026, 6, 30))));
         var extend = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             outOfScope.ExtendAsync(Extend(setup, new DateTime(2026, 6, 30))));
 

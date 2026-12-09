@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
@@ -233,25 +234,25 @@ public class PricingArchitectureTests : IDisposable
         var donem = new DateTime(2026, 1, 1);
 
         // 1. SozlesmeRate (4000)
-        var res1 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
+        var res1 = await resolver.ResolveAsync(new ResolveRateInput(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem));
         Assert.Equal(4000, res1!.UnitValue);
 
         // 2. Alan tarifesi (3000)
         _ctx.SozlesmeTarifeler.RemoveRange(_ctx.SozlesmeTarifeler.Where(t => t.LeaseId == s.Id));
         await _ctx.SaveChangesAsync();
-        var res2 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
+        var res2 = await resolver.ResolveAsync(new ResolveRateInput(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem));
         Assert.Equal(3000, res2!.UnitValue);
 
         // 3. Üst alan tarifesi (2000)
         _ctx.SpaceRates.RemoveRange(_ctx.SpaceRates.Where(t => t.SpaceId == seed.Space.Id));
         await _ctx.SaveChangesAsync();
-        var res3 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
+        var res3 = await resolver.ResolveAsync(new ResolveRateInput(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem));
         Assert.Equal(2000, res3!.UnitValue);
 
         // 4. GenelTarife (1000)
         _ctx.SpaceRates.RemoveRange(_ctx.SpaceRates.Where(t => t.SpaceId == seed.Parent.Id));
         await _ctx.SaveChangesAsync();
-        var res4 = await resolver.ResolveAsync(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem);
+        var res4 = await resolver.ResolveAsync(new ResolveRateInput(s.Id, seed.Tenant.Id, seed.Space.Id, 1, donem));
         Assert.Equal(1000, res4!.UnitValue);
     }
 

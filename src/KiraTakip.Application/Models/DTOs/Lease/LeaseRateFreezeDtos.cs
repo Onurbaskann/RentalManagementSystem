@@ -1,6 +1,30 @@
 using KiraTakip.Models.Enums;
+using LeaseEntity = KiraTakip.Models.Entities.Lease;
 
 namespace KiraTakip.Models.Dtos.Lease;
+
+public sealed record BuildLeaseRateFreezePlanByIdInput(int LeaseId, DateTime EffectiveFrom, int FreezeYear);
+
+public sealed record BuildLeaseRateFreezePlanInput(
+    LeaseEntity Lease, DateTime EffectiveFrom, int FreezeYear, bool ReuseDraftRows = true);
+
+public sealed record LeaseRateFreezePlanDecisionsInput(
+    LeaseRateFreezePlan Plan, IReadOnlyList<LeaseRateFreezeDecision> Decisions);
+
+public sealed record GetLeaseRateStoreMismatchesInput(
+    LeaseEntity Lease, DateTime EffectiveFrom, DateTime EndDate, IReadOnlyList<LeaseExtensionRateLineDto> Lines);
+
+public sealed record GetLeaseRateApprovalPreviewInput(LeaseEntity Lease);
+
+public sealed record GetLeaseRateExtensionPreviewInput(LeaseEntity Lease, DateTime NewEndDate);
+
+public sealed record GetLeaseRegenerationRatesInput(LeaseEntity Lease, DateTime StartMonth);
+
+public sealed record ApplyLeaseRateRegenerationInput(
+    LeaseEntity Lease, DateTime StartMonth, IReadOnlyList<LeaseRateFreezeDecision> Decisions, bool CanOverrideRate);
+
+public sealed record ApplyLeaseRateExtensionInput(
+    LeaseEntity Lease, DateTime NewEndDate, IReadOnlyList<LeaseRateFreezeDecision> Decisions, bool CanOverrideRate);
 
 public sealed record LeaseRateFreezeDecision(
     int LeaseAreaId,

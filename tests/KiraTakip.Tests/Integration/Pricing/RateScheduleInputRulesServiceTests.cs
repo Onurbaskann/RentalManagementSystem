@@ -79,17 +79,18 @@ public sealed class RateScheduleInputRulesServiceTests : IDisposable
         await _context.SaveChangesAsync();
         var value = decimal.Parse(unit, System.Globalization.CultureInfo.InvariantCulture);
         var input = new SaveRateMatrixInput(
+            year,
             [new SaveRateCellInput(0, category.Id, chargeType.Id, CalculationMethod.Fixed, value, 0m)]);
 
         if (accepted)
         {
-            await Service().SaveMatrixAsync(year, input);
+            await Service().SaveMatrixAsync(input);
             _context.ChangeTracker.Clear();
             Assert.Equal(value, (await _context.GenelTarifeler.SingleAsync(r => r.Year == year)).UnitValue);
             return;
         }
 
-        await Assert.ThrowsAsync<BusinessException>(() => Service().SaveMatrixAsync(year, input));
+        await Assert.ThrowsAsync<BusinessException>(() => Service().SaveMatrixAsync(input));
         _context.ChangeTracker.Clear();
         Assert.Equal(10m, (await _context.GenelTarifeler.SingleAsync(r => r.Year == year)).UnitValue);
     }

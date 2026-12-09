@@ -2,6 +2,7 @@ using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
@@ -811,7 +812,7 @@ public class SeedDataService(
         // Yardımcı fonksiyon: Dinamik m2 unit bedeli çözünürlüğü
         async Task<decimal> ResolveKiraM2Rate(Space b, Tenant k)
         {
-            var res = await rateResolver.ResolveAsync(null, k.Id, b.Id, btKiraId, now);
+            var res = await rateResolver.ResolveAsync(new ResolveRateInput(null, k.Id, b.Id, btKiraId, now));
             return res?.UnitValue ?? 0;
         }
 
@@ -1504,12 +1505,12 @@ public class SeedDataService(
         if (await ctx.SozlesmeTarifeler.AnyAsync(t => t.LeaseId == sozlesme.Id && t.FrozenAt != null)) return;
 
         var baslangicAyi = new DateTime(sozlesme.StartDate.Year, sozlesme.StartDate.Month, 1);
-        var plan = await rateFreeze.BuildPlanAsync(sozlesme.Id, baslangicAyi, sozlesme.StartDate.Year);
+        var plan = await rateFreeze.BuildPlanByIdAsync(new BuildLeaseRateFreezePlanByIdInput(sozlesme.Id, baslangicAyi, sozlesme.StartDate.Year));
         var kararlar = plan.MissingLines
             .Where(satir => !satir.BlocksApproval)
             .Select(satir => new LeaseRateFreezeDecision(satir.LeaseAreaId, satir.ChargeTypeId, true))
             .ToList();
-        await rateFreeze.ApplyAsync(plan, kararlar);
+        await rateFreeze.ApplyAsync(new LeaseRateFreezePlanDecisionsInput(plan, kararlar));
         await ctx.SaveChangesAsync();
     }
 

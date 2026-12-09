@@ -1,5 +1,6 @@
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Repositories.Interfaces.Spaces;
@@ -12,14 +13,14 @@ public class SpaceRateResolver(
     ISpaceRateRepository spaceRateRepository,
     IRateScheduleRepository rateScheduleRepository) : ISpaceRateResolver
 {
-    public async Task<RateSnapshot?> ResolveAsync(int spaceId, int tenantCategoryId, int chargeTypeId, DateTime donem)
+    public async Task<RateSnapshot?> ResolveAsync(ResolveSpaceRateInput input)
     {
-        var paths = await spaceRepository.GetPathsAsync([spaceId]);
+        var paths = await spaceRepository.GetPathsAsync([input.SpaceId]);
         if (paths.Count > 0)
         {
             // Yakından uzağa: alanın kendisi, sonra Path'in sondan başa doğru atları.
-            var chain = SpaceTreePolicy.GetAncestorIds(paths[0]).Reverse().Prepend(spaceId).ToList();
-            var rates = await spaceRateRepository.GetActiveRatesAsync(chain, tenantCategoryId, chargeTypeId);
+            var chain = SpaceTreePolicy.GetAncestorIds(paths[0]).Reverse().Prepend(input.SpaceId).ToList();
+            var rates = await spaceRateRepository.GetActiveRatesAsync(chain, input.TenantCategoryId, input.ChargeTypeId);
             foreach (var id in chain)
             {
                 var hit = rates.FirstOrDefault(r => r.SpaceId == id);
@@ -28,18 +29,17 @@ public class SpaceRateResolver(
             }
         }
 
-        var kalem = await rateScheduleRepository.GetRateAsync(tenantCategoryId, chargeTypeId, donem.Year);
+        var kalem = await rateScheduleRepository.GetRateAsync(input.TenantCategoryId, input.ChargeTypeId, input.Period.Year);
         return kalem == null ? null : Wrap(kalem, LineItemSourceType.RateSchedule);
     }
 
-    public async Task<FrozenRateResolution?> ResolveForFreezeAsync(
-        int spaceId, int tenantCategoryId, int chargeTypeId, int freezeYear)
+    public async Task<FrozenRateResolution?> ResolveForFreezeAsync(ResolveSpaceRateForFreezeInput input)
     {
-        var paths = await spaceRepository.GetPathsAsync([spaceId]);
+        var paths = await spaceRepository.GetPathsAsync([input.SpaceId]);
         if (paths.Count > 0)
         {
-            var chain = SpaceTreePolicy.GetAncestorIds(paths[0]).Reverse().Prepend(spaceId).ToList();
-            var rates = await spaceRateRepository.GetActiveRatesWithIdAsync(chain, tenantCategoryId, chargeTypeId);
+            var chain = SpaceTreePolicy.GetAncestorIds(paths[0]).Reverse().Prepend(input.SpaceId).ToList();
+            var rates = await spaceRateRepository.GetActiveRatesWithIdAsync(chain, input.TenantCategoryId, input.ChargeTypeId);
             foreach (var id in chain)
             {
                 var hit = rates.FirstOrDefault(r => r.SpaceId == id);
@@ -55,7 +55,7 @@ public class SpaceRateResolver(
             }
         }
 
-        var general = await rateScheduleRepository.GetRateForYearAsync(tenantCategoryId, chargeTypeId, freezeYear);
+        var general = await rateScheduleRepository.GetRateForYearAsync(input.TenantCategoryId, input.ChargeTypeId, input.FreezeYear);
         return general is { } found
             ? new FrozenRateResolution(
                 found.Rate.CalculationMethod,

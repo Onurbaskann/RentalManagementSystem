@@ -2,6 +2,12 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Lease;
 
+public sealed record GetLeaseGroupApprovalPreviewInput(int GroupId);
+
+public sealed record GetLeaseGroupExtensionPreviewInput(int GroupId, DateTime NewEndDate);
+
+public sealed record GetLeaseGroupLinkByLeaseIdInput(int LeaseId);
+
 /// <summary>
 /// Gruptaki bir sözleşme satırı. UpdateGroup'ta LeaseId dolu satır mevcut sözleşmeyi günceller,
 /// null satır yeni sözleşme ekler; listede olmayan mevcut sözleşme gruptan çıkarılır (silinir).

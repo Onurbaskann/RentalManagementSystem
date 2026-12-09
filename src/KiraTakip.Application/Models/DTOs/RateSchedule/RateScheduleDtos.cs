@@ -2,6 +2,10 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.RateSchedule;
 
+public sealed record GetRateMatrixInput(int Year);
+
+public sealed record ToggleRateYearStatusInput(int Year);
+
 public record RateYearSummaryDto(int Year, bool IsActive, int ItemCount);
 
 public record RateMatrixDto(
@@ -25,6 +29,7 @@ public record RateMatrixCellDto(
 );
 
 public record SaveRateMatrixInput(
+    int Year,
     List<SaveRateCellInput> Cells
 );
 

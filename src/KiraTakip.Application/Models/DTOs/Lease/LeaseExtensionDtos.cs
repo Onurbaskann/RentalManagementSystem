@@ -2,6 +2,8 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Lease;
 
+public sealed record GetLeaseExtensionPreviewInput(int LeaseId, DateTime NewEndDate);
+
 public sealed record LeaseExtensionRateLineDto(
     LeaseRateFreezeLine Current,
     LeaseRateSource? OldSource,

@@ -1,7 +1,9 @@
+using KiraTakip.Models.Dtos.Lease;
+
 namespace KiraTakip.Services.Interfaces.Leases;
 
 public interface ILeaseExpirationService
 {
-    Task<List<int>> FindCandidatesAsync(int batchSize);
-    Task<bool> ExpireAsync(int leaseId);
+    Task<List<int>> FindCandidatesAsync(FindLeaseExpirationCandidatesInput input);
+    Task<bool> ExpireAsync(ExpireLeaseInput input);
 }

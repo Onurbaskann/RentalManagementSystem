@@ -1,4 +1,5 @@
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -158,7 +159,7 @@ public sealed class SpaceRateScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var resolver = new SpaceRateResolver(
             new SpaceRepository(Ctx, TestBusinessClock.Create()), new SpaceRateRepository(Ctx), new RateScheduleRepository(Ctx));
 
-        var snapshot = await resolver.ResolveAsync(matrix.ChildA1.Id, categoryId, rateType.Id, new DateTime(2026, 5, 1));
+        var snapshot = await resolver.ResolveAsync(new ResolveSpaceRateInput(matrix.ChildA1.Id, categoryId, rateType.Id, new DateTime(2026, 5, 1)));
 
         Assert.NotNull(snapshot);
         Assert.Equal(150m, snapshot!.UnitValue);

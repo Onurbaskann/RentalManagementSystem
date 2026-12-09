@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Services.Interfaces.Pricing;
@@ -14,8 +15,8 @@ public sealed record FrozenRateResolution(
 public interface ISpaceRateResolver
 {
     // Alanın kendi tarifesi > en yakın ata > genel tarife (yıl düşmesi dahil). Sözleşme override bu katmanda yok.
-    Task<RateSnapshot?> ResolveAsync(int spaceId, int tenantCategoryId, int chargeTypeId, DateTime donem);
+    Task<RateSnapshot?> ResolveAsync(ResolveSpaceRateInput input);
 
     // Dondurma (K55): alan, sonra atalar (yakından uzağa), sonra yalnız freezeYear genel tarifesi. Yıla düşme yok.
-    Task<FrozenRateResolution?> ResolveForFreezeAsync(int spaceId, int tenantCategoryId, int chargeTypeId, int freezeYear);
+    Task<FrozenRateResolution?> ResolveForFreezeAsync(ResolveSpaceRateForFreezeInput input);
 }

@@ -38,9 +38,9 @@ public class RateScheduleService(
             .ToList();
     }
 
-    public async Task<RateMatrixDto?> GetMatrixAsync(int year)
+    public async Task<RateMatrixDto?> GetMatrixAsync(GetRateMatrixInput input)
     {
-        var kalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == year);
+        var kalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == input.Year);
         if (kalemler.Count == 0) return null;
 
         var kategoriler = await categoryRepository.GetAllAsync(k => k.Type == CategoryType.Tenant && k.IsActive);
@@ -70,12 +70,12 @@ public class RateScheduleService(
             }).ToList()
         )).ToList();
 
-        return new RateMatrixDto(year, kalemler.Any(k => k.IsActive), columns, rows);
+        return new RateMatrixDto(input.Year, kalemler.Any(k => k.IsActive), columns, rows);
     }
 
-    public async Task SaveMatrixAsync(int year, SaveRateMatrixInput input)
+    public async Task SaveMatrixAsync(SaveRateMatrixInput input)
     {
-        var mevcutKalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == year);
+        var mevcutKalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == input.Year);
         Guard.NotFound(mevcutKalemler.FirstOrDefault(), "Tarife bulunamadı.");
 
         var gecerliKategoriIdleri = (await categoryRepository.GetAllAsync(
@@ -106,7 +106,7 @@ public class RateScheduleService(
             {
                 await rateScheduleRepository.AddAsync(new RateSchedule
                 {
-                    Year = year,
+                    Year = input.Year,
                     TenantCategoryId = cell.TenantCategoryId,
                     ChargeTypeId = cell.ChargeTypeId,
                     CalculationMethod = cell.CalculationMethod,
@@ -193,9 +193,9 @@ public class RateScheduleService(
         await uow.SaveChangesAsync();
     }
 
-    public async Task<bool> ToggleStatusAsync(int year)
+    public async Task<bool> ToggleStatusAsync(ToggleRateYearStatusInput input)
     {
-        var kalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == year);
+        var kalemler = await rateScheduleRepository.GetAllAsync(k => k.Year == input.Year);
         Guard.NotFound(kalemler.FirstOrDefault(), "Tarife bulunamadı.");
 
         var yeniDeger = !kalemler.First().IsActive;

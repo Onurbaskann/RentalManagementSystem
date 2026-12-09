@@ -1,5 +1,6 @@
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Charges;
@@ -115,7 +116,7 @@ public class StatisticsService(
             }
         }
 
-        var snapshots = await batchRateResolver.ResolveManyAsync(requests);
+        var snapshots = await batchRateResolver.ResolveManyAsync(new ResolveRatesBatchInput(requests));
         var rentedAreas = await leaseRepository.GetRentedAreasAsync(leases.Select(lease => lease.Id).ToList());
 
         foreach (var lease in leases)
@@ -187,11 +188,7 @@ public class StatisticsService(
         foreach (var chargeType in chargeTypes)
         {
             var snapshot = await rateResolver.ResolveAsync(
-                leaseId,
-                tenantId,
-                spaceId,
-                chargeType.Id,
-                period);
+                new ResolveRateInput(leaseId, tenantId, spaceId, chargeType.Id, period));
             if (snapshot == null) continue;
 
             total += LeaseRatePolicy.CalculateBaseAmount(

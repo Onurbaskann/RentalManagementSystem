@@ -100,8 +100,8 @@ public class ReaderlessPathTests : IDisposable
         AssertReaderIsUninitialized();
 
         var service = _scope.ServiceProvider.GetRequiredService<ILeaseExpirationService>();
-        Assert.Contains(lease.Id, await service.FindCandidatesAsync(1000));
-        Assert.True(await service.ExpireAsync(lease.Id));
+        Assert.Contains(lease.Id, await service.FindCandidatesAsync(new FindLeaseExpirationCandidatesInput(1000)));
+        Assert.True(await service.ExpireAsync(new ExpireLeaseInput(lease.Id)));
 
         await _ctx.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.Ended, lease.Status);

@@ -31,7 +31,7 @@ public partial class LeaseController
         await PopulateGroupCreateOptionsAsync(viewModel);
         if (spaceId.HasValue)
         {
-            var options = await leaseService.GetSpaceOptionsAsync([spaceId.Value]);
+            var options = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput([spaceId.Value]));
             if (options.Count > 0)
             {
                 viewModel.SpaceId = spaceId;
@@ -110,7 +110,7 @@ public partial class LeaseController
         if (viewModel.CanApprove)
         {
             var members = new List<LeaseApprovalPreviewViewModel>();
-            foreach (var preview in (await leaseGroupService.GetApprovalPreviewAsync(id)).Leases)
+            foreach (var preview in (await leaseGroupService.GetApprovalPreviewAsync(new GetLeaseGroupApprovalPreviewInput(id))).Leases)
                 members.Add(await ToApprovalPreviewViewModelAsync(preview));
             viewModel.ApprovalPreview = new LeaseGroupApprovalPreviewViewModel { Members = members };
         }
@@ -286,7 +286,7 @@ public partial class LeaseController
 
         var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(query.GroupId));
         if (group == null) return NotFound();
-        var preview = await leaseGroupService.GetGroupExtensionPreviewAsync(query.GroupId, query.NewEndDate);
+        var preview = await leaseGroupService.GetGroupExtensionPreviewAsync(new GetLeaseGroupExtensionPreviewInput(query.GroupId, query.NewEndDate));
         var titles = group.Members.ToDictionary(member => member.LeaseId, member => $"{member.LeaseNo} — {member.TenantName}");
         var members = new List<LeaseExtensionMemberPreviewViewModel>();
         foreach (var leasePreview in preview.Leases)
@@ -429,7 +429,7 @@ public partial class LeaseController
     private async Task PopulateGroupCreateOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
         if (viewModel.SpaceId.HasValue && viewModel.SelectedSpaces.Count == 0)
-            viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync([viewModel.SpaceId.Value]);
+            viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput([viewModel.SpaceId.Value]));
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
         viewModel.Tenants = await tenantService.GetAllAsync();
         await SetLeaseKindChoiceAsync(true, null);

@@ -18,7 +18,7 @@ internal static class LeaseRateFreezing
             .Select(lease => lease.StartDate)
             .SingleAsync();
         var service = new LeaseServiceTestHarness(context).CreateFreezeService();
-        var plan = await service.BuildPlanAsync(leaseId, new DateTime(start.Year, start.Month, 1), start.Year);
+        var plan = await service.BuildPlanByIdAsync(new BuildLeaseRateFreezePlanByIdInput(leaseId, new DateTime(start.Year, start.Month, 1), start.Year));
         var given = explicitDecisions ?? [];
         var givenKeys = given.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();
         var decisions = given
@@ -28,7 +28,7 @@ internal static class LeaseRateFreezing
                     ? new LeaseRateFreezeDecision(line.LeaseAreaId, line.ChargeTypeId, false, CalculationMethod.Fixed, 1000m, 0m)
                     : new LeaseRateFreezeDecision(line.LeaseAreaId, line.ChargeTypeId, true)))
             .ToList();
-        await service.ApplyAsync(plan, decisions);
+        await service.ApplyAsync(new LeaseRateFreezePlanDecisionsInput(plan, decisions));
         await context.SaveChangesAsync();
     }
 }

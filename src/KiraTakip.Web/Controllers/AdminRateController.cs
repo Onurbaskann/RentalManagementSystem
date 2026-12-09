@@ -25,7 +25,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
     [HttpGet("Year/{year:int}")]
     public async Task<IActionResult> Detail(int year)
     {
-        var matrix = await rateScheduleService.GetMatrixAsync(year);
+        var matrix = await rateScheduleService.GetMatrixAsync(new GetRateMatrixInput(year));
         if (matrix == null) return NotFound();
 
         return View(ToViewModel(matrix));
@@ -40,7 +40,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
 
         if (!ModelState.IsValid)
         {
-            var matrix = await rateScheduleService.GetMatrixAsync(year);
+            var matrix = await rateScheduleService.GetMatrixAsync(new GetRateMatrixInput(year));
             if (matrix == null) return NotFound();
 
             var viewModel = ToViewModel(matrix);
@@ -49,6 +49,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
         }
 
         var input = new SaveRateMatrixInput(
+            year,
             vm.Cells.Select(ce => new SaveRateCellInput(
                 ce.LineItemId,
                 ce.TenantCategoryId,
@@ -59,7 +60,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
             )).ToList()
         );
 
-        await rateScheduleService.SaveMatrixAsync(year, input);
+        await rateScheduleService.SaveMatrixAsync(input);
 
         return RedirectToAction(nameof(Detail), new { year });
     }
@@ -103,7 +104,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(int year)
     {
-        await rateScheduleService.ToggleStatusAsync(year);
+        await rateScheduleService.ToggleStatusAsync(new ToggleRateYearStatusInput(year));
         return RedirectToAction(nameof(Index));
     }
 

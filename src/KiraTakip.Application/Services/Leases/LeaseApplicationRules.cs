@@ -378,14 +378,14 @@ public class LeaseApplicationRules(
     }
 
     public Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(Lease lease, DateTime newEndDate)
-        => rateFreezeService.GetExtensionPreviewAsync(lease, newEndDate);
+        => rateFreezeService.GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEndDate));
 
     public Task<IReadOnlyList<LeaseExtensionRateLineDto>> GetRegenerationRatesAsync(Lease lease, DateTime startMonth)
-        => rateFreezeService.GetRegenerationRatesAsync(lease, startMonth);
+        => rateFreezeService.GetRegenerationRatesAsync(new GetLeaseRegenerationRatesInput(lease, startMonth));
 
     public Task<IReadOnlyList<string>> GetStoreMismatchesAsync(
         Lease lease, DateTime effectiveFrom, DateTime endDate, IReadOnlyList<LeaseExtensionRateLineDto> lines)
-        => rateFreezeService.GetStoreMismatchesAsync(lease, effectiveFrom, endDate, lines);
+        => rateFreezeService.GetStoreMismatchesAsync(new GetLeaseRateStoreMismatchesInput(lease, effectiveFrom, endDate, lines));
 
     public async Task<IReadOnlyList<LeaseRate>> ApplyRegenerationRatesAsync(
         Lease lease,
@@ -394,7 +394,7 @@ public class LeaseApplicationRules(
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
     {
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
-        return await rateFreezeService.ApplyRegenerationAsync(lease, startMonth, decisions, canOverrideRate);
+        return await rateFreezeService.ApplyRegenerationAsync(new ApplyLeaseRateRegenerationInput(lease, startMonth, decisions, canOverrideRate));
     }
 
     public async Task<IReadOnlyList<LeaseRate>> ApplyExtensionRatesAsync(
@@ -404,7 +404,7 @@ public class LeaseApplicationRules(
         IReadOnlyList<LeaseRateFreezeDecision> decisions)
     {
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
-        return await rateFreezeService.ApplyExtensionAsync(lease, newEndDate, decisions, canOverrideRate);
+        return await rateFreezeService.ApplyExtensionAsync(new ApplyLeaseRateExtensionInput(lease, newEndDate, decisions, canOverrideRate));
     }
 
     public async Task EnsureRateOverridesAsync(
@@ -507,19 +507,20 @@ public class LeaseApplicationRules(
         await EnsureRequiredDocumentsAsync(lease.Id);
 
         var decisions = rateDecisions ?? [];
-        var plan = await rateFreezeService.BuildPlanAsync(
+        var plan = await rateFreezeService.BuildPlanAsync(new BuildLeaseRateFreezePlanInput(
             lease,
             new DateTime(lease.StartDate.Year, lease.StartDate.Month, 1),
-            clock.Today.Year);
-        rateFreezeService.ValidateDecisions(plan, decisions);
+            clock.Today.Year));
+        var planDecisions = new LeaseRateFreezePlanDecisionsInput(plan, decisions);
+        rateFreezeService.ValidateDecisions(planDecisions);
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Shared);
-        await rateFreezeService.EnsurePaymentStoresAsync(plan, decisions);
-        var summary = rateFreezeService.CalculateSummary(plan, decisions);
+        await rateFreezeService.EnsurePaymentStoresAsync(planDecisions);
+        var summary = rateFreezeService.CalculateSummary(planDecisions);
         Guard.Conflict(
             !lease.IsRentFree && summary.MonthlyRentAmount <= 0,
             "Ücretli sözleşme için pozitif bir kira bedeli tarifesi tanımlanmalıdır.",
             LeaseErrorCodes.PositiveRentRateRequired);
-        await rateFreezeService.ApplyAsync(plan, decisions);
+        await rateFreezeService.ApplyAsync(planDecisions);
         lease.IsKdvApplied = summary.IsKdvApplied;
         var monthlyAmount = summary.MonthlyRentAmount;
         lease.Status = LeaseStatus.Active;
@@ -541,7 +542,7 @@ public class LeaseApplicationRules(
     }
 
     public Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(Lease lease)
-        => rateFreezeService.GetApprovalPreviewAsync(lease);
+        => rateFreezeService.GetApprovalPreviewAsync(new GetLeaseRateApprovalPreviewInput(lease));
 
     public async Task AddReviewAsync(
         Lease lease,

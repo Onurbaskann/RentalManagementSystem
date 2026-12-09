@@ -88,8 +88,8 @@ public class LeaseService(
     public async Task<IReadOnlyList<LeaseSpaceRootDto>> GetSpaceTreeRootsAsync()
         => await leaseRepository.GetSpaceTreeRootsAsync(scopeReader.SpaceScope);
 
-    public Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(IReadOnlyCollection<int> spaceIds)
-        => leaseRepository.GetSpaceOptionsByIdsAsync(spaceIds, scopeReader.SpaceScope);
+    public Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(GetLeaseSpaceOptionsInput input)
+        => leaseRepository.GetSpaceOptionsByIdsAsync(input.SpaceIds, scopeReader.SpaceScope);
 
     public async Task<IReadOnlyList<LeaseSpaceTreeNodeDto>> GetSpaceTreeAsync(GetLeaseSpaceTreeInput input)
     {
@@ -311,14 +311,14 @@ public class LeaseService(
     public Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input)
         => leaseRepository.GetDraftForEditAsync(input.LeaseId, scopeReader.SpaceScope);
 
-    public async Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(int leaseId)
+    public async Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(GetLeaseReviewHistoryInput input)
     {
         var lease = Guard.NotFound(
-            await leaseRepository.GetWithActivityLogAsync(leaseId),
-            $"Sözleşme {leaseId} bulunamadı.",
+            await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
         EnsureLeaseInScope(lease);
-        return await reviewHistoryRepository.GetByLeaseIdAsync(leaseId);
+        return await reviewHistoryRepository.GetByLeaseIdAsync(input.LeaseId);
     }
 
     public async Task UpdateDraftAsync(UpdateLeaseDraftInput input)
@@ -464,10 +464,10 @@ public class LeaseService(
             new GenerateLeaseChargesInput(lease.Id));
     }
 
-    public async Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(int leaseId)
+    public async Task<LeaseApprovalPreviewDto> GetApprovalPreviewAsync(GetLeaseApprovalPreviewInput input)
     {
         var lease = Guard.NotFound(
-            await leaseRepository.GetForDecisionAsync(leaseId, scopeReader.SpaceScope),
+            await leaseRepository.GetForDecisionAsync(input.LeaseId, scopeReader.SpaceScope),
             "Sözleşme başvurusu bulunamadı veya yetki kapsamınızın dışında.",
             "Lease.DraftNotFound");
         EnsureNotGrouped(lease);
@@ -533,16 +533,16 @@ public class LeaseService(
         await chargeGenerationService.GenerateForLeaseAsync(new GenerateLeaseChargesInput(input.LeaseId));
     }
 
-    public async Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(int leaseId, DateTime newEndDate)
+    public async Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(GetLeaseExtensionPreviewInput input)
     {
         var lease = Guard.NotFound(
-            await leaseRepository.GetWithActivityLogAsync(leaseId),
-            $"Sözleşme {leaseId} bulunamadı.",
+            await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
         EnsureLeaseInScope(lease);
         EnsureNotGrouped(lease);
-        await rules.EnsureExtensionAllowedAsync(lease, newEndDate, false, 0);
-        return await rules.GetExtensionPreviewAsync(lease, newEndDate);
+        await rules.EnsureExtensionAllowedAsync(lease, input.NewEndDate, false, 0);
+        return await rules.GetExtensionPreviewAsync(lease, input.NewEndDate);
     }
 
     public async Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input)

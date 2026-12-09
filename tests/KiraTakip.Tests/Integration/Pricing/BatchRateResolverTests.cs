@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Leases;
@@ -124,11 +125,11 @@ public class BatchRateResolverTests : IDisposable
             .Select(lease => new RateResolutionRequest(lease.Id, lease.TenantId, leaseSpaceIds[lease.Id], chargeType.Id, today))
             .ToList();
 
-        var batchResults = await batchResolver.ResolveManyAsync(requests);
+        var batchResults = await batchResolver.ResolveManyAsync(new ResolveRatesBatchInput(requests));
 
         foreach (var lease in leases)
         {
-            var expected = await singleResolver.ResolveAsync(lease.Id, lease.TenantId, leaseSpaceIds[lease.Id], chargeType.Id, today);
+            var expected = await singleResolver.ResolveAsync(new ResolveRateInput(lease.Id, lease.TenantId, leaseSpaceIds[lease.Id], chargeType.Id, today));
             var actualFound = batchResults.TryGetValue((lease.Id, chargeType.Id), out var actual);
 
             Assert.True(actualFound, $"Lease {lease.Id} için batch sonucu yok.");

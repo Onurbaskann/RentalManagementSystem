@@ -19,7 +19,7 @@ internal static class ExtensionDecisions
     {
         var lease = await LoadAsync(context, leaseId);
         var preview = await new LeaseServiceTestHarness(context).CreateFreezeService()
-            .GetExtensionPreviewAsync(lease, newEndDate);
+            .GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEndDate));
         return Complete(preview.Lines, coveredChargeTypeIds, explicitDecisions);
     }
 
@@ -47,7 +47,7 @@ internal static class ExtensionDecisions
     {
         var lease = await LoadAsync(context, leaseId);
         var lines = await new LeaseServiceTestHarness(context).CreateFreezeService()
-            .GetRegenerationRatesAsync(lease, startMonth);
+            .GetRegenerationRatesAsync(new GetLeaseRegenerationRatesInput(lease, startMonth));
         return Complete(lines, coveredChargeTypeIds, explicitDecisions);
     }
 

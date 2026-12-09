@@ -121,7 +121,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         await SplitRoutingAsync(setup);
 
         var preview = await _harness.CreateService(setup.Seed.ReviewerId)
-            .GetExtensionPreviewAsync(setup.Lease.Id, NewEnd);
+            .GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(setup.Lease.Id, NewEnd));
 
         Assert.NotNull(preview.StoreMessages);
         Assert.Contains(preview.StoreMessages, message => message.Contains("ayrı sözleşme yapın"));
@@ -136,7 +136,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         _harness.FreezePolicy = new OperationalPolicySettings { OnlinePaymentEnabled = false };
         var service = _harness.CreateService(setup.Seed.ReviewerId);
 
-        var preview = await service.GetExtensionPreviewAsync(setup.Lease.Id, NewEnd);
+        var preview = await service.GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(setup.Lease.Id, NewEnd));
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
         await service.ExtendAsync(new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
 
@@ -154,9 +154,9 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var lease = await _ctx.Leases.AsNoTracking().Include(item => item.Areas).SingleAsync(item => item.Id == setup.Lease.Id);
         _harness.FreezePolicy = new OperationalPolicySettings { OnlinePaymentEnabled = false };
         var freeze = _harness.CreateFreezeService();
-        var lines = await freeze.GetRegenerationRatesAsync(lease, June);
+        var lines = await freeze.GetRegenerationRatesAsync(new GetLeaseRegenerationRatesInput(lease, June));
 
-        Assert.Empty(await freeze.GetStoreMismatchesAsync(lease, June, lease.EndDate, lines));
+        Assert.Empty(await freeze.GetStoreMismatchesAsync(new GetLeaseRateStoreMismatchesInput(lease, June, lease.EndDate, lines)));
     }
 
     private static readonly DateTime June = new(2026, 6, 1);
@@ -224,7 +224,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var decisions = await ExtensionDecisions.ForRegenerationAsync(_ctx, lease.Id, June);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            _harness.CreateFreezeService().ApplyRegenerationAsync(lease, June, decisions, canOverrideRate: true));
+            _harness.CreateFreezeService().ApplyRegenerationAsync(new ApplyLeaseRateRegenerationInput(lease, June, decisions, true)));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
         Assert.Contains("08.2026", exception.Message);
@@ -240,7 +240,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var lease = await _ctx.Leases.AsNoTracking().Include(item => item.Areas).SingleAsync(item => item.Id == setup.Lease.Id);
         var decisions = await ExtensionDecisions.ForRegenerationAsync(_ctx, lease.Id, June);
 
-        var written = await _harness.CreateFreezeService().ApplyRegenerationAsync(lease, June, decisions, canOverrideRate: true);
+        var written = await _harness.CreateFreezeService().ApplyRegenerationAsync(new ApplyLeaseRateRegenerationInput(lease, June, decisions, true));
 
         Assert.NotEmpty(written);
     }
@@ -254,9 +254,9 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         await SetEndDateAsync(setup, FarEnd);
         var lease = await _ctx.Leases.AsNoTracking().Include(item => item.Areas).SingleAsync(item => item.Id == setup.Lease.Id);
         var freeze = _harness.CreateFreezeService();
-        var lines = await freeze.GetRegenerationRatesAsync(lease, June);
+        var lines = await freeze.GetRegenerationRatesAsync(new GetLeaseRegenerationRatesInput(lease, June));
 
-        var messages = await freeze.GetStoreMismatchesAsync(lease, June, lease.EndDate, lines);
+        var messages = await freeze.GetStoreMismatchesAsync(new GetLeaseRateStoreMismatchesInput(lease, June, lease.EndDate, lines));
 
         Assert.Contains(messages, message => message.Contains("08.2026"));
     }

@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Persistence;
+using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Leases;
@@ -41,17 +42,17 @@ public class LeaseExpirationServiceTests : IDisposable
         var draft = await AddLeaseAsync(seed, LeaseStatus.Draft, today.AddDays(-10));
         var service = CreateService();
 
-        var candidates = await service.FindCandidatesAsync(1000);
+        var candidates = await service.FindCandidatesAsync(new FindLeaseExpirationCandidatesInput(1000));
         Assert.Contains(expired.Id, candidates);
         Assert.DoesNotContain(endsToday.Id, candidates);
         Assert.DoesNotContain(terminated.Id, candidates);
         Assert.DoesNotContain(draft.Id, candidates);
 
-        Assert.True(await service.ExpireAsync(expired.Id));
-        Assert.False(await service.ExpireAsync(expired.Id));
-        Assert.False(await service.ExpireAsync(endsToday.Id));
-        Assert.False(await service.ExpireAsync(terminated.Id));
-        Assert.False(await service.ExpireAsync(draft.Id));
+        Assert.True(await service.ExpireAsync(new ExpireLeaseInput(expired.Id)));
+        Assert.False(await service.ExpireAsync(new ExpireLeaseInput(expired.Id)));
+        Assert.False(await service.ExpireAsync(new ExpireLeaseInput(endsToday.Id)));
+        Assert.False(await service.ExpireAsync(new ExpireLeaseInput(terminated.Id)));
+        Assert.False(await service.ExpireAsync(new ExpireLeaseInput(draft.Id)));
 
         await _context.Entry(expired).ReloadAsync();
         Assert.Equal(LeaseStatus.Ended, expired.Status);
@@ -73,12 +74,12 @@ public class LeaseExpirationServiceTests : IDisposable
         var endsBusinessToday = await AddLeaseAsync(seed, LeaseStatus.Active, new DateTime(2026, 8, 14));
         var service = CreateService();
 
-        var candidates = await service.FindCandidatesAsync(1000);
+        var candidates = await service.FindCandidatesAsync(new FindLeaseExpirationCandidatesInput(1000));
 
         Assert.Contains(endedInBusinessTime.Id, candidates);
         Assert.DoesNotContain(endsBusinessToday.Id, candidates);
-        Assert.True(await service.ExpireAsync(endedInBusinessTime.Id));
-        Assert.False(await service.ExpireAsync(endsBusinessToday.Id));
+        Assert.True(await service.ExpireAsync(new ExpireLeaseInput(endedInBusinessTime.Id)));
+        Assert.False(await service.ExpireAsync(new ExpireLeaseInput(endsBusinessToday.Id)));
         var log = await _context.SozlesmeIslemGecmisleri
             .SingleAsync(activity => activity.LeaseId == endedInBusinessTime.Id);
         Assert.Equal(new DateTime(2026, 8, 13, 21, 30, 0).AddHours(3), log.TransactionDate);

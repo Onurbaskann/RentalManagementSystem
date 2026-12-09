@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Pricing;
@@ -54,7 +55,7 @@ public class SpaceRateResolverTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_context, root, cat.Id, ct.Id, 100m);
         await SpaceTestSeed.AddRateAsync(_context, office, cat.Id, ct.Id, 200m, kdv: 20m);
 
-        var r = await CreateResolver().ResolveAsync(office.Id, cat.Id, ct.Id, Donem);
+        var r = await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(office.Id, cat.Id, ct.Id, Donem));
 
         Assert.NotNull(r);
         Assert.Equal(200m, r!.UnitValue);
@@ -71,7 +72,7 @@ public class SpaceRateResolverTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_context, root, cat.Id, ct.Id, 100m);
         await SpaceTestSeed.AddRateAsync(_context, block, cat.Id, ct.Id, 150m);
 
-        var r = await CreateResolver().ResolveAsync(office.Id, cat.Id, ct.Id, Donem);
+        var r = await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(office.Id, cat.Id, ct.Id, Donem));
 
         Assert.Equal(150m, r!.UnitValue);
     }
@@ -89,7 +90,7 @@ public class SpaceRateResolverTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        var r = await CreateResolver().ResolveAsync(office.Id, cat.Id, ct.Id, Donem);
+        var r = await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(office.Id, cat.Id, ct.Id, Donem));
 
         Assert.Equal(400m, r!.UnitValue);
         Assert.Equal(LineItemSourceType.RateSchedule, r.SourceType);
@@ -101,7 +102,7 @@ public class SpaceRateResolverTests : IDisposable
         var (cat, ct) = await SeedDefinitionsAsync();
         var root = await SpaceTestSeed.AddRootAsync(_context, "Kök");
 
-        Assert.Null(await CreateResolver().ResolveAsync(root.Id, cat.Id, ct.Id, Donem));
+        Assert.Null(await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(root.Id, cat.Id, ct.Id, Donem)));
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public class SpaceRateResolverTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_context, office, otherCat.Id, ct.Id, 999m);
         await SpaceTestSeed.AddRateAsync(_context, root, cat.Id, ct.Id, 100m);
 
-        var r = await CreateResolver().ResolveAsync(office.Id, cat.Id, ct.Id, Donem);
+        var r = await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(office.Id, cat.Id, ct.Id, Donem));
 
         Assert.Equal(100m, r!.UnitValue);
     }
@@ -132,7 +133,7 @@ public class SpaceRateResolverTests : IDisposable
         deleted.IsDeleted = true;
         await _context.SaveChangesAsync();
 
-        var r = await CreateResolver().ResolveAsync(office.Id, cat.Id, ct.Id, Donem);
+        var r = await CreateResolver().ResolveAsync(new ResolveSpaceRateInput(office.Id, cat.Id, ct.Id, Donem));
 
         Assert.Equal(100m, r!.UnitValue);
     }

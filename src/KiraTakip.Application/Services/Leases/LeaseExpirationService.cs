@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Leases;
@@ -15,23 +16,23 @@ public class LeaseExpirationService(
     IConcurrencyViolationDetector concurrencyDetector,
     IBusinessClock businessClock) : ILeaseExpirationService, ITransactionalService
 {
-    public Task<List<int>> FindCandidatesAsync(int batchSize)
+    public Task<List<int>> FindCandidatesAsync(FindLeaseExpirationCandidatesInput input)
     {
         Guard.Against(
-            batchSize <= 0,
+            input.BatchSize <= 0,
             "Sözleşme sona erme batch boyutu pozitif olmalıdır.",
             "LEASE_EXPIRATION_INVALID_BATCH_SIZE");
-        return leaseRepository.GetExpiredActiveLeaseIdsAsync(businessClock.Today, batchSize);
+        return leaseRepository.GetExpiredActiveLeaseIdsAsync(businessClock.Today, input.BatchSize);
     }
 
-    public async Task<bool> ExpireAsync(int leaseId)
+    public async Task<bool> ExpireAsync(ExpireLeaseInput input)
     {
         Guard.Against(
-            leaseId <= 0,
+            input.LeaseId <= 0,
             "Sözleşme bilgisi geçersizdir.",
             "LEASE_EXPIRATION_INVALID_ID");
 
-        var lease = await leaseRepository.GetForExpirationAsync(leaseId);
+        var lease = await leaseRepository.GetForExpirationAsync(input.LeaseId);
         if (lease == null
             || lease.Status != LeaseStatus.Active
             || lease.EndDate.Date >= businessClock.Today)

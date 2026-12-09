@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Pricing;
@@ -13,11 +14,12 @@ public class RateResolverService(
     ITenantRepository tenantRepository) : IRateResolverService
 {
     // Sıra: sözleşme override > alan zinciri (alan, sonra atalar) > genel tarife (ISpaceRateResolver).
-    public async Task<RateSnapshot?> ResolveAsync(int? leaseId, int? tenantId, int spaceId, int chargeTypeId, DateTime donem)
+    public async Task<RateSnapshot?> ResolveAsync(ResolveRateInput input)
     {
-        if (leaseId.HasValue)
+        var spaceId = input.SpaceId;
+        if (input.LeaseId.HasValue)
         {
-            var sozRate = await leaseRateRepository.GetRateAsync(leaseId.Value, chargeTypeId);
+            var sozRate = await leaseRateRepository.GetRateAsync(input.LeaseId.Value, input.ChargeTypeId);
             if (sozRate != null)
                 return new RateSnapshot
                 {
@@ -30,9 +32,9 @@ public class RateResolverService(
 
         int? tenantCategoryId = null;
 
-        if (leaseId.HasValue)
+        if (input.LeaseId.HasValue)
         {
-            var info = await sozlesmeRepository.GetSpaceAndCategoryAsync(leaseId.Value);
+            var info = await sozlesmeRepository.GetSpaceAndCategoryAsync(input.LeaseId.Value);
             if (info != null)
             {
                 tenantCategoryId = info.Value.TenantCategoryId;
@@ -40,13 +42,14 @@ public class RateResolverService(
                 spaceId = info.Value.SpaceId;
             }
         }
-        else if (tenantId.HasValue)
+        else if (input.TenantId.HasValue)
         {
-            tenantCategoryId = await tenantRepository.GetCategoryIdAsync(tenantId.Value);
+            tenantCategoryId = await tenantRepository.GetCategoryIdAsync(input.TenantId.Value);
         }
 
         if (!tenantCategoryId.HasValue) return null;
 
-        return await spaceRateResolver.ResolveAsync(spaceId, tenantCategoryId.Value, chargeTypeId, donem);
+        return await spaceRateResolver.ResolveAsync(
+            new ResolveSpaceRateInput(spaceId, tenantCategoryId.Value, input.ChargeTypeId, input.Period));
     }
 }

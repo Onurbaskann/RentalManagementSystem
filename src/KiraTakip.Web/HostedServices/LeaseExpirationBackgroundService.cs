@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Settings;
 using KiraTakip.Services.Interfaces.Leases;
 using Microsoft.Extensions.Options;
@@ -42,7 +43,7 @@ public sealed class LeaseExpirationBackgroundService(
                 var service = candidateScope.ServiceProvider
                     .GetRequiredService<ILeaseExpirationService>();
                 candidateIds = await service.FindCandidatesAsync(
-                    _settings.BatchSize);
+                    new FindLeaseExpirationCandidatesInput(_settings.BatchSize));
             }
 
             var expiredCount = 0;
@@ -54,7 +55,7 @@ public sealed class LeaseExpirationBackgroundService(
                     using var itemScope = scopeFactory.CreateScope();
                     var service = itemScope.ServiceProvider
                         .GetRequiredService<ILeaseExpirationService>();
-                    if (await service.ExpireAsync(leaseId))
+                    if (await service.ExpireAsync(new ExpireLeaseInput(leaseId)))
                         expiredCount++;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

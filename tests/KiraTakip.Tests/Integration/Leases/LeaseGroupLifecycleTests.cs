@@ -183,7 +183,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var group = await CreateActiveGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
 
         var preview = await _harness.CreateGroupService(seed.ReviewerId)
-            .GetGroupExtensionPreviewAsync(group.Id, End.AddYears(1));
+            .GetGroupExtensionPreviewAsync(new GetLeaseGroupExtensionPreviewInput(group.Id, End.AddYears(1)));
 
         Assert.Equal(2, preview.Leases.Count);
         Assert.All(preview.Leases, lease =>
@@ -204,7 +204,7 @@ public class LeaseGroupLifecycleTests : IDisposable
             .CreateGroupService(seed.ReviewerId);
 
         await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            outOfScope.GetGroupExtensionPreviewAsync(group.Id, End.AddYears(1)));
+            outOfScope.GetGroupExtensionPreviewAsync(new GetLeaseGroupExtensionPreviewInput(group.Id, End.AddYears(1))));
     }
 
     [Fact]
@@ -407,14 +407,17 @@ public class LeaseGroupLifecycleTests : IDisposable
         await AddDocumentsAsync(await LoadLeasesAsync(newGroup.Id));
         await MarkChargesPaidAsync(oldGroup.Id);
         var version = await VersionAsync(newGroup.Id);
+        var previousLeaseIds = (await LoadLeasesAsync(oldGroup.Id)).Select(lease => lease.Id).ToArray();
+        var deposits = new NotRefundedDepositService();
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            _harness.CreateGroupService(seed.ReviewerId, new NotRefundedDepositService()).ApproveGroupAsync(
+            _harness.CreateGroupService(seed.ReviewerId, deposits).ApproveGroupAsync(
                 new ApproveLeaseGroupInput(
                     newGroup.Id, version, null, seed.ReviewerId)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal("LeaseGroup.PreviousDepositNotRefunded", exception.Code);
+        Assert.Contains(Assert.Single(deposits.CheckedLeaseIds), previousLeaseIds);
         Assert.All(await LoadLeasesAsync(newGroup.Id), lease =>
             Assert.Equal(LeaseStatus.Draft, lease.Status));
     }
@@ -440,7 +443,13 @@ public class LeaseGroupLifecycleTests : IDisposable
 
     private sealed class NotRefundedDepositService : IDepositRefundStatusService
     {
-        public Task<bool> IsRefundedAsync(int leaseId) => Task.FromResult(false);
+        public List<int> CheckedLeaseIds { get; } = [];
+
+        public Task<bool> IsRefundedAsync(GetLeaseDepositRefundStatusInput input)
+        {
+            CheckedLeaseIds.Add(input.LeaseId);
+            return Task.FromResult(false);
+        }
     }
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SeedAsync()

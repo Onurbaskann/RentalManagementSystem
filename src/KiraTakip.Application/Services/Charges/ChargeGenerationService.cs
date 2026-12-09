@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
@@ -519,11 +520,7 @@ public class ChargeGenerationService(
             }
 
             RateSnapshot? snapshot = await rateResolver.ResolveAsync(
-                input.LeaseId,
-                input.TenantId,
-                input.SpaceId,
-                ct.Id,
-                input.Period);
+                new ResolveRateInput(input.LeaseId, input.TenantId, input.SpaceId, ct.Id, input.Period));
 
             if (snapshot != null)
             {

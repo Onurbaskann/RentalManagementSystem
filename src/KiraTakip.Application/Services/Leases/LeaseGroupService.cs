@@ -301,10 +301,10 @@ public class LeaseGroupService(
                 new GenerateLeaseChargesInput(lease.Id));
     }
 
-    public async Task<LeaseGroupExtensionPreviewDto> GetGroupExtensionPreviewAsync(int groupId, DateTime newEndDate)
+    public async Task<LeaseGroupExtensionPreviewDto> GetGroupExtensionPreviewAsync(GetLeaseGroupExtensionPreviewInput input)
     {
         var group = Guard.NotFound(
-            await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
+            await groupRepository.GetForMutationAsync(input.GroupId, scopeReader.SpaceScope),
             "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
             "LeaseGroup.NotFound");
         EnsureGroupLeasesCan(
@@ -315,17 +315,17 @@ public class LeaseGroupService(
         foreach (var lease in await LoadLeasesWithActivityLogAsync(group))
         {
             await rules.EnsureExtensionAllowedAsync(
-                lease, newEndDate, false, 0, excludeLeaseGroupId: group.Id);
-            previews.Add(await rules.GetExtensionPreviewAsync(lease, newEndDate));
+                lease, input.NewEndDate, false, 0, excludeLeaseGroupId: group.Id);
+            previews.Add(await rules.GetExtensionPreviewAsync(lease, input.NewEndDate));
         }
 
         return new LeaseGroupExtensionPreviewDto(group.Id, previews);
     }
 
-    public async Task<LeaseGroupApprovalPreviewDto> GetApprovalPreviewAsync(int groupId)
+    public async Task<LeaseGroupApprovalPreviewDto> GetApprovalPreviewAsync(GetLeaseGroupApprovalPreviewInput input)
     {
         var group = Guard.NotFound(
-            await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
+            await groupRepository.GetForMutationAsync(input.GroupId, scopeReader.SpaceScope),
             "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
             "LeaseGroup.NotFound");
         Guard.Conflict(
@@ -599,7 +599,7 @@ public class LeaseGroupService(
                 "LeaseGroup.PreviousGroupUnsettled");
         foreach (var leaseId in previousLeaseIds)
             Guard.Conflict(
-                !await depositRefundStatusService.IsRefundedAsync(leaseId),
+                !await depositRefundStatusService.IsRefundedAsync(new GetLeaseDepositRefundStatusInput(leaseId)),
                 "Önceki gruptaki sözleşmelerin depozitosu iade edilmeden yeni grup onaylanamaz.",
                 "LeaseGroup.PreviousDepositNotRefunded");
     }
@@ -607,8 +607,8 @@ public class LeaseGroupService(
     public Task<LeaseGroupDetailDto?> GetDetailAsync(GetLeaseGroupInput input)
         => groupRepository.GetDetailAsync(input.GroupId, scopeReader.SpaceScope);
 
-    public Task<LeaseGroupLinkDto?> GetLinkByLeaseIdAsync(int leaseId)
-        => groupRepository.GetLinkByLeaseIdAsync(leaseId);
+    public Task<LeaseGroupLinkDto?> GetLinkByLeaseIdAsync(GetLeaseGroupLinkByLeaseIdInput input)
+        => groupRepository.GetLinkByLeaseIdAsync(input.LeaseId);
 
     private async Task<LeaseSpaceContextDto> ValidateGroupAsync(
         int spaceId,
