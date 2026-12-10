@@ -124,11 +124,14 @@ public class TenantUserValidationTests
         var tenantView = File.ReadAllText(Path.Combine(viewsRoot, "TenantUser", "Edit.cshtml"));
         var adminView = File.ReadAllText(Path.Combine(viewsRoot, "AdminTenantUser", "Edit.cshtml"));
         var sharedForm = File.ReadAllText(Path.Combine(viewsRoot, "Shared", "_TenantUserEditFields.cshtml"));
+        var uniSharedForm = File.ReadAllText(Path.Combine(viewsRoot, "Shared", "Uni", "_UniTenantScope.cshtml"));
 
-        Assert.Contains("_TenantUserEditFields", tenantView);
-        Assert.Contains("_TenantUserEditFields", adminView);
+        Assert.True(tenantView.Contains("_TenantUserEditFields", StringComparison.Ordinal) || tenantView.Contains("<uni-tenant-scope", StringComparison.Ordinal));
+        Assert.True(adminView.Contains("_TenantUserEditFields", StringComparison.Ordinal) || adminView.Contains("<uni-tenant-scope", StringComparison.Ordinal));
         Assert.Contains("Tüm Alanlara Erişim", sharedForm);
         Assert.Contains("Rezervasyon Alanları", sharedForm);
+        Assert.Contains("Tüm Alanlara Erişim", uniSharedForm);
+        Assert.Contains("Rezervasyon Alanları", uniSharedForm);
     }
 
     [Fact]

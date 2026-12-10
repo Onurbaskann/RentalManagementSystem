@@ -14,25 +14,20 @@
 }
 
 
-<div class="page-header">
-    <a href="/Admin/Rate" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Tarifeler</a>
-    <div class="page-title">@Model.Year Tarifeleri</div>
-    <div class="page-subtitle">Kiracı kategorisi × borç tipi bazında yıllık birim fiyatlar</div>
-</div>
+<uni-page-header title="@($"{Model.Year} Tarifeleri")"
+                 subtitle="Kiracı kategorisi × borç tipi bazında yıllık birim fiyatlar"
+                 back-url="/Admin/Rate"
+                 back-text="Tarifeler" />
 
 <form asp-form-write-permission="@PermissionCatalog.RateSchedule.UpdateLine" method="post" action="/Admin/Rate/Year/@Model.Year/UpdateLine">
     @Html.AntiForgeryToken()
     <input type="hidden" name="Year" value="@Model.Year" />
     <input type="hidden" name="IsActive" value="@Model.IsActive.ToString().ToLower()" />
 
-
-
     <div class="card p-0 overflow-hidden mb-4">
         @if (Model.Rows == null || !Model.Rows.Any() || Model.Columns == null || !Model.Columns.Any())
         {
-            <div class="p-6 text-center text-muted">
-                Aktif kiracı kategorisi veya borç tipi bulunmuyor.
-            </div>
+            <uni-empty-state message="Aktif kiracı kategorisi veya borç tipi bulunmuyor." />
         }
         else
         {
@@ -46,7 +41,7 @@
                             @foreach (var kolon in Model.Columns)
                             {
                                 <th class="p-[10px_12px] text-center bg-slate-50 border-b border-[var(--color-border)] min-w-[200px]">
-                                    <div class="text-[10px] color-muted font-bold mb-0.5">@kolon.ChargeTypeCode</div>
+                                    <div class="text-[10px] text-muted font-bold mb-0.5 tabular-nums">@kolon.ChargeTypeCode</div>
                                     <div class="text-[13px] font-bold text-slate-700">@kolon.ChargeTypeName</div>
                                 </th>
                             }
@@ -74,30 +69,22 @@
                                             <label class="text-[10px] text-muted font-bold block mb-0.5">Birim Değer (₺)</label>
                                             <input type="number" name="@unitValueField"
                                                    value="@FieldValue(unitValueField, hucre.UnitValue.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))"
-                                                   class="form-control form-control-sm text-xs font-mono" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                                   class="form-control form-control-sm text-xs tabular-nums" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
                                             @Html.ValidationMessage(unitValueField, null, new { @class = "text-danger text-[11px] mt-1 block" })
                                         </div>
                                         <div class="mb-2">
                                             <label class="text-[10px] text-muted font-bold block mb-0.5">Yöntem</label>
-                                            <select name="@calculationMethodField" class="form-control form-control-sm text-xs">
-                                                @if (hucre.CalculationMethod == CalculationMethod.Fixed)
-                                                {
-                                                    <option value="1" selected>Sabit</option>
-                                                    <option value="2">m²</option>
-                                                }
-                                                else
-                                                {
-                                                    <option value="1">Sabit</option>
-                                                    <option value="2" selected>m²</option>
-                                                }
-                                            </select>
+                                            <uni-select name="@calculationMethodField"
+                                                        items="@(new List<UniOption> { new(((int)CalculationMethod.Fixed).ToString(), "Sabit"), new(((int)CalculationMethod.M2).ToString(), "m²") })"
+                                                        value="@(((int)hucre.CalculationMethod).ToString())"
+                                                        size="sm" />
                                             @Html.ValidationMessage(calculationMethodField, null, new { @class = "text-danger text-[11px] mt-1 block" })
                                         </div>
                                         <div>
                                             <label class="text-[10px] text-muted font-bold block mb-0.5">KDV (%)</label>
                                             <input type="number" name="@kdvRateField"
                                                    value="@FieldValue(kdvRateField, hucre.KdvRate.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))"
-                                                   class="form-control form-control-sm text-xs font-mono" step="0.01" min="0" max="100" />
+                                                   class="form-control form-control-sm text-xs tabular-nums" step="0.01" min="0" max="100" />
                                             @Html.ValidationMessage(kdvRateField, null, new { @class = "text-danger text-[11px] mt-1 block" })
                                         </div>
                                     </td>
@@ -111,8 +98,7 @@
         }
     </div>
 
-    <div class="mt-6 flex gap-3">
-        <button type="submit" class="btn btn-primary btn-lg min-w-[140px]">Kaydet</button>
-        <a href="/Admin/Rate" class="btn btn-secondary btn-lg min-w-[100px]">İptal</a>
-    </div>
+    <uni-form-actions cancel-url="/Admin/Rate"
+                      submit-text="Kaydet"
+                      permission="@PermissionCatalog.RateSchedule.UpdateLine" />
 </form>

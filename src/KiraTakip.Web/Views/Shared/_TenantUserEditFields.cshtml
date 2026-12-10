@@ -14,13 +14,9 @@
     <label class="form-label">Rol</label>
     @if (Model.Roles.Any(role => role.Id == Model.RoleId))
     {
-        <select asp-for="RoleId" class="form-control">
-            <option value="0">— Seçin —</option>
-            @foreach (var role in Model.Roles)
-            {
-                <option value="@role.Id">@role.Name</option>
-            }
-        </select>
+        <uni-select name="RoleId" id="RoleId"
+                    items="@(Model.Roles.Select(role => new UniOption(role.Id.ToString(), role.Name)).Prepend(new UniOption("0", "— Seçin —")).ToList())"
+                    value="@Model.RoleId.ToString()" />
     }
     else
     {

@@ -13,44 +13,45 @@
         .ToList() ?? new List<KiraTakip.Models.Dtos.ChargeLineItemDto>();
     var payableLineItemsJson = JsonSerializer.Serialize(
         payableLineItems.Select(item => new { id = item.Id, available = item.AvailableAmount }));
+    var channelOptions = new UniOption[]
+    {
+        new(((int)PaymentChannel.Eft).ToString(), "EFT"),
+        new(((int)PaymentChannel.BankTransfer).ToString(), "Havale"),
+        new(((int)PaymentChannel.Cash).ToString(), "Nakit"),
+        new(((int)PaymentChannel.Other).ToString(), "Diğer")
+    };
 }
 
 <div class="max-w-[600px] mx-auto">
-    <div class="page-header">
-        <div>
-            <a href="/Charge" class="text-xs text-muted no-underline inline-flex items-center gap-1 mb-2">← Tahakkuklar</a>
-            <div class="page-title">Ödeme Ekle</div>
-            @if (charge != null)
-            {
-                <div class="page-subtitle">@charge.TenantDisplayName — @charge.PeriodStart.ToString("MMMM yyyy")</div>
-            }
-        </div>
-    </div>
+    <uni-page-header title="Ödeme Ekle"
+                     subtitle="@(charge != null ? $"{charge.TenantDisplayName} — {charge.PeriodStart:MMMM yyyy}" : null)"
+                     back-url="/Charge"
+                     back-text="Tahakkuklar" />
 
     @if (charge != null)
     {
         <div class="flex gap-3 mb-5 flex-wrap">
             <div class="card card-sm flex-1 min-w-[9.375rem]">
                 <div class="card-title">Toplam Tahakkuk</div>
-                <div class="card-value">@charge.TotalAmount.Tl(0)</div>
+                <div class="card-value tabular-nums">@charge.TotalAmount.Tl(0)</div>
             </div>
             <div class="card card-sm flex-1 min-w-[9.375rem]">
                 <div class="card-title">Ödenen</div>
-                <div class="card-value text-emerald-800">@charge.PaidAmount.Tl(0)</div>
+                <div class="card-value text-success tabular-nums">@charge.PaidAmount.Tl(0)</div>
             </div>
             <div class="card card-sm flex-1 min-w-[9.375rem]">
                 <div class="card-title">Kalan</div>
-                <div class="card-value @(remainingAmount > 0 ? "text-red-800" : "text-emerald-800")">@remainingAmount.Tl(0)</div>
+                <div class="card-value tabular-nums @(remainingAmount > 0 ? "text-danger" : "text-success")">@remainingAmount.Tl(0)</div>
             </div>
         </div>
 
         <details class="mb-5 group">
-            <summary class="list-none cursor-pointer flex items-center gap-2.5 p-2 px-3 bg-slate-50 border border-slate-200 rounded-lg select-none group-open:rounded-b-none hover:bg-slate-100/50 transition-all">
-                <span class="text-[10px] font-bold bg-primary-light text-primary border border-slate-200 rounded px-1.5 py-0.5">Kalem Bazında</span>
-                <span class="text-[11px] text-slate-500 font-medium">@charge.LineItems.Count kalem</span>
-                <span class="ml-auto text-[10px] text-slate-300 group-open:rotate-180 transition-transform">▼</span>
+            <summary class="list-none cursor-pointer flex items-center gap-2.5 p-2 px-3 bg-surface border border-[var(--color-border)] rounded-lg select-none group-open:rounded-b-none hover:bg-slate-100/50 transition-all">
+                <span class="text-[10px] font-bold bg-primary-light text-primary border border-[var(--color-border)] rounded px-1.5 py-0.5">Kalem Bazında</span>
+                <span class="text-[11px] text-slate-500 font-medium tabular-nums">@charge.LineItems.Count kalem</span>
+                <svg class="ml-auto text-slate-400 group-open:rotate-180 transition-transform" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
-            <div class="border border-slate-200 border-t-0 rounded-b-lg bg-white p-3">
+            <div class="border border-[var(--color-border)] border-t-0 rounded-b-lg bg-white p-3">
                 <div class="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-1.5 text-xs items-center">
                     <span class="text-[10px] font-bold text-slate-400 pb-1 border-b border-slate-100">Kalem</span>
                     <span class="text-[10px] font-bold text-slate-400 pb-1 border-b border-slate-100 text-right">Toplam</span>
@@ -62,100 +63,94 @@
                             @item.ChargeTypeName
                             <span class="block text-[10px] text-muted font-normal">@item.Description</span>
                         </span>
-                        <span class="text-right font-bold text-slate-600 font-mono">@item.TotalAmount.Tl()</span>
-                        <span class="text-right font-bold text-emerald-700 font-mono">@item.PaidAmount.Tl()</span>
-                        <span class="text-right font-bold font-mono @(item.RemainingAmount > 0 ? "text-red-500" : "text-emerald-700")">@item.RemainingAmount.Tl()</span>
+                        <span class="text-right font-bold text-slate-600 tabular-nums">@item.TotalAmount.Tl()</span>
+                        <span class="text-right font-bold text-success tabular-nums">@item.PaidAmount.Tl()</span>
+                        <span class="text-right font-bold tabular-nums @(item.RemainingAmount > 0 ? "text-danger" : "text-success")">@item.RemainingAmount.Tl()</span>
                     }
                 </div>
             </div>
         </details>
     }
 
-    <div>
-        <div class="card">
-            <form method="post" action="/Payment/Create" asp-form-write-permission="@PermissionCatalog.Payment.Create" x-data="odemeKalemSecimi()">
-                @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="ChargeId" />
+    <div class="card">
+        <form method="post" action="/Payment/Create" asp-form-write-permission="@PermissionCatalog.Payment.Create" x-data="odemeKalemSecimi()">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ChargeId" />
 
-                @if (payableLineItems.Count == 0)
-                {
-                    <div class="alert-warning mb-4">
-                        Bu tahakkukta şu anda ödenebilir kalem bulunmuyor. Onay bekleyen ödemeler kalan borcun tamamını karşılıyor.
-                    </div>
-                }
-                else
-                {
-                    <div class="form-group">
-                        <label class="form-label">Ödeme Yapılacak Kalem <span class="text-red-500">*</span></label>
-                        @foreach (var item in payableLineItems)
-                        {
-                            <label class="flex items-start justify-between gap-3 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 mb-2 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
-                                <span class="flex items-start gap-2">
-                                    <input type="radio" name="ChargeLineItemId" value="@item.Id" class="accent-blue-600 mt-0.5"
-                                           checked="@(Model.ChargeLineItemId == item.Id)"
-                                           x-model.number="lineItemId" @@change="secimiUygula()" />
-                                    <span>
-                                        <span class="text-[13px] font-semibold block">@item.ChargeTypeName</span>
-                                        <span class="text-xs text-muted block">@item.Description</span>
-                                    </span>
+            @if (payableLineItems.Count == 0)
+            {
+                <uni-alert variant="warning" class="mb-4">
+                    Bu tahakkukta şu anda ödenebilir kalem bulunmuyor. Onay bekleyen ödemeler kalan borcun tamamını karşılıyor.
+                </uni-alert>
+            }
+            else
+            {
+                <div class="form-group">
+                    <label class="form-label">Ödeme Yapılacak Kalem <span class="text-danger">*</span></label>
+                    @foreach (var item in payableLineItems)
+                    {
+                        <label class="flex items-start justify-between gap-3 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 mb-2 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary-light transition-colors">
+                            <span class="flex items-start gap-2">
+                                <input type="radio" name="ChargeLineItemId" value="@item.Id" class="accent-primary mt-0.5 cursor-pointer"
+                                       checked="@(Model.ChargeLineItemId == item.Id)"
+                                       x-model.number="lineItemId" @@change="secimiUygula()" />
+                                <span>
+                                    <span class="text-[13px] font-semibold block">@item.ChargeTypeName</span>
+                                    <span class="text-xs text-muted block">@item.Description</span>
                                 </span>
-                                <span class="text-right shrink-0">
-                                    <span class="text-[10px] text-muted block">Kalan</span>
-                                    <span class="text-[13px] font-bold">@item.RemainingAmount.Tl()</span>
-                                    @if (item.PendingAmount > 0)
-                                    {
-                                        <span class="block text-[10px] text-amber-600 font-medium mt-0.5">⏳ @item.PendingAmount.Tl() onay bekliyor — @item.AvailableAmount.Tl() girilebilir</span>
-                                    }
-                                </span>
-                            </label>
-                        }
-                        <span asp-validation-for="ChargeLineItemId" class="text-red-500 text-xs"></span>
-                    </div>
-                }
-
-                <div class="form-group">
-                    <label class="form-label">Ödeme Tarihi</label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                    { "Name",  "PaymentDate" },
-                    { "Value", Model.PaymentDate.ToString("yyyy-MM-dd") },
-                    { "Mode",  "date" },
-                    { "Field", "odemeTarihi" }
-                })
-                    <span asp-validation-for="PaymentDate" class="form-error"></span>
+                            </span>
+                            <span class="text-right shrink-0 tabular-nums">
+                                <span class="text-[10px] text-muted block">Kalan</span>
+                                <span class="text-[13px] font-bold">@item.RemainingAmount.Tl()</span>
+                                @if (item.PendingAmount > 0)
+                                {
+                                    <span class="block text-[10px] text-warning-strong font-medium mt-0.5">@item.PendingAmount.Tl() onay bekliyor — @item.AvailableAmount.Tl() girilebilir</span>
+                                }
+                            </span>
+                        </label>
+                    }
+                    <span asp-validation-for="ChargeLineItemId" class="form-error"></span>
                 </div>
+            }
 
-                <div class="form-group">
-                    <label class="form-label">Tutar (₺)</label>
-                    <input asp-for="Amount" type="number" step="@KiraTakip.Domain.Payments.PaymentInputRules.AmountStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Payments.PaymentInputRules.AmountMin.ToString(CultureInfo.InvariantCulture)" class="form-control" x-model.number="amount" :max="maxAmount" />
-                    <span asp-validation-for="Amount" class="form-error"></span>
-                </div>
+            <div class="form-group">
+                <label class="form-label">Ödeme Tarihi</label>
+                <uni-date-picker name="PaymentDate"
+                                 value="@Model.PaymentDate.ToString("yyyy-MM-dd")"
+                                 mode="date"
+                                 field="odemeTarihi" />
+                <span asp-validation-for="PaymentDate" class="form-error"></span>
+            </div>
 
-                <div class="form-group">
-                    <label class="form-label">Ödeme Kanalı</label>
-                    <select asp-for="PaymentChannel" class="form-control">
-                        <option value="@((int)PaymentChannel.Eft)">EFT</option>
-                        <option value="@((int)PaymentChannel.BankTransfer)">Havale</option>
-                        <option value="@((int)PaymentChannel.Cash)">Nakit</option>
-                        <option value="@((int)PaymentChannel.Other)">Diğer</option>
-                    </select>
-                    <span asp-validation-for="PaymentChannel" class="form-error"></span>
-                </div>
+            <div class="form-group">
+                <label class="form-label">Tutar (₺)</label>
+                <input asp-for="Amount" type="number" step="@KiraTakip.Domain.Payments.PaymentInputRules.AmountStep.ToString(CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Payments.PaymentInputRules.AmountMin.ToString(CultureInfo.InvariantCulture)" class="form-control tabular-nums" x-model.number="amount" :max="maxAmount" />
+                <span asp-validation-for="Amount" class="form-error"></span>
+            </div>
 
-                <div class="form-group">
-                    <label class="form-label">Açıklama <span class="text-muted font-normal">(opsiyonel)</span></label>
-                    <textarea asp-for="Description" class="form-control" rows="2"></textarea>
-                </div>
+            <div class="form-group">
+                <label class="form-label">Ödeme Kanalı</label>
+                <uni-select name="PaymentChannel"
+                            id="PaymentChannel"
+                            items="@channelOptions"
+                            value="@(((int)Model.PaymentChannel).ToString())" />
+                <span asp-validation-for="PaymentChannel" class="form-error"></span>
+            </div>
 
-                <div class="alert-warning mb-4">
-                    Ödeme kaydedildikten sonra yetkilinin onayı beklenecektir.
-                </div>
+            <div class="form-group">
+                <label class="form-label">Açıklama <span class="text-muted font-normal">(opsiyonel)</span></label>
+                <textarea asp-for="Description" class="form-control" rows="2"></textarea>
+            </div>
 
-                <div class="flex gap-2.5">
-                    <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Payment.Create" disabled="@(payableLineItems.Count == 0)">Kaydet</button>
-                    <a href="/Charge" class="btn btn-secondary">İptal</a>
-                </div>
-            </form>
-        </div>
+            <uni-alert variant="warning" class="mb-2">
+                Ödeme kaydedildikten sonra yetkilinin onayı beklenecektir.
+            </uni-alert>
+
+            <div class="uni-form-actions">
+                <a href="/Charge" class="btn btn-secondary">Vazgeç</a>
+                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Payment.Create" disabled="@(payableLineItems.Count == 0)">Kaydet</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -175,4 +170,3 @@
         }
     </script>
 }
-

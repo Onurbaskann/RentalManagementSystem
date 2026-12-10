@@ -2,44 +2,43 @@
 @{
     ViewData["Title"] = "Banka Hareketi İçe Aktar";
     ViewData["UseCentralFeedback"] = true;
+    var bankOptions = new UniOption[]
+    {
+        new("AKBANK", "Akbank")
+    };
+    var storeOptions = Model.StoreOptions
+        .Select(s => new UniOption(s.Id.ToString(), s.Name, $"{s.ProviderCode} / {s.Currency}"))
+        .Prepend(new UniOption("0", "Seçiniz"))
+        .ToList();
 }
 
 <div class="max-w-[600px] mx-auto">
-    <div class="page-header">
-        <div>
-            <a href="/BankTransaction" class="text-xs text-muted no-underline inline-flex items-center gap-1 mb-2">← Banka Hareketleri</a>
-            <div class="page-title">CSV İçe Aktar</div>
-            <div class="page-subtitle">Bankanızdan indirdiğiniz CSV dosyasını yükleyin.</div>
-        </div>
-    </div>
+    <uni-page-header title="CSV İçe Aktar"
+                     subtitle="Bankanızdan indirdiğiniz CSV dosyasını yükleyin."
+                     back-url="/BankTransaction"
+                     back-text="Banka Hareketleri" />
 
-    <div>
     <div class="card">
-        <form method="post" action="/BankTransaction/Import" enctype="multipart/form-data">
+        <form method="post" action="/BankTransaction/Import" enctype="multipart/form-data" asp-form-write-permission="@PermissionCatalog.Payment.ImportBankStatement">
             @Html.AntiForgeryToken()
-
 
             <div class="form-group">
                 <label class="form-label">Banka</label>
-                <select asp-for="BankCode" class="form-control">
-                    <option value="AKBANK">Akbank</option>
-                </select>
-                <span asp-validation-for="BankCode" class="text-red-600 text-xs"></span>
+                <uni-select name="BankCode" id="BankCode" items="@bankOptions" value="@Model.BankCode" />
+                <span asp-validation-for="BankCode" class="form-error"></span>
             </div>
 
             <div class="form-group">
-                <label class="form-label">Hedef Mağaza <span class="text-red-500">*</span></label>
-                <select asp-for="StoreId" class="form-control">
-                    <option value="0">Seçiniz</option>
-                    @foreach (var item in Model.StoreOptions)
-                    {
-                        <option value="@item.Id">@item.Name — @item.ProviderCode / @item.Currency</option>
-                    }
-                </select>
-                <span asp-validation-for="StoreId" class="text-red-600 text-xs"></span>
+                <label class="form-label">Hedef Mağaza <span class="text-danger">*</span></label>
+                <uni-select name="StoreId"
+                            id="StoreId"
+                            items="@storeOptions"
+                            value="@Model.StoreId.ToString()"
+                            placeholder="Seçiniz" />
+                <span asp-validation-for="StoreId" class="form-error"></span>
                 @if (!Model.StoreOptions.Any())
                 {
-                    <div class="text-xs text-amber-700 mt-1">Aktif ve tek aktif hesaba sahip mağaza bulunamadı; içe aktarma yapılamaz.</div>
+                    <div class="text-xs text-warning-strong mt-1">Aktif ve tek aktif hesaba sahip mağaza bulunamadı; içe aktarma yapılamaz.</div>
                 }
                 <div class="form-hint">Bu dosyadaki tüm hareketler seçilen mağazanın aktif hesabına bağlanır ve yalnız aynı hesaba ait ödemelerle eşleştirilebilir.</div>
             </div>
@@ -47,21 +46,17 @@
             <div class="form-group">
                 <label class="form-label">CSV Dosyası</label>
                 <input type="file" asp-for="File" class="form-control" accept=".csv,.txt" />
-                <span asp-validation-for="File" class="text-red-600 text-xs"></span>
+                <span asp-validation-for="File" class="form-error"></span>
                 <div class="form-hint">Noktalı virgülle (;) ayrılmış CSV formatı. Başlık satırı içermeli.</div>
             </div>
 
-            <div class="bg-surface rounded-xl px-3.5 py-3 mb-4 text-sm text-muted">
-                <strong class="text-primary block mb-1.5">Beklenen kolon sırası (Akbank):</strong>
-                Tarih · Açıklama · Borç · Alacak · Bakiye · Karşı Hesap · Karşı Unvan
-            </div>
+            <uni-alert variant="info" title="Beklenen kolon sırası (Akbank)" class="mb-2">
+                Tarih, Açıklama, Borç, Alacak, Bakiye, Karşı Hesap, Karşı Unvan
+            </uni-alert>
 
-            <div class="flex gap-2.5">
-                <button type="submit" class="btn btn-primary">İçe Aktar</button>
-                <a href="/BankTransaction" class="btn btn-secondary">İptal</a>
-            </div>
+            <uni-form-actions cancel-url="/BankTransaction"
+                              submit-text="İçe Aktar"
+                              permission="@PermissionCatalog.Payment.ImportBankStatement" />
         </form>
     </div>
-    </div>
 </div>
-

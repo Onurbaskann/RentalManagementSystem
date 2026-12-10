@@ -7,18 +7,31 @@
         Model.Data.Routings,
         "/Admin/PaymentStoreRouting",
         Model.Query.ToQueryDict());
+    var chargeTypeItems = Model.Data.ChargeTypes
+        .Select(c => new UniOption(c.Id.ToString(), c.Name))
+        .Prepend(new UniOption("0", "Seçiniz"))
+        .ToList();
+    var spaceTreeItems = Model.Data.Spaces
+        .Select(s => new UniTreeItem(s.Id.ToString(), s.NamePath, s.NamePath))
+        .ToList();
+    var storeItems = Model.Data.Stores
+        .Select(s => new UniOption(s.Id.ToString(), s.Name, $"{s.ProviderCode} / {s.Currency}"))
+        .Prepend(new UniOption("0", "Seçiniz"))
+        .ToList();
+    var sourceOptions = new UniOption[]
+    {
+        new("", "Tümü"),
+        new("General", "Genel"),
+        new("Space", "Alan")
+    };
 }
 
-<div class="page-header">
-    <div>
-        <div class="page-title">Ödeme Yönlendirmeleri</div>
-        <div class="page-subtitle">Bir tahakkuk kaleminin ödemesi hangi mağazaya gidecek, burada belirlenir. Ödeme sırasında sırasıyla <strong>Alan → üst alanlar → Genel</strong> yönlendirmesi aranır.</div>
-    </div>
-</div>
+<uni-page-header title="Ödeme Yönlendirmeleri"
+                 subtitle="Bir tahakkuk kaleminin ödemesi hangi mağazaya gidecek burada belirlenir. Ödeme sırasında sırasıyla Alan, üst alanlar ve Genel yönlendirmesi aranır." />
 
 @if (Model.Guide != null && !Model.Guide.HasUsableDefault)
 {
-    <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+    <uni-alert variant="info" class="mb-4">
         @if (Model.Guide.IsChargeTypeActive)
         {
             <text>«@Model.Guide.ChargeTypeName» borç tipinin genel mağaza yönlendirmesi tanımlı değil; bu borç tipine ait ödemeler başlatılamıyor. Aşağıdaki formda Kapsam «Genel» seçip bir mağaza tanımlayın.</text>
@@ -27,33 +40,34 @@
         {
             <text>«@Model.Guide.ChargeTypeName» borç tipi pasif; genel bir mağaza yönlendirmesi tanımlanmadan aktifleştirilemez. Aşağıdaki formda Kapsam «Genel» seçip bir mağaza tanımlayıp kaydedin.</text>
         }
-    </div>
+    </uni-alert>
 }
 else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsChargeTypeActive)
 {
-    <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 flex flex-wrap items-center justify-between gap-3">
-        <div>«@Model.Guide.ChargeTypeName» için genel yönlendirme tanımlandı; Borç Tipleri ekranından aktifleştirebilirsiniz.</div>
-        <a href="/Admin/ChargeType" class="btn btn-primary btn-sm">Borç Tipleri ekranına git</a>
-    </div>
+    <uni-alert variant="success" class="mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>«@Model.Guide.ChargeTypeName» için genel yönlendirme tanımlandı; Borç Tipleri ekranından aktifleştirebilirsiniz.</div>
+            <a href="/Admin/ChargeType" class="btn btn-primary btn-sm">Borç Tipleri ekranına git</a>
+        </div>
+    </uni-alert>
 }
 
 @if (Model.Data.MissingDefaults.Count > 0)
 {
-    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-        <div class="font-semibold text-amber-900">
-            @Model.Data.MissingDefaults.Count borç tipinin kullanılabilir genel mağaza yönlendirmesi yok
-        </div>
-        <div class="mt-2 text-xs text-amber-800">Aşağıdaki formda Kapsam «Genel» seçip her biri için bir mağaza tanımlayın; tanımlanana kadar bu borç tipleri aktifleştirilemez ve buna bağlı ödemeler başlatılamaz.</div>
-        <div class="mt-2 text-xs font-medium text-amber-900">Tanımlanacak borç tipleri:</div>
-        <div class="mt-1 flex flex-wrap gap-2">
+    <uni-alert variant="warning"
+               title="@($"{Model.Data.MissingDefaults.Count} borç tipinin kullanılabilir genel mağaza yönlendirmesi yok")"
+               class="mb-4">
+        <div class="text-xs">Aşağıdaki formda Kapsam «Genel» seçip her biri için bir mağaza tanımlayın; tanımlanana kadar bu borç tipleri aktifleştirilemez ve buna bağlı ödemeler başlatılamaz.</div>
+        <div class="mt-2 text-xs font-semibold">Tanımlanacak borç tipleri:</div>
+        <div class="mt-1.5 flex flex-wrap gap-2">
             @foreach (var item in Model.Data.MissingDefaults)
             {
-                <a class="badge badge-gecmis" href="/Admin/PaymentStoreRouting?chargeTypeId=@item.ChargeTypeId">
+                <a class="badge badge-gecmis no-underline" href="/Admin/PaymentStoreRouting?chargeTypeId=@item.ChargeTypeId">
                     @item.ChargeTypeName
                 </a>
             }
         </div>
-    </div>
+    </uni-alert>
 }
 
 <div class="grid grid-cols-1 xl:grid-cols-[380px_minmax(0,1fr)] gap-4 items-start">
@@ -65,53 +79,38 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
 
         <form method="post" action="/Admin/PaymentStoreRouting/Save" asp-form-write-permission="@PermissionCatalog.PaymentRouting.Save">
             @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="text-red-500 text-sm mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger text-sm mb-3"></div>
 
             <div class="form-group">
-                <label class="form-label">Borç tipi <span class="text-red-500">*</span></label>
-                <select asp-for="Form.ChargeTypeId" name="ChargeTypeId" class="form-control">
-                    <option value="0">Seçiniz</option>
-                    @foreach (var item in Model.Data.ChargeTypes)
-                    {
-                        <option value="@item.Id" selected="@(Model.Form.ChargeTypeId == item.Id)">@item.Name</option>
-                    }
-                </select>
-                @Html.ValidationMessage("ChargeTypeId", null, new { @class = "text-red-500 text-xs" })
+                <label class="form-label">Borç tipi <span class="text-danger">*</span></label>
+                <uni-select name="ChargeTypeId"
+                            items="@chargeTypeItems"
+                            value="@Model.Form.ChargeTypeId.ToString()"
+                            placeholder="Seçiniz" />
+                @Html.ValidationMessage("ChargeTypeId", null, new { @class = "form-error" })
             </div>
 
             <div class="form-group">
                 <label class="form-label">Alan</label>
-                <select asp-for="Form.SpaceId" name="SpaceId" class="form-control" required="@(!Model.Data.CanManageGeneral)">
-                    @if (Model.Data.CanManageGeneral)
-                    {
-                        <option value="">Genel — tüm alanlar</option>
-                    }
-                    else
-                    {
-                        <option value="">Alan seçiniz</option>
-                    }
-                    @foreach (var item in Model.Data.Spaces)
-                    {
-                        <option value="@item.Id" selected="@(Model.Form.SpaceId == item.Id)">@item.NamePath</option>
-                    }
-                </select>
+                <uni-space-tree-select name="SpaceId"
+                                       items="@spaceTreeItems"
+                                       value="@(Model.Form.SpaceId?.ToString() ?? string.Empty)"
+                                       placeholder="@(Model.Data.CanManageGeneral ? "Genel — tüm alanlar" : "Alan seçiniz")"
+                                       allow-clear="@Model.Data.CanManageGeneral" />
                 <div class="text-xs text-muted mt-1">Boş bırakılırsa bu borç tipinin tüm alanları için varsayılan mağaza olur (her aktif borç tipinde zorunludur). Alan seçilirse o alan ve altındaki alanlar için geçerlidir; genel yönlendirmenin yerine geçer.</div>
-                @Html.ValidationMessage("SpaceId", null, new { @class = "text-red-500 text-xs" })
+                @Html.ValidationMessage("SpaceId", null, new { @class = "form-error" })
             </div>
 
             <div class="form-group">
-                <label class="form-label">Mağaza <span class="text-red-500">*</span></label>
-                <select asp-for="Form.StoreId" name="StoreId" class="form-control">
-                    <option value="0">Seçiniz</option>
-                    @foreach (var item in Model.Data.Stores)
-                    {
-                        <option value="@item.Id" selected="@(Model.Form.StoreId == item.Id)">@item.Name — @item.ProviderCode / @item.Currency</option>
-                    }
-                </select>
-                @Html.ValidationMessage("StoreId", null, new { @class = "text-red-500 text-xs" })
+                <label class="form-label">Mağaza <span class="text-danger">*</span></label>
+                <uni-select name="StoreId"
+                            items="@storeItems"
+                            value="@Model.Form.StoreId.ToString()"
+                            placeholder="Seçiniz" />
+                @Html.ValidationMessage("StoreId", null, new { @class = "form-error" })
                 @if (!Model.Data.Stores.Any())
                 {
-                    <div class="text-xs text-amber-700 mt-1">Aktif ve tek aktif hesaba sahip mağaza bulunamadı.</div>
+                    <div class="text-xs text-warning-strong mt-1">Aktif ve tek aktif hesaba sahip mağaza bulunamadı.</div>
                 }
             </div>
 
@@ -122,37 +121,36 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
     </div>
 
     <div>
-        <form method="get" action="/Admin/PaymentStoreRouting" class="card mb-3 flex flex-wrap items-end gap-3">
-            <div class="form-group mb-0 flex-1 min-w-[220px]">
-                <label class="form-label">Ara</label>
-                <input name="q" value="@Model.Query.Q" class="form-control" placeholder="Borç tipi, kapsam veya mağaza" />
-            </div>
-            <div class="form-group mb-0 min-w-[170px]">
-                <label class="form-label">Kapsam</label>
-                <select name="source" class="form-control">
-                    <option value="">Tümü</option>
-                    <option value="General" selected="@(Model.Query.Source == "General")">Genel</option>
-                    <option value="Space" selected="@(Model.Query.Source == "Space")">Alan</option>
-                </select>
+        <uni-toolbar action="/Admin/PaymentStoreRouting"
+                     search-name="q"
+                     search-value="@Model.Query.Q"
+                     placeholder="Borç tipi, kapsam veya mağaza"
+                     submit-text="Filtrele"
+                     clear-url="/Admin/PaymentStoreRouting"
+                     show-clear="@(!string.IsNullOrWhiteSpace(Model.Query.Q) || !string.IsNullOrWhiteSpace(Model.Query.Source))"
+                     card="true">
+            <div class="min-w-[160px]">
+                <uni-select name="source" items="@sourceOptions" value="@Model.Query.Source" aria-label="Kapsam filtresi" />
             </div>
             <input type="hidden" name="size" value="@Model.Query.Size" />
             <input type="hidden" name="status" value="@Model.Query.Status" />
-            <button type="submit" class="btn btn-secondary">Filtrele</button>
-            <a href="/Admin/PaymentStoreRouting" class="btn btn-secondary">Temizle</a>
-        </form>
+        </uni-toolbar>
 
         @if (string.Equals(Model.Query.Status, "gecmis", StringComparison.OrdinalIgnoreCase))
         {
-            <div class="text-[12px] text-slate-500 mb-2 -mt-1">
-                Yalnızca geçmiş yönlendirmeler gösteriliyor.
-                <a href="/Admin/PaymentStoreRouting" class="text-slate-600 hover:text-primary underline ml-1">← Güncel yönlendirmelere dön</a>
+            <div class="text-[12px] text-slate-500 mb-2 -mt-1 flex items-center gap-1.5">
+                <span>Yalnızca geçmiş yönlendirmeler gösteriliyor.</span>
+                <a href="/Admin/PaymentStoreRouting" class="link-more">Güncel yönlendirmelere dön</a>
             </div>
         }
         else if (Model.Data.HistoryCount > 0)
         {
-            <div class="text-[12px] text-slate-400 mb-2 -mt-1">
-                @Model.Data.HistoryCount geçmiş kayıt varsayılan görünümde gizleniyor.
-                <a href="/Admin/PaymentStoreRouting?status=gecmis" class="text-slate-500 hover:text-primary underline ml-1">Görüntüle →</a>
+            <div class="text-[12px] text-slate-400 mb-2 -mt-1 flex items-center gap-1.5">
+                <span>@Model.Data.HistoryCount geçmiş kayıt varsayılan görünümde gizleniyor.</span>
+                <a href="/Admin/PaymentStoreRouting?status=gecmis" class="link-more inline-flex items-center gap-0.5">
+                    Görüntüle
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                </a>
             </div>
         }
 
@@ -207,7 +205,7 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
                                     @if (routing.IsActive && routing.SpaceId != null)
                                     {
                                         <form method="post" action="/Admin/PaymentStoreRouting/Deactivate/@routing.Id.ToHashId()" class="inline"
-                                              data-confirm="«@routing.ScopeName» için tanımlı yönlendirme kaldırılsın mı? Bu kapsamdaki yeni ödemeler bir üst kapsamın mağazasına (Alan → üst alanlar → Genel) yönlendirilir. Kayıt silinmez, listede «Geçmiş» olarak kalır.">
+                                              data-confirm="«@routing.ScopeName» için tanımlı yönlendirme kaldırılsın mı? Bu kapsamdaki yeni ödemeler bir üst kapsamın mağazasına (Alan, üst alanlar ve Genel sırasıyla) yönlendirilir. Kayıt silinmez, listede «Geçmiş» olarak kalır.">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-sm btn-danger" asp-permission="@PermissionCatalog.PaymentRouting.Deactivate">Yönlendirmeyi Kaldır</button>
                                         </form>
@@ -217,12 +215,12 @@ else if (Model.Guide != null && Model.Guide.HasUsableDefault && !Model.Guide.IsC
                         }
                         @if (!Model.Data.Routings.Items.Any())
                         {
-                            <tr><td colspan="6" class="text-center py-8 text-muted">Henüz ödeme yönlendirmesi tanımlanmamış. Soldaki formdan başlayın.</td></tr>
+                            <uni-empty-state colspan="6" message="Henüz ödeme yönlendirmesi tanımlanmamış. Soldaki formdan başlayın." />
                         }
                     </tbody>
                 </table>
             </div>
-            @await Html.PartialAsync("_Pagination", pagination)
+            <uni-pagination model="@pagination" />
         </div>
     </div>
 </div>

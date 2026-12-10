@@ -26,10 +26,35 @@
     ReadOnly: Model.IsEdit || ViewData["RestructureTerminationDate"] is string,
     Model.ShownPreAllocationIds,
     Model.ConfirmPreAllocationRemoval))
+<script src="~/js/lease-steps.js" asp-append-version="true"></script>
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('leaseGroupForm', () => ({
             ...window.leaseSpaceSelect(),
+            ...window.leaseSteps([
+                { key: 'kind', needs: [] },
+                { key: 'dates', needs: [], need: 'Önce başlangıç ve bitiş tarihini seçin.' },
+                { key: 'space', needs: ['dates'], need: 'Önce paylaşılacak alanı seçin.' },
+                { key: 'members', needs: ['space'], need: 'Önce kiracıları ve paylarını girin.' },
+                { key: 'payment', needs: ['space'], need: 'Önce vade gününü girin.' },
+                { key: 'notes', needs: [], optional: true }
+            ].filter(step => step.key !== 'kind' || window.leaseSpaceSelect().hasKindChoice)),
+            stepDone(key) {
+                switch (key) {
+                    case 'kind': return true;
+                    case 'dates': return this.pickerRangeValid();
+                    case 'space': return this.selectedSpaces.length > 0;
+                    case 'members': return this.distinctTenantCount() >= 2 && Math.abs(this.remaining()) < 0.005;
+                    case 'payment': return Number(this.dueDay) > 0;
+                    default: return false;
+                }
+            },
+            datesText() { return this.pickerRangeValid() ? this.pickerRangeText() : ''; },
+            membersText() { return this.distinctTenantCount() >= 2 ? `${this.distinctTenantCount()} kiracı` : ''; },
+            paymentText() {
+                const rule = Number(this.dueDateRuleType) === 2 ? `Dönem başı + ${this.dueDay} gün` : `Her ayın ${this.dueDay}. günü`;
+                return Number(this.dueDay) > 0 ? rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
+            },
             get spaceId() { return this.primarySpaceId(); },
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
@@ -56,6 +81,7 @@
                 if (!this.startManual || !this.startDate || min > this.startDate) {
                     this.startDate = min;
                     this.startManual = false;
+                    this.$dispatch('set-date-value', { field: 'start', value: min });
                 }
             },
                 </text>
@@ -75,7 +101,11 @@
                 this.members.forEach(m => { if (m.lineItems.length === 0) this.fetchItems(m); });
             },
             onPickerChanged(event) {
-                if (event.detail.field === 'start') this.startDate = event.detail.value;
+                if (event.detail.field === 'termination') this.terminationDate = event.detail.value;
+                if (event.detail.field === 'start') {
+                    this.startDate = event.detail.value;
+                    if ('startManual' in this) this.startManual = true;
+                }
                 if (event.detail.field === 'end') this.endDate = event.detail.value;
             },
             addMember() { this.members.push({ key: this.nextKey++, leaseId: null, leaseNo: null, tenantId: 0, area: 0, lineItems: [], loading: false, tariffOpen: false, error: null }); },

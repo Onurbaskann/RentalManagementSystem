@@ -55,7 +55,10 @@ public class ServerSidePaginationUiTests
         {
             var content = File.ReadAllText(Path.Combine(ProjectRoot, relativePath));
             Assert.DoesNotContain("clientTable", content);
-            Assert.Contains("_Pagination", content);
+            Assert.True(
+                content.Contains("_Pagination", StringComparison.Ordinal)
+                || content.Contains("<uni-pagination", StringComparison.Ordinal),
+                $"{relativePath} içinde sayfalama bileşeni bulunamadı.");
         }
 
         Assert.DoesNotContain(

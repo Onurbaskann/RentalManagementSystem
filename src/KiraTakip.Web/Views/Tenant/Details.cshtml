@@ -20,71 +20,68 @@
         nameof(KiraTakip.Web.Controllers.LeaseController.Create),
         leaseControllerName,
         new { tenantId = tenant.Id.ToHashId() })!;
+    var subtitleParts = new List<string> { tenant.TenantNo };
+    if (!string.IsNullOrEmpty(tenant.TenantCategoryName))
+        subtitleParts.Add(tenant.TenantCategoryName);
+    var docModel = new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
+    {
+        OwnerType = DocumentOwnerType.Tenant,
+        OwnerId = tenant.Id,
+        DocumentTypes = Model.DocumentTypes,
+        Documents = Model.Documents,
+        CanEdit = canEdit
+    };
 }
 
-<div class="page-header flex flex-wrap items-start justify-between mb-2.5 gap-4">
-    <div>
-        <a href="@tenantIndexUrl" class="text-[12.5px] text-muted no-underline mb-2.5 inline-block transition-colors hover:text-primary">← Kiracılar</a>
-        <div class="flex items-center gap-3">
-            <div class="page-title m-0">@tenant.DisplayName</div>
-            <span class="text-[12px] text-muted font-mono bg-surface p-0.5 px-2 rounded border border-[var(--color-border)]">@tenant.TenantNo</span>
-        </div>
-        <div class="mt-2.5 flex gap-2 items-center">
-            @if (!string.IsNullOrEmpty(tenant.TenantCategoryName))
-            {
-                <span class="badge bg-slate-50 text-slate-600 border border-slate-200 p-1 px-3 text-[12px] font-semibold">@tenant.TenantCategoryName</span>
-            }
-        </div>
-    </div>
-    <div class="flex gap-2">
-        @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.User.Module))
-        {
-            <a href="@tenantUsersUrl" class="btn btn-secondary">Kullanıcılar</a>
-        }
-        @if (canEdit)
-        {
-            <a href="@tenantEditUrl" class="btn btn-secondary">Düzenle</a>
-        }
-        @if (hasLeaseModule && await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Create))
-        {
-            <a href="@leaseCreateUrl" class="btn btn-primary">Sözleşme Ekle</a>
-        }
-        @if (canDelete)
-        {
-            <form method="post" action="@tenantDeleteUrl"
-                  data-confirm="'@tenant.DisplayName' kiracısını silmek istediğinizden emin misiniz?"
-                  class="inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-danger">Sil</button>
-            </form>
-        }
-    </div>
-</div>
+<uni-page-header title="@tenant.DisplayName"
+                 subtitle="@string.Join(" — ", subtitleParts.Where(s => !string.IsNullOrWhiteSpace(s)))"
+                 back-url="@tenantIndexUrl"
+                 back-text="Kiracılar">
+    @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.User.Module))
+    {
+        <a href="@tenantUsersUrl" class="btn btn-secondary">Kullanıcılar</a>
+    }
+    @if (canEdit)
+    {
+        <a href="@tenantEditUrl" class="btn btn-secondary">Düzenle</a>
+    }
+    @if (hasLeaseModule && await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Create))
+    {
+        <a href="@leaseCreateUrl" class="btn btn-primary">Sözleşme Ekle</a>
+    }
+    @if (canDelete)
+    {
+        <form method="post" action="@tenantDeleteUrl"
+              data-confirm="'@tenant.DisplayName' kiracısını silmek istediğinizden emin misiniz?"
+              class="inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-danger">Sil</button>
+        </form>
+    }
+</uni-page-header>
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
-    <!-- İletişim -->
     <div class="card">
         <div class="card-title">İletişim</div>
         <div class="flex flex-col gap-2 mt-2">
             <div class="flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1 19.79 19.79 0 0 1 1.61 4.59 2 2 0 0 1 3.58 2.41h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.52 17z" /></svg>
-                <span class="text-[13.5px]">@tenant.Phone</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1 19.79 19.79 0 0 1 1.61 4.59 2 2 0 0 1 3.58 2.41h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.52 17z" /></svg>
+                <span class="text-[13.5px] tabular-nums">@tenant.Phone</span>
             </div>
             <div class="flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
                 <span class="text-[13.5px]">@tenant.Email</span>
             </div>
             @if (!string.IsNullOrEmpty(tenant.Address))
             {
                 <div class="flex items-start gap-2">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0 mt-1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0 mt-1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
                     <span class="text-[13.5px]">@tenant.Address</span>
                 </div>
             }
         </div>
     </div>
 
-    <!-- Kimlik Bilgisi -->
     <div class="card">
         <div class="card-title">Kurum Bilgisi</div>
         <div class="mt-2 flex flex-col gap-2.5">
@@ -92,7 +89,7 @@
             {
                 <div>
                     <div class="text-[11.5px] text-muted mb-0.5">Vergi No</div>
-                    <div class="text-sm font-bold font-mono tracking-wider">@tenant.TaxNo</div>
+                    <div class="text-sm font-bold tabular-nums">@tenant.TaxNo</div>
                 </div>
             }
             @if (!string.IsNullOrEmpty(tenant.TaxOffice))
@@ -106,14 +103,14 @@
             {
                 <div>
                     <div class="text-[11.5px] text-muted mb-0.5">Ticaret Sicil No</div>
-                    <div class="text-sm font-medium font-mono">@tenant.TradeRegistryNo</div>
+                    <div class="text-sm font-medium tabular-nums">@tenant.TradeRegistryNo</div>
                 </div>
             }
             @if (!string.IsNullOrEmpty(tenant.MersisNo))
             {
                 <div>
                     <div class="text-[11.5px] text-muted mb-0.5">Mersis No</div>
-                    <div class="text-[13px] font-mono">@tenant.MersisNo</div>
+                    <div class="text-[13px] tabular-nums">@tenant.MersisNo</div>
                 </div>
             }
             @if (!string.IsNullOrEmpty(tenant.TenantCategoryName))
@@ -133,7 +130,6 @@
         </div>
     </div>
 
-    <!-- Sözleşme Özeti -->
     @if (hasLeaseModule)
     {
         <div class="card">
@@ -145,11 +141,11 @@
                 foreach (var activeLease in activeLeases)
                     totalMonthlyAmount += activeLease.MonthlyAmount;
             }
-            <div class="card-value text-2xl mt-2 font-bold">@activeLeases.Count</div>
+            <div class="card-value text-2xl mt-2 font-bold tabular-nums">@activeLeases.Count</div>
             <div class="card-sub text-muted text-xs">Aktif sözleşme</div>
             @if (totalMonthlyAmount > 0)
             {
-                <div class="mt-2.5 pt-2.5 border-t border-[var(--color-border)] text-[13.5px] font-bold text-primary">
+                <div class="mt-2.5 pt-2.5 border-t border-[var(--color-border)] text-[13.5px] font-bold text-primary tabular-nums">
                     @totalMonthlyAmount.Tl(0)/ay
                 </div>
             }
@@ -157,17 +153,8 @@
     }
 </div>
 
-<!-- Belgeler -->
-@await Html.PartialAsync("_DocumentPanel", new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
-{
-    OwnerType = DocumentOwnerType.Tenant,
-    OwnerId = tenant.Id,
-    DocumentTypes = Model.DocumentTypes,
-    Documents = Model.Documents,
-    CanEdit = canEdit
-})
+<uni-document-panel model="@docModel" />
 
-<!-- Sözleşmeler tablosu -->
 @if (hasLeaseModule)
 {
     <div class="card p-0 overflow-hidden">
@@ -176,7 +163,7 @@
         </div>
         @if (!Model.Leases.Any())
         {
-            <div class="p-8 text-center text-muted">Bu kiracıya ait sözleşme yok.</div>
+            <uni-empty-state compact="true" icon="file" message="Bu kiracıya ait sözleşme yok." />
         }
         else
         {
@@ -209,16 +196,16 @@
                                         <div class="text-xs text-muted">@lease.SpacePath</div>
                                     </a>
                                 </td>
-                                <td>@lease.StartDate.Tarih()</td>
-                                <td>
+                                <td class="tabular-nums">@lease.StartDate.Tarih()</td>
+                                <td class="tabular-nums">
                                     @lease.EndDate.Tarih()
                                     @if (expiresSoon)
                                     {
                                         <span class="day-badge day-badge-amber ml-1.5 text-[11px]">@remainingDays g</span>
                                     }
                                 </td>
-                                <td class="font-bold">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl(0))</td>
-                                <td>@(Model.DepositAmounts.TryGetValue(lease.Id, out var depositAmount) && depositAmount.HasValue ? depositAmount.Value.Tl(0) : "—")</td>
+                                <td class="font-bold tabular-nums">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl(0))</td>
+                                <td class="tabular-nums">@(Model.DepositAmounts.TryGetValue(lease.Id, out var depositAmount) && depositAmount.HasValue ? depositAmount.Value.Tl(0) : "—")</td>
                                 <td>
                                     @if (isTerminated)
                                     {
@@ -226,17 +213,14 @@
                                     }
                                     else if (expiresSoon)
                                     {
-
                                         <span class="badge badge-surek">Dolmak Üzere</span>
                                     }
                                     else if (isActive)
                                     {
-
                                         <span class="badge badge-kirali">Aktif</span>
                                     }
                                     else
                                     {
-
                                         <span class="badge badge-gecmis">Geçmiş</span>
                                     }
                                 </td>
@@ -248,4 +232,3 @@
         }
     </div>
 }
-

@@ -36,8 +36,8 @@
                 <div class="max-h-36 overflow-y-auto text-[12.5px]">
                     @foreach (var month in group.Months)
                     {
-                        <div class="flex justify-between py-0.5 border-t border-border first:border-t-0">
-                            <span>@LeaseRateSourceDisplay.Month(month.PeriodStart) · @month.ChargeNo</span>
+                        <div class="flex justify-between py-0.5 border-t border-border first:border-t-0 tabular-nums">
+                            <span>@LeaseRateSourceDisplay.Month(month.PeriodStart) — @month.ChargeNo</span>
                             <span class="text-muted">@month.TotalAmount.ToString("N2", LeaseRateSourceDisplay.TurkishCulture) ₺</span>
                         </div>
                     }

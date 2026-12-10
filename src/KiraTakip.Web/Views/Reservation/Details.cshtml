@@ -11,81 +11,76 @@
 
     string statusClass = Model.Status.GetBadgeCssClass();
     string statusLabel = Model.Status.GetDisplayLabel();
+    var reservationControllerName = nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", "");
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.ReservationController.Index), reservationControllerName)!;
 }
 
-<div class="page-header flex flex-wrap items-start justify-between mb-2.5 gap-4">
-    <div>
-        <a href="@Url.Action(
-                        nameof(KiraTakip.Web.Controllers.ReservationController.Index),
-                        nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""))"
-           class="text-[12.5px] text-muted no-underline mb-2 inline-block hover:text-primary transition-colors">← Rezervasyonlar</a>
-        <div class="flex items-center gap-3">
-            <div class="page-title m-0">@(string.IsNullOrWhiteSpace(Model.Title) ? "—" : Model.Title)</div>
-            <span class="text-[12px] text-muted font-mono bg-surface p-0.5 px-2 rounded border border-[var(--color-border)]">@Model.ReservationNo</span>
-        </div>
-        <div class="mt-1.5"><span class="badge @statusClass">@statusLabel</span></div>
-    </div>
-    <div class="flex gap-2">
-        @if (canEdit && Model.Status is ReservationStatus.PendingApproval or ReservationStatus.Confirmed)
-        {
-            <a asp-controller="Reservation" asp-action="Edit" asp-route-id="@Model.Id.ToHashId()" class="btn btn-secondary">Düzenle</a>
-        }
-        @if (Model.Status == ReservationStatus.PendingApproval && canApprove)
-        {
-            <form asp-controller="Reservation" asp-action="Approve" asp-route-id="@Model.Id.ToHashId()" method="post"
-                  data-confirm="Bu rezervasyon talebi onaylansın mı?">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-                <button type="submit" class="btn btn-primary">Onayla</button>
-            </form>
-        }
-        @if (canTransfer && Model.Status == ReservationStatus.Confirmed && Model.TotalAmount > 0 && Model.ChargeId == null)
-        {
-            <form method="post"
-                  action="@Url.Action(
-                                      nameof(KiraTakip.Web.Controllers.ReservationController.TransferToCharge),
-                                      nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""),
-                                      new { id = Model.Id.ToHashId() })"
-                  data-confirm="Bu rezervasyon tahakkuka aktarılsın mı?">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-primary">Tahakkuka Aktar</button>
-            </form>
-        }
-        @if (canCancel && Model.Status is ReservationStatus.PendingApproval or ReservationStatus.Confirmed)
-        {
-            <button type="button" class="btn btn-danger"
-                    data-confirm="Bu rezervasyonu iptal etmek istediğinize emin misiniz?"
-                    data-confirm-title="Rezervasyon İptali"
-                    data-confirm-action="@Url.Action(
-                                        nameof(KiraTakip.Web.Controllers.ReservationController.Cancel),
-                                        nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""),
-                                        new { id = Model.Id.ToHashId() })"
-                    data-confirm-needs-reason="true"
-                    data-confirm-reason-label="İptal nedeni">
-                İptal Et
-            </button>
-        }
-    </div>
-</div>
+<uni-page-header title="@(string.IsNullOrWhiteSpace(Model.Title) ? "—" : Model.Title)"
+                 subtitle="@Model.ReservationNo"
+                 back-url="@indexUrl"
+                 back-text="Rezervasyonlar">
+    <span class="badge @statusClass">@statusLabel</span>
+    @if (canEdit && Model.Status is ReservationStatus.PendingApproval or ReservationStatus.Confirmed)
+    {
+        <a asp-controller="Reservation" asp-action="Edit" asp-route-id="@Model.Id.ToHashId()" class="btn btn-secondary">Düzenle</a>
+    }
+    @if (Model.Status == ReservationStatus.PendingApproval && canApprove)
+    {
+        <form asp-controller="Reservation" asp-action="Approve" asp-route-id="@Model.Id.ToHashId()" method="post"
+              data-confirm="Bu rezervasyon talebi onaylansın mı?">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+            <button type="submit" class="btn btn-primary">Onayla</button>
+        </form>
+    }
+    @if (canTransfer && Model.Status == ReservationStatus.Confirmed && Model.TotalAmount > 0 && Model.ChargeId == null)
+    {
+        <form method="post"
+              action="@Url.Action(
+                  nameof(KiraTakip.Web.Controllers.ReservationController.TransferToCharge),
+                  reservationControllerName,
+                  new { id = Model.Id.ToHashId() })"
+              data-confirm="Bu rezervasyon tahakkuka aktarılsın mı?">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Tahakkuka Aktar</button>
+        </form>
+    }
+    @if (canCancel && Model.Status is ReservationStatus.PendingApproval or ReservationStatus.Confirmed)
+    {
+        <button type="button" class="btn btn-danger"
+                data-confirm="Bu rezervasyonu iptal etmek istediğinize emin misiniz?"
+                data-confirm-title="Rezervasyon İptali"
+                data-confirm-action="@Url.Action(
+                    nameof(KiraTakip.Web.Controllers.ReservationController.Cancel),
+                    reservationControllerName,
+                    new { id = Model.Id.ToHashId() })"
+                data-confirm-needs-reason="true"
+                data-confirm-reason-label="İptal nedeni">
+            İptal Et
+        </button>
+    }
+</uni-page-header>
 
-<div asp-validation-summary="ModelOnly" class="form-error bg-red-50 border border-red-200 rounded-lg p-3 mb-5"></div>
+@if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+{
+    <div asp-validation-summary="ModelOnly" class="uni-alert uni-alert-danger mb-5"></div>
+}
 
 @if (Model.Status == ReservationStatus.Rejected && !string.IsNullOrWhiteSpace(Model.RejectionReason))
 {
-    <div class="card mb-5 border border-red-200 bg-red-50">
-        <div class="card-title text-red-700 mb-2">Ret Bilgisi</div>
-        <div class="text-[13.5px] mb-2">@Model.RejectionReason</div>
-        <div class="text-xs text-muted flex flex-wrap gap-x-4 gap-y-1">
+    <uni-alert variant="danger" title="Ret Bilgisi" class="mb-5">
+        <div class="text-[13.5px] mb-1.5">@Model.RejectionReason</div>
+        <div class="text-xs opacity-80 flex flex-wrap gap-x-4 gap-y-1">
             @if (!string.IsNullOrWhiteSpace(Model.RejectedByDisplayName))
             {
                 <span>Reddeden: @Model.RejectedByDisplayName</span>
             }
             @if (Model.RejectedAt.HasValue)
             {
-                <span>Ret tarihi: @Model.RejectedAt.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                <span class="tabular-nums">Ret tarihi: @Model.RejectedAt.Value.ToString("dd.MM.yyyy HH:mm")</span>
             }
         </div>
-    </div>
+    </uni-alert>
 }
 
 @if (Model.Status == ReservationStatus.PendingApproval && canReject)
@@ -93,7 +88,7 @@
     <form asp-controller="Reservation" asp-action="Reject" asp-route-id="@Model.Id.ToHashId()" method="post" class="card mb-5">
         @Html.AntiForgeryToken()
         <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-        <label for="Reason" class="form-label">Ret Gerekçesi</label>
+        <label for="Reason" class="form-label">Ret Gerekçesi <span class="text-danger">*</span></label>
         <div class="flex gap-2 items-start">
             @Html.TextArea("Reason", null, 2, 50, new { @class = "form-control", maxlength = "450", required = "required" })
             <button type="submit" class="btn btn-danger whitespace-nowrap">Talebi Reddet</button>
@@ -103,16 +98,15 @@
 }
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-    <!-- Genel Bilgiler -->
     <div class="card">
         <div class="card-title mb-3">Rezervasyon Bilgileri</div>
         <div class="flex flex-col gap-2.5 text-[13.5px]">
             <div class="flex justify-between">
                 <span class="text-muted">Kiracı</span>
                 <a href="@Url.Action(
-                                        nameof(KiraTakip.Web.Controllers.TenantController.Details),
-                                        nameof(KiraTakip.Web.Controllers.TenantController).Replace("Controller", ""),
-                                        new { id = Model.TenantId.ToHashId() })"
+                    nameof(KiraTakip.Web.Controllers.TenantController.Details),
+                    nameof(KiraTakip.Web.Controllers.TenantController).Replace("Controller", ""),
+                    new { id = Model.TenantId.ToHashId() })"
                    class="font-medium text-primary no-underline hover:underline">@Model.TenantDisplayName</a>
             </div>
             <div class="flex justify-between">
@@ -121,11 +115,11 @@
             </div>
             <div class="flex justify-between border-t border-[var(--color-border)] pt-2.5 mt-0.5">
                 <span class="text-muted">Başlangıç</span>
-                <span class="font-mono text-[13px]">@Model.StartDate.ToString("dd.MM.yyyy HH:mm")</span>
+                <span class="tabular-nums text-[13px] font-medium">@Model.StartDate.ToString("dd.MM.yyyy HH:mm")</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-muted">Bitiş</span>
-                <span class="font-mono text-[13px]">@Model.EndDate.ToString("dd.MM.yyyy HH:mm")</span>
+                <span class="tabular-nums text-[13px] font-medium">@Model.EndDate.ToString("dd.MM.yyyy HH:mm")</span>
             </div>
             @if (!string.IsNullOrEmpty(Model.Description))
             {
@@ -155,23 +149,22 @@
         </div>
     </div>
 
-    <!-- Ücret Detayı -->
     <div class="card">
         <div class="card-title mb-3">Ücret Detayı</div>
         <div class="flex flex-col gap-2.5 text-[13.5px]">
-            <div class="flex justify-between">
+            <div class="flex justify-between tabular-nums">
                 <span class="text-muted">Toplam Süre</span>
                 <span>@(Model.TotalDurationMinutes / 60) sa @(Model.TotalDurationMinutes % 60) dk</span>
             </div>
-            <div class="flex justify-between">
+            <div class="flex justify-between tabular-nums">
                 <span class="text-muted">Ücretsiz Süre</span>
                 <span>@(Model.FreeDurationMinutes / 60) sa @(Model.FreeDurationMinutes % 60) dk</span>
             </div>
-            <div class="flex justify-between">
+            <div class="flex justify-between tabular-nums">
                 <span class="text-muted">Ücretli Süre</span>
                 <span>@(Model.PaidDurationMinutes / 60) sa @(Model.PaidDurationMinutes % 60) dk</span>
             </div>
-            <div class="flex justify-between border-t border-[var(--color-border)] pt-2.5 mt-0.5">
+            <div class="flex justify-between border-t border-[var(--color-border)] pt-2.5 mt-0.5 tabular-nums">
                 <span class="text-muted font-semibold">Toplam Tutar</span>
                 <span class="font-bold text-primary text-base">@Model.TotalAmount.Tl()</span>
             </div>
@@ -180,10 +173,10 @@
                 <div class="flex justify-between border-t border-[var(--color-border)] pt-2.5 mt-0.5">
                     <span class="text-muted">Tahakkuk</span>
                     <a href="@Url.Action(
-                                                nameof(KiraTakip.Web.Controllers.ChargeController.Details),
-                                                nameof(KiraTakip.Web.Controllers.ChargeController).Replace("Controller", ""),
-                                                new { id = Model.ChargeId.Value.ToHashId() })"
-                       class="text-primary no-underline hover:underline font-medium">@Model.ChargeNo</a>
+                        nameof(KiraTakip.Web.Controllers.ChargeController.Details),
+                        nameof(KiraTakip.Web.Controllers.ChargeController).Replace("Controller", ""),
+                        new { id = Model.ChargeId.Value.ToHashId() })"
+                       class="text-primary no-underline hover:underline font-medium tabular-nums">@Model.ChargeNo</a>
                 </div>
             }
         </div>
@@ -191,7 +184,6 @@
 </div>
 
 @{
-    // Talep eden zaten "Rezervasyon Bilgileri" kartında gösteriliyor; katılımcılar yalnız diğer kişiler.
     var guests = Model.Attendees.Where(attendee => !attendee.IsReservationOwner).ToList();
 }
 @if (guests.Count > 0)
@@ -199,7 +191,7 @@
     <div class="card mt-5">
         <div class="flex items-center justify-between mb-4">
             <div class="section-title">Katılımcılar</div>
-            <span class="badge badge-bos">@guests.Count kişi</span>
+            <span class="badge badge-bos tabular-nums">@guests.Count kişi</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             @foreach (var guest in guests)
@@ -209,7 +201,7 @@
                     ? $"{nameParts[0][0]}{nameParts[1][0]}"
                     : nameParts.Length == 1 ? nameParts[0][0].ToString() : "?";
 
-                <div class="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white p-3">
+                <div class="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-white p-3">
                     <div class="person-avatar" aria-hidden="true">@initials.ToUpperInvariant()</div>
                     <div class="min-w-0">
                         <div class="font-semibold text-[13.5px] truncate">@guest.DisplayName</div>
@@ -221,4 +213,3 @@
         </div>
     </div>
 }
-

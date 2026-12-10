@@ -1,0 +1,65 @@
+@model KiraTakip.Web.Models.Common.PaginationModel
+@{
+    if (Model == null || Model.Total == 0) { return; }
+}
+<div class="pagination-wrap">
+    <div class="pagination-info flex items-center gap-2 tabular-nums">
+        <label for="page-size" class="sr-only">Sayfa başına kayıt</label>
+        <select id="page-size" class="form-control text-xs w-auto py-1"
+                aria-label="Sayfa başına kayıt"
+                onchange="window.location.href=this.value">
+            @foreach (var size in new[] { 10, 25, 50, 100, 200 })
+            {
+                <option value="@Model.UrlForSize(size)" selected="@(Model.Size == size ? "selected" : null)">@size kayıt</option>
+            }
+        </select>
+        <span>@Model.From–@Model.To / <strong>@Model.Total</strong></span>
+    </div>
+    <nav class="pagination tabular-nums" aria-label="Sayfalar">
+        @if (Model.HasPrev)
+        {
+            <a class="page-btn" href="@Model.Url(Model.Page - 1)" rel="prev" aria-label="Önceki sayfa">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            </a>
+        }
+        else
+        {
+            <span class="page-btn page-btn-disabled" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6" /></svg>
+            </span>
+        }
+
+        @{
+            int? lastShown = null;
+        }
+        @foreach (var p in Model.PageNumbers())
+        {
+            if (lastShown.HasValue && p - lastShown.Value > 1)
+            {
+                <span class="page-ellipsis">…</span>
+            }
+            if (p == Model.Page)
+            {
+                <span class="page-btn page-btn-active">@p</span>
+            }
+            else
+            {
+                <a class="page-btn" href="@Model.Url(p)">@p</a>
+            }
+            lastShown = p;
+        }
+
+        @if (Model.HasNext)
+        {
+            <a class="page-btn" href="@Model.Url(Model.Page + 1)" rel="next" aria-label="Sonraki sayfa">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </a>
+        }
+        else
+        {
+            <span class="page-btn page-btn-disabled" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6" /></svg>
+            </span>
+        }
+    </nav>
+</div>

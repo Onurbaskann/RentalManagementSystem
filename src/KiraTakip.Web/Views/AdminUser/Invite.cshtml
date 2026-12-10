@@ -2,68 +2,70 @@
 @{
     ViewData["Title"] = "Davet Gönder";
     ViewData["UseCentralFeedback"] = true;
+    var roleOptions = Model.Roles
+        .Select(r => new UniOption(r.Id.ToString(), r.Name))
+        .Prepend(new UniOption("0", "Seçin"))
+        .ToList();
+    var scopeModel = new SpaceScopeTreeViewModel(Model.Spaces);
 }
 
-<div class="page-header">
-    <div>
-        <a href="/Admin/Users" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
-            ← Kullanıcı Yönetimi
-        </a>
-        <div class="page-title">Davet Gönder</div>
-        <div class="page-subtitle">Yeni bir kullanıcıyı sisteme davet edin</div>
-    </div>
-</div>
+<div class="max-w-[760px] mx-auto">
+    <uni-page-header title="Davet Gönder"
+                     subtitle="Yeni bir kullanıcıyı sisteme davet edin"
+                     back-url="/Admin/Users"
+                     back-text="Kullanıcı Yönetimi" />
 
-<div class="card" x-data="{ seciliRolId: @(Model.RoleId > 0 ? Model.RoleId.ToString() : "0"), tumErisim: @(Model.HasAccessToAllSpaces ? "true" : "false") }">
-    <form asp-form-write-permission="@PermissionCatalog.Invitation.Create" method="post" action="/Admin/Users/Invite">
-        @Html.AntiForgeryToken()
+    <div class="card" x-data="{ seciliRolId: '@(Model.RoleId > 0 ? Model.RoleId.ToString() : "0")', tumErisim: @(Model.HasAccessToAllSpaces ? "true" : "false") }">
+        <form asp-form-write-permission="@PermissionCatalog.Invitation.Create" method="post" action="/Admin/Users/Invite">
+            @Html.AntiForgeryToken()
 
-
-        <div class="form-group">
-            <label class="form-label">E-posta <span class="text-red-500">*</span></label>
-            <input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" />
-            <span asp-validation-for="Email" class="form-error"></span>
-        </div>
-
-        <div class="form-group">
-            <label class="form-label">Ad Soyad</label>
-            <input asp-for="FullName" class="form-control" placeholder="Opsiyonel — davetiye e-postasında kullanılır" />
-        </div>
-
-        <div class="form-group">
-            <label class="form-label">Rol <span class="text-red-500">*</span></label>
-            <select asp-for="RoleId" class="form-control" x-model="seciliRolId">
-                <option value="0">— Seçin —</option>
-                @foreach (var role in Model.Roles)
-                {
-                    <option value="@role.Id">@role.Name</option>
-                }
-            </select>
-            <span asp-validation-for="RoleId" class="form-error"></span>
-        </div>
-
-        @if (Model.Spaces.Any())
-        {
-            <div class="form-group" x-show="seciliRolId !== '0'" x-cloak>
-                <label class="form-label">Alan Yetkileri</label>
-
-                @if (Model.CanGrantAllSpaces)
-                {
-                    <label class="flex items-center gap-2 cursor-pointer mb-3">
-                        <input type="checkbox" asp-for="HasAccessToAllSpaces" x-model="tumErisim" class="rounded accent-blue-600" />
-                        <span class="text-sm font-medium">Tüm Alanlara Erişim</span>
-                    </label>
-                }
-
-                <div x-show="!tumErisim" x-cloak class="pl-1">
-                    <partial name="_SpaceScopeTree" model="new SpaceScopeTreeViewModel(Model.Spaces)" />
-                </div>
+            <div class="form-group">
+                <label class="form-label">E-posta <span class="text-danger">*</span></label>
+                <input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" />
+                <span asp-validation-for="Email" class="form-error"></span>
             </div>
-        }
 
-        <div class="flex gap-2 mt-6">
-            <button type="submit" class="btn btn-primary">Daveti Gönder</button>
-            <a href="/Admin/Users" class="btn btn-secondary">İptal</a>
-        </div>
-    </form>
+            <div class="form-group">
+                <label class="form-label">Ad Soyad</label>
+                <input asp-for="FullName" class="form-control" placeholder="Opsiyonel — davetiye e-postasında kullanılır" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Rol <span class="text-danger">*</span></label>
+                <uni-select name="RoleId"
+                            id="RoleId"
+                            items="@roleOptions"
+                            value="@(Model.RoleId > 0 ? Model.RoleId.ToString() : "0")"
+                            alpine-model="seciliRolId" />
+                <span asp-validation-for="RoleId" class="form-error"></span>
+            </div>
+
+            @if (Model.Spaces.Any())
+            {
+                <div x-show="seciliRolId !== '0'" x-cloak class="mt-5">
+                    <div class="bg-surface border border-[var(--color-border)] rounded-lg p-4">
+                        <div class="text-xs font-bold text-slate-500 mb-3 flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                            Alan Erişim Kapsamı
+                        </div>
+
+                        @if (Model.CanGrantAllSpaces)
+                        {
+                            <label class="flex items-center gap-2.5 cursor-pointer mb-2">
+                                <input type="checkbox" asp-for="HasAccessToAllSpaces" x-model="tumErisim" class="w-4 h-4 accent-primary cursor-pointer" />
+                                <span class="text-[13.5px] font-semibold text-slate-700">Tüm Alanlara Erişim</span>
+                            </label>
+                        }
+
+                        <div x-show="!tumErisim" x-cloak class="mt-3">
+                            <div class="text-[11.5px] font-semibold text-slate-500 mb-2">Alan Yetkileri</div>
+                            <uni-scope-tree model="@scopeModel" />
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <uni-form-actions cancel-url="/Admin/Users" submit-text="Daveti Gönder" permission="@PermissionCatalog.Invitation.Create" />
+        </form>
+    </div>
 </div>

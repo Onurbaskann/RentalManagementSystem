@@ -17,24 +17,21 @@
 
 @if (Model.CanExtend)
 {
-    <div x-show="extendOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="extendOpen = false">
-        <form asp-action="ExtendGroup" method="post" class="card w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+    <uni-modal open="extendOpen"
+               title="Grubu Uzat"
+               subtitle="@($"Yeni bitiş tarihi gruptaki tüm sözleşmelere uygulanır. Mevcut bitiş: {group.EndDate:dd.MM.yyyy}")"
+               size="lg">
+        <form asp-action="ExtendGroup" method="post"
               x-data="leaseGroupExtend(@extendConfig)"
               @@datechanged="if ($event.detail.field === 'grupYeniBitisTarihi') setDate($event.detail.value)"
               x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
-            <div class="text-lg font-bold">Grubu Uzat</div>
-            <p class="text-sm text-muted my-3">Yeni bitiş tarihi gruptaki tüm sözleşmelere uygulanır. Mevcut bitiş: @group.EndDate.ToString("dd.MM.yyyy")</p>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="GroupId" value="@group.GroupId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
 
             <div class="form-group">
-                <label class="form-label">Yeni Bitiş Tarihi *</label>
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData)
-                {
-                    ["Name"] = "NewEndDate",
-                    ["Value"] = group.EndDate.AddYears(1).ToString("yyyy-MM-dd"),
-                    ["Mode"] = "date",
-                    ["Field"] = "grupYeniBitisTarihi"
-                })
+                <label class="form-label">Yeni Bitiş Tarihi <span class="text-danger">*</span></label>
+                <uni-date-picker name="NewEndDate" value="@group.EndDate.AddYears(1).ToString("yyyy-MM-dd")" mode="date" field="grupYeniBitisTarihi" />
             </div>
 
             <div class="form-group">
@@ -43,9 +40,9 @@
                     <span>TÜFE Artışı Uygula</span>
                 </label>
             </div>
-            <div x-show="applyInflation" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 mb-3.5">
+            <div x-show="applyInflation" x-cloak class="bg-warning/10 border border-warning/30 rounded-lg p-3.5 mb-3.5">
                 <label class="form-label">TÜFE Oranı (%)</label>
-                <input type="number" name="InflationRate" step="@LeaseInputRules.InflationRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" placeholder="Örn: 25" />
+                <input type="number" name="InflationRate" step="@LeaseInputRules.InflationRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control tabular-nums" placeholder="Örn: 25" />
             </div>
 
             <div class="form-group">
@@ -54,9 +51,9 @@
                     <span>KDV Uygula</span>
                 </label>
             </div>
-            <div x-show="applyVat" x-cloak class="bg-sky-50 border border-sky-200 rounded-lg p-3.5 mb-3.5">
+            <div x-show="applyVat" x-cloak class="bg-info/10 border border-info/30 rounded-lg p-3.5 mb-3.5">
                 <label class="form-label">KDV Oranı (%)</label>
-                <input type="number" name="VatRate" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="20" class="form-control" />
+                <input type="number" name="VatRate" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" value="20" class="form-control tabular-nums" />
             </div>
 
             <div class="form-group">
@@ -69,49 +66,39 @@
                 @await Html.PartialAsync("_LeaseRatePreviewArea")
             </div>
 
-            <div class="flex justify-end gap-2 mt-4">
+            <div class="uni-form-actions">
                 <button type="button" class="btn btn-secondary" @@click="extendOpen = false">Vazgeç</button>
                 <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Uzat</button>
             </div>
         </form>
-    </div>
+    </uni-modal>
 }
 
 @if (Model.CanTerminate)
 {
-    <div x-show="terminateOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="terminateOpen = false">
-        <form asp-action="TerminateGroup" method="post" class="card w-full max-w-lg"
+    <uni-modal open="terminateOpen" title="Grubu Feshet">
+        <form asp-action="TerminateGroup" method="post"
               x-data="{ choice: '', other: '' }"
               x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-            @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
-            <div class="text-lg font-bold text-red-700">Grubu Feshet</div>
-            <div class="bg-red-50 border border-red-200 rounded-lg px-3.5 py-3 my-3 text-[12.5px] text-red-800 space-y-1">
-                <div class="font-semibold">Bu işlem geri alınamaz.</div>
-                <div>Gruptaki tüm sözleşmeler aynı tarihle feshedilir; fesih tarihini izleyen aydan itibaren ödeme alınmamış tahakkuklar iptal edilir.</div>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="GroupId" value="@group.GroupId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
+            <uni-alert variant="danger" title="Bu işlem geri alınamaz." class="mb-4">
+                Gruptaki tüm sözleşmeler aynı tarihle feshedilir; fesih tarihini izleyen aydan itibaren ödeme alınmamış tahakkuklar iptal edilir.
+            </uni-alert>
+            <div class="form-group">
+                <label class="form-label">Fesih Tarihi <span class="text-danger">*</span></label>
+                <uni-date-picker name="TerminationDate" value="@Clock.Today.ToString("yyyy-MM-dd")" mode="date" field="grupFesihTarihi" />
             </div>
             <div class="form-group">
-                <label class="form-label">Fesih Tarihi *</label>
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData)
-                {
-                    ["Name"] = "TerminationDate",
-                    ["Value"] = Clock.Today.ToString("yyyy-MM-dd"),
-                    ["Mode"] = "date",
-                    ["Field"] = "grupFesihTarihi"
-                })
-            </div>
-            <div class="form-group">
-                <label class="form-label">Fesih Nedeni *</label>
-                <select x-model="choice" class="form-control">
-                    <option value="">— Seçiniz —</option>
-                    @foreach (var reason in reasons)
-                    {
-                        <option value="@reason">@reason</option>
-                    }
-                    <option value="Diğer">Diğer</option>
-                </select>
+                <label class="form-label">Fesih Nedeni <span class="text-danger">*</span></label>
+                <uni-select items="@(reasons.Append("Diğer").Select(r => new UniOption(r, r)).ToList())"
+                            placeholder="Seçiniz"
+                            alpine-model="choice"
+                            aria-label="Fesih nedeni" />
             </div>
             <div class="form-group" x-show="choice === 'Diğer'" x-cloak>
-                <label class="form-label">Nedeni belirtin *</label>
+                <label class="form-label">Nedeni belirtin <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" maxlength="@LeaseInputRules.TerminationReasonMaxLength" x-model="other" placeholder="Fesih nedenini açıklayın" />
             </div>
             <input type="hidden" name="TerminationReason" :value="choice === 'Diğer' ? other : choice" />
@@ -119,10 +106,10 @@
                 <label class="form-label">Açıklama</label>
                 <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
             </div>
-            <div class="flex justify-end gap-2 mt-4">
+            <div class="uni-form-actions">
                 <button type="button" class="btn btn-secondary" @@click="terminateOpen = false">Vazgeç</button>
                 <button type="submit" class="btn btn-danger" :disabled="!(choice === 'Diğer' ? other.trim() : choice)">Feshet</button>
             </div>
         </form>
-    </div>
+    </uni-modal>
 }

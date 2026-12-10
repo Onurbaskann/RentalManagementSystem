@@ -23,8 +23,7 @@
             <a href="@nodeHref" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@node.Code</a>
             <span class="flex items-center gap-1.5 shrink-0">
                 <span class="badge badge-bireysel text-[10px] font-bold px-1.5 py-0.5">@node.SpaceTypeName</span>
-                <a href="@($"{nodeHref}&tab={SpaceTabs.Rates}")" data-stop title="Tarifeler" aria-label="Tarifeler"
-                   class="icon-btn icon-btn-xs">₺</a>
+                <uni-icon-btn href="@($"{nodeHref}&tab={SpaceTabs.Rates}")" tip="Tarifeler" size="xs">₺</uni-icon-btn>
             </span>
         </div>
         <div class="text-[13.5px] font-semibold text-slate-800 group-hover:text-primary transition-colors mt-1">@node.Name</div>

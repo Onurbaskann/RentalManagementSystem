@@ -15,7 +15,7 @@
     <div class="p-[18px_20px_14px] border-b border-[var(--color-border)] flex items-center gap-2">
         <span class="w-1.5 h-4 bg-primary rounded-full"></span>
         <span class="section-title">Belgeler</span>
-        <span class="text-[12px] text-muted font-normal">(@uploadedCount / @Model.DocumentTypes.Count yüklendi)</span>
+        <span class="text-[12px] text-muted font-normal tabular-nums">(@uploadedCount / @Model.DocumentTypes.Count yüklendi)</span>
     </div>
 
     <div class="divide-y divide-[var(--color-border)]">
@@ -25,16 +25,15 @@
             var acceptAttribute = string.Join(",", documentType.AllowedExtensions.Split(',').Select(extension => "." + extension.Trim()));
             <div x-data="{ showForm: false }" class="px-5 py-4">
                 <div class="flex items-center justify-between gap-4">
-                    <!-- Sol: ikon + bilgi -->
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 @(currentDocument != null ? "bg-emerald-50 border border-emerald-200 text-emerald-600" : "bg-slate-50 border border-slate-200 text-slate-400")">
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 @(currentDocument != null ? "bg-success/10 border border-success/30 text-success" : "bg-surface border border-[var(--color-border)] text-slate-400")">
                             @if (currentDocument != null)
                             {
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                             }
                             else
                             {
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                             }
                         </div>
                         <div class="min-w-0">
@@ -42,37 +41,35 @@
                                 <span class="text-[13.5px] font-semibold text-slate-800">@documentType.Name</span>
                                 @if (documentType.Required)
                                 {
-                                    <span class="text-[10px] font-bold bg-red-50 text-red-600 px-1.5 py-0.5 rounded-md border border-red-100 leading-tight">Zorunlu</span>
+                                    <span class="badge badge-gecmis text-[10px]">Zorunlu</span>
                                 }
                             </div>
                             @if (currentDocument != null)
                             {
-                                <div class="text-[11.5px] text-muted mt-0.5 truncate">
+                                <div class="text-[11.5px] text-muted mt-0.5 truncate tabular-nums">
                                     @currentDocument.FileName
-                                    · @(currentDocument.FileSize < 1024 * 1024 ? $"{currentDocument.FileSize / 1024.0:F0} KB" : $"{currentDocument.FileSize / 1024.0 / 1024.0:F1} MB")
-                                    · @currentDocument.CreatedAt.ToString("dd.MM.yyyy")
+                                    — @(currentDocument.FileSize < 1024 * 1024 ? $"{currentDocument.FileSize / 1024.0:F0} KB" : $"{currentDocument.FileSize / 1024.0 / 1024.0:F1} MB")
+                                    — @currentDocument.CreatedAt.ToString("dd.MM.yyyy")
                                 </div>
                             }
                             else
                             {
-                                <div class="text-[11.5px] text-slate-400 italic mt-0.5">Henüz yüklenmedi</div>
+                                <div class="text-[11.5px] text-slate-400 mt-0.5">Henüz yüklenmedi</div>
                             }
                         </div>
                     </div>
-                    <!-- Sağ: butonlar -->
                     <div class="flex items-center gap-1.5 flex-shrink-0">
                         @if (currentDocument != null)
                         {
-                            <a href="/Document/Download/@currentDocument.Id.ToHashId()" target="_blank"
-                               class="p-2 text-slate-400 hover:text-primary hover:bg-primary-light rounded-lg transition-all" title="İndir">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            </a>
+                            <uni-icon-btn href="/Document/Download/@currentDocument.Id.ToHashId()" target="_blank" tip="İndir">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            </uni-icon-btn>
                             @if (Model.CanEdit && !documentType.Required)
                             {
                                 <form method="post" action="/Document/Delete/@currentDocument.Id.ToHashId()" data-confirm="Bu belge silinsin mi?" class="inline">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Sil">
-                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                    <button type="submit" class="icon-btn hover:text-danger" data-tip="Sil" aria-label="Sil">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                                     </button>
                                 </form>
                             }
@@ -83,14 +80,14 @@
                                     class="btn btn-sm btn-secondary flex items-center gap-1.5 transition-all"
                                     :class="showForm ? 'bg-slate-200 border-slate-300' : ''">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                     x-show="!showForm">
+                                     x-show="!showForm" aria-hidden="true">
                                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                                 </svg>
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                     x-show="showForm" x-cloak>
+                                     x-show="showForm" x-cloak aria-hidden="true">
                                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                                 </svg>
-                                <span x-text="showForm ? 'İptal' : '@(currentDocument != null ? "Güncelle" : "Yükle")'"></span>
+                                <span x-text="showForm ? 'Vazgeç' : '@(currentDocument != null ? "Güncelle" : "Yükle")'"></span>
                             </button>
                         }
                     </div>
@@ -103,7 +100,7 @@
                               class="flex flex-col sm:flex-row items-start sm:items-end gap-3">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="ownerType" value="@((int)Model.OwnerType)" />
-                            <input type="hidden" name="ownerId"   value="@Model.OwnerId" />
+                            <input type="hidden" name="ownerId" value="@Model.OwnerId" />
                             <input type="hidden" name="documentTypeId" value="@documentType.Id" />
                             <div class="flex-1 w-full">
                                 <input type="file" name="file" class="form-control text-xs
@@ -111,8 +108,8 @@
                                        file:text-[11px] file:font-bold file:bg-primary-light file:text-primary
                                        hover:file:bg-accent/20 transition-all"
                                        accept="@acceptAttribute" />
-                                <div class="text-[10.5px] text-muted mt-1.5">
-                                    İzin verilen: @documentType.AllowedExtensions · Maks. @documentType.MaxSizeMb MB
+                                <div class="text-[10.5px] text-muted mt-1.5 tabular-nums">
+                                    İzin verilen: @documentType.AllowedExtensions — Maks. @documentType.MaxSizeMb MB
                                 </div>
                             </div>
                             <button type="submit" class="btn btn-primary btn-sm px-5 flex-shrink-0">Kaydet</button>
@@ -125,10 +122,9 @@
 
     @if (missingRequiredDocuments.Any())
     {
-        <div class="px-5 py-3 border-t border-amber-100 bg-amber-50 flex items-center gap-2 text-amber-700 text-[12.5px]">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="flex-shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div class="px-5 py-3 border-t border-warning/30 bg-warning/10 flex items-center gap-2 text-warning-strong text-[12.5px]">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="flex-shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span><span class="font-semibold">Eksik zorunlu belgeler:</span> @string.Join(", ", missingRequiredDocuments.Select(document => document.Name))</span>
         </div>
     }
 </div>
-

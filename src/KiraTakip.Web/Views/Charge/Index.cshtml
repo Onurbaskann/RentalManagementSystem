@@ -5,104 +5,120 @@
     ViewData["Title"] = "Tahakkuklar";
     ViewData["UseCentralFeedback"] = true;
     bool canCreate = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.Create);
-    string status = Model.Status;
+    string status = string.IsNullOrEmpty(Model.Status) ? "tum" : Model.Status;
     var query = Model.Query;
     int cancelledCount = Model.CancelledCount;
     var extra = query.ToQueryDict();
     if (Model.SpaceId.HasValue) extra["spaceId"] = Model.SpaceId.Value.ToString();
     var pagination = new PaginationModel { Page = Model.Charges.Page, Size = Model.Charges.Size, Total = Model.Charges.Total, BasePath = "/Charge", Extra = extra };
+
+    var statusTabs = new List<UniFilterTab>
+    {
+        new("tum", "Tümü", "/Charge"),
+        new("bekliyor", "Bekliyor", "/Charge?status=bekliyor"),
+        new("kismi", "Kısmi", "/Charge?status=kismi"),
+        new("tamodendi", "Tam Ödendi", "/Charge?status=tamodendi"),
+        new("gecikti", "Gecikti", "/Charge?status=gecikti"),
+        new("odeme_onay", "Ödeme Onayı Bekleyen", "/Charge?status=odeme_onay")
+    };
+    if (status == "iptal")
+    {
+        statusTabs.Add(new("iptal", "İptal Edildi", "/Charge?status=iptal"));
+    }
+
+    var spaceTreeItems = Model.Spaces
+        .Select(s => new UniTreeItem(s.Id.ToString(), s.NamePath, s.NamePath))
+        .ToList();
+    var tenantItems = Model.Tenants
+        .Select(t => new UniOption(t.Id.ToString(), t.DisplayName))
+        .ToList();
+    var sourceItems = new UniOption[]
+    {
+        new("lease", "Sözleşme"),
+        new("manuel", "Manuel"),
+        new("reservation", "Rezervasyon")
+    };
+    var yearItems = Model.AvailableYears
+        .Select(y => new UniOption(y.ToString(), y.ToString()))
+        .ToList();
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <div class="page-title">Tahakkuklar</div>
-        <div class="page-subtitle">@Model.Charges.Total dönem kaydı listeleniyor</div>
-    </div>
-</div>
+<uni-page-header title="Tahakkuklar" subtitle="@($"{Model.Charges.Total} dönem kaydı listeleniyor")" />
 
-
-<!-- Filtreler -->
-<div class="flex gap-1.5 mb-4 flex-wrap items-center">
-    @{
-        var filters = new[] {
-            ("tum","Tümü"),
-            ("bekliyor","Bekliyor"),
-            ("kismi","Kısmi"),
-            ("tamodendi","Tam Ödendi"),
-            ("gecikti","Gecikti"),
-            ("odeme_onay","Ödeme Onayı Bekleyen")
-        };
-    }
-    @foreach (var (key, label) in filters)
-    {
-        bool isActive = status == key;
-        var url = key == "tum" ? "/Charge" : $"/Charge?status={key}";
-        <a href="@url" class="btn btn-sm @(isActive ? "btn-primary" : "btn-secondary text-slate-600 bg-white border-slate-200")">@label</a>
-    }
+<div class="mb-4">
+    <uni-filter-tabs items="@statusTabs" active-value="@status" aria-label="Tahakkuk durum filtresi" />
 </div>
-@if (cancelledCount > 0 && (status == "tum" || string.IsNullOrEmpty(status)))
+@if (cancelledCount > 0 && status == "tum")
 {
-    <div class="text-[12px] text-slate-400 mb-4 -mt-2">
-        @cancelledCount iptal edilmiş kayıt varsayılan görünümde gizleniyor.
-        <a href="/Charge?status=iptal" class="text-slate-500 hover:text-primary underline ml-1">Görüntüle →</a>
+    <div class="text-[12px] text-slate-400 mb-4 -mt-2 flex items-center gap-1.5">
+        <span>@cancelledCount iptal edilmiş kayıt varsayılan görünümde gizleniyor.</span>
+        <a href="/Charge?status=iptal" class="link-more inline-flex items-center gap-0.5">
+            Görüntüle
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </a>
     </div>
 }
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" class="flex flex-col gap-2.5 p-3 bg-slate-50/50 border-b border-slate-200" action="/Charge"
->
-        <input type="search" name="q" value="@query.Q" class="form-control w-full max-w-xs text-xs font-medium" placeholder="Ara: kiracı, alan…" />
+    <form method="get" class="flex flex-col gap-2.5 p-3 bg-surface/60 border-b border-[var(--color-border)]" action="/Charge">
+        <div class="relative w-full max-w-xs">
+            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+            <input type="search" name="q" value="@query.Q" class="form-control w-full pl-9 text-[13px] py-1.5" placeholder="Ara: kiracı, alan…" />
+        </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <select name="spaceId" class="form-control w-56 text-xs font-medium">
-                <option value="">— Tüm Alanlar —</option>
-                @foreach (var space in Model.Spaces)
-                {
-                    <option value="@space.Id" selected="@(Model.SpaceId == space.Id ? "selected" : null)">@space.NamePath</option>
-                }
-            </select>
+            <uni-space-tree-select name="spaceId"
+                                   items="@spaceTreeItems"
+                                   value="@(Model.SpaceId?.ToString() ?? string.Empty)"
+                                   placeholder="Tüm Alanlar"
+                                   allow-clear="true"
+                                   size="sm"
+                                   class="w-56" />
 
-            <select name="tenantId" class="form-control w-44 text-xs font-medium">
-                <option value="">— Tüm Kiracılar —</option>
-                @foreach (var tenant in Model.Tenants)
-                {
-                    <option value="@tenant.Id" selected="@(query.TenantId == tenant.Id ? "selected" : null)">@tenant.DisplayName</option>
-                }
-            </select>
+            <uni-select name="tenantId"
+                        items="@tenantItems"
+                        value="@(query.TenantId?.ToString() ?? string.Empty)"
+                        placeholder="Tüm Kiracılar"
+                        allow-clear="true"
+                        size="sm"
+                        class="w-52" />
 
-            <select name="source" class="form-control w-32 text-xs font-medium">
-                <option value="">— Kaynak —</option>
-                <option value="lease" selected="@(query.Source == "lease" ? "selected" : null)">Sözleşme</option>
-                <option value="manuel" selected="@(query.Source == "manuel" ? "selected" : null)">Manuel</option>
-                <option value="reservation" selected="@(query.Source == "reservation" ? "selected" : null)">Rezervasyon</option>
-            </select>
+            <uni-select name="source"
+                        items="@sourceItems"
+                        value="@query.Source"
+                        placeholder="Kaynak"
+                        size="sm"
+                        class="w-36" />
 
-            <select name="year" class="form-control w-24 text-xs font-medium">
-                <option value="">— Yıl —</option>
-                @foreach (var year in Model.AvailableYears)
-                {
-                    <option value="@year" selected="@(query.Year == year ? "selected" : null)">@year</option>
-                }
-            </select>
+            <uni-select name="year"
+                        items="@yearItems"
+                        value="@(query.Year?.ToString() ?? string.Empty)"
+                        placeholder="Yıl"
+                        size="sm"
+                        class="w-28" />
 
             <div class="flex items-center gap-1.5">
                 <span class="text-xs font-medium text-muted">Vade:</span>
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                { "Name", "from" }, { "Value", query.From?.ToString("yyyy-MM-dd") ?? "" },
-                { "Mode", "date" }, { "Field", "from" }, { "Compact", true }, { "WrapperClass", "w-36" }
-            })
+                <uni-date-picker name="from"
+                                 value="@(query.From?.ToString("yyyy-MM-dd") ?? "")"
+                                 mode="date"
+                                 field="from"
+                                 compact="true"
+                                 class="w-36" />
                 <span class="text-muted">–</span>
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                { "Name", "to" }, { "Value", query.To?.ToString("yyyy-MM-dd") ?? "" },
-                { "Mode", "date" }, { "Field", "to" }, { "Compact", true }, { "WrapperClass", "w-36" }
-            })
+                <uni-date-picker name="to"
+                                 value="@(query.To?.ToString("yyyy-MM-dd") ?? "")"
+                                 mode="date"
+                                 field="to"
+                                 compact="true"
+                                 class="w-36" />
             </div>
 
             <div class="flex items-center gap-1.5">
                 <span class="text-xs font-medium text-muted">Borç:</span>
-                <input type="number" name="min" value="@query.Min?.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control w-24 text-xs font-medium" placeholder="En Az ₺" />
+                <input type="number" name="min" value="@query.Min?.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control w-24 text-[13px] py-1.5 px-2.5 tabular-nums" placeholder="En Az ₺" />
                 <span class="text-muted">–</span>
-                <input type="number" name="max" value="@query.Max?.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control w-24 text-xs font-medium" placeholder="En Çok ₺" />
+                <input type="number" name="max" value="@query.Max?.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01" class="form-control w-24 text-[13px] py-1.5 px-2.5 tabular-nums" placeholder="En Çok ₺" />
             </div>
 
             @if (status != "tum")
@@ -122,12 +138,12 @@
                 Filtrele
                 @if (activeFilterCount > 0)
                 {
-                    <span class="flex items-center justify-center min-w-[18px] h-[18px] bg-white/20 rounded-full text-[10px] font-bold">@activeFilterCount</span>
+                    <span class="flex items-center justify-center min-w-[18px] h-[18px] bg-white/20 rounded-full text-[10px] font-bold tabular-nums">@activeFilterCount</span>
                 }
             </button>
             @if (activeFilterCount > 0)
             {
-                <a href="/Charge@(status != "tum" ? $"?status={status}" : "")" class="btn btn-secondary btn-sm text-slate-500">Temizle</a>
+                <a href="/Charge@(status != "tum" ? $"?status={status}" : "")" class="btn btn-secondary btn-sm">Temizle</a>
             }
         </div>
     </form>
@@ -182,17 +198,15 @@
                     <tr @@click="open[@charge.Id] = !open[@charge.Id]" class="cursor-pointer transition-colors hover:bg-slate-50">
                         <td>
                             <div class="flex items-center gap-2">
-                                <span class="text-slate-300 transition-transform duration-200" :class="open[@charge.Id] ? 'rotate-180' : ''">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6" /></svg>
+                                <span class="text-slate-400 transition-transform duration-200" :class="open[@charge.Id] ? 'rotate-180' : ''">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                                 </span>
                                 @charge.PeriodStart.ToString("MMMM yyyy")
                             </div>
                         </td>
                         <td>@(charge.TenantDisplayName ?? "Toplantı Salonu Rez.")</td>
-                        <td>
-                            @(string.IsNullOrEmpty(charge.SpaceDisplay) ? "-" : charge.SpaceDisplay)
-                        </td>
-                        <td class="cell-center">@charge.DueDate.Tarih()</td>
+                        <td>@(string.IsNullOrEmpty(charge.SpaceDisplay) ? "-" : charge.SpaceDisplay)</td>
+                        <td class="cell-center tabular-nums">@charge.DueDate.Tarih()</td>
                         <td class="num">@charge.TotalAmount.Tl()</td>
                         <td class="num num-positive">@charge.PaidAmount.Tl()</td>
                         <td class="num @(remainingAmount > 0 ? "num-negative" : "num-positive")">@remainingAmount.Tl()</td>
@@ -208,8 +222,10 @@
                         </td>
                         <td><span class="badge @chargeSourceClass">@chargeSourceLabel</span></td>
                         <td @@click.stop="" class="num">
-                            <div class="flex gap-1 justify-end">
-                                <a href="/Charge/Details/@charge.Id.ToHashId()" class="btn btn-sm btn-secondary p-1" title="Detay"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg></a>
+                            <div class="flex gap-1 justify-end items-center">
+                                <uni-icon-btn href="/Charge/Details/@charge.Id.ToHashId()" tip="Detay" size="xs">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                                </uni-icon-btn>
                                 @if (canCreate && charge.Status != ChargeStatus.Paid && charge.Status != ChargeStatus.Cancelled)
                                 {
                                     <a href="/Payment/Create?chargeId=@charge.Id.ToHashId()" class="btn btn-sm btn-primary">Ödeme</a>
@@ -221,7 +237,7 @@
                         <td colspan="10" class="p-4 px-12">
                             @if (charge.LineItems.Any())
                             {
-                                <div class="text-[10px] font-bold text-slate-400 mb-3">Kalem Detayları</div>
+                                <div class="text-[11px] font-bold text-slate-500 mb-3">Kalem Detayları</div>
                                 <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
                                     <table class="w-full text-xs">
                                         <thead class="bg-slate-50 border-b border-slate-200">
@@ -259,11 +275,11 @@
                                                 };
                                                 <tr class="border-t border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
                                                     <td class="p-2 px-3 text-slate-600">@lineItem.Description</td>
-                                                    <td class="p-2 px-3 text-right text-slate-500">@lineItem.UnitValue.Tl()@(lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
-                                                    <td class="p-2 px-3 text-right font-semibold text-slate-600">@lineItem.Amount.Tl()</td>
-                                                    <td class="p-2 px-3 text-right text-slate-400/60">@lineItem.VatAmount.Tl()</td>
-                                                    <td class="p-2 px-3 text-right font-bold text-slate-700">@lineItem.TotalAmount.Tl()</td>
-                                                    <td class="p-2 px-3 text-center"><span class="badge @sourceClass text-[9px] font-bold">@sourceLabel.ToUpper()</span></td>
+                                                    <td class="p-2 px-3 text-right text-slate-500 tabular-nums">@lineItem.UnitValue.Tl()@(lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                                                    <td class="p-2 px-3 text-right font-semibold text-slate-600 tabular-nums">@lineItem.Amount.Tl()</td>
+                                                    <td class="p-2 px-3 text-right text-slate-400 tabular-nums">@lineItem.VatAmount.Tl()</td>
+                                                    <td class="p-2 px-3 text-right font-bold text-slate-700 tabular-nums">@lineItem.TotalAmount.Tl()</td>
+                                                    <td class="p-2 px-3 text-center"><span class="badge @sourceClass text-[10px]">@sourceLabel</span></td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -272,17 +288,17 @@
                             }
                             else
                             {
-                                <div class="text-xs text-muted italic">Kalem bilgisi bulunmuyor.</div>
+                                <div class="text-xs text-muted">Kalem bilgisi bulunmuyor.</div>
                             }
                         </td>
                     </tr>
                 }
                 @if (Model.Charges.Total == 0)
                 {
-                    <tr><td colspan="10" class="text-center py-16 text-muted italic">Filtreye uygun tahakkuk kaydı bulunamadı.</td></tr>
+                    <uni-empty-state colspan="10" icon="search" message="Filtreye uygun tahakkuk kaydı bulunamadı." />
                 }
             </tbody>
         </table>
     </div>
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="@pagination" />
 </div>

@@ -20,11 +20,14 @@
         previewUrl = Url.Action("PreAllocationPreview", "Lease")
     };
 }
-<script src="~/js/space-tree-picker.js" asp-append-version="true"></script>
+<script src="~/js/lease-space-select.js" asp-append-version="true"></script>
 <script>
-    window.leaseSpaceSelect = () => ({
-        ...window.spaceTreePicker(@Html.Raw(JsonSerializer.Serialize(config, jsonOptions))),
-        ...window.leasePreAllocationReminder(@Html.Raw(JsonSerializer.Serialize(config, jsonOptions))),
+    window.leaseSpaceSelect = () => {
+        const cfg = @Html.Raw(JsonSerializer.Serialize(config, jsonOptions));
+        return {
+        ...window.uniSpaceTreeSelect({ ...cfg, decorate: window.leaseBilledEntry(cfg) }),
+        ...window.leaseBilledAreas(),
+        ...window.leasePreAllocationReminder(cfg),
         hasKindChoice: @(kind is { IsVisible: true } ? "true" : "false"),
         sharedPage: @(kind?.IsShared == true ? "true" : "false"),
         normalUrl: @Html.Raw(JsonSerializer.Serialize(kind?.NormalUrl ?? string.Empty)),
@@ -34,5 +37,6 @@
             if (shared === this.sharedPage) return;
             window.location.href = shared ? this.sharedUrl : this.normalUrl;
         }
-    });
+        };
+    };
 </script>

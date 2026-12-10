@@ -6,15 +6,11 @@
     var payment = Model.Payment;
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <a href="/Payment/Details/@payment.Id.ToHashId()" class="text-xs text-muted no-underline inline-flex items-center gap-1 mb-2">← Ödeme @payment.PaymentNo</a>
-        <div class="page-title">Banka Hareketi Eşleştir</div>
-        <div class="page-subtitle">Bu ödemeye karşılık gelen banka hareketini seçin</div>
-    </div>
-</div>
+<uni-page-header title="Banka Hareketi Eşleştir"
+                 subtitle="Bu ödemeye karşılık gelen banka hareketini seçin"
+                 back-url="@($"/Payment/Details/{payment.Id.ToHashId()}")"
+                 back-text="@($"Ödeme {payment.PaymentNo}")" />
 
-<!-- Ödeme bilgileri -->
 <div class="card mb-5">
     <div class="section-title mb-3">Ödeme</div>
     <div class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3.5">
@@ -28,11 +24,11 @@
         </div>
         <div>
             <div class="detail-label">Ödeme Tarihi</div>
-            <div class="font-semibold">@payment.PaymentDate.Tarih()</div>
+            <div class="font-semibold tabular-nums">@payment.PaymentDate.Tarih()</div>
         </div>
         <div>
             <div class="detail-label">Tutar</div>
-            <div class="font-bold font-display text-lg">@payment.Amount.Tl(0)</div>
+            <div class="font-bold font-display text-lg tabular-nums">@payment.Amount.Tl(0)</div>
         </div>
         <div>
             <div class="detail-label">Mağaza</div>
@@ -41,9 +37,8 @@
     </div>
 </div>
 
-<!-- Aday hareketler -->
 <div class="card p-0 overflow-hidden">
-    <div class="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between">
+    <div class="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between flex-wrap gap-2">
         <div class="section-title m-0">Eşleşmemiş Banka Hareketleri (@Model.TransactionCandidates.Count)</div>
         @if (Model.TransactionCandidates.Any())
         {
@@ -74,32 +69,32 @@
                             int dayDifference = Math.Abs((transaction.TransactionDate - payment.PaymentDate).Days);
 
                             string matchLabel, matchClass, matchTooltip;
-                            if (exactAmount && dayDifference <= 15)      { matchLabel = "Yüksek"; matchClass = "badge-kirali"; matchTooltip = $"Tutar birebir eşleşiyor • Tarih farkı {dayDifference} gün (≤15)"; }
-                            else if (exactAmount)                   { matchLabel = "Orta";   matchClass = "badge-surek";  matchTooltip = $"Tutar birebir eşleşiyor • Tarih farkı {dayDifference} gün (>15)"; }
-                            else if (closeAmount && dayDifference <= 15)  { matchLabel = "Zayıf";  matchClass = "badge-bos";    matchTooltip = $"Tutar %2 toleransta • Tarih farkı {dayDifference} gün"; }
-                            else                                   { matchLabel = "Düşük";  matchClass = "badge-gecmis"; matchTooltip = $"Tutar farkı %2'den fazla veya tarih uzak ({dayDifference} gün)"; }
+                            if (exactAmount && dayDifference <= 15)      { matchLabel = "Yüksek"; matchClass = "badge-kirali"; matchTooltip = $"Tutar birebir eşleşiyor — Tarih farkı {dayDifference} gün (15 gün içinde)"; }
+                            else if (exactAmount)                        { matchLabel = "Orta";   matchClass = "badge-surek";  matchTooltip = $"Tutar birebir eşleşiyor — Tarih farkı {dayDifference} gün (15 günden fazla)"; }
+                            else if (closeAmount && dayDifference <= 15) { matchLabel = "Zayıf";  matchClass = "badge-bos";    matchTooltip = $"Tutar %2 toleransta — Tarih farkı {dayDifference} gün"; }
+                            else                                         { matchLabel = "Düşük";  matchClass = "badge-gecmis"; matchTooltip = $"Tutar farkı %2'den fazla veya tarih uzak ({dayDifference} gün)"; }
                             rowNumber++;
-                        <tr class="@(rowNumber == 1 ? "bg-green-50" : "")">
-                            <td class="font-semibold">@transaction.TransactionDate.Tarih()</td>
-                            <td class="max-w-[13.75rem] text-sm truncate">@transaction.Description</td>
-                            <td class="text-xs text-muted">@(transaction.SenderInfo ?? transaction.SenderIban ?? "—")</td>
-                            <td class="@(exactAmount ? "font-bold" : "font-normal")">
-                                @transaction.TransactionAmount.Tl(0)
-                                @if (!exactAmount)
-                                {
-                                    <span class="text-muted-sm"> (fark: @Math.Abs(transaction.TransactionAmount - payment.Amount).Tl(0))</span>
-                                }
-                            </td>
-                            <td><span class="badge @matchClass" data-tip="@matchTooltip">@matchLabel</span></td>
-                            <td>
-                                <form asp-permission="@PermissionCatalog.Payment.MatchBankTransaction" method="post" action="/BankTransaction/Match">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="PaymentId" value="@payment.Id" />
-                                    <input type="hidden" name="BankTransactionId" value="@transaction.Id" />
-                                    <button type="submit" class="btn btn-primary btn-sm">Eşleştir</button>
-                                </form>
-                            </td>
-                        </tr>
+                            <tr class="@(rowNumber == 1 ? "bg-success/5" : "")">
+                                <td class="font-semibold tabular-nums">@transaction.TransactionDate.Tarih()</td>
+                                <td class="max-w-[13.75rem] text-sm truncate">@transaction.Description</td>
+                                <td class="text-xs text-muted">@(transaction.SenderInfo ?? transaction.SenderIban ?? "—")</td>
+                                <td class="tabular-nums @(exactAmount ? "font-bold" : "font-normal")">
+                                    @transaction.TransactionAmount.Tl(0)
+                                    @if (!exactAmount)
+                                    {
+                                        <span class="text-xs text-muted"> (fark: @Math.Abs(transaction.TransactionAmount - payment.Amount).Tl(0))</span>
+                                    }
+                                </td>
+                                <td><span class="badge @matchClass" data-tip="@matchTooltip">@matchLabel</span></td>
+                                <td class="text-right">
+                                    <form asp-permission="@PermissionCatalog.Payment.MatchBankTransaction" method="post" action="/BankTransaction/Match">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="PaymentId" value="@payment.Id" />
+                                        <input type="hidden" name="BankTransactionId" value="@transaction.Id" />
+                                        <button type="submit" class="btn btn-primary btn-sm">Eşleştir</button>
+                                    </form>
+                                </td>
+                            </tr>
                         }
                     }
                 </tbody>
@@ -108,9 +103,6 @@
     }
     else
     {
-        <div class="p-8 text-center text-muted text-sm">
-            Eşleştirilmemiş banka hareketi bulunamadı. CSV içe aktarın ve tekrar deneyin.
-        </div>
+        <uni-empty-state message="Eşleştirilmemiş banka hareketi bulunamadı. CSV içe aktarın ve tekrar deneyin." />
     }
 </div>
-

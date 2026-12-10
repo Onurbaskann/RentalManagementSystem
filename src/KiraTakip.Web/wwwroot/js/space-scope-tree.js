@@ -1,10 +1,14 @@
 /*
- * Yetki kapsamı ağaç seçicisi (Views/Shared/_SpaceScopeTree.cshtml) için Alpine bileşeni.
+ * Yetki kapsamı ağaç seçicisi (<uni-scope-tree> / Views/Shared/Uni/_UniScopeTree.cshtml) için Alpine bileşeni.
  * Yalnız gösterir: bir ata işaretlenince torunlar "mirasla kapsamda" görünür ve gönderilmez (K14);
- * form yalnız işaretlenen en üst Id'leri gönderir. Kapsam ve doğrulama sunucudadır.
+ * form yalnız işaretlenen en üst Id'leri gönderir. Arama yapıldığında eşleşen düğümler ve üst dalları açık görünür.
  */
 (function () {
     'use strict';
+
+    function trLower(value) {
+        return (value || '').toString().toLocaleLowerCase('tr');
+    }
 
     window.spaceScopeTree = function (rawConfig) {
         let cfg = {};
@@ -15,7 +19,13 @@
             ready = false;
         }
         const parentById = {};
-        (cfg.nodes || []).forEach(node => { parentById[node.id] = node.parentId; });
+        const textById = {};
+        const allIds = [];
+        (cfg.nodes || []).forEach(node => {
+            parentById[node.id] = node.parentId;
+            textById[node.id] = trLower(node.text || '');
+            allIds.push(node.id);
+        });
 
         const ancestorsOf = id => {
             const out = [];
@@ -33,10 +43,35 @@
         return {
             scopeSelected: selected,
             scopeCollapsed: {},
+            scopeQuery: '',
 
+            get matchingMap() {
+                const q = trLower(this.scopeQuery.trim());
+                if (!q) return null;
+                const map = {};
+                allIds.forEach(id => {
+                    if ((textById[id] || '').includes(q)) {
+                        map[id] = true;
+                        ancestorsOf(id).forEach(aid => { map[aid] = true; });
+                    }
+                });
+                return map;
+            },
+
+            get hasMatches() {
+                const map = this.matchingMap;
+                if (!map) return allIds.length > 0;
+                return Object.keys(map).length > 0;
+            },
+
+            isCollapsed(id) { return !this.scopeQuery.trim() && !!this.scopeCollapsed[id]; },
             isInherited(id) { return ready && ancestorsOf(id).some(ancestor => this.scopeSelected[ancestor]); },
             isChecked(id, el) { return ready ? !!this.scopeSelected[id] || this.isInherited(id) : el.defaultChecked; },
-            isVisible(id) { return !ancestorsOf(id).some(ancestor => this.scopeCollapsed[ancestor]); },
+            isVisible(id) {
+                const map = this.matchingMap;
+                if (map) return !!map[id];
+                return !ancestorsOf(id).some(ancestor => this.scopeCollapsed[ancestor]);
+            },
             toggleCollapse(id) { this.scopeCollapsed[id] = !this.scopeCollapsed[id]; },
 
             toggleNode(id, checked) {

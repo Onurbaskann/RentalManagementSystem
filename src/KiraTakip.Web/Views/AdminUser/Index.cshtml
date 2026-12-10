@@ -11,40 +11,34 @@
         : PaginationModel.FromPaged(Model.InternalUsers, "/Admin/Users", paginationExtra);
 }
 
-<div class="page-header flex items-center justify-between">
-    <div><div class="page-title">Kullanıcı Yönetimi</div></div>
-    <a href="/Admin/Users/Invite" class="btn btn-primary">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+<uni-page-header title="Kullanıcı Yönetimi">
+    <a href="/Admin/Users/Invite" asp-permission="@PermissionCatalog.Invitation.Create" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Davet Gönder
     </a>
-</div>
+</uni-page-header>
 
-<div class="flex gap-1 border-b border-gray-200 mb-4">
-    <a href="/Admin/Users?tab=ic"
-       class="px-4 py-2 text-sm font-medium border-b-2 transition-colors @(tenantTab ? "border-transparent text-muted hover:text-gray-700" : "border-primary text-primary")">
+<div class="tabs" role="tablist">
+    <a href="/Admin/Users?tab=ic" role="tab" aria-selected="@(!tenantTab)" class="tab no-underline @(!tenantTab ? "tab-active" : "")">
         İç Kullanıcılar
-        <span class="ml-1.5 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">@Model.InternalUsers.Total</span>
+        <span class="ml-1.5 badge badge-bos text-[11px] tabular-nums">@Model.InternalUsers.Total</span>
     </a>
-    <a href="/Admin/Users?tab=tenant"
-       class="px-4 py-2 text-sm font-medium border-b-2 transition-colors @(tenantTab ? "border-primary text-primary" : "border-transparent text-muted hover:text-gray-700")">
+    <a href="/Admin/Users?tab=tenant" role="tab" aria-selected="@tenantTab" class="tab no-underline @(tenantTab ? "tab-active" : "")">
         Kiracı Kullanıcıları
-        <span class="ml-1.5 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">@Model.TenantUsers.Total</span>
+        <span class="ml-1.5 badge badge-bos text-[11px] tabular-nums">@Model.TenantUsers.Total</span>
     </a>
 </div>
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" action="/Admin/Users" class="table-toolbar">
+    <uni-toolbar action="/Admin/Users"
+                 search-name="q"
+                 search-value="@Model.Query.Q"
+                 placeholder="@(tenantTab ? "Ara: ad, e-posta, kiracı, rol…" : "Ara: ad, e-posta, rol…")"
+                 clear-url="@($"/Admin/Users?tab={Model.ActiveTab}&size={Model.Query.Size}")"
+                 total="@(tenantTab ? Model.TenantUsers.Total : Model.InternalUsers.Total)">
         <input type="hidden" name="tab" value="@Model.ActiveTab" />
         <input type="hidden" name="size" value="@Model.Query.Size" />
-        <input type="search" name="q" value="@Model.Query.Q" class="form-control toolbar-search"
-               placeholder="@(tenantTab ? "Ara: ad, e-posta, kiracı, rol…" : "Ara: ad, e-posta, rol…")" />
-        <button type="submit" class="btn btn-secondary">Ara</button>
-        @if (!string.IsNullOrWhiteSpace(Model.Query.Q))
-        {
-            <a href="/Admin/Users?tab=@Model.ActiveTab&size=@Model.Query.Size" class="btn btn-secondary">Temizle</a>
-        }
-        <span class="pagination-info ml-auto"><strong>@(tenantTab ? Model.TenantUsers.Total : Model.InternalUsers.Total)</strong> kayıt</span>
-    </form>
+    </uni-toolbar>
 
     <div class="table-wrapper">
         @if (!tenantTab)
@@ -69,9 +63,9 @@
                             else { <span class="badge badge-gecmis">Pasif</span> }
                         </td>
                         <td class="flex gap-1.5 justify-end">
-                            <a href="/Admin/Users/Edit/@user.Id" class="icon-btn" data-tip="Düzenle" aria-label="Düzenle">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
-                            </a>
+                            <uni-icon-btn href="/Admin/Users/Edit/@user.Id" tip="Düzenle">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                            </uni-icon-btn>
                             <form asp-permission="@PermissionCatalog.User.ToggleActive" method="post" action="/Admin/Users/ToggleActive/@user.Id"
                                   data-confirm="@(user.IsActive ? "Kullanıcı pasif yapılsın mı? Oturum açamaz." : "Kullanıcı aktif yapılsın mı?")" class="inline">
                                 @Html.AntiForgeryToken()
@@ -79,6 +73,10 @@
                             </form>
                         </td>
                     </tr>
+                }
+                @if (!Model.InternalUsers.Items.Any())
+                {
+                    <uni-empty-state colspan="5" icon="users" message="Aramaya uyan kullanıcı bulunamadı." />
                 }
                 </tbody>
             </table>
@@ -102,25 +100,23 @@
                         <td class="text-right"><a href="/Admin/Tenants/@user.TenantId.ToHashId()/Users" class="btn btn-sm btn-secondary">Yönet</a></td>
                     </tr>
                 }
+                @if (!Model.TenantUsers.Items.Any())
+                {
+                    <uni-empty-state colspan="6" icon="users" message="Aramaya uyan kullanıcı bulunamadı." />
+                }
                 </tbody>
             </table>
         }
     </div>
 
-    @if ((tenantTab && !Model.TenantUsers.Items.Any()) || (!tenantTab && !Model.InternalUsers.Items.Any()))
-    {
-        <div class="p-8 text-center text-slate-400 font-medium">Aramaya uyan kullanıcı bulunamadı.</div>
-    }
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="@pagination" />
 </div>
 
 @if (!tenantTab && Model.PendingInvitations.Any())
 {
     <div class="mt-6">
-        <div class="page-header">
-            <div class="page-title text-base">Bekleyen Davetler</div>
-            <div class="page-subtitle">@Model.PendingInvitations.Count adet gönderilmiş, yanıt bekleyen davet</div>
-        </div>
+        <uni-page-header title="Bekleyen Davetler"
+                         subtitle="@($"{Model.PendingInvitations.Count} adet gönderilmiş, yanıt bekleyen davet")" />
         <div class="card p-0 overflow-hidden">
             <div class="table-wrapper">
                 <table>
@@ -131,7 +127,7 @@
                         <tr>
                             <td>@invitation.Email</td>
                             <td class="text-sm text-muted">@(invitation.FullName ?? "—")</td>
-                            <td class="text-sm text-muted">@invitation.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="text-sm text-muted tabular-nums">@invitation.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</td>
                             <td class="flex gap-1.5 justify-end">
                                 <form asp-permission="@PermissionCatalog.Invitation.Resend" method="post" action="/Admin/Users/Invitation/Resend/@invitation.Id.ToHashId()" class="inline">
                                     @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-secondary">Yeniden Gönder</button>

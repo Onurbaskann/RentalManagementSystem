@@ -15,54 +15,56 @@
         ["RestructureTerminationDate"] = Model.TerminationDate.ToString("yyyy-MM-dd"),
         ["RestructureStartManual"] = startManual
     };
+    var dueDateRuleOptions = new List<UniOption>
+    {
+        new("1", "Sabit Ay Günü (ayın N'i)"),
+        new("2", "Dönem Başı + N Gün")
+    };
 }
 
 <div class="max-w-[1000px] mx-auto">
-    <div class="page-header">
-        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary transition-colors">← Gruba Dön</a>
-        <div class="page-title">Grubu Yeniden Yapılandır</div>
-        <div class="page-subtitle">Mevcut grubun sözleşmeleri fesih tarihiyle feshedilir; yeni kiracı ve m² payları ile onay bekleyen yeni bir grup açılır.</div>
-    </div>
+    <uni-page-header title="Grubu Yeniden Yapılandır"
+                     subtitle="Mevcut grubun sözleşmeleri fesih tarihiyle feshedilir; yeni kiracı ve m² payları ile onay bekleyen yeni bir grup açılır."
+                     back-url="@backUrl"
+                     back-text="Gruba Dön" />
 
-    <div x-data="leaseGroupForm()" x-init="init()" x-cloak>
+    <div x-data="leaseGroupForm()" x-init="init()" x-cloak @@datechanged="onPickerChanged($event)">
         <form action="@Url.Content("~/Lease/RestructureGroup")" method="post" asp-antiforgery="true" id="leaseGroupRestructureForm"
               asp-form-write-permission="@PermissionCatalog.Lease.RestructureGroup"
               x-on:submit="if (!confirm('Mevcut grubun tüm sözleşmeleri feshedilecek. Bu işlem geri alınamaz. Devam edilsin mi?')) $event.preventDefault(); else submitting = true">
             <div asp-validation-summary="All" class="form-error mb-3"></div>
-            <input type="hidden" name="GroupId" value="@Model.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+            <input type="hidden" name="GroupId" value="@Model.GroupId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
 
             <div class="card">
                 <div class="text-[15px] font-bold mb-3 pb-3 border-b border-[var(--color-border)] flex items-center gap-2">
-                    <span class="w-1.5 h-4 bg-red-600 rounded-full"></span><span>Mevcut Grubun Feshi</span>
+                    <span class="w-1.5 h-4 bg-danger rounded-full"></span>
+                    <span>Mevcut Grubun Feshi</span>
                 </div>
-                <div class="bg-primary/5 border border-primary/10 rounded-lg p-3 text-[13.5px] font-medium text-primary mb-4">
-                    @Model.SpacePath • @Model.SpaceArea.M2()
+                <div class="bg-primary/5 border border-primary/10 rounded-lg p-3 text-[13.5px] font-medium text-primary mb-4 tabular-nums">
+                    @Model.SpacePath — @Model.SpaceArea.M2()
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5" x-data="{ choice: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(reasonChoice))', other: '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(otherReason ? Model.TerminationReason : ""))' }">
                     <div class="form-group mb-0">
-                        <label class="form-label">Fesih Tarihi *</label>
-                        <input type="date" name="TerminationDate" class="form-control" x-model="terminationDate" required />
+                        <label class="form-label">Fesih Tarihi <span class="text-danger">*</span></label>
+                        <uni-date-picker name="TerminationDate" value="@Model.TerminationDate.ToString("yyyy-MM-dd")" mode="date" field="termination" />
                         <span asp-validation-for="TerminationDate" class="form-error"></span>
                     </div>
                     <div class="form-group mb-0">
-                        <label class="form-label">Fesih Nedeni *</label>
-                        <select class="form-control" x-model="choice">
-                            <option value="">— Seçiniz —</option>
-                            @foreach (var reason in reasons)
-                            {
-                                <option value="@reason">@reason</option>
-                            }
-                            <option value="Diğer">Diğer</option>
-                        </select>
+                        <label class="form-label">Fesih Nedeni <span class="text-danger">*</span></label>
+                        <uni-select items="@(reasons.Append("Diğer").Select(r => new UniOption(r, r)).ToList())"
+                                    placeholder="Seçiniz"
+                                    alpine-model="choice"
+                                    aria-label="Fesih nedeni" />
                         <span asp-validation-for="TerminationReason" class="form-error"></span>
                     </div>
                     <div class="form-group mb-0 md:col-span-2" x-show="choice === 'Diğer'" x-cloak>
-                        <label class="form-label">Nedeni belirtin *</label>
+                        <label class="form-label">Nedeni belirtin <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" maxlength="@LeaseInputRules.TerminationReasonMaxLength" x-model="other" placeholder="Fesih nedenini açıklayın" />
                     </div>
                     <input type="hidden" name="TerminationReason" :value="choice === 'Diğer' ? other : choice" />
                     <div class="form-group mb-0 md:col-span-2">
-                        <label class="form-label">Fesih Açıklaması</label>
+                        <label class="form-label" for="TerminationDescription">Fesih Açıklaması</label>
                         <textarea asp-for="TerminationDescription" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
                     </div>
                 </div>
@@ -70,42 +72,43 @@
 
             <div class="card mt-4">
                 <div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2">
-                    <span class="w-1.5 h-4 bg-primary rounded-full"></span><span>Yeni Grup: Süre ve Vade (tüm sözleşmeler için ortak)</span>
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Yeni Grup: Süre ve Vade (tüm sözleşmeler için ortak)</span>
                 </div>
                 <input type="hidden" name="SpaceId" value="@Model.SpaceId" />
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     <div class="form-group mb-0">
-                        <label class="form-label">Başlangıç Tarihi *</label>
-                        <input type="date" name="StartDate" class="form-control" x-model="startDate" :min="minStart()"
-                               @@input="startManual = true" required />
+                        <label class="form-label">Başlangıç Tarihi <span class="text-danger">*</span></label>
+                        <uni-date-picker name="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" mode="date" field="start" />
                         <div class="text-xs text-muted mt-1">En erken fesih tarihini izleyen gün.</div>
                         <span asp-validation-for="StartDate" class="form-error"></span>
                     </div>
                     <div class="form-group mb-0">
-                        <label class="form-label">Bitiş Tarihi *</label>
-                        <input type="date" name="EndDate" class="form-control" x-model="endDate" :min="startDate" required />
+                        <label class="form-label">Bitiş Tarihi <span class="text-danger">*</span></label>
+                        <uni-date-picker name="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" mode="date" field="end" />
                         <span asp-validation-for="EndDate" class="form-error"></span>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-3.5">
                     <div class="form-group mb-0">
-                        <label class="form-label">Vade Kuralı</label>
-                        <select asp-for="DueDateRuleType" class="form-control" x-model.number="dueDateRuleType">
-                            <option value="1">Sabit Ay Günü (ayın N'i)</option>
-                            <option value="2">Dönem Başı + N Gün</option>
-                        </select>
+                        <label class="form-label" for="DueDateRuleType">Vade Kuralı</label>
+                        <uni-select name="DueDateRuleType"
+                                    id="DueDateRuleType"
+                                    items="dueDateRuleOptions"
+                                    value="@(((int)Model.DueDateRuleType).ToString())"
+                                    alpine-model="dueDateRuleType" />
                     </div>
                     <div class="form-group mb-0">
-                        <label class="form-label">Vade Günü *</label>
-                        <input asp-for="DueDay" type="number" class="form-control" x-model.number="dueDay" />
+                        <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span></label>
+                        <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" />
                         <span asp-validation-for="DueDay" class="form-error"></span>
                     </div>
                 </div>
-                <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 p-3 mt-4">
+                <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-success/30 bg-success/5 p-3 mt-4">
                     <input asp-for="IsRentFree" type="checkbox" class="mt-1" x-model="isRentFree" />
                     <span>
-                        <strong class="block text-sm text-emerald-900">Bedelsiz sözleşme</strong>
-                        <span class="block text-xs text-emerald-800 mt-1">Kira bedeli tahakkuku oluşturulmaz. Depozito ve diğer borç kalemleri tanımlıysa uygulanmaya devam eder.</span>
+                        <strong class="block text-sm text-success">Bedelsiz sözleşme</strong>
+                        <span class="block text-xs text-slate-700 mt-1">Kira bedeli tahakkuku oluşturulmaz. Depozito ve diğer borç kalemleri tanımlıysa uygulanmaya devam eder.</span>
                     </span>
                 </label>
             </div>
@@ -116,17 +119,17 @@
 
             <div class="card mt-4">
                 <div class="form-group mb-0">
-                    <label class="form-label">Yeni Grup Açıklaması</label>
-                    <textarea asp-for="Description" class="form-control" rows="3" placeholder="Gruba ait ek açıklama..."></textarea>
+                    <label class="form-label" for="Description">Yeni Grup Açıklaması</label>
+                    <textarea asp-for="Description" class="form-control" rows="3" placeholder="Gruba ait ek açıklama…"></textarea>
                 </div>
             </div>
 
-            <div class="flex gap-3 mt-6">
+            <div class="uni-form-actions mt-6">
+                <a href="@backUrl" class="btn btn-secondary px-6">Vazgeç</a>
                 <button type="submit" class="btn btn-danger px-6 flex items-center gap-2"
                         asp-permission="@PermissionCatalog.Lease.RestructureGroup" :disabled="submitting || preSubmitBlocked()">
                     <span x-text="submitting ? 'Kaydediliyor…' : 'Feshet ve Yeni Grup Aç'"></span>
                 </button>
-                <a href="@backUrl" class="btn btn-secondary px-6">İptal</a>
             </div>
         </form>
     </div>

@@ -3,21 +3,24 @@
 @{
     ViewData["Title"] = "Sistem Ayarı Düzenle";
     ViewData["UseCentralFeedback"] = false;
+    var boolItems = new UniOption[]
+    {
+        new(SystemSettingDefinitions.BooleanTrue, "Evet"),
+        new(SystemSettingDefinitions.BooleanFalse, "Hayır")
+    };
 }
 
 <div class="max-w-[680px] mx-auto">
-    <div class="page-header">
-        <div>
-            <div class="page-title">Sistem Ayarı Düzenle</div>
-            <div class="page-subtitle">@Model.GroupDisplayName</div>
-        </div>
-    </div>
+    <uni-page-header title="Sistem Ayarı Düzenle"
+                     subtitle="@Model.GroupDisplayName"
+                     back-url="/Admin/SystemSetting"
+                     back-text="Sistem Ayarları" />
 
     <div class="card">
-        <div class="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div class="mb-5 rounded-lg border border-[var(--color-border)] bg-surface p-4">
             <div class="font-semibold text-slate-800">@Model.DisplayName</div>
             <div class="text-sm text-slate-600 mt-1">@Model.Description</div>
-            <div class="text-xs font-mono text-slate-400 mt-2">@Model.Key</div>
+            <div class="text-xs tabular-nums text-slate-400 mt-2">@Model.Key</div>
         </div>
 
         <form method="post"
@@ -27,36 +30,32 @@
             <input asp-for="Id" type="hidden" />
 
             <div class="form-group">
-                <label asp-for="Value" class="form-label">Değer <span class="text-red-500">*</span></label>
+                <label asp-for="Value" class="form-label">Değer <span class="text-danger">*</span></label>
                 @if (Model.InputKind == SystemSettingInputKind.Integer)
                 {
-                    <input asp-for="Value" type="number" min="@Model.MinimumValue" max="@Model.MaximumValue" class="form-control" />
+                    <input asp-for="Value" type="number" min="@Model.MinimumValue" max="@Model.MaximumValue" class="form-control tabular-nums" />
                 }
                 else if (Model.InputKind == SystemSettingInputKind.Boolean)
                 {
-                    <select asp-for="Value" class="form-control">
-                        <option value="@SystemSettingDefinitions.BooleanTrue">Evet</option>
-                        <option value="@SystemSettingDefinitions.BooleanFalse">Hayır</option>
-                    </select>
+                    <uni-select name="Value" id="Value" items="@boolItems" value="@Model.Value" />
                 }
                 else if (Model.InputKind == SystemSettingInputKind.Decimal)
                 {
                     <input asp-for="Value" type="number" step="any"
                            min="@Model.MinimumValue?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                            max="@Model.MaximumValue?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                           class="form-control" />
+                           class="form-control tabular-nums" />
                 }
                 else
                 {
                     <input asp-for="Value" type="text" class="form-control" />
                 }
-                <span asp-validation-for="Value" class="block whitespace-pre-line text-red-500 text-xs mt-1"></span>
+                <span asp-validation-for="Value" class="block whitespace-pre-line form-error mt-1"></span>
             </div>
 
-            <div class="flex gap-2 mt-5">
-                <button type="submit" class="btn btn-primary px-6" asp-permission="@PermissionCatalog.Parameter.Edit">Kaydet</button>
-                <a asp-controller="AdminSystemSetting" asp-action="Index" class="btn btn-secondary px-6">İptal</a>
-            </div>
+            <uni-form-actions cancel-url="/Admin/SystemSetting"
+                              submit-text="Kaydet"
+                              permission="@PermissionCatalog.Parameter.Edit" />
         </form>
     </div>
 </div>

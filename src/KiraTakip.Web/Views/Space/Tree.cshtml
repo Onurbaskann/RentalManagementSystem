@@ -46,22 +46,22 @@
     var occupancy = Model.Occupancy;
     var countedIds = Model.CountedUnitIds;
     var tableRows = countedIds.Contains(node.Id) ? descendants.Prepend(new SpaceDescendantRow(node, "Seçili alan")).ToList() : descendants.ToList();
-    var occupancyFilters = new (string Value, string Label)[]
+    var occupancyFilters = new UniOption[]
     {
-        (SpaceDisplay.FilterAll, "Tümü"),
-        (SpaceDisplay.OccupancyKey(SpaceOccupancyState.Empty), "Boş"),
-        (SpaceDisplay.OccupancyKey(SpaceOccupancyState.PreAllocated), "Ön tahsisli"),
-        (SpaceDisplay.OccupancyKey(SpaceOccupancyState.PartiallyOccupied), "Kısmen dolu"),
-        (SpaceDisplay.OccupancyKey(SpaceOccupancyState.Occupied), "Dolu"),
-        (SpaceDisplay.FilterExpiring, "Dolmak üzere")
+        new(SpaceDisplay.FilterAll, "Tümü"),
+        new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.Empty), "Boş"),
+        new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.PreAllocated), "Ön tahsisli"),
+        new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.PartiallyOccupied), "Kısmen dolu"),
+        new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.Occupied), "Dolu"),
+        new(SpaceDisplay.FilterExpiring, "Dolmak üzere")
     };
-    var usageFilters = new (string Value, string Label)[]
+    var usageFilters = new UniFilterTab[]
     {
-        (SpaceDisplay.FilterAll, "Tümü"),
-        (SpaceDisplay.UsageKey(SpaceUsage.Rentable), "Kiralanabilir"),
-        (SpaceDisplay.UsageKey(SpaceUsage.Reservable), "Rezerve edilebilir"),
-        (SpaceDisplay.UsageKey(SpaceUsage.NotRentable), "Kiralanamaz"),
-        (SpaceDisplay.FilterInactive, "Pasif")
+        new(SpaceDisplay.FilterAll, "Tümü"),
+        new(SpaceDisplay.UsageKey(SpaceUsage.Rentable), "Kiralanabilir"),
+        new(SpaceDisplay.UsageKey(SpaceUsage.Reservable), "Rezerve edilebilir"),
+        new(SpaceDisplay.UsageKey(SpaceUsage.NotRentable), "Kiralanamaz"),
+        new(SpaceDisplay.FilterInactive, "Pasif")
     };
     var listQuery = Model.ListQuery;
     Dictionary<string, string?> PagingExtra(TableQuery q, string nodeHash, string tabKey)
@@ -76,6 +76,11 @@
     var rateForm = Model.RateForm;
     var invalidMethod = ViewData.ModelState["CalculationMethod"] is { Errors.Count: > 0, AttemptedValue: { } method }
         && method != rateForm.CalculationMethod.ToString();
+    var rateCategoryOptions = Model.TenantCategoryNames.Select(c => new UniOption(c.Key.ToHashId(), c.Value)).ToList();
+    var rateChargeTypeOptions = Model.ChargeTypeNames.Select(c => new UniOption(c.Key.ToHashId(), c.Value)).ToList();
+    var rateMethodOptions = new[] { CalculationMethod.Fixed, CalculationMethod.M2 }
+        .Select(m => new UniOption(m.ToString(), SpaceDisplay.Method(m)))
+        .ToList();
     var unitText = ViewData.ModelState["UnitValue"] is { Errors.Count: > 0, AttemptedValue: { } unit } ? unit : null;
     var kdvText = ViewData.ModelState["KdvRate"] is { Errors.Count: > 0, AttemptedValue: { } kdv } ? kdv : null;
     var invariant = CultureInfo.InvariantCulture;
@@ -280,47 +285,41 @@
         }
         @if (showActions)
         {
-            <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false">
-                <button type="button" class="btn btn-secondary" x-on:click="open = !open" x-bind:aria-expanded="open" aria-haspopup="true">
-                    İşlemler
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="transition-transform duration-150" x-bind:class="open ? 'rotate-180' : ''" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                </button>
-                <div x-show="open" x-cloak class="absolute right-0 mt-1 w-48 dropdown-panel z-20 py-1">
-                    @if (selected.IsActive && canDeactivate)
+            <uni-action-menu label="İşlemler">
+                @if (selected.IsActive && canDeactivate)
+                {
+                    <form method="post" action="/Space/Deactivate/@selectedHash" data-confirm="@($"'{selected.Name}' ve tüm alt alanları pasifleştirilsin mi?")">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="RootId" value="@rootHash" />
+                        <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg>
+                            Pasifleştir
+                        </button>
+                    </form>
+                }
+                @if (!selected.IsActive && canActivate)
+                {
+                    <form method="post" action="/Space/Activate/@selectedHash" data-confirm="@($"'{selected.Name}' etkinleştirilsin mi? Alt alanlar tek tek açılmalıdır.")">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="RootId" value="@rootHash" />
+                        <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-success shrink-0" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                            Etkinleştir
+                        </button>
+                    </form>
+                }
+                @if (canDelete)
+                {
+                    @if ((selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate))
                     {
-                        <form method="post" action="/Space/Deactivate/@selectedHash" data-confirm="@($"'{selected.Name}' ve tüm alt alanları pasifleştirilsin mi?")">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="RootId" value="@rootHash" />
-                            <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg>
-                                Pasifleştir
-                            </button>
-                        </form>
+                        <div class="h-px bg-[var(--color-border)] my-1"></div>
                     }
-                    @if (!selected.IsActive && canActivate)
-                    {
-                        <form method="post" action="/Space/Activate/@selectedHash" data-confirm="@($"'{selected.Name}' etkinleştirilsin mi? Alt alanlar tek tek açılmalıdır.")">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="RootId" value="@rootHash" />
-                            <button type="submit" class="flex items-center gap-2 w-full text-left px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 transition-colors">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-success shrink-0" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
-                                Etkinleştir
-                            </button>
-                        </form>
-                    }
-                    @if (canDelete)
-                    {
-                        @if ((selected.IsActive && canDeactivate) || (!selected.IsActive && canActivate))
-                        {
-                            <div class="h-px bg-[var(--color-border)] my-1"></div>
-                        }
-                        <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="flex items-center gap-2 px-3 py-2 text-[13px] text-danger no-underline hover:bg-danger/10 transition-colors">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
-                            Sil
-                        </a>
-                    }
-                </div>
-            </div>
+                    <a href="/Space/Delete/@selectedHash?rootId=@rootHash" class="flex items-center gap-2 px-3 py-2 text-[13px] text-danger no-underline hover:bg-danger/10 transition-colors">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                        Sil
+                    </a>
+                }
+            </uni-action-menu>
         }
     </div>
 </div>
@@ -423,28 +422,14 @@
                 }
                 else
                 {
-                    <div class="empty-state empty-state-compact">
-                        <svg class="opacity-40" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                            <circle cx="12" cy="10" r="3" />
-                        </svg>
-                        <div class="text-sm">Bu alan için adres tanımlı değil.</div>
-                    </div>
+                    <uni-empty-state compact="true" icon="building" message="Bu alan için adres tanımlı değil." />
                 }
             </div>
             <div class="card">
                 <div class="card-title">Alan Özellikleri</div>
                 @if (attributesWithValue.Count == 0)
                 {
-                    <div class="empty-state empty-state-compact">
-                        <svg class="opacity-40" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                            <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
-                            <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
-                            <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
-                            <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
-                        </svg>
-                        <div class="text-sm">Tanımlı özellik değeri yok.</div>
-                    </div>
+                    <uni-empty-state compact="true" icon="sliders" message="Tanımlı özellik değeri yok." />
                 }
                 else
                 {
@@ -522,25 +507,15 @@
             }
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
-            <div class="relative w-[260px]">
+            <div class="relative w-full sm:w-[260px]">
                 <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8" />
                     <path d="m21 21-4.35-4.35" />
                 </svg>
                 <input type="search" x-model="q" placeholder="Alt ağaçta kod, ad veya kiracı ara" aria-label="Alt ağaçta ara" class="form-control w-full text-[13px] py-1.5 pl-8 pr-2.5" />
             </div>
-            <select x-model="occ" aria-label="Doluluk filtresi" class="form-control w-auto text-[13px] py-1.5 px-2.5">
-                @foreach (var option in occupancyFilters)
-                {
-                    <option value="@option.Value">@option.Label</option>
-                }
-            </select>
-            <div class="segmented-group" role="group" aria-label="Kullanım filtresi">
-                @foreach (var chip in usageFilters)
-                {
-                    <button type="button" x-on:click="use = '@chip.Value'" class="segmented-pill" x-bind:class="use === '@chip.Value' ? 'is-active' : ''">@chip.Label</button>
-                }
-            </div>
+            <uni-select items="@occupancyFilters" alpine-model="occ" aria-label="Doluluk filtresi" size="sm" class="w-auto" />
+            <uni-filter-tabs items="@usageFilters" alpine-model="use" aria-label="Kullanım filtresi" />
             <div x-show="view === 'list' && !searching && !filtering" x-cloak class="flex items-center gap-1">
                 <button type="button" x-on:click="setAll(true)" class="btn btn-sm btn-secondary">Tümünü Aç</button>
                 <button type="button" x-on:click="setAll(false)" class="btn btn-sm btn-secondary">Tümünü Kapat</button>
@@ -566,15 +541,7 @@
         @if (children.Count == 0)
         {
             <div class="card">
-                <div class="empty-state">
-                    <svg class="opacity-35" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <rect x="3" y="3" width="7" height="7" rx="1" />
-                        <rect x="14" y="3" width="7" height="7" rx="1" />
-                        <rect x="3" y="14" width="7" height="7" rx="1" />
-                        <rect x="14" y="14" width="7" height="7" rx="1" />
-                    </svg>
-                    <div class="text-sm">Bu alanın alt alanı yok.</div>
-                </div>
+                <uni-empty-state message="Bu alanın alt alanı yok." />
             </div>
         }
         else
@@ -702,12 +669,8 @@
                         </tbody>
                     </table>
                 </div>
-                <div x-show="(searching || filtering) && matchCount === 0" x-cloak class="empty-state">
-                    <svg class="opacity-35" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="m21 21-4.35-4.35" />
-                    </svg>
-                    <div class="text-sm">Aramanızla veya filtrenizle eşleşen alt alan bulunamadı.</div>
+                <div x-show="(searching || filtering) && matchCount === 0" x-cloak>
+                    <uni-empty-state icon="search" message="Aramanızla veya filtrenizle eşleşen alt alan bulunamadı." />
                 </div>
             </div>
         }
@@ -765,25 +728,13 @@
                             }
                             @if (!Model.LeasePage.Items.Any())
                             {
-                                <tr>
-                                    <td colspan="7">
-                                        <div class="empty-state empty-state-compact">
-                                            <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                                <polyline points="14 2 14 8 20 8" />
-                                                <line x1="16" y1="13" x2="8" y2="13" />
-                                                <line x1="16" y1="17" x2="8" y2="17" />
-                                            </svg>
-                                            <div class="text-sm">Bu alan ve alt alanları için sözleşme yok.</div>
-                                        </div>
-                                    </td>
-                                </tr>
+                                <uni-empty-state colspan="7" compact="true" icon="file" message="Bu alan ve alt alanları için sözleşme yok." />
                             }
                         </tbody>
                     </table>
                 </div>
             </div>
-            @await Html.PartialAsync("_Pagination", leasePagination)
+            <uni-pagination model="@leasePagination" />
         </div>
     }
 
@@ -840,25 +791,13 @@
                             }
                             @if (!Model.ReservationPage.Items.Any())
                             {
-                                <tr>
-                                    <td colspan="9">
-                                        <div class="empty-state empty-state-compact">
-                                            <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                                <rect x="3" y="4" width="18" height="18" rx="2" />
-                                                <line x1="16" y1="2" x2="16" y2="6" />
-                                                <line x1="8" y1="2" x2="8" y2="6" />
-                                                <line x1="3" y1="10" x2="21" y2="10" />
-                                            </svg>
-                                            <div class="text-sm">Bu alan ve alt alanları için rezervasyon yok.</div>
-                                        </div>
-                                    </td>
-                                </tr>
+                                <uni-empty-state colspan="9" compact="true" icon="calendar" message="Bu alan ve alt alanları için rezervasyon yok." />
                             }
                         </tbody>
                     </table>
                 </div>
             </div>
-            @await Html.PartialAsync("_Pagination", reservationPagination)
+            <uni-pagination model="@reservationPagination" />
         </div>
     }
 
@@ -917,7 +856,7 @@
                     this.parentUnit = cell && !cell.own && cell.parent ? String(cell.parent.unit) : '';
                     this.form.method = source ? source.method : 'Fixed';
                     this.form.unit = cell && cell.own ? String(cell.own.unit) : '';
-                    this.form.kdv = source ? String(source.kdv) : '';
+                    this.form.kdv = source ? String(source.kdv) : '@KiraTakip.Domain.Financial.VatPolicy.DefaultRate.ToString("0.##", invariant)';
                 },
                 pick(cat, ch) { this.form.cat = cat; this.form.ch = ch; this.picked = true; this.fill(); },
                 get activeCell() { return this.form ? this.state.cells[this.form.cat + '|' + this.form.ch] : null; }
@@ -1016,7 +955,7 @@
                         }
                         @if (!Model.Rates.Any())
                         {
-                            <tr><td colspan="6" class="text-center py-4 text-muted">Bu alan için tarife tanımlı değil.</td></tr>
+                            <uni-empty-state colspan="6" compact="true" message="Bu alan için tarife tanımlı değil." />
                         }
                     </tbody>
                 </table>
@@ -1040,34 +979,29 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                         <div class="form-group">
                             <label class="form-label">Kiracı Kategorisi</label>
-                            <select name="TenantCategoryId" class="form-control" x-model="form.cat" x-on:change="picked = true; fill()">
-                                @foreach (var category in Model.TenantCategoryNames)
-                                {
-                                    <option value="@category.Key.ToHashId()" selected="@(rateForm.TenantCategoryId == category.Key)">@category.Value</option>
-                                }
-                            </select>
+                            <uni-select name="TenantCategoryId"
+                                        items="@rateCategoryOptions"
+                                        value="@(rateForm.TenantCategoryId > 0 ? rateForm.TenantCategoryId.ToHashId() : string.Empty)"
+                                        alpine-model="form.cat"
+                                        x-on:change="picked = true; fill()" />
                             @Html.ValidationMessage("TenantCategoryId", null, new { @class = "form-error" })
                         </div>
                         <div class="form-group">
                             <label class="form-label">Borç Tipi</label>
-                            <select name="ChargeTypeId" class="form-control" x-model="form.ch" x-on:change="picked = true; fill()">
-                                @foreach (var chargeType in Model.ChargeTypeNames)
-                                {
-                                    <option value="@chargeType.Key.ToHashId()" selected="@(rateForm.ChargeTypeId == chargeType.Key)">@chargeType.Value</option>
-                                }
-                            </select>
+                            <uni-select name="ChargeTypeId"
+                                        items="@rateChargeTypeOptions"
+                                        value="@(rateForm.ChargeTypeId > 0 ? rateForm.ChargeTypeId.ToHashId() : string.Empty)"
+                                        alpine-model="form.ch"
+                                        x-on:change="picked = true; fill()" />
                             @Html.ValidationMessage("ChargeTypeId", null, new { @class = "form-error" })
                         </div>
                         <div class="form-group">
                             <label class="form-label">Hesaplama</label>
-                            <select name="CalculationMethod" class="form-control" x-model="form.method" required>
-                                @if (invalidMethod)
-                                {
-                                    <option value="" selected disabled>@(ViewData.ModelState["CalculationMethod"]!.AttemptedValue)</option>
-                                }
-                                <option value="@CalculationMethod.Fixed" selected="@(!invalidMethod && rateForm.CalculationMethod == CalculationMethod.Fixed)">@SpaceDisplay.Method(CalculationMethod.Fixed)</option>
-                                <option value="@CalculationMethod.M2" selected="@(!invalidMethod && rateForm.CalculationMethod == CalculationMethod.M2)">@SpaceDisplay.Method(CalculationMethod.M2)</option>
-                            </select>
+                            <uni-select name="CalculationMethod"
+                                        items="@rateMethodOptions"
+                                        value="@rateForm.CalculationMethod.ToString()"
+                                        alpine-model="form.method"
+                                        required="true" />
                             @Html.ValidationMessage("CalculationMethod", null, new { @class = "form-error" })
                         </div>
                         <div class="form-group">
@@ -1082,7 +1016,7 @@
                         </div>
                     </div>
                     <div class="text-xs text-muted mb-3">Aynı kategori ve borç tipi için kayıt varsa güncellenir.</div>
-                    <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditRate">Tarife Kaydet</button>
+                    <uni-form-actions submit-text="Tarife Kaydet" permission="@PermissionCatalog.Space.EditRate" />
                 </form>
             }
         </div>
@@ -1256,17 +1190,7 @@
                         }
                         @if (!Model.History.Any())
                         {
-                            <tr>
-                                <td colspan="4">
-                                    <div class="empty-state empty-state-compact">
-                                        <svg class="opacity-40" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                            <circle cx="12" cy="12" r="10" />
-                                            <polyline points="12 6 12 12 16 14" />
-                                        </svg>
-                                        <div class="text-sm">Tarihçe kaydı yok.</div>
-                                    </div>
-                                </td>
-                            </tr>
+                            <uni-empty-state colspan="4" compact="true" icon="clock" message="Tarihçe kaydı yok." />
                         }
                     </tbody>
                 </table>

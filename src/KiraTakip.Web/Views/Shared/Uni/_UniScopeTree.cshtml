@@ -1,0 +1,64 @@
+@using KiraTakip.Web.Models.ViewModels
+@model SpaceScopeTreeViewModel
+@{
+    const string fieldName = nameof(AdminUserEditViewModel.SelectedSpaceIds);
+    string[] indents = ["pl-0", "pl-4", "pl-8", "pl-12", "pl-16", "pl-20", "pl-24", "pl-28", "pl-32", "pl-36", "pl-40"];
+}
+<script src="~/js/space-scope-tree.js" asp-append-version="true"></script>
+<div data-config="@Model.ConfigJson" x-data="spaceScopeTree($el.dataset.config)" class="border border-[var(--color-border)] rounded-lg bg-white overflow-hidden">
+    @if (Model.Spaces.Count > 0)
+    {
+        <div class="p-2.5 border-b border-[var(--color-border)] bg-surface">
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                </svg>
+                <input type="search"
+                       x-model="scopeQuery"
+                       placeholder="Alan veya üst yol ara…"
+                       aria-label="Alan kapsam ağacında ara"
+                       class="form-control w-full text-[13px] py-1.5 pl-8 pr-2.5" />
+            </div>
+        </div>
+    }
+    <div class="max-h-[380px] overflow-y-auto p-2">
+        @foreach (var space in Model.Spaces)
+        {
+            <div class="@(indents[Math.Min(space.Depth, indents.Length - 1)])" x-show="isVisible(@space.SpaceId)">
+                <div class="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-surface transition-colors">
+                    @if (space.HasChildren)
+                    {
+                        <button type="button"
+                                class="w-5 h-5 shrink-0 inline-flex items-center justify-center rounded text-muted hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                x-on:click="toggleCollapse(@space.SpaceId)"
+                                :aria-label="isCollapsed(@space.SpaceId) ? 'Alt alanları aç' : 'Alt alanları kapat'">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                 class="transition-transform duration-150" :class="isCollapsed(@space.SpaceId) ? '' : 'rotate-90'" aria-hidden="true">
+                                <path d="m9 18 6-6-6-6" />
+                            </svg>
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="w-5 shrink-0"></span>
+                    }
+                    <label class="flex-1 min-w-0 flex items-center gap-2 cursor-pointer text-[13.5px]" title="@space.NamePath">
+                        <input type="checkbox" name="@fieldName" value="@space.SpaceId"
+                               @(space.Selected ? "checked" : "")
+                               :checked="isChecked(@space.SpaceId, $el)"
+                               :disabled="isInherited(@space.SpaceId)"
+                               x-on:change="toggleNode(@space.SpaceId, $event.target.checked)"
+                               class="w-4 h-4 rounded border-[var(--color-border)] accent-primary disabled:opacity-60" />
+                        <span class="font-medium truncate">@space.Name</span>
+                        <span class="badge badge-bos text-[10px] px-1.5 py-0 shrink-0" x-show="isInherited(@space.SpaceId)" x-cloak>Mirasla kapsamda</span>
+                    </label>
+                </div>
+            </div>
+        }
+        <div x-show="!hasMatches" x-cloak class="py-6 text-center text-xs text-muted">Aramanızla eşleşen alan bulunamadı.</div>
+    </div>
+    @if (Model.PreservedCount > 0)
+    {
+        <div class="px-3 py-2 border-t border-[var(--color-border)] bg-surface text-[12px] text-muted">Bu ekranda gösterilmeyen @Model.PreservedCount atama korunuyor.</div>
+    }
+</div>

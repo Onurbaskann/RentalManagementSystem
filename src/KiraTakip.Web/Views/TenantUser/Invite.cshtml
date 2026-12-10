@@ -15,7 +15,7 @@
 
     <div class="form-group"><label class="form-label">E-posta *</label><input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" /><span asp-validation-for="Email" class="form-error"></span></div>
     <div class="form-group"><label class="form-label">Ad Soyad</label><input asp-for="FullName" class="form-control" placeholder="Opsiyonel" /><span asp-validation-for="FullName" class="form-error"></span></div>
-    <div class="form-group"><label class="form-label">Rol *</label><select asp-for="RoleId" class="form-control"><option value="0">— Seçin —</option>@foreach (var role in Model.Roles) { <option value="@role.Id">@role.Name</option> }</select><span asp-validation-for="RoleId" class="form-error"></span></div>
+    <div class="form-group"><label class="form-label">Rol *</label><uni-select name="RoleId" id="RoleId" items="@(Model.Roles.Select(role => new UniOption(role.Id.ToString(), role.Name)).Prepend(new UniOption("0", "— Seçin —")).ToList())" value="@Model.RoleId.ToString()" /><span asp-validation-for="RoleId" class="form-error"></span></div>
     @if (Model.Spaces.Any())
     {
         <div class="form-group"><label class="form-label">Alan Erişimi <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span></label>

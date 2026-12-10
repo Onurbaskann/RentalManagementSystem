@@ -7,33 +7,35 @@
     string areaExpr = ViewData["AreaExpr"] as string ?? "spaceArea()";
 }
 <template x-for="(item, index) in @itemsExpr" :key="item.chargeTypeId">
-    <div class="bg-slate-50/50 border border-[var(--color-border)] rounded-xl p-4"
+    <div class="bg-surface/60 border border-[var(--color-border)] rounded-xl p-4"
          x-show="!isRentFree || String(item.chargeTypeCode || '').toUpperCase() !== 'KIRA'">
         <div class="flex justify-between gap-2 mb-3">
             <strong class="text-sm text-slate-800" x-text="item.chargeTypeName"></strong>
-            <span class="text-[10px] px-2 py-0.5 rounded font-bold bg-slate-800 text-white" x-text="sourceLabel(item.sourceType)"></span>
+            <span class="text-[10px] px-2 py-0.5 rounded font-bold bg-primary text-white" x-text="sourceLabel(item.sourceType)"></span>
         </div>
         <div class="grid grid-cols-3 gap-2 items-end">
             <div>
                 <label class="text-[10px] text-muted font-bold mb-1 block" x-text="item.calculationMethod == 2 ? '₺ / m²' : 'Tutar (₺)'"></label>
-                <input type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm"
+                <input type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm tabular-nums"
                        x-model.number="item.unitValue" @@input="item.isUserModified = true" :disabled="readOnly" />
             </div>
             <div>
                 <label class="text-[10px] text-muted font-bold mb-1 block">Yöntem</label>
-                <select class="form-control form-control-sm" x-model.number="item.calculationMethod"
-                    @@change="item.isUserModified = true" :disabled="readOnly">
-                    <option value="1">Sabit</option>
-                    <option value="2">m²</option>
-                </select>
+                <uni-select items="@(new List<UniOption> { new("1", "Sabit"), new("2", "m²") })"
+                            alpine-model="item.calculationMethod"
+                            model-number="true"
+                            alpine-disabled="readOnly"
+                            aria-label="Hesaplama yöntemi"
+                            size="sm"
+                            @@change="item.isUserModified = true" />
             </div>
             <div>
                 <label class="text-[10px] text-muted font-bold mb-1 block">KDV (%)</label>
-                <input type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm"
+                <input type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm tabular-nums"
                        x-model.number="item.vatRate" @@input="item.isUserModified = true" :disabled="readOnly" />
             </div>
         </div>
-        <div class="mt-2 text-xs text-indigo-700" x-show="item.calculationMethod == 2"
+        <div class="mt-2 text-xs text-primary font-medium tabular-nums" x-show="item.calculationMethod == 2"
              x-text="`${Number(item.unitValue || 0).toLocaleString('tr-TR')} ₺/m² × ${@(Html.Raw(areaExpr))} m² = ${@(Html.Raw(amountExpr)).toLocaleString('tr-TR')} ₺`"></div>
 
         <input type="hidden" :name="`@(Html.Raw(namePrefix))[${index}].ChargeTypeId`" :value="item.chargeTypeId" />

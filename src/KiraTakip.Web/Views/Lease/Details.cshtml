@@ -30,9 +30,6 @@
         _ => Model.SpaceStatus == OccupancyStatus.ExpiringSoon ? "Süresi Dolmak Üzere" : "Aktif"
     };
 
-    string gunBadgeCls = Model.RemainingDays <= 10 ? "day-badge-red" : Model.RemainingDays <= 30 ? "day-badge-amber" : "day-badge-green";
-    string gunMesaj = feshedildi ? "Sözleşme feshedildi." : Model.RemainingDays <= 0 ? "Sözleşme sona erdi." : Model.RemainingDays <= 30 ? "Süresi dolmak üzere!" : "Sözleşme aktif.";
-
     bool canUpdateDueDate = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateDueDate);
     bool canExtend = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Extend);
     bool canTerminate = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Terminate);
@@ -65,33 +62,38 @@
         .Select(t => (DateTime?)t.DueDate)
         .FirstOrDefault();
     string thkSagligiSinif = thkOdemeOrani >= 90 ? "text-success" : thkOdemeOrani >= 70 ? "text-warning-strong" : "text-danger";
-}
 
+    var dueDateRuleOptions = new List<UniOption>
+    {
+        new("1", "Sabit Ay Günü (ayın N'i)"),
+        new("2", "Dönem Başı + N Gün")
+    };
+}
 
 @if (feshedildi)
 {
-    <div class="alert-danger mb-4 text-[13.5px]">
-        Bu sözleşme <strong>@s.TerminationDate.Tarih()</strong> tarihinde feshedildi.
+    <uni-alert variant="danger" class="mb-4">
+        Bu sözleşme <strong class="tabular-nums">@s.TerminationDate.Tarih()</strong> tarihinde feshedildi.
         @if (!string.IsNullOrEmpty(s.TerminationReason))
         {
             <span> Neden: @s.TerminationReason</span>
         }
-    </div>
+    </uni-alert>
 }
 
 <div x-data="{
     showUzat: false,
     showFesih: false,
     showFesihConfirm: false,
-    fesihNedeniSecim: '' ,
+    fesihNedeniSecim: '',
     showYenidenUret: false,
     showVade: false,
 
     vadeKuraliTipi: @((int)s.DueDateRuleType),
     vadeGunu: @s.DueDay,
     tufeEnabled: false,
-    yeniBitisTarihi: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' ,
-    mevcutBitisTarihi: '@s.EndDate.ToString("yyyy-MM-dd")' ,
+    yeniBitisTarihi: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")',
+    mevcutBitisTarihi: '@s.EndDate.ToString("yyyy-MM-dd")',
     kdvEnabled: @(s.IsVatApplied ? "true" : "false"),
     tufeOrani: 25,
     kdvOrani: @Model.EffectiveVatRate.ToString(CultureInfo.InvariantCulture),
@@ -101,54 +103,52 @@
     get kdvDahilToplam() { return this.yeniKiraBedeli === null ? null : this.yeniKiraBedeli + this.kdvTutari; },
     formatTl(v) { return v === null ? '—' : new Intl.NumberFormat('tr-TR').format(v) + ' ₺'; },
     formatDate(iso) {
-    if (!iso) return '—';
-    const p = iso.split('-');
-    return `${p[2]}.${p[1]}.${p[0]}`;
+        if (!iso) return '—';
+        const p = iso.split('-');
+        return `${p[2]}.${p[1]}.${p[0]}`;
     },
     get uzatmaAy() {
-    if (!this.yeniBitisTarihi || !this.mevcutBitisTarihi) return 0;
-    const yeni = new Date(this.yeniBitisTarihi);
-    const eski = new Date(this.mevcutBitisTarihi);
-    return (yeni.getFullYear() - eski.getFullYear()) * 12 + (yeni.getMonth() - eski.getMonth());
+        if (!this.yeniBitisTarihi || !this.mevcutBitisTarihi) return 0;
+        const yeni = new Date(this.yeniBitisTarihi);
+        const eski = new Date(this.mevcutBitisTarihi);
+        return (yeni.getFullYear() - eski.getFullYear()) * 12 + (yeni.getMonth() - eski.getMonth());
     },
     get yillikBrut() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * 12; },
     get toplamUzatmaTutari() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * Math.max(this.uzatmaAy, 0); }
-    }">
+}" x-effect="if (!showFesih) showFesihConfirm = false">
 
-    <!-- Breadcrumb + Butonlar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <a href="/Lease" class="text-[12.5px] text-muted no-underline">← Sözleşmeler</a>
-        <div class="flex flex-wrap gap-2.5">
-            @if (canRegenerate && LeaseLifecycle.CanRegenerateCharges(s.Status))
-            {
-                <button class="btn btn-secondary" type="button" @@click="showYenidenUret = true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-4.43" /></svg>
-                    Tahakkuk Yeniden Üret
-                </button>
-            }
-            @if (canExtend && Model.GroupId == null && LeaseLifecycle.CanExtend(s.Status))
-            {
-                <button class="btn btn-amber" type="button" @@click="showUzat = true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
-                    Sözleşmeyi Uzat
-                </button>
-            }
-            @if (canTerminate && Model.GroupId == null && LeaseLifecycle.CanTerminate(s.Status))
-            {
-                <button class="btn btn-danger" type="button" @@click="showFesih = true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
-                    Sözleşmeyi Feshet
-                </button>
-            }
-        </div>
-    </div>
+    <uni-page-header title="@($"Sözleşme {s.LeaseNo}")" back-url="/Lease" back-text="Sözleşmeler">
+        @if (canRegenerate && LeaseLifecycle.CanRegenerateCharges(s.Status))
+        {
+            <button class="btn btn-secondary" type="button" @@click="showYenidenUret = true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-4.43" /></svg>
+                Tahakkuk Yeniden Üret
+            </button>
+        }
+        @if (canExtend && Model.GroupId == null && LeaseLifecycle.CanExtend(s.Status))
+        {
+            <button class="btn btn-amber" type="button" @@click="showUzat = true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
+                Sözleşmeyi Uzat
+            </button>
+        }
+        @if (canTerminate && Model.GroupId == null && LeaseLifecycle.CanTerminate(s.Status))
+        {
+            <button class="btn btn-danger" type="button" @@click="showFesih = true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                Sözleşmeyi Feshet
+            </button>
+        }
+    </uni-page-header>
 
     @if (Model.GroupId != null)
     {
-        <div class="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-950 text-sm flex flex-wrap items-center justify-between gap-3">
-            <div>Bu sözleşme paylaşımlı bir grubun parçasıdır; uzatma ve fesih grup düzeyinde yapılır.</div>
-            <a href="@Url.Action("Group", "Lease", new { id = Model.GroupId })" class="btn btn-sm btn-secondary">Gruba Git</a>
-        </div>
+        <uni-alert variant="info" class="mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span>Bu sözleşme paylaşımlı bir grubun parçasıdır; uzatma ve fesih grup düzeyinde yapılır.</span>
+                <a href="@Url.Action("Group", "Lease", new { id = Model.GroupId })" class="btn btn-sm btn-secondary">Gruba Git</a>
+            </div>
+        </uni-alert>
     }
 
     <!-- Ana Kart -->
@@ -172,12 +172,12 @@
                     </div>
                 </div>
                 <div class="flex flex-col gap-1.5">
-                    <div class="flex items-center gap-2 text-[13px]">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1 19.79 19.79 0 0 1 1.61 4.59 2 2 0 0 1 3.58 2.41h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.52 17z" /></svg>
+                    <div class="flex items-center gap-2 text-[13px] tabular-nums">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1 19.79 19.79 0 0 1 1.61 4.59 2 2 0 0 1 3.58 2.41h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.52 17z" /></svg>
                         @s.TenantPhone
                     </div>
                     <div class="flex items-center gap-2 text-[13px]">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
                         @s.TenantEmail
                     </div>
                 </div>
@@ -187,15 +187,18 @@
             </div>
 
             <!-- Sağ: Alan + Sözleşme Durumu -->
-            <div class="text-right">
+            <div class="md:text-right">
                 <div class="text-[11.5px] font-semibold text-muted mb-2.5">Alan</div>
                 <div class="font-display text-xl font-bold mb-1">@s.SpaceName</div>
-                <div class="text-[13px] text-muted mb-2.5">@s.SpacePath • Fiziksel @physicalArea.M2() · <span class="@(billedDiffers ? "font-semibold text-amber-800" : "")">@billedLabel @billedArea.M2()</span></div>
+                <div class="text-[13px] text-muted mb-2.5 tabular-nums">
+                    @s.SpacePath — Fiziksel @physicalArea.M2() /
+                    <span class="@(billedDiffers ? "font-semibold text-warning-strong" : "")">@billedLabel @billedArea.M2()</span>
+                </div>
                 <div class="mb-3">
                     <span class="badge @sozlesmeDurumBadgeCls text-[12.5px] px-3.5 py-1.5">@sozlesmeDurumLabel</span>
                     @if (s.IsRentFree)
                     {
-                        <span class="badge bg-emerald-100 text-emerald-800 text-[12.5px] px-3.5 py-1.5 ml-1">Bedelsiz</span>
+                        <uni-badge tone="success" class="text-[12.5px] px-3.5 py-1.5 ml-1">Bedelsiz</uni-badge>
                     }
                 </div>
             </div>
@@ -209,26 +212,26 @@
             <div class="card-title">Kira Bedeli</div>
             @if (s.IsRentFree)
             {
-                <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                    <div class="font-display text-[22px] font-bold text-emerald-700">Bedelsiz</div>
-                    <div class="mt-1 text-xs text-emerald-800">Kira bedeli tahakkuku oluşturulmaz.</div>
+                <div class="mt-3 rounded-lg border border-success/30 bg-success/5 p-3">
+                    <div class="font-display text-[22px] font-bold text-success">Bedelsiz</div>
+                    <div class="mt-1 text-xs text-slate-700">Kira bedeli tahakkuku oluşturulmaz.</div>
                 </div>
             }
             else
             {
                 <div class="mt-2.5">
                     <div class="text-xs text-muted mb-0.5">Aylık (KDV Hariç)</div>
-                    <div class="font-display text-[26px] font-bold text-primary">@aylikBedel.Tl()</div>
+                    <div class="font-display text-[26px] font-bold text-primary tabular-nums">@aylikBedel.Tl()</div>
                 </div>
                 @if (s.IsVatApplied)
                 {
-                    <div class="mt-2 pt-2 border-t border-[var(--color-border)]">
+                    <div class="mt-2 pt-2 border-t border-[var(--color-border)] tabular-nums">
                         <div class="text-[11.5px] text-muted mb-0.5">KDV (@Model.EffectiveVatRate.Yuzde(0))</div>
                         <div class="text-sm font-semibold">+ @aylikKdv.Tl()</div>
                         <div class="text-xs text-muted mt-1">KDV Dahil: <strong>@((aylikBedel + aylikKdv).Tl())</strong></div>
                     </div>
                 }
-                <div class="mt-2 pt-2 border-t border-[var(--color-border)]">
+                <div class="mt-2 pt-2 border-t border-[var(--color-border)] tabular-nums">
                     <div class="text-[11.5px] text-muted mb-0.5">Yıllık</div>
                     <div class="text-base font-bold">@Model.AnnualAmount.Tl()</div>
                 </div>
@@ -242,13 +245,13 @@
                 <div class="card-title">Sözleşme Süresi</div>
                 <span class="badge @sozlesmeDurumBadgeCls text-[11px]">@sozlesmeDurumLabel</span>
             </div>
-            <div class="mt-2.5 flex items-center gap-2 text-[13px] font-medium">
+            <div class="mt-2.5 flex items-center gap-2 text-[13px] font-medium tabular-nums">
                 <span>@s.StartDate.Tarih()</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted flex-shrink-0" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
                 <span>@s.EndDate.Tarih()</span>
             </div>
             <div class="mt-3.5">
-                <div class="flex justify-between text-[11.5px] text-muted mb-1">
+                <div class="flex justify-between text-[11.5px] text-muted mb-1 tabular-nums">
                     <span>Geçen süre</span>
                     <span>@Model.DurationPercentage.Yuzde(0)</span>
                 </div>
@@ -256,7 +259,7 @@
                     <div class="progress-fill @(Model.DurationPercentage > 85 ? "progress-fill-amber" : "")" style="width:@Model.DurationPercentage.Yuzde(0).TrimStart('%')%;"></div>
                 </div>
             </div>
-            <div class="mt-2.5 flex items-baseline justify-between">
+            <div class="mt-2.5 flex items-baseline justify-between tabular-nums">
                 <div class="text-xs text-muted">Toplam @((int)(s.EndDate - s.StartDate).TotalDays) gün</div>
                 <div class="text-[13px] font-semibold @(feshedildi || Model.RemainingDays <= 0 ? "text-danger" : Model.RemainingDays <= 30 ? "text-warning-strong" : "text-success")">
                     @if (feshedildi)
@@ -265,7 +268,6 @@
                     }
                     else
                     {
-
                         <span>@Math.Max(0, Model.RemainingDays) gün kaldı</span>
                     }
                 </div>
@@ -273,7 +275,7 @@
             <div class="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
                 <div>
                     <div class="text-[11.5px] text-muted">Vade Kuralı</div>
-                    <div class="text-[13px] font-semibold mt-0.5">
+                    <div class="text-[13px] font-semibold mt-0.5 tabular-nums">
                         @if (s.DueDateRuleType == DueDateRuleType.FixedDayOfMonth)
                         {
                             <span>Her ayın @s.DueDay</span><span>'i</span>
@@ -295,27 +297,27 @@
         <div class="card">
             <div class="flex items-center justify-between">
                 <div class="card-title">Tahakkuk Sağlığı</div>
-                <span class="text-[11px] text-muted">@thkToplamSayi tahakkuk</span>
+                <span class="text-[11px] text-muted tabular-nums">@thkToplamSayi tahakkuk</span>
             </div>
             @if (thkToplamSayi == 0)
             {
-                <div class="mt-4 text-center text-muted text-[13px] italic py-6">Henüz tahakkuk üretilmedi.</div>
+                <uni-empty-state compact="true" icon="clock" message="Henüz tahakkuk üretilmedi." class="mt-3" />
             }
             else
             {
                 <div class="mt-2.5 flex items-baseline gap-2">
-                    <div class="font-display text-[40px] font-bold leading-none @thkSagligiSinif">
+                    <div class="font-display text-[40px] font-bold leading-none tabular-nums @thkSagligiSinif">
                         @thkOdemeOrani.Yuzde(0)
                     </div>
                     <div class="text-[12px] text-muted">ödeme oranı</div>
                 </div>
 
-                <div class="mt-3.5 flex flex-col gap-2">
+                <div class="mt-3.5 flex flex-col gap-2 tabular-nums">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full flex-shrink-0 bg-emerald-500"></span>
+                            <span class="w-2 h-2 rounded-full flex-shrink-0 bg-success"></span>
                             <span class="text-[12px] text-muted">Ödendi</span>
-                            <span class="text-[10.5px] text-muted bg-slate-100 px-1.5 py-0.5 rounded-full font-medium">@thkOdenenSayi</span>
+                            <span class="text-[10.5px] text-muted bg-surface px-1.5 py-0.5 rounded-full font-medium">@thkOdenenSayi</span>
                         </div>
                         <span class="text-[13px] font-semibold">@thkOdenenTutar.Tl()</span>
                     </div>
@@ -324,16 +326,16 @@
                         <div class="flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full flex-shrink-0 bg-slate-400"></span>
                             <span class="text-[12px] text-muted">Bekleyen</span>
-                            <span class="text-[10.5px] text-muted bg-slate-100 px-1.5 py-0.5 rounded-full font-medium">@thkBekleyenSayi</span>
+                            <span class="text-[10.5px] text-muted bg-surface px-1.5 py-0.5 rounded-full font-medium">@thkBekleyenSayi</span>
                         </div>
                         <span class="text-[13px] font-semibold">@thkBekleyenTutar.Tl()</span>
                     </div>
 
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full flex-shrink-0 bg-red-600"></span>
+                            <span class="w-2 h-2 rounded-full flex-shrink-0 bg-danger"></span>
                             <span class="text-[12px] text-muted">Geciken</span>
-                            <span class="text-[10.5px] px-1.5 py-0.5 rounded-full font-medium @(thkGecikenSayi > 0 ? "bg-red-50 text-danger" : "bg-slate-100 text-muted")">@thkGecikenSayi</span>
+                            <span class="text-[10.5px] px-1.5 py-0.5 rounded-full font-medium @(thkGecikenSayi > 0 ? "bg-danger/10 text-danger" : "bg-surface text-muted")">@thkGecikenSayi</span>
                         </div>
                         <span class="text-[13px] font-semibold @(thkGecikenSayi > 0 ? "text-danger" : "")">@thkGecikenTutar.Tl()</span>
                     </div>
@@ -342,7 +344,7 @@
                 <div class="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
                     <div>
                         <div class="text-[11.5px] text-muted">Sonraki Vade</div>
-                        <div class="text-[13px] font-semibold mt-0.5">
+                        <div class="text-[13px] font-semibold mt-0.5 tabular-nums">
                             @thkSonrakiVade.Tarih()
                         </div>
                     </div>
@@ -351,28 +353,30 @@
                         <button type="button" class="btn btn-sm btn-secondary inline-flex items-center gap-1"
                                 onclick="document.querySelector('#lease-tabs [data-tab=&quot;odemeler&quot;]').click(); document.getElementById('lease-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });">
                             Ödemelere Git
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
                         </button>
                     }
                 </div>
             }
         </div>
-
-        @{
-            int? mbSayisi = ViewBag.ManualChargeCount;
-            decimal? mbKalan = ViewBag.ManualChargeRemaining;
-        }
-        @if (mbSayisi.HasValue && mbSayisi.Value > 0)
-        {
-            <div class="card mt-3 flex items-center justify-between gap-3 py-3">
-                <div class="flex items-center gap-2 text-[13px] text-slate-600">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-amber-500 flex-shrink-0"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
-                    <span>Bu sözleşmeyle ilgili <strong>@mbSayisi manuel borç</strong> (@mbKalan.Tl() kalan)</span>
-                </div>
-                <a href="/ManualCharge?leaseId=@Model.Lease.Id.ToHashId()&status=bekliyor" class="btn btn-sm btn-secondary flex-shrink-0">Görüntüle →</a>
-            </div>
-        }
     </div>
+
+    @{
+        int? mbSayisi = ViewBag.ManualChargeCount;
+        decimal? mbKalan = ViewBag.ManualChargeRemaining;
+    }
+    @if (mbSayisi.HasValue && mbSayisi.Value > 0)
+    {
+        <uni-alert variant="warning" class="mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="tabular-nums">Bu sözleşmeyle ilgili <strong>@mbSayisi manuel borç</strong> (@mbKalan.Tl() kalan)</span>
+                <a href="/ManualCharge?leaseId=@Model.Lease.Id.ToHashId()&status=bekliyor" class="btn btn-sm btn-secondary flex-shrink-0 inline-flex items-center gap-1">
+                    Görüntüle
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                </a>
+            </div>
+        </uni-alert>
+    }
 
     <!-- Aylık Tahakkuk Kalemleri -->
     @if (Model.CurrentLineItems.Any())
@@ -388,9 +392,9 @@
                     <div class="text-[11.5px] text-muted mt-0.5">İlk/son ay kıst uygulanır</div>
                 </div>
             </div>
-            <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div class="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
                 <table class="w-full text-xs">
-                    <thead class="bg-slate-50 border-b border-slate-200">
+                    <thead class="bg-surface border-b border-[var(--color-border)]">
                         <tr class="text-slate-500 font-bold text-[10px]">
                             <th class="p-2 px-3 text-left">Açıklama</th>
                             <th class="p-2 px-3 text-left">Hesaplama</th>
@@ -400,22 +404,21 @@
                             <th class="p-2 px-3 text-right">Toplam</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="tabular-nums">
                         @foreach (var k in Model.CurrentLineItems)
                         {
-                            <tr class="border-t border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
+                            <tr class="border-t border-slate-100 last:border-0 hover:bg-surface/60 transition-colors">
                                 <td class="p-2 px-3 text-slate-600 font-medium">@k.ChargeType.Name</td>
                                 <td class="p-2 px-3 text-slate-400">@(k.CalculationMethod == CalculationMethod.M2 ? "m² Bazlı" : "Sabit")</td>
                                 <td class="p-2 px-3 text-right text-slate-500">@k.UnitValue.Tl()@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
                                 <td class="p-2 px-3 text-right font-semibold text-slate-600">@k.Amount.Tl()</td>
-                                <td class="p-2 px-3 text-right text-slate-400/60">
+                                <td class="p-2 px-3 text-right text-muted">
                                     @if (k.KdvRate > 0)
                                     {
-                                        <span>@k.KdvRate.Yuzde(0) → @k.KdvAmount.Tl()</span>
+                                        <span>@k.KdvRate.Yuzde(0) (@k.KdvAmount.Tl())</span>
                                     }
                                     else
                                     {
-
                                         <span>—</span>
                                     }
                                 </td>
@@ -423,11 +426,11 @@
                             </tr>
                         }
                     </tbody>
-                    <tfoot class="bg-slate-50 border-t-2 border-slate-200">
+                    <tfoot class="bg-surface border-t-2 border-[var(--color-border)] tabular-nums">
                         <tr class="font-bold text-[10px] text-slate-500">
                             <td colspan="3" class="p-2 px-3">Toplam</td>
                             <td class="p-2 px-3 text-right text-slate-600">@Model.CurrentLineItems.Sum(k => k.Amount).Tl()</td>
-                            <td class="p-2 px-3 text-right text-slate-400/60">@Model.CurrentLineItems.Sum(k => k.KdvAmount).Tl()</td>
+                            <td class="p-2 px-3 text-right text-muted">@Model.CurrentLineItems.Sum(k => k.KdvAmount).Tl()</td>
                             <td class="p-2 px-3 text-right text-slate-700">@Model.CurrentLineItems.Sum(k => k.TotalAmount).Tl()</td>
                         </tr>
                     </tfoot>
@@ -462,7 +465,7 @@
                         {
                             <div class="px-4 py-3 border-b border-[var(--color-border)]">
                                 <div class="detail-label">@label</div>
-                                <div class="text-sm font-medium">@value</div>
+                                <div class="text-sm font-medium tabular-nums">@value</div>
                             </div>
                         }
                     }
@@ -491,7 +494,7 @@
                 </div>
                 @if (!string.IsNullOrEmpty(s.Description))
                 {
-                    <div class="px-4 py-3.5 bg-slate-50 rounded-b-xl">
+                    <div class="px-4 py-3.5 bg-surface rounded-b-xl">
                         <div class="detail-label mb-1.5">Açıklama</div>
                         <div class="text-sm leading-relaxed">@s.Description</div>
                     </div>
@@ -512,15 +515,15 @@
                             </div>
                             <div>
                                 <div class="text-xs text-muted">Fiziksel alan (yüzölçümü)</div>
-                                <div class="text-[15px] font-semibold">@physicalArea.M2()</div>
+                                <div class="text-[15px] font-semibold tabular-nums">@physicalArea.M2()</div>
                             </div>
                             <div>
                                 <div class="text-xs text-muted">Tip</div>
                                 <div class="text-[15px] font-semibold">@(s.Area?.SnapshotTypeName)</div>
                             </div>
-                            <div class="@(billedDiffers ? "rounded bg-amber-50 px-2 py-1" : "")">
+                            <div class="@(billedDiffers ? "rounded bg-warning/10 px-2 py-1" : "")">
                                 <div class="text-xs text-muted">@(isGroupLease ? "Kiracı payı" : "Faturalanan alan")</div>
-                                <div class="text-[15px] font-semibold @(billedDiffers ? "text-amber-800" : "")">@billedArea.M2()@(billedDiffers ? " · fiziksel alandan farklı" : "")</div>
+                                <div class="text-[15px] font-semibold tabular-nums @(billedDiffers ? "text-warning-strong" : "")">@billedArea.M2()@(billedDiffers ? " (fiziksel alandan farklı)" : "")</div>
                             </div>
                         </div>
                     </div>
@@ -531,12 +534,11 @@
         <!-- Tab 3: Geçmiş Sözleşmeler -->
         <div class="tab-content">
             <div class="flex flex-col gap-6">
-                <!-- Bölüm 1: Bu Alana Ait Diğer Sözleşmeler -->
                 <div>
-                    <div class="text-[13px] font-semibold text-slate-700 mb-2">Bu Alana Ait Diğer Sözleşmeler <span class="text-muted font-normal">(@Model.PreviousLeases.Count)</span></div>
+                    <div class="text-[13px] font-semibold text-slate-700 mb-2">Bu Alana Ait Diğer Sözleşmeler <span class="text-muted font-normal tabular-nums">(@Model.PreviousLeases.Count)</span></div>
                     @if (!Model.PreviousLeases.Any())
                     {
-                        <div class="card text-center text-muted p-6 text-[13px]">Bu alana ait başka sözleşme yok.</div>
+                        <div class="card"><uni-empty-state compact="true" icon="file" message="Bu alana ait başka sözleşme yok." /></div>
                     }
                     else
                     {
@@ -559,12 +561,12 @@
                                             bool gFesih = gs.Status == LeaseStatus.Terminated;
                                             var gsDetailsUrl = $"/Lease/Details/{gs.Id.ToHashId()}";
                                             <tr data-href="@gsDetailsUrl"
-                                                class="cursor-pointer hover:bg-slate-50 transition-colors"
+                                                class="cursor-pointer hover:bg-surface/60 transition-colors"
                                                 @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                                 <td class="font-semibold"><a href="@gsDetailsUrl" class="cell-link">@gs.TenantDisplayName</a></td>
-                                                <td>@gs.StartDate.ToString("dd.MM.yyyy")</td>
-                                                <td>@gs.EndDate.ToString("dd.MM.yyyy")</td>
-                                                <td class="num">@(gs.IsRentFree ? "Bedelsiz" : $"{gs.MonthlyAmount:N0} ₺")</td>
+                                                <td class="tabular-nums">@gs.StartDate.ToString("dd.MM.yyyy")</td>
+                                                <td class="tabular-nums">@gs.EndDate.ToString("dd.MM.yyyy")</td>
+                                                <td class="num tabular-nums">@(gs.IsRentFree ? "Bedelsiz" : $"{gs.MonthlyAmount:N0} ₺")</td>
                                                 <td>
                                                     @if (gFesih)
                                                     {
@@ -572,12 +574,10 @@
                                                     }
                                                     else if (gAktif)
                                                     {
-
                                                         <span class="badge badge-kirali">Aktif</span>
                                                     }
                                                     else
                                                     {
-
                                                         <span class="badge badge-gecmis">Geçmiş</span>
                                                     }
                                                 </td>
@@ -590,12 +590,11 @@
                     }
                 </div>
 
-                <!-- Bölüm 2: Bu Kiracı İçin Diğer Sözleşmeler -->
                 <div>
-                    <div class="text-[13px] font-semibold text-slate-700 mb-2">Bu Kiracı İçin Diğer Sözleşmeler <span class="text-muted font-normal">(@Model.TenantOtherLeases.Count)</span></div>
+                    <div class="text-[13px] font-semibold text-slate-700 mb-2">Bu Kiracı İçin Diğer Sözleşmeler <span class="text-muted font-normal tabular-nums">(@Model.TenantOtherLeases.Count)</span></div>
                     @if (!Model.TenantOtherLeases.Any())
                     {
-                        <div class="card text-center text-muted p-6 text-[13px]">Bu kiracıya ait başka sözleşme yok.</div>
+                        <div class="card"><uni-empty-state compact="true" icon="file" message="Bu kiracıya ait başka sözleşme yok." /></div>
                     }
                     else
                     {
@@ -604,7 +603,7 @@
                                 <table>
                                     <thead>
                                         <tr>
-                                            <th>Birim</th>
+                                            <th>Alan</th>
                                             <th>Başlangıç</th>
                                             <th>Bitiş</th>
                                             <th class="num">Aylık Bedel</th>
@@ -618,12 +617,12 @@
                                             bool kFesih = ks.Status == LeaseStatus.Terminated;
                                             var ksDetailsUrl = $"/Lease/Details/{ks.Id.ToHashId()}";
                                             <tr data-href="@ksDetailsUrl"
-                                                class="cursor-pointer hover:bg-slate-50 transition-colors"
+                                                class="cursor-pointer hover:bg-surface/60 transition-colors"
                                                 @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                                 <td class="font-semibold"><a href="@ksDetailsUrl" class="cell-link">@ks.SpacePath</a></td>
-                                                <td>@ks.StartDate.ToString("dd.MM.yyyy")</td>
-                                                <td>@ks.EndDate.ToString("dd.MM.yyyy")</td>
-                                                <td class="num">@(ks.IsRentFree ? "Bedelsiz" : $"{ks.MonthlyAmount:N0} ₺")</td>
+                                                <td class="tabular-nums">@ks.StartDate.ToString("dd.MM.yyyy")</td>
+                                                <td class="tabular-nums">@ks.EndDate.ToString("dd.MM.yyyy")</td>
+                                                <td class="num tabular-nums">@(ks.IsRentFree ? "Bedelsiz" : $"{ks.MonthlyAmount:N0} ₺")</td>
                                                 <td>
                                                     @if (kFesih)
                                                     {
@@ -631,12 +630,10 @@
                                                     }
                                                     else if (kAktif)
                                                     {
-
                                                         <span class="badge badge-kirali">Aktif</span>
                                                     }
                                                     else
                                                     {
-
                                                         <span class="badge badge-gecmis">Geçmiş</span>
                                                     }
                                                 </td>
@@ -655,7 +652,7 @@
         <div class="tab-content">
             @if (!s.ActivityLog.Any())
             {
-                <div class="card text-center text-muted p-8">İşlem geçmişi yok.</div>
+                <div class="card"><uni-empty-state compact="true" icon="clock" message="İşlem geçmişi yok." /></div>
             }
             else
             {
@@ -694,13 +691,17 @@
                                         _ => "badge-bos"
                                     };
                                     <tr>
-                                        <td class="text-[13px] whitespace-nowrap">@islem.TransactionDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td class="text-[13px] whitespace-nowrap tabular-nums">@islem.TransactionDate.ToString("dd.MM.yyyy HH:mm")</td>
                                         <td><span class="badge @islemBadgeCls">@islemLabel</span></td>
                                         <td class="text-[13px] text-muted">@islem.Description</td>
-                                        <td class="text-[13px]">
+                                        <td class="text-[13px] tabular-nums">
                                             @if (islem.OldRentAmount.HasValue && islem.NewRentAmount.HasValue)
                                             {
-                                                <span>@islem.OldRentAmount.Value.ToString("N0") ₺ → @islem.NewRentAmount.Value.ToString("N0") ₺</span>
+                                                <span class="inline-flex items-center gap-1">
+                                                    <span>@islem.OldRentAmount.Value.ToString("N0") ₺</span>
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-muted" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                                                    <span>@islem.NewRentAmount.Value.ToString("N0") ₺</span>
+                                                </span>
                                             }
                                             else if (islem.NewRentAmount.HasValue)
                                             {
@@ -708,18 +709,20 @@
                                             }
                                             else
                                             {
-
                                                 <span class="text-muted">—</span>
                                             }
                                         </td>
-                                        <td class="text-[13px]">
+                                        <td class="text-[13px] tabular-nums">
                                             @if (islem.OldEndDate.HasValue && islem.NewEndDate.HasValue)
                                             {
-                                                <span>@islem.OldEndDate.Value.ToString("dd.MM.yyyy") → @islem.NewEndDate.Value.ToString("dd.MM.yyyy")</span>
+                                                <span class="inline-flex items-center gap-1">
+                                                    <span>@islem.OldEndDate.Value.ToString("dd.MM.yyyy")</span>
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-muted" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                                                    <span>@islem.NewEndDate.Value.ToString("dd.MM.yyyy")</span>
+                                                </span>
                                             }
                                             else
                                             {
-
                                                 <span class="text-muted">—</span>
                                             }
                                         </td>
@@ -732,14 +735,14 @@
             }
         </div>
 
-        <!-- Tab 5: Ödemeler (charge özeti) -->
+        <!-- Tab 5: Ödemeler -->
         @if (Model.HasPaymentAccess)
         {
             <div class="tab-content">
                 @if (!Model.Charges.Any())
                 {
-                    <div class="card text-center text-muted p-8">
-                        Bu sözleşme için henüz tahakkuk oluşturulmamış.
+                    <div class="card">
+                        <uni-empty-state compact="true" icon="inbox" message="Bu sözleşme için henüz tahakkuk oluşturulmamış." />
                     </div>
                 }
                 else
@@ -751,7 +754,7 @@
                     decimal gecikmisTutar = tumTahakkuklar.Where(t => t.Status == ChargeStatus.Overdue).Sum(t => t.TotalAmount - t.PaidAmount);
                     int gecikmisSayisi = tumTahakkuklar.Count(t => t.Status == ChargeStatus.Overdue);
                     int bekleyenSayisi = tumTahakkuklar.Count(t => t.Status == ChargeStatus.Pending || t.Status == ChargeStatus.PartiallyPaid);
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 tabular-nums">
                         <div class="card text-center">
                             <div class="text-[11.5px] font-semibold text-muted mb-1.5">Toplam Beklenen</div>
                             <div class="text-xl font-bold">@toplamBeklenen.ToString("N0") ₺</div>
@@ -759,7 +762,7 @@
                         </div>
                         <div class="card text-center">
                             <div class="text-[11.5px] font-semibold text-muted mb-1.5">Tahsil Edilen</div>
-                            <div class="text-xl font-bold text-emerald-800">@toplamOdenen.ToString("N0") ₺</div>
+                            <div class="text-xl font-bold text-success">@toplamOdenen.ToString("N0") ₺</div>
                             @{
                                 double pct = toplamBeklenen > 0 ? (double)(toplamOdenen / toplamBeklenen * 100) : 0;
                             }
@@ -815,12 +818,12 @@
                                         string tGecikmeSinif = tGecikmeGun > 7 ? "text-danger" : tGecikmeGun > 0 ? "text-warning-strong" : "";
                                         <tr @@click="open[@t.Id] = !open[@t.Id]" class="cursor-pointer">
                                             <td>
-                                                <svg x-show="open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle"><polyline points="18 15 12 9 6 15" /></svg>
-                                                <svg x-show="!open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle"><polyline points="6 9 12 15 18 9" /></svg>
+                                                <svg x-show="open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
+                                                <svg x-show="!open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
                                                 @t.PeriodStart.ToString("MMMM yyyy")
                                             </td>
-                                            <td>@t.DueDate.ToString("dd.MM.yyyy")</td>
-                                            <td>
+                                            <td class="tabular-nums">@t.DueDate.ToString("dd.MM.yyyy")</td>
+                                            <td class="tabular-nums">
                                                 @if (tGecikmeGun > 0)
                                                 {
                                                     <span class="text-[12.5px] font-semibold @tGecikmeSinif">+@tGecikmeGun gün</span>
@@ -830,9 +833,9 @@
                                                     <span class="text-muted">—</span>
                                                 }
                                             </td>
-                                            <td class="num">@t.TotalAmount.ToString("N0") ₺</td>
-                                            <td class="num num-positive">@t.PaidAmount.ToString("N0") ₺</td>
-                                            <td class="num @(tKalan > 0 ? "font-semibold text-danger" : "text-muted")">
+                                            <td class="num tabular-nums">@t.TotalAmount.ToString("N0") ₺</td>
+                                            <td class="num num-positive tabular-nums">@t.PaidAmount.ToString("N0") ₺</td>
+                                            <td class="num tabular-nums @(tKalan > 0 ? "font-semibold text-danger" : "text-muted")">
                                                 @(tKalan > 0 ? tKalan.ToString("N0") + " ₺" : "—")
                                             </td>
                                             <td class="pl-4">
@@ -849,14 +852,14 @@
                                                 <a href="/Payment?chargeId=@t.Id.ToHashId()" class="btn btn-sm btn-secondary">Ödemeler</a>
                                             </td>
                                         </tr>
-                                        <tr x-show="open[@t.Id]" x-cloak class="bg-slate-50">
+                                        <tr x-show="open[@t.Id]" x-cloak class="bg-surface/60">
                                             <td colspan="8" class="p-5 pb-3 px-5">
                                                 @if (t.LineItems.Any())
                                                 {
                                                     <div class="text-[10px] font-bold text-slate-400 mb-3">Kalem Detayları</div>
-                                                    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                                                    <div class="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
                                                         <table class="w-full text-xs">
-                                                            <thead class="bg-slate-50 border-b border-slate-200">
+                                                            <thead class="bg-surface border-b border-[var(--color-border)]">
                                                                 <tr class="text-slate-500 font-bold text-[10px]">
                                                                     <th class="p-2 px-3 text-left">Açıklama</th>
                                                                     <th class="p-2 px-3 text-right">Birim</th>
@@ -866,7 +869,7 @@
                                                                     <th class="p-2 px-3 text-center">Kaynak</th>
                                                                 </tr>
                                                             </thead>
-                                                            <tbody>
+                                                            <tbody class="tabular-nums">
                                                                 @foreach (var k in t.LineItems.OrderBy(k => k.ChargeTypeSortOrder))
                                                                 {
                                                                     string kaynakCls = k.SourceType switch
@@ -893,7 +896,7 @@
                                                                         <td class="p-2 px-3 text-slate-600">@k.Description</td>
                                                                         <td class="p-2 px-3 text-right text-slate-500">@(k.UnitValue.HasValue ? k.UnitValue.Value.ToString("N2") + " ₺" : "—")@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
                                                                         <td class="p-2 px-3 text-right font-semibold text-slate-600">@k.Amount.ToString("N2") ₺</td>
-                                                                        <td class="p-2 px-3 text-right text-slate-400/60">@k.VatAmount.ToString("N2") ₺</td>
+                                                                        <td class="p-2 px-3 text-right text-muted">@k.VatAmount.ToString("N2") ₺</td>
                                                                         <td class="p-2 px-3 text-right font-bold text-slate-700">@k.TotalAmount.ToString("N2") ₺</td>
                                                                         <td class="p-2 px-3 text-center"><span class="badge @kaynakCls text-[11px]">@kaynakLabel</span></td>
                                                                     </tr>
@@ -921,358 +924,291 @@
         @if (Model.DocumentTypes.Any())
         {
             <div class="tab-content" data-tab="belgeler">
-                @await Html.PartialAsync("_DocumentPanel", new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
+                <uni-document-panel model="@(new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
                 {
                     OwnerType = DocumentOwnerType.Lease,
                     OwnerId = Model.Lease.Id,
                     DocumentTypes = Model.DocumentTypes,
                     Documents = Model.Documents,
                     CanEdit = await PermissionService.HasPermissionAsync(KiraTakip.Authorization.PermissionCatalog.Lease.Edit)
-                })
+                })" />
             </div>
         }
+    </div>
 
-    </div><!-- /#lease-tabs -->
     <!-- MODAL: Sözleşmeyi Uzat -->
-    <div x-show="showUzat" x-cloak
-         class="fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-5"
-        @@click.self="showUzat = false">
-        <div class="bg-white rounded-2xl w-full max-w-[680px] p-7 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-5">
-                <div class="text-lg font-bold">Sözleşmeyi Uzat</div>
-                <button @@click="showUzat = false" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
+    <uni-modal open="showUzat" title="Sözleşmeyi Uzat" size="lg">
+        <form method="post" action="/Lease/Extend/@s.Id.ToHashId()"
+              x-data="leaseRatePreview({ url: '/Lease/ExtensionPreview', openFlag: 'showUzat', idName: 'leaseId', id: @s.Id, dateName: 'newEndDate', date: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' })"
+              @@datechanged="if ($event.detail.field === 'yeniBitisTarihi') { yeniBitisTarihi = $event.detail.value; setDate($event.detail.value); }"
+              x-effect="yeniKiraBedeli = newRent()"
+              @@preview-loaded="if (tufeEnabled) suggest(tufeOrani)"
+              x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="LeaseId" value="@s.Id" />
+
+            <div class="form-group">
+                <label class="form-label">Yeni Bitiş Tarihi <span class="text-danger">*</span></label>
+                <uni-date-picker name="NewEndDate" value="@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")" mode="date" field="yeniBitisTarihi" />
             </div>
 
-            <form method="post" action="/Lease/Extend/@s.Id.ToHashId()"
-                  x-data="leaseRatePreview({ url: '/Lease/ExtensionPreview', openFlag: 'showUzat', idName: 'leaseId', id: @s.Id, dateName: 'newEndDate', date: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")' })"
-                  @@datechanged="if ($event.detail.field === 'yeniBitisTarihi') { yeniBitisTarihi = $event.detail.value; setDate($event.detail.value); }"
-                  x-effect="yeniKiraBedeli = newRent()"
-                  @@preview-loaded="if (tufeEnabled) suggest(tufeOrani)"
-                  x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+            <div class="form-group">
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
+                    <input type="checkbox" name="ApplyInflation" value="true"
+                           x-model="tufeEnabled" @@change="suggest(tufeEnabled ? tufeOrani : null)"
+                           class="w-4 h-4 cursor-pointer" />
+                    <span>TÜFE Artışı Uygula</span>
+                    <span x-show="tufeEnabled" x-cloak class="text-[12px] font-normal text-muted tabular-nums">
+                        (%<span x-text="tufeOrani"></span>)
+                    </span>
+                </label>
+            </div>
+            <div x-show="tufeEnabled" x-cloak class="bg-warning/10 border border-warning/30 rounded-lg p-3.5 mb-3.5">
+                <div class="form-group mb-2.5">
+                    <label class="form-label">TÜFE Oranı (%)</label>
+                    <input type="number" name="InflationRate" step="@LeaseInputRules.InflationRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control tabular-nums"
+                           x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
+                </div>
+                <div class="text-[13px] text-muted">TÜFE, tarife tablosundaki satırlara fiyat önerisi olarak yansır; özet bu fiyatlardan hesaplanır.</div>
+            </div>
+
+            <div class="form-group">
+                <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
+                    <input type="checkbox" name="ApplyVat" value="true"
+                           x-model="kdvEnabled"
+                           class="w-4 h-4 cursor-pointer" />
+                    <span>KDV Uygula</span>
+                    <span x-show="kdvEnabled" x-cloak class="text-[12px] font-normal text-muted tabular-nums">
+                        (%<span x-text="kdvOrani"></span> / +<span x-text="formatTl(kdvTutari)"></span>)
+                    </span>
+                </label>
+            </div>
+            <div x-show="kdvEnabled" x-cloak class="bg-info/10 border border-info/30 rounded-lg p-3.5 mb-3.5">
+                <div class="form-group mb-2.5">
+                    <label class="form-label">KDV Oranı (%)</label>
+                    <input type="number" name="VatRate" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control tabular-nums"
+                           x-model="kdvOrani" value="20" />
+                </div>
+                <div class="text-[13px] flex flex-col gap-1 tabular-nums">
+                    <div>KDV Tutarı: <strong x-text="formatTl(kdvTutari)"></strong></div>
+                    <div>KDV Dahil Toplam: <strong x-text="formatTl(kdvDahilToplam)"></strong></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Açıklama</label>
+                <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+            </div>
+
+            <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
+                <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
+                @await Html.PartialAsync("_LeaseRatePreviewArea")
+            </div>
+
+            <div class="border border-[var(--color-border)] rounded-lg bg-surface p-4 mt-4 mb-4">
+                <div class="text-[11px] font-semibold text-muted mb-3">Özet</div>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] tabular-nums">
+                    <div class="text-muted">Bitiş Tarihi</div>
+                    <div class="text-right font-medium inline-flex items-center justify-end gap-1.5">
+                        <span x-text="formatDate(mevcutBitisTarihi)" class="text-muted"></span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-muted" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                        <span x-text="formatDate(yeniBitisTarihi)" class="font-semibold text-primary"></span>
+                    </div>
+
+                    <div class="text-muted">Uzatma Süresi</div>
+                    <div class="text-right font-medium"><span x-text="uzatmaAy"></span> ay</div>
+
+                    <div class="text-muted">Aylık Kira</div>
+                    <div class="text-right font-medium inline-flex items-center justify-end gap-1.5">
+                        <span x-text="formatTl(currentBedel)" class="text-muted"></span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-muted" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                        <span x-text="formatTl(yeniKiraBedeli)" class="font-semibold text-primary"></span>
+                    </div>
+
+                    <template x-if="kdvEnabled">
+                        <div class="contents">
+                            <div class="text-muted pl-3 text-[12px]">KDV (%<span x-text="kdvOrani"></span>)</div>
+                            <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(kdvTutari)"></span></div>
+                        </div>
+                    </template>
+
+                    <div class="col-span-2 border-t border-[var(--color-border)] my-0.5"></div>
+
+                    <div class="text-muted">Aylık Brüt</div>
+                    <div class="text-right font-semibold text-[14px] text-primary">
+                        <span x-text="formatTl(kdvDahilToplam)"></span>
+                    </div>
+
+                    <div class="text-muted">Yıllık Brüt</div>
+                    <div class="text-right font-medium"><span x-text="formatTl(yillikBrut)"></span></div>
+
+                    <template x-if="uzatmaAy > 0">
+                        <div class="contents">
+                            <div class="text-muted text-[12px]">Toplam Uzatma Tutarı</div>
+                            <div class="text-right font-semibold text-[14px]"><span x-text="formatTl(toplamUzatmaTutari)"></span></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="showUzat = false">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Uzat</button>
+            </div>
+        </form>
+    </uni-modal>
+
+    <!-- MODAL: Sözleşmeyi Feshet -->
+    <uni-modal open="showFesih" title="Sözleşmeyi Feshet">
+        <div x-show="!showFesihConfirm">
+            <uni-alert variant="danger" title="Bu işlem geri alınamaz." class="mb-4">
+                <div>Feshedilen sözleşme aktif gelir hesaplarına dahil edilmez ve alan yeniden kiralanabilir hale gelir.</div>
+                <div class="mt-1 pt-1 border-t border-danger/20 text-xs">Fesih tarihini izleyen aydan itibaren ödeme alınmamış tahakkuklar otomatik olarak <strong>iptal edilir</strong>. Mevcut ay ve önceki dönemler ile ödenmişler etkilenmez.</div>
+            </uni-alert>
+
+            <form method="post" action="/Lease/Terminate/@s.Id.ToHashId()" id="fesih-form">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="LeaseId" value="@s.Id" />
 
                 <div class="form-group">
-                    <label class="form-label">Yeni Bitiş Tarihi *</label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                    { "Name",  "NewEndDate" },
-                    { "Value", s.EndDate.AddYears(1).ToString("yyyy-MM-dd") },
-                    { "Mode",  "date" },
-                    { "Field", "yeniBitisTarihi" }
-                })
-                </div>
-
-                <!-- TÜFE bölümü -->
-                <div class="form-group">
-                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" name="ApplyInflation" value="true"
-                               x-model="tufeEnabled" @@change="suggest(tufeEnabled ? tufeOrani : null)"
-                               class="w-4 h-4 cursor-pointer" />
-                        <span>TÜFE Artışı Uygula</span>
-                        <span x-show="tufeEnabled" x-cloak class="text-[12px] font-normal text-muted">
-                            · %<span x-text="tufeOrani"></span>
-                        </span>
-                    </label>
-                </div>
-                <div x-show="tufeEnabled" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-3.5 mb-3.5">
-                    <div class="form-group mb-2.5">
-                        <label class="form-label">TÜFE Oranı (%)</label>
-                        <input type="number" name="InflationRate" step="@LeaseInputRules.InflationRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="@LeaseInputRules.InflationRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
-                               x-model="tufeOrani" @@change="suggest(tufeEnabled ? tufeOrani : null)" placeholder="Örn: 25" />
-                    </div>
-                    <div class="text-[13px] flex flex-col gap-1">
-                        <div class="text-muted">TÜFE, tarife tablosundaki satırlara fiyat önerisi olarak yansır; özet bu fiyatlardan hesaplanır.</div>
-                    </div>
-                </div>
-
-                <!-- KDV bölümü -->
-                <div class="form-group">
-                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium">
-                        <input type="checkbox" name="ApplyVat" value="true"
-                               x-model="kdvEnabled"
-                               class="w-4 h-4 cursor-pointer" />
-                        <span>KDV Uygula</span>
-                        <span x-show="kdvEnabled" x-cloak class="text-[12px] font-normal text-muted">
-                            · %<span x-text="kdvOrani"></span> → +<span x-text="formatTl(kdvTutari)"></span>
-                        </span>
-                    </label>
-                </div>
-                <div x-show="kdvEnabled" x-cloak class="bg-sky-50 border border-sky-200 rounded-lg p-3.5 mb-3.5">
-                    <div class="form-group mb-2.5">
-                        <label class="form-label">KDV Oranı (%)</label>
-                        <input type="number" name="VatRate" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
-                               x-model="kdvOrani" value="20" />
-                    </div>
-                    <div class="text-[13px] flex flex-col gap-1">
-                        <div>KDV Tutarı: <strong x-text="formatTl(kdvTutari)"></strong></div>
-                        <div>KDV Dahil Toplam: <strong x-text="formatTl(kdvDahilToplam)"></strong></div>
-                    </div>
+                    <label class="form-label">Fesih Tarihi <span class="text-danger">*</span></label>
+                    <uni-date-picker name="TerminationDate" value="@Clock.Today.ToString("yyyy-MM-dd")" mode="date" field="fesihTarihi" />
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Açıklama</label>
-                    <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+                    <label class="form-label">Fesih Nedeni <span class="text-danger">*</span></label>
+                    <uni-select items="@(new[] { "Kiracı talebi", "Mal sahibi talebi", "Kira ödeme ihlali", "Erken çıkış", "Anlaşmazlık", "Diğer" }.Select(r => new UniOption(r, r)).ToList())"
+                                placeholder="Seçiniz"
+                                alpine-model="fesihNedeniSecim"
+                                aria-label="Fesih nedeni" />
                 </div>
 
-                <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
-                    <div class="text-sm font-semibold mb-2">Tarife önizlemesi</div>
-                    @await Html.PartialAsync("_LeaseRatePreviewArea")
+                <div class="form-group" x-show="fesihNedeniSecim === 'Diğer'" x-cloak>
+                    <label class="form-label">Nedeni belirtin <span class="text-danger">*</span></label>
+                    <input type="text" maxlength="@LeaseInputRules.TerminationReasonMaxLength" class="form-control" placeholder="Fesih nedenini açıklayın"
+                           x-on:input="$el.form.querySelector('[name=TerminationReason]').value = $el.value" />
                 </div>
 
-                <!-- ÖZET -->
-                <div class="border border-[var(--color-border)] rounded-lg bg-slate-50 p-4 mt-4 mb-4">
-                    <div class="text-[11px] font-semibold text-muted mb-3">Özet</div>
-                    <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px]">
+                <input type="hidden" name="TerminationReason"
+                       :value="fesihNedeniSecim !== 'Diğer' ? fesihNedeniSecim : ''" />
 
-                        <div class="text-muted">Bitiş Tarihi</div>
-                        <div class="text-right font-medium">
-                            <span x-text="formatDate(mevcutBitisTarihi)" class="text-muted"></span>
-                            <span class="text-muted mx-1">→</span>
-                            <span x-text="formatDate(yeniBitisTarihi)" class="font-semibold text-primary"></span>
-                        </div>
-
-                        <div class="text-muted">Uzatma Süresi</div>
-                        <div class="text-right font-medium"><span x-text="uzatmaAy"></span> ay</div>
-
-                        <div class="text-muted">Aylık Kira</div>
-                        <div class="text-right font-medium">
-                            <span x-text="formatTl(currentBedel)" class="text-muted"></span>
-                            <span class="text-muted mx-1">→</span>
-                            <span x-text="formatTl(yeniKiraBedeli)" class="font-semibold text-primary"></span>
-                        </div>
-
-                        <template x-if="kdvEnabled">
-                            <div class="contents">
-                                <div class="text-muted pl-3 text-[12px]">KDV (%<span x-text="kdvOrani"></span>)</div>
-                                <div class="text-right text-[12px] text-muted">+<span x-text="formatTl(kdvTutari)"></span></div>
-                            </div>
-                        </template>
-
-                        <div class="col-span-2 border-t border-[var(--color-border)] my-0.5"></div>
-
-                        <div class="text-muted">Aylık Brüt</div>
-                        <div class="text-right font-semibold text-[14px] text-primary">
-                            <span x-text="formatTl(kdvDahilToplam)"></span>
-                        </div>
-
-                        <div class="text-muted">Yıllık Brüt</div>
-                        <div class="text-right font-medium"><span x-text="formatTl(yillikBrut)"></span></div>
-
-                        <template x-if="uzatmaAy > 0">
-                            <div class="contents">
-                                <div class="text-muted text-[12px]">Toplam Uzatma Tutarı</div>
-                                <div class="text-right font-semibold text-[14px]"><span x-text="formatTl(toplamUzatmaTutari)"></span></div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <div class="flex gap-2.5 mt-1">
-                    <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Uzat</button>
-                    <button type="button" class="btn btn-secondary" @@click="showUzat = false">İptal</button>
+                <div class="uni-form-actions">
+                    <button type="button" class="btn btn-secondary" @@click="showFesih = false">Vazgeç</button>
+                    <button type="button" class="btn btn-danger inline-flex items-center gap-1.5" @@click="showFesihConfirm = true">
+                        Devam Et
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+                    </button>
                 </div>
             </form>
         </div>
-    </div>
 
-    <!-- MODAL: Sözleşmeyi Feshet -->
-    <div x-show="showFesih" x-cloak
-         class="fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-5"
-        @@click.self="showFesih = false; showFesihConfirm = false;">
-        <div class="bg-white rounded-2xl w-full max-w-[480px] p-7">
-            <div class="flex justify-between items-center mb-5">
-                <div class="text-lg font-bold text-danger">Sözleşmeyi Feshet</div>
-                <button @@click="showFesih = false; showFesihConfirm = false;" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
+        <div x-show="showFesihConfirm" x-cloak>
+            <uni-alert variant="danger" title="Sözleşmeyi feshetmek üzeresiniz." class="mb-4">
+                Bu işlem <strong>geri alınamaz</strong>. Emin misiniz?
+            </uni-alert>
+            <div class="bg-surface border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 mb-5 text-[12.5px] text-slate-600 space-y-1">
+                <div class="flex justify-between"><span class="text-muted">Kiracı</span><span class="font-semibold">@s.TenantDisplayName</span></div>
+                <div class="flex justify-between"><span class="text-muted">Alan</span><span class="font-semibold">@s.SpacePath</span></div>
+                <div class="flex justify-between"><span class="text-muted">Neden</span><span class="font-semibold" x-text="fesihNedeniSecim"></span></div>
             </div>
-
-            <!-- Adım 1: Form -->
-            <div x-show="!showFesihConfirm">
-                <div class="bg-red-50 border border-red-200 rounded-lg px-3.5 py-3 mb-5 text-[12.5px] text-red-800 space-y-1">
-                    <div class="font-semibold">Bu işlem geri alınamaz.</div>
-                    <div>Feshedilen sözleşme aktif gelir hesaplarına dahil edilmez ve alan yeniden kiralanabilir hale gelir.</div>
-                    <div class="pt-0.5 border-t border-red-200 text-[12px]">Fesih tarihini izleyen aydan itibaren ödeme alınmamış tahakkuklar otomatik olarak <strong>iptal edilir</strong>. Mevcut ay ve önceki dönemler ile ödenmişler etkilenmez.</div>
-                </div>
-
-                <form method="post" action="/Lease/Terminate/@s.Id.ToHashId()" id="fesih-form">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="LeaseId" value="@s.Id" />
-
-                    <div class="form-group">
-                        <label class="form-label">Fesih Tarihi *</label>
-                        @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                        { "Name",  "TerminationDate" },
-                        { "Value", Clock.Today.ToString("yyyy-MM-dd") },
-                        { "Mode",  "date" },
-                        { "Field", "fesihTarihi" }
-                    })
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Fesih Nedeni *</label>
-                        <select x-model="fesihNedeniSecim" class="form-control">
-                            <option value="">— Seçiniz —</option>
-                            <option value="Kiracı talebi">Kiracı talebi</option>
-                            <option value="Mal sahibi talebi">Mal sahibi talebi</option>
-                            <option value="Kira ödeme ihlali">Kira ödeme ihlali</option>
-                            <option value="Erken çıkış">Erken çıkış</option>
-                            <option value="Anlaşmazlık">Anlaşmazlık</option>
-                            <option value="Diğer">Diğer</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group" x-show="fesihNedeniSecim === 'Diğer'" x-cloak>
-                        <label class="form-label">Nedeni belirtin *</label>
-                        <input type="text" maxlength="@LeaseInputRules.TerminationReasonMaxLength" class="form-control" placeholder="Fesih nedenini açıklayın"
-                               x-on:input="$el.form.querySelector('[name=TerminationReason]').value = $el.value" />
-                    </div>
-
-                    <input type="hidden" name="TerminationReason"
-                           :value="fesihNedeniSecim !== 'Diğer' ? fesihNedeniSecim : ''" />
-
-                    <div class="flex gap-2.5 mt-5">
-                        <button type="button" class="btn btn-danger"
-                            @@click="showFesihConfirm = true">
-                            Devam Et →
-                        </button>
-                        <button type="button" class="btn btn-secondary" @@click="showFesih = false">İptal</button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Adım 2: Onay -->
-            <div x-show="showFesihConfirm" x-cloak>
-                <div class="bg-red-50 border border-red-200 rounded-lg px-4 py-4 mb-5 text-[13px] text-red-800 text-center">
-                    <div class="text-2xl mb-2">⚠️</div>
-                    <div class="font-semibold mb-1">Sözleşmeyi feshetmek üzeresiniz.</div>
-                    <div>Bu işlem <strong>geri alınamaz</strong>. Emin misiniz?</div>
-                </div>
-                <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 mb-5 text-[12.5px] text-slate-600 space-y-1">
-                    <div class="flex justify-between"><span class="text-muted">Kiracı</span><span class="font-semibold">@s.TenantDisplayName</span></div>
-                    <div class="flex justify-between"><span class="text-muted">Alan</span><span class="font-semibold">@s.SpacePath</span></div>
-                    <div class="flex justify-between"><span class="text-muted">Neden</span><span class="font-semibold" x-text="fesihNedeniSecim"></span></div>
-                </div>
-                <div class="flex gap-2.5">
-                    <button type="button" class="btn btn-danger" @@click="document.getElementById('fesih-form').submit()">Evet, Feshet</button>
-                    <button type="button" class="btn btn-secondary" @@click="showFesihConfirm = false">← Geri Dön</button>
-                </div>
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary inline-flex items-center gap-1.5" @@click="showFesihConfirm = false">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                    Geri Dön
+                </button>
+                <button type="button" class="btn btn-danger" @@click="document.getElementById('fesih-form').submit()">Evet, Feshet</button>
             </div>
         </div>
-    </div>
+    </uni-modal>
 
     <!-- MODAL: Tahakkuk Yeniden Üret -->
-    <div x-show="showYenidenUret" x-cloak
-         class="fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-5"
-        @@click.self="showYenidenUret = false">
-        <div class="bg-white rounded-2xl w-full max-w-[680px] p-7 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-5">
-                <div class="text-lg font-bold">Tahakkuk Yeniden Üret</div>
-                <button @@click="showYenidenUret = false" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
+    <uni-modal open="showYenidenUret" title="Tahakkuk Yeniden Üret" size="lg">
+        <uni-alert variant="warning" class="mb-4">
+            Seçilen tarihten itibaren <strong>ödeme alınmamış</strong> tahakkuklar silinip yeniden üretilir. Ödeme kaydı olan tahakkuklara dokunulmaz.
+        </uni-alert>
+
+        <div class="bg-surface border border-[var(--color-border)] rounded-xl p-4 mb-4 text-xs text-slate-700 space-y-2 tabular-nums">
+            <div class="flex justify-between items-center pb-1.5 border-b border-[var(--color-border)]">
+                <span class="font-medium text-muted">Sözleşme Süresi:</span>
+                <span class="font-semibold text-slate-800">@s.StartDate.ToString("dd.MM.yyyy") — @s.EndDate.ToString("dd.MM.yyyy")</span>
             </div>
-
-            <div class="bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 mb-5 text-[13px] text-amber-800">
-                Seçilen tarihten itibaren <strong>ödeme alınmamış</strong> tahakkuklar silinip yeniden üretilir. Ödeme kaydı olan tahakkuklara dokunulmaz.
+            <div class="flex justify-between items-center pb-1.5 border-b border-[var(--color-border)]">
+                <span class="font-medium text-muted">Son Ödenen Dönem:</span>
+                <span class="font-semibold text-success">
+                    @(Model.LastPaidPeriod.HasValue ? Model.LastPaidPeriod.Value.ToString("MMMM yyyy", trCulture) : "Ödeme Yok")
+                </span>
             </div>
-
-            <!-- Bağlamsal Bilgi Paneli -->
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4 text-xs text-slate-700 space-y-2">
-                <div class="flex justify-between items-center pb-1.5 border-b border-slate-100">
-                    <span class="font-medium text-slate-500">Sözleşme Süresi:</span>
-                    <span class="font-semibold text-slate-800">@s.StartDate.ToString("dd.MM.yyyy") — @s.EndDate.ToString("dd.MM.yyyy")</span>
-                </div>
-                <div class="flex justify-between items-center pb-1.5 border-b border-slate-100">
-                    <span class="font-medium text-slate-500">Son Ödenen Dönem:</span>
-                    <span class="font-semibold text-emerald-600">
-                        @(Model.LastPaidPeriod.HasValue ? Model.LastPaidPeriod.Value.ToString("MMMM yyyy", trCulture) : "Ödeme Yok")
-                    </span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="font-medium text-slate-500">Ödenmemiş Tahakkuk Sayısı:</span>
-                    <span class="font-semibold text-amber-600">@Model.UnpaidChargeCount adet</span>
-                </div>
+            <div class="flex justify-between items-center">
+                <span class="font-medium text-muted">Ödenmemiş Tahakkuk Sayısı:</span>
+                <span class="font-semibold text-warning-strong">@Model.UnpaidChargeCount adet</span>
             </div>
-
-            <form method="post" action="/Lease/Regenerate/@s.Id.ToHashId()"
-                  x-data="leaseRatePreview({ url: '/Lease/RegenerationPreview', openFlag: 'showYenidenUret', idName: 'leaseId', id: @s.Id, dateName: 'startDate', date: '@Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd")' })"
-                  @@datechanged="if ($event.detail.field === 'yenidenUretBaslangic') setDate($event.detail.value)"
-                  x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-                @Html.AntiForgeryToken()
-
-                <div class="form-group mb-4">
-                    <label class="form-label">Başlangıç Tarihi *</label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                    { "Name",  "StartDate" },
-                    { "Value", Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd") },
-                    { "Mode",  "date" },
-                    { "Field", "yenidenUretBaslangic" }
-                })
-                    <div class="form-hint">Bu tarihten (dahil) itibaren ödenmemiş tahakkuklar etkilenir.</div>
-                </div>
-
-                <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
-                    <div class="text-sm font-semibold mb-2">Tahakkuk etki önizlemesi</div>
-                    @await Html.PartialAsync("_LeaseRatePreviewArea")
-                </div>
-
-                <div class="flex gap-2.5 mt-1">
-                    <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Yeniden Üret</button>
-                    <button type="button" class="btn btn-secondary" @@click="showYenidenUret = false">İptal</button>
-                </div>
-            </form>
         </div>
 
-    </div>
+        <form method="post" action="/Lease/Regenerate/@s.Id.ToHashId()"
+              x-data="leaseRatePreview({ url: '/Lease/RegenerationPreview', openFlag: 'showYenidenUret', idName: 'leaseId', id: @s.Id, dateName: 'startDate', date: '@Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd")' })"
+              @@datechanged="if ($event.detail.field === 'yenidenUretBaslangic') setDate($event.detail.value)"
+              x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+            @Html.AntiForgeryToken()
+
+            <div class="form-group mb-4">
+                <label class="form-label">Başlangıç Tarihi <span class="text-danger">*</span></label>
+                <uni-date-picker name="StartDate" value="@Model.DefaultRegenerationStartDate.ToString("yyyy-MM-dd")" mode="date" field="yenidenUretBaslangic" />
+                <div class="form-hint">Bu tarihten (dahil) itibaren ödenmemiş tahakkuklar etkilenir.</div>
+            </div>
+
+            <div class="border border-[var(--color-border)] rounded-lg p-3.5 mb-3.5">
+                <div class="text-sm font-semibold mb-2">Tahakkuk etki önizlemesi</div>
+                @await Html.PartialAsync("_LeaseRatePreviewArea")
+            </div>
+
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="showYenidenUret = false">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" :disabled="!canSubmit()">Yeniden Üret</button>
+            </div>
+        </form>
+    </uni-modal>
 
     <!-- MODAL: Vade Kuralını Güncelle -->
-    <div x-show="showVade" x-cloak
-         class="fixed inset-0 bg-black/45 z-[1000] flex items-center justify-center p-5"
-        @@click.self="showVade = false">
-        <div class="bg-white rounded-2xl w-full max-w-[480px] p-7">
-            <div class="flex justify-between items-center mb-5">
-                <div class="text-lg font-bold">Vade Kuralını Güncelle</div>
-                <button @@click="showVade = false" class="bg-none border-none cursor-pointer text-xl text-muted">✕</button>
+    <uni-modal open="showVade" title="Vade Kuralını Güncelle">
+        <uni-alert variant="warning" class="mb-4">
+            Vade değişikliği <strong>Bekleniyor / Kısmen Ödendi / Gecikti</strong> durumundaki tahakkukların vadelerini günceller. Tam ödenmiş veya iptal edilmiş tahakkuklara dokunulmaz.
+        </uni-alert>
+
+        <form method="post" action="/Lease/UpdateDueDate/@s.Id.ToHashId()">
+            @Html.AntiForgeryToken()
+
+            <div class="form-group">
+                <label class="form-label" for="RuleType">Vade Kuralı <span class="text-danger">*</span></label>
+                <uni-select name="RuleType"
+                            id="RuleType"
+                            items="dueDateRuleOptions"
+                            value="@(((int)s.DueDateRuleType).ToString())"
+                            alpine-model="vadeKuraliTipi" />
+                <div class="text-[11px] text-muted mt-1.5">
+                    <span x-show="vadeKuraliTipi == 1">Her ay vade tarihi seçilen güne denk gelir. 31 gün olmayan aylarda son güne çekilir.</span>
+                    <span x-show="vadeKuraliTipi == 2">Vade her dönemin başlangıcından N gün sonradır (N=1 dönem başıdır).</span>
+                </div>
             </div>
 
-            <div class="bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 mb-5 text-[13px] text-amber-800">
-                Vade değişikliği <strong>Bekleniyor / KısmenÖdendi / Gecikti</strong> durumundaki tahakkukların vadelerini günceller. Tam ödenmiş veya iptal edilmiş tahakkuklara dokunulmaz.
+            <div class="form-group">
+                <label class="form-label">Vade Günü <span class="text-danger">*</span></label>
+                <input type="number" name="DueDay" class="form-control tabular-nums" x-model.number="vadeGunu" />
             </div>
 
-            <form method="post" action="/Lease/UpdateDueDate/@s.Id.ToHashId()">
-                @Html.AntiForgeryToken()
+            <div class="form-group">
+                <label class="form-label">Açıklama</label>
+                <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
+            </div>
 
-                <div class="form-group">
-                    <label class="form-label">Vade Kuralı *</label>
-                    <select name="RuleType" class="form-control" x-model.number="vadeKuraliTipi">
-                        <option value="1">Sabit Ay Günü (ayın N'i)</option>
-                        <option value="2">Dönem Başı + N Gün</option>
-                    </select>
-                    <div class="text-[11px] text-muted mt-1.5">
-                        <span x-show="vadeKuraliTipi == 1">Her ay vade tarihi seçilen güne denk gelir. 31 gün olmayan aylarda son güne çekilir.</span>
-                        <span x-show="vadeKuraliTipi == 2">Vade her dönemin başlangıcından N gün sonradır (N=1 ⇒ dönem başı).</span>
-                    </div>
-                </div>
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="showVade = false">Vazgeç</button>
+                <button type="submit" class="btn btn-primary">Güncelle</button>
+            </div>
+        </form>
+    </uni-modal>
+</div>
 
-                <div class="form-group">
-                    <label class="form-label">Vade Günü *</label>
-                    <input type="number" name="DueDay" class="form-control"
-                           x-model.number="vadeGunu" />
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">Açıklama</label>
-                    <textarea name="Description" maxlength="@LeaseInputRules.ActivityDescriptionMaxLength" class="form-control" rows="2" placeholder="Opsiyonel açıklama"></textarea>
-                </div>
-
-                <div class="flex gap-2.5 mt-1">
-                    <button type="submit" class="btn btn-primary">Güncelle</button>
-                    <button type="button" class="btn btn-secondary" @@click="showVade = false">İptal</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-</div><!-- /x-data -->
 @section Scripts {
     @await Html.PartialAsync("_LeaseRatePreviewScripts")
     <script>initTabs('lease-tabs');</script>
 }
-

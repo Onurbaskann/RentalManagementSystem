@@ -1,25 +1,57 @@
+@* Kiralama şekli seçimi (adım 1). Seçim sayfayı değiştirir; bu yüzden formun en başında durur. *@
 @{
     var kind = ViewData[LeaseKindChoiceViewModel.ViewDataKey] as LeaseKindChoiceViewModel;
-    const string baseClass = "text-left rounded-lg border p-3.5 transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    const string baseClass = "relative flex items-center gap-3 text-left rounded-xl border-2 px-4 py-3 transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
     const string activeClass = baseClass + " border-primary bg-primary/5";
     const string idleClass = baseClass + " border-[var(--color-border)] bg-[var(--color-card)]";
+    const string activeIcon = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white";
+    const string idleIcon = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-primary";
 }
 @if (kind is { IsVisible: true })
 {
-    <div class="card mb-4">
-        @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData) { ["Number"] = "1", ["StepTitle"] = "Kiralama şekli" })
-        <div class="text-[13px] text-muted mb-2.5">Bu alanı kim kiralayacak?</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Kiralama şekli">
+    <div class="card mb-6" id="step-kind">
+        @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData)
+        {
+            ["Number"] = "1",
+            ["StepTitle"] = "Kiralama şekli",
+            ["StepKey"] = "kind",
+            ["Hint"] = "Alanı tek bir kiracı mı kiralayacak, yoksa birden çok kiracı mı paylaşacak?",
+            ["SummaryExpr"] = kind.IsShared ? "'Paylaşımlı'" : "'Tek kiracı'"
+        })
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3" role="radiogroup" aria-label="Kiralama şekli">
             <button type="button" role="radio" aria-checked="@(kind.IsShared ? "false" : "true")"
                     class="@(kind.IsShared ? idleClass : activeClass)" x-on:click="chooseKind(false)">
-                <div class="text-[13.5px] font-semibold">Tek kiracı</div>
-                <div class="text-[12px] text-muted mt-0.5">Alanı tek bir kiracı kiralar.</div>
+                <span class="@(kind.IsShared ? idleIcon : activeIcon)">
+                    @await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "tenant", ["Size"] = 18 })
+                </span>
+                <span class="min-w-0">
+                    <span class="block text-[14px] font-bold">Tek kiracı</span>
+                    <span class="block text-[12.5px] text-muted mt-0.5">Alanı tek bir firma kiralar.</span>
+                </span>
+                @if (!kind.IsShared)
+                {
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
+                        @await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "check", ["Size"] = 12 })
+                    </span>
+                }
             </button>
             <button type="button" role="radio" aria-checked="@(kind.IsShared ? "true" : "false")"
                     class="@(kind.IsShared ? activeClass : idleClass)" x-on:click="chooseKind(true)">
-                <div class="text-[13.5px] font-semibold">Birden çok kiracı paylaşacak</div>
-                <div class="text-[12px] text-muted mt-0.5">Paylaşımlı alan için ortak tarihli sözleşmeler tek başvuruda açılır.</div>
+                <span class="@(kind.IsShared ? activeIcon : idleIcon)">
+                    @await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "tenants", ["Size"] = 18 })
+                </span>
+                <span class="min-w-0">
+                    <span class="block text-[14px] font-bold">Paylaşımlı (birden çok kiracı)</span>
+                    <span class="block text-[12.5px] text-muted mt-0.5">Aynı alanı birkaç firma paylaşır.</span>
+                </span>
+                @if (kind.IsShared)
+                {
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white">
+                        @await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "check", ["Size"] = 12 })
+                    </span>
+                }
             </button>
         </div>
+        <div class="mt-2 text-[12px] text-muted">Seçimi değiştirmek sayfayı yeniler; o ana kadar girdiğiniz bilgiler silinir.</div>
     </div>
 }

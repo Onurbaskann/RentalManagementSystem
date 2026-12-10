@@ -1,10 +1,23 @@
 ﻿@model KiraTakip.Web.Models.ViewModels.ILeaseFormViewModel
 @using KiraTakip.Models.Enums
+@* Adım sırası iş bağımlılığını izler: kim (kiracı) → ne zaman (süre) → nerede (alan; doluluk tarihe ve kiracının
+   ön tahsisine göre hesaplanır) → ödeme → tarife (kiracı + alan + başlangıç ister) → açıklama.
+   Kilitli adımlar yalnız görsel olarak kilitlenir (inert); alanlar disabled yapılmaz, form değerleri gönderilir. *@
 @{
     bool readOnly = ViewData["ReadOnly"] as bool? ?? false;
     bool tenantLocked = ViewData["TenantLocked"] as bool? ?? false;
-    bool hasKind = ViewData[LeaseKindChoiceViewModel.ViewDataKey] is LeaseKindChoiceViewModel { IsVisible: true };
-    int step = hasKind ? 3 : 2;
+    bool hasKind = !readOnly && ViewData[LeaseKindChoiceViewModel.ViewDataKey] is LeaseKindChoiceViewModel { IsVisible: true };
+    int offset = hasKind ? 1 : 0;
+    var tenantOptions = Model.Tenants
+        .Select(t => new UniOption(t.Id.ToString(), t.DisplayName, t.TenantCategoryName))
+        .ToList();
+    var dueDateRuleOptions = new List<UniOption>
+    {
+        new("1", "Sabit Ay Günü (ayın N'i)"),
+        new("2", "Dönem Başı + N Gün")
+    };
+    ViewDataDictionary Step(int number, string key, string title, string? hint = null, string? summary = null) =>
+        new(ViewData) { ["Number"] = (number + offset).ToString(), ["StepKey"] = key, ["StepTitle"] = title, ["Hint"] = hint, ["SummaryExpr"] = summary };
 }
 
 <div asp-validation-summary="ModelOnly" class="form-error mb-3"></div>
@@ -14,96 +27,74 @@
     @await Html.PartialAsync("_LeaseKindChoice")
 }
 
-@await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData) { ["ReadOnly"] = readOnly, ["StepNumber"] = (hasKind && !readOnly ? 2 : 1).ToString(), ["BilledAreaInputs"] = true, ["CanEditBilledArea"] = Model.CanEditBilledArea })
-
-<div class="card mt-4">
-    @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData) { ["Number"] = step.ToString(), ["StepTitle"] = "Kiracı" })
-    <div class="form-group">
-        <label class="form-label">Kiracı *</label>
+<div class="card" id="step-tenant">
+    @await Html.PartialAsync("_LeaseStepHeader", null, Step(1, "tenant", "Kiracı",
+        "Sözleşmeyi hangi firmayla yapacağınızı seçin. Listede arama yapabilirsiniz.", "tenantName()"))
+    <div class="form-group mb-0">
+        <label class="form-label">Kiracı <span class="text-danger">*</span></label>
         @if (tenantLocked && !readOnly)
         {
             <input type="hidden" asp-for="TenantId" />
         }
-        <select asp-for="TenantId" class="form-control" x-model="tenantId" disabled="@(readOnly || tenantLocked)">
-            <option value="">— Kiracı seçin —</option>
-            @foreach (var tenant in Model.Tenants)
-            {
-                <option value="@tenant.Id">@tenant.DisplayName</option>
-            }
-        </select>
+        <uni-select name="TenantId"
+                    id="TenantId"
+                    items="tenantOptions"
+                    value="@(Model.TenantId > 0 ? Model.TenantId.ToString() : string.Empty)"
+                    placeholder="Kiracı seçin"
+                    search-placeholder="Kiracı ara…"
+                    alpine-model="tenantId"
+                    disabled="@(readOnly || tenantLocked)" />
         @if (tenantLocked && !readOnly)
         {
             <div class="text-muted text-[12.5px] mt-1">Kiracı detay sayfasından seçildiği için bu alanda değiştirilemez.</div>
         }
         <span asp-validation-for="TenantId" class="form-error"></span>
     </div>
-    <div class="form-group mb-0">
-        <label class="form-label">Toplam faturalanan m²</label>
-        <div class="form-control bg-slate-50" x-text="selectedSpaces.length ? areaText(totalBilledArea()) : '—'"></div>
-        <div class="text-muted text-[12.5px] mt-1">Fiziksel toplam alan: <span x-text="selectedSpaces.length ? areaText(totalSelectedArea()) : '—'"></span>. Faturalanan m² her alan için alan seçiminde girilir.</div>
+</div>
+
+<div class="card mt-6 transition-opacity" id="step-dates" :class="stepLocked('dates') ? 'step-locked' : ''">
+    @await Html.PartialAsync("_LeaseStepHeader", null, Step(2, "dates", "Süre",
+        "Sözleşmenin başlangıç ve bitiş tarihini seçin. Bitiş tarihi başlangıçtan bir yıl sonrası olarak önerilir.", "datesText()"))
+    <div x-effect="$el.inert = stepLocked('dates')">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="form-group mb-0">
+                <label class="form-label">Başlangıç Tarihi <span class="text-danger">*</span></label>
+                @if (readOnly)
+                {
+                    <input class="form-control tabular-nums" value="@Model.StartDate.ToString("dd.MM.yyyy")" disabled />
+                }
+                else
+                {
+                    <uni-date-picker name="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" mode="date" field="start" />
+                }
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Bitiş Tarihi <span class="text-danger">*</span></label>
+                @if (readOnly)
+                {
+                    <input class="form-control tabular-nums" value="@Model.EndDate.ToString("dd.MM.yyyy")" disabled />
+                }
+                else
+                {
+                    <uni-date-picker name="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" mode="date" field="end" />
+                }
+                <span asp-validation-for="EndDate" class="form-error"></span>
+            </div>
+        </div>
     </div>
 </div>
 
-<div class="card mt-4">
-    @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData) { ["Number"] = (step + 1).ToString(), ["StepTitle"] = "Süre ve vade" })
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div class="form-group mb-0">
-            <label class="form-label">Başlangıç Tarihi *</label>
-            @if (readOnly)
-            {
-                <input class="form-control" value="@Model.StartDate.ToString("dd.MM.yyyy")" disabled />
-            }
-            else
-            {
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData)
-                {
-                    ["Name"] = "StartDate",
-                    ["Value"] = Model.StartDate.ToString("yyyy-MM-dd"),
-                    ["Mode"] = "date",
-                    ["Field"] = "start"
-                })
-            }
-        </div>
-        <div class="form-group mb-0">
-            <label class="form-label">Bitiş Tarihi *</label>
-            @if (readOnly)
-            {
-                <input class="form-control" value="@Model.EndDate.ToString("dd.MM.yyyy")" disabled />
-            }
-            else
-            {
-                @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData)
-                {
-                    ["Name"] = "EndDate",
-                    ["Value"] = Model.EndDate.ToString("yyyy-MM-dd"),
-                    ["Mode"] = "date",
-                    ["Field"] = "end"
-                })
-            }
-            <span asp-validation-for="EndDate" class="form-error"></span>
-        </div>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-3.5">
-        <div class="form-group mb-0">
-            <label class="form-label">Vade Kuralı</label>
-            <select asp-for="DueDateRuleType" class="form-control" x-model.number="dueDateRuleType" disabled="@readOnly">
-                <option value="1">Sabit Ay Günü (ayın N'i)</option>
-                <option value="2">Dönem Başı + N Gün</option>
-            </select>
-        </div>
-        <div class="form-group mb-0">
-            <label class="form-label">Vade Günü *</label>
-            <input asp-for="DueDay" type="number" class="form-control" x-model.number="dueDay" disabled="@readOnly" />
-            <span asp-validation-for="DueDay" class="form-error"></span>
-        </div>
-    </div>
-    <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 p-3 mt-4">
-        <input asp-for="IsRentFree" type="checkbox" class="mt-1" x-model="isRentFree" disabled="@readOnly" />
-        <span>
-            <strong class="block text-sm text-emerald-900">Bedelsiz sözleşme</strong>
-            <span class="block text-xs text-emerald-800 mt-1">Kira bedeli tahakkuku oluşturulmaz. Depozito ve diğer borç kalemleri tanımlıysa uygulanmaya devam eder.</span>
-        </span>
-    </label>
+<div class="mt-6 transition-opacity" id="step-space" :class="stepLocked('space') ? 'step-locked' : ''" x-effect="$el.inert = stepLocked('space')">
+    @await Html.PartialAsync("_LeaseSpaceSelect", null, new ViewDataDictionary(ViewData)
+    {
+        ["ReadOnly"] = readOnly,
+        ["StepNumber"] = (3 + offset).ToString(),
+        ["StepTitle"] = "Alan",
+        ["StepKey"] = "space",
+        ["StepHint"] = "Kiralanacak alanları seçin. Dolu alanlar seçilen tarihlere göre işaretlenir.",
+        ["BilledAreaInputs"] = true,
+        ["CanEditBilledArea"] = Model.CanEditBilledArea
+    })
 </div>
 
 @if (!readOnly)
@@ -111,32 +102,67 @@
     @await Html.PartialAsync("_PreAllocationReminder")
 }
 
-<div class="card mt-4">
-    <div class="flex justify-between items-center">
-        @await Html.PartialAsync("_LeaseStepHeader", null, new ViewDataDictionary(ViewData) { ["Number"] = (step + 2).ToString(), ["StepTitle"] = "Sözleşme tarifesi" })
-        <span x-show="loading" class="text-xs text-muted mb-5">Yükleniyor…</span>
-    </div>
-    <div x-show="!(primarySpaceId() && tenantId && startDate)" class="text-muted text-sm italic">Alan, kiracı ve başlangıç tarihi seçilince tarife yüklenir.</div>
-    <div x-show="primarySpaceId() && tenantId && startDate" x-cloak>
-    <div x-show="error" class="bg-red-50 border border-red-200 text-red-800 p-3 rounded-lg mb-4 text-sm" x-text="error"></div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        @await Html.PartialAsync("_LeaseLineItemFields", null, new ViewDataDictionary(ViewData)
-        {
-            ["ItemsExpr"] = "lineItems",
-            ["NamePrefix"] = "LeaseLineItems",
-            ["AmountExpr"] = "amount(item)",
-            ["AreaExpr"] = "spaceArea()"
-        })
-    </div>
-    <div x-show="!loading && lineItems.length === 0" class="text-muted text-sm italic">Bu seçimlere uygun tarife bulunamadı.</div>
-    <span asp-validation-for="LeaseLineItems" class="form-error"></span>
+<div class="card mt-6 transition-opacity" id="step-payment" :class="stepLocked('payment') ? 'step-locked' : ''">
+    @await Html.PartialAsync("_LeaseStepHeader", null, Step(4, "payment", "Ödeme koşulları",
+        "Kiranın her ay hangi gün ödeneceğini belirleyin.", "paymentText()"))
+    <div x-effect="$el.inert = stepLocked('payment')">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="form-group mb-0">
+                <label class="form-label" for="DueDateRuleType">Vade Kuralı</label>
+                <uni-select name="DueDateRuleType"
+                            id="DueDateRuleType"
+                            items="dueDateRuleOptions"
+                            value="@(((int)Model.DueDateRuleType).ToString())"
+                            alpine-model="dueDateRuleType"
+                            disabled="@readOnly" />
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span></label>
+                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" />
+                <span asp-validation-for="DueDay" class="form-error"></span>
+            </div>
+        </div>
+        <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-success/30 bg-success/5 p-3 mt-4">
+            <input asp-for="IsRentFree" type="checkbox" class="mt-1" x-model="isRentFree" disabled="@readOnly" />
+            <span>
+                <strong class="block text-sm text-success">Bedelsiz sözleşme</strong>
+                <span class="block text-xs text-slate-700 mt-1">Kira bedeli tahakkuku oluşturulmaz. Depozito ve diğer borç kalemleri tanımlıysa uygulanmaya devam eder.</span>
+            </span>
+        </label>
     </div>
 </div>
 
-<div class="card mt-4">
+<div class="card mt-6 transition-opacity" id="step-rate" :class="stepLocked('rate') ? 'step-locked' : ''">
+    <div class="relative">
+        @await Html.PartialAsync("_LeaseStepHeader", null, Step(5, "rate", "Sözleşme tarifesi",
+            "Kiracı, alan ve tarihe göre önerilen tarife aşağıda. Gerekirse tutarları düzenleyin.", "rateText()"))
+        <span x-show="loading" x-cloak class="absolute right-0 top-2 text-xs text-muted">Yükleniyor…</span>
+    </div>
+    <div x-effect="$el.inert = stepLocked('rate')">
+        <div x-show="!(primarySpaceId() && tenantId && startDate)" class="text-muted text-sm italic">Alan, kiracı ve başlangıç tarihi seçilince tarife yüklenir.</div>
+        <div x-show="primarySpaceId() && tenantId && startDate" x-cloak>
+            <div x-show="error" class="uni-alert uni-alert-danger mb-4 text-sm" x-text="error"></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @await Html.PartialAsync("_LeaseLineItemFields", null, new ViewDataDictionary(ViewData)
+                {
+                    ["ItemsExpr"] = "lineItems",
+                    ["NamePrefix"] = "LeaseLineItems",
+                    ["AmountExpr"] = "amount(item)",
+                    ["AreaExpr"] = "spaceArea()"
+                })
+            </div>
+            <div x-show="!loading && lineItems.length === 0" class="text-muted text-sm italic">Bu seçimlere uygun tarife bulunamadı.</div>
+            <span asp-validation-for="LeaseLineItems" class="form-error"></span>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-6" id="step-notes">
+    @await Html.PartialAsync("_LeaseStepHeader", null, Step(6, "notes", "Açıklama",
+        "İsteğe bağlı. Başvuruyu onaylayacak kişiye not bırakabilirsiniz."))
     <div class="form-group mb-0">
-        <label class="form-label">Açıklama</label>
+        <label class="form-label" for="Description">Açıklama</label>
         <textarea asp-for="Description" class="form-control" rows="3" disabled="@readOnly"
-                  placeholder="Başvuruya ait ek açıklama..."></textarea>
+                  placeholder="Başvuruya ait ek açıklama…"></textarea>
     </div>
 </div>

@@ -1,11 +1,127 @@
-@* Sözleşme formlarında ağaç seçiciyi çağırır. ViewData: ReadOnly, StepNumber, Multiple, FieldName. *@
-@await Html.PartialAsync("_SpaceTreePicker", null, new ViewDataDictionary(ViewData)
-{
-    ["ReadOnly"] = ViewData["ReadOnly"] as bool? ?? false,
-    ["StepNumber"] = ViewData["StepNumber"]?.ToString() ?? "1",
-    ["Multiple"] = ViewData["Multiple"] as bool? ?? true,
-    ["FieldName"] = ViewData["FieldName"] as string ?? "SpaceIds",
-    ["StepTitle"] = ViewData["StepTitle"] as string,
-    ["BilledAreaInputs"] = ViewData["BilledAreaInputs"] as bool? ?? false,
-    ["CanEditBilledArea"] = ViewData["CanEditBilledArea"] as bool? ?? false
-})
+﻿@* Sözleşme formlarının alan adımı: <uni-space-tree-select embedded> + seçilen alanlar, faturalanan m² ve gizli inputlar.
+   Alpine kapsamı window.leaseSpaceSelect (Views/Lease/_LeaseSpaceSelectScripts.cshtml) karışımını içermelidir.
+   ViewData: ReadOnly, Multiple (varsayılan true), FieldName (varsayılan SpaceIds), StepNumber / NumberExpr, StepTitle,
+   StepKey / StepHint (adım akışı), BilledAreaInputs (alan başına faturalanan m² kutusu), CanEditBilledArea (kutu düzenlenebilir mi; değilse gönderilmez). *@
+@{
+    bool readOnly = ViewData["ReadOnly"] as bool? ?? false;
+    bool multiple = ViewData["Multiple"] as bool? ?? true;
+    string fieldName = ViewData["FieldName"] as string ?? "SpaceIds";
+    string title = ViewData["StepTitle"] as string ?? (multiple ? "Alan seçin" : "Paylaşımlı alan seçin");
+    string number = ViewData["StepNumber"]?.ToString() ?? "1";
+    string numberExpr = ViewData["NumberExpr"] as string ?? $"'{number}'";
+    bool billedInputs = ViewData["BilledAreaInputs"] as bool? ?? false;
+    bool canEditBilled = ViewData["CanEditBilledArea"] as bool? ?? false;
+    string fieldLabel = multiple ? "Kiralanacak alanlar" : "Paylaşımlı alan";
+    string? stepKey = ViewData["StepKey"] as string;
+}
+<div class="card">
+    @if (!string.IsNullOrEmpty(stepKey))
+    {
+        @await Html.PartialAsync("~/Views/Lease/_LeaseStepHeader.cshtml", null, new ViewDataDictionary(ViewData)
+        {
+            ["Number"] = number,
+            ["NumberExpr"] = numberExpr,
+            ["StepTitle"] = title,
+            ["StepKey"] = stepKey,
+            ["Hint"] = ViewData["StepHint"] as string,
+            ["SummaryExpr"] = "pickerSummary()"
+        })
+    }
+    else
+    {
+        <div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-[12px] font-bold" x-text="@numberExpr">@number</span>
+            <span>@title</span>
+        </div>
+    }
+
+    <template x-for="space in selectedSpaces" :key="space.id">
+        <input type="hidden" name="@fieldName" :value="space.id" />
+    </template>
+
+    @if (billedInputs && !readOnly && canEditBilled)
+    {
+        <template x-for="(space, index) in selectedSpaces" :key="space.id">
+            <input type="hidden" :name="`BilledAreas[${index}].SpaceId`" :value="space.id" />
+        </template>
+    }
+
+    <div class="text-[13px] font-semibold mb-1.5">@fieldLabel</div>
+    <uni-space-tree-select embedded="true" inline="true" multiple="@multiple" readonly="@readOnly" />
+    @if (readOnly)
+    {
+        <div class="mt-1.5 text-[12.5px] text-muted">Alan seçimleri bu sözleşmede değiştirilemez.</div>
+    }
+
+    <div class="mt-4" x-show="selectedSpaces.length > 0">
+        <div class="text-[13.5px] font-bold mb-2">@(multiple ? "Seçilen alanlar" : "Seçilen alan")</div>
+        <div class="grid grid-cols-1 gap-2">
+            <template x-for="(space, index) in selectedSpaces" :key="space.id">
+                <div class="rounded-lg border bg-white p-3" :class="selectedProblem(space) ? 'border-danger/60' : 'border-[var(--color-border)]'">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[14px] font-bold break-words" x-text="space.namePath"></div>
+                            <div class="text-[12.5px] text-muted mt-0.5 tabular-nums" x-text="'Fiziksel ' + m2Text(space.area)"></div>
+                        </div>
+                        <div class="flex items-end gap-2 shrink-0">
+                            @if (billedInputs)
+                            {
+                                <div>
+                                    <label class="block text-[12px] text-muted mb-1" :for="`billedArea-${space.id}`">Faturalanan m²</label>
+                                    <div class="relative">
+                                        @if (!readOnly && canEditBilled)
+                                        {
+                                            <input type="number" step="0.01" min="0.01" class="form-control w-36 pr-9 text-right tabular-nums"
+                                                   :class="billedDiffers(space) ? '!border-warning' : ''"
+                                                   :id="`billedArea-${space.id}`" :name="`BilledAreas[${index}].BilledArea`"
+                                                   x-model.number="space.billedArea" />
+                                        }
+                                        else
+                                        {
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true">
+                                                <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                                            </svg>
+                                            <input type="number" step="0.01" class="form-control w-36 pl-8 pr-9 text-right tabular-nums"
+                                                   :id="`billedArea-${space.id}`" x-model.number="space.billedArea" disabled />
+                                        }
+                                        <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted">m²</span>
+                                    </div>
+                                </div>
+                            }
+                            @if (!readOnly)
+                            {
+                                <button type="button" class="btn btn-secondary btn-sm w-9 h-9 !p-0 inline-flex items-center justify-center" x-on:click="removeSpace(space.id)"
+                                        :aria-label="`${space.namePath} alanını kaldır`" title="Kaldır">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    @if (billedInputs)
+                    {
+                        <div class="mt-1 text-right text-[12px] font-semibold text-warning-strong" x-show="billedDiffers(space)">Fiziksel alandan farklı</div>
+                    }
+                    <div class="mt-2 flex items-start gap-2 rounded-md bg-danger/10 px-3 py-2 text-[12.5px] text-danger" x-show="selectedProblem(space)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4M12 17h.01" /></svg>
+                        <span x-text="selectedProblem(space)"></span>
+                    </div>
+                </div>
+            </template>
+        </div>
+        @if (billedInputs)
+        {
+            <div class="mt-2 flex items-center justify-between rounded-lg bg-surface px-3 py-2.5 text-[13.5px] tabular-nums">
+                <span>Toplam faturalanan m²:</span>
+                <span class="font-bold" x-text="m2Text(totalBilledArea())"></span>
+            </div>
+            @Html.ValidationMessage("BilledAreas", new { @class = "form-error" })
+            @Html.ValidationMessage("RentedArea", new { @class = "form-error" })
+        }
+    </div>
+
+    @Html.ValidationMessage("SpaceIds", new { @class = "form-error" })
+    @if (fieldName != "SpaceIds")
+    {
+        @Html.ValidationMessage(fieldName, new { @class = "form-error" })
+    }
+</div>

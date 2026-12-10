@@ -7,17 +7,18 @@
     var idHash = Model.Id.ToHashId();
     var backUrl = $"/Space/{rootHash}?node={idHash}";
     const string unsavedConfirm = "Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?";
+    var boolOptions = new[]
+    {
+        new UniOption("True", "Evet"),
+        new UniOption("False", "Hayır")
+    };
 }
 
 <div class="max-w-[1000px] mx-auto flex flex-col gap-4" x-data="{ dirty: { basic: false, address: false, attributes: false }, guard(card, event) { if (Object.entries(this.dirty).some(([k, v]) => v && k !== card) && !confirm('@unsavedConfirm')) event.preventDefault(); } }">
-    <div class="page-header">
-        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-            @Model.SpaceName
-        </a>
-        <div class="page-title">Alanı Düzenle</div>
-        <div class="page-subtitle tabular-nums">@Model.SpaceCode</div>
-    </div>
+    <uni-page-header title="Alanı Düzenle"
+                     subtitle="@Model.SpaceCode"
+                     back-url="@backUrl"
+                     back-text="@Model.SpaceName" />
 
     <div class="card">
         <div class="flex items-center justify-between gap-2 mb-3">
@@ -30,10 +31,9 @@
             @Html.Hidden("ParentId", form.ParentId.ToHashId())
             @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
             @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, false, true, Model.AreaLocked))
-            <div class="flex items-center gap-3">
-                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Edit">Temel Bilgileri Kaydet</button>
-                <a href="@backUrl" class="btn btn-secondary">Vazgeç</a>
-            </div>
+            <uni-form-actions cancel-url="@backUrl"
+                              submit-text="Temel Bilgileri Kaydet"
+                              permission="@PermissionCatalog.Space.Edit" />
         </form>
     </div>
 
@@ -71,7 +71,7 @@
                     @Html.ValidationMessage("Address", null, new { @class = "form-error" })
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAddress">Adresi Kaydet</button>
+            <uni-form-actions submit-text="Adresi Kaydet" permission="@PermissionCatalog.Space.EditAddress" />
         </form>
     </div>
 
@@ -100,21 +100,18 @@
                             <input type="hidden" name="Values[@i].AttributeDefinitionId" value="@attr.Id.ToHashId()" />
                             @if (attr.DataType == AttributeDataType.Boolean)
                             {
-                                <select name="Values[@i].Value" class="form-control">
-                                    <option value="">-</option>
-                                    <option value="True" selected="@(current == bool.TrueString)">Evet</option>
-                                    <option value="False" selected="@(current == bool.FalseString)">Hayır</option>
-                                </select>
+                                <uni-select name="@($"Values[{i}].Value")"
+                                            items="@boolOptions"
+                                            value="@current"
+                                            placeholder="-" />
                             }
                             else if (attr.DataType == AttributeDataType.List)
                             {
-                                <select name="Values[@i].Value" class="form-control">
-                                    <option value="">-</option>
-                                    @foreach (var option in attr.Options)
-                                    {
-                                        <option value="@option" selected="@(current == option)">@option</option>
-                                    }
-                                </select>
+                                var listOptions = attr.Options.Select(o => new UniOption(o, o));
+                                <uni-select name="@($"Values[{i}].Value")"
+                                            items="@listOptions"
+                                            value="@current"
+                                            placeholder="-" />
                             }
                             else
                             {
@@ -128,7 +125,7 @@
                     @Html.ValidationMessage(key, null, new { @class = "form-error" })
                 }
                 @Html.ValidationMessage("Values", null, new { @class = "form-error" })
-                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.EditAttributes">Özellikleri Kaydet</button>
+                <uni-form-actions submit-text="Özellikleri Kaydet" permission="@PermissionCatalog.Space.EditAttributes" />
             </form>
         </div>
     }

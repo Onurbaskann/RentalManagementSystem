@@ -35,13 +35,13 @@ public class BilledAreaUiArchitectureTests
     [Fact]
     public void SpacePicker_UsesSavedBilledAreasForReselectAndChangeCheck()
     {
-        var picker = Read("wwwroot", "js", "space-tree-picker.js");
+        var picker = Read("wwwroot", "js", "lease-space-select.js");
         var select = Read("Views", "Lease", "_LeaseSpaceSelectScripts.cshtml");
         var scripts = Read("Views", "Lease", "_LeaseFormScripts.cshtml");
 
         Assert.Contains("savedBilledAreas = Model.SavedBilledAreas", select);
         Assert.Contains("LeaseBilledAreaFormState.ToDictionary(Model.SavedBilledAreas)", scripts);
-        Assert.Contains("const saved = savedBilled(node.id, node.area);", picker);
+        Assert.Contains("const saved = savedBilled(entry.id, entry.area);", picker);
         Assert.Contains("savedBilledArea: saved", picker);
     }
 
@@ -49,11 +49,11 @@ public class BilledAreaUiArchitectureTests
     public void LeaseForm_ShowsPerSpaceBilledInputWithoutLockedText()
     {
         var form = Read("Views", "Lease", "_LeaseForm.cshtml");
-        var picker = Read("Views", "Shared", "_SpaceTreePicker.cshtml");
+        var picker = Read("Views", "Lease", "_LeaseSpaceSelect.cshtml");
         var scripts = Read("Views", "Lease", "_LeaseFormScripts.cshtml");
 
         Assert.DoesNotContain("burada değiştirilemez", form);
-        Assert.Contains("Toplam faturalanan m²", form);
+        Assert.Contains("Toplam faturalanan m²", picker);
         Assert.Contains("BilledAreas[${index}].BilledArea", picker);
         Assert.Contains("BilledAreas[${index}].SpaceId", picker);
         Assert.Contains("BilledAreaInputs", picker);

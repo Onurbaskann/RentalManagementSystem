@@ -10,56 +10,30 @@
     var invariant = CultureInfo.InvariantCulture;
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <div class="page-title">Alanlar</div>
-        <div class="page-subtitle">@data.Roots.Total alan kayıtlı</div>
-    </div>
+<uni-page-header title="Alanlar" subtitle="@($"{data.Roots.Total} alan kayıtlı")">
     @if (canCreate)
     {
-        <a href="/Space/Create" class="btn btn-primary flex items-center gap-2">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        <a href="/Space/Create" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
             Yeni Alan
         </a>
     }
-</div>
+</uni-page-header>
 
-<form method="get" action="/Space" class="card p-3 mb-4 flex items-center gap-3 flex-wrap">
+<uni-toolbar action="/Space"
+             search-value="@query.Q"
+             placeholder="Ara: alan adı, kod, tür, il veya ilçe…"
+             clear-url="/Space?size=@query.Size"
+             total="@data.Roots.Total"
+             card="true">
     <input type="hidden" name="size" value="@query.Size" />
-    <div class="relative w-full max-w-sm">
-        <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-        </svg>
-        <input type="search" name="q" value="@query.Q" class="form-control w-full pl-9" placeholder="Ara: alan adı, kod, tür, il veya ilçe…" />
-    </div>
-    <button type="submit" class="btn btn-secondary">Ara</button>
-    @if (!string.IsNullOrWhiteSpace(query.Q))
-    {
-        <a href="/Space?size=@query.Size" class="btn btn-secondary">Temizle</a>
-    }
-    <span class="ml-auto text-xs text-muted tabular-nums"><strong>@data.Roots.Total</strong> kayıt</span>
-</form>
+</uni-toolbar>
 
 @if (!data.Roots.Items.Any())
 {
     <div class="card">
-        <div class="empty-state">
-            <svg class="opacity-35" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                @if (string.IsNullOrWhiteSpace(query.Q))
-                {
-                    <path d="M3 21h18" />
-                    <path d="M5 21V7l7-4 7 4v14" />
-                    <path d="M9 9h1" /><path d="M14 9h1" /><path d="M9 13h1" /><path d="M14 13h1" />
-                }
-                else
-                {
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.35-4.35" />
-                }
-            </svg>
-            <div class="text-sm">@(string.IsNullOrWhiteSpace(query.Q) ? "Henüz alan tanımlanmamış." : "Aramanızla eşleşen alan bulunamadı.")</div>
-        </div>
+        <uni-empty-state icon="@(string.IsNullOrWhiteSpace(query.Q) ? "building" : "search")"
+                         message="@(string.IsNullOrWhiteSpace(query.Q) ? "Henüz alan tanımlanmamış." : "Aramanızla eşleşen alan bulunamadı.")" />
     </div>
 }
 else
@@ -136,5 +110,5 @@ else
         }
     </div>
 
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="@pagination" />
 }

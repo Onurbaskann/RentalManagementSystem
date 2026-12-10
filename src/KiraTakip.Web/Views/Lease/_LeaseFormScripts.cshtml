@@ -17,10 +17,40 @@
     Model.ConfirmPreAllocationRemoval,
     LeaseBilledAreaFormState.ToDictionary(Model.BilledAreas),
     LeaseBilledAreaFormState.ToDictionary(Model.SavedBilledAreas)))
+<script src="~/js/lease-steps.js" asp-append-version="true"></script>
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('leaseForm', () => ({
             ...window.leaseSpaceSelect(),
+            ...window.leaseSteps([
+                { key: 'kind', needs: [] },
+                { key: 'tenant', needs: [], need: 'Önce kiracıyı seçin.' },
+                { key: 'dates', needs: ['tenant'], need: 'Önce başlangıç ve bitiş tarihini seçin.' },
+                { key: 'space', needs: ['tenant', 'dates'], need: 'Önce kiralanacak alanı seçin.' },
+                { key: 'payment', needs: ['space'], need: 'Önce vade gününü girin.' },
+                { key: 'rate', needs: ['tenant', 'dates', 'space'] },
+                { key: 'notes', needs: [], optional: true }
+            ].filter(step => step.key !== 'kind' || window.leaseSpaceSelect().hasKindChoice)),
+            tenantNames: @Html.Raw(JsonSerializer.Serialize(Model.Tenants.ToDictionary(t => t.Id.ToString(), t => t.DisplayName), jsonOptions)),
+            stepDone(key) {
+                switch (key) {
+                    case 'kind': return true;
+                    case 'tenant': return Number(this.tenantId) > 0;
+                    case 'dates': return this.pickerRangeValid();
+                    case 'space': return this.selectedSpaces.length > 0;
+                    case 'payment': return Number(this.dueDay) > 0;
+                    case 'rate': return this.lineItems.length > 0;
+                    case 'notes': return false;
+                    default: return false;
+                }
+            },
+            tenantName() { return this.tenantNames[String(this.tenantId)] || ''; },
+            datesText() { return this.pickerRangeValid() ? this.pickerRangeText() : ''; },
+            paymentText() {
+                const rule = Number(this.dueDateRuleType) === 2 ? `Dönem başı + ${this.dueDay} gün` : `Her ayın ${this.dueDay}. günü`;
+                return Number(this.dueDay) > 0 ? rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
+            },
+            rateText() { return this.lineItems.length ? `${this.lineItems.length} tarife kalemi` : ''; },
             tenantId: @(Model.TenantId > 0 ? Model.TenantId : "null"),
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
@@ -97,7 +127,7 @@
                 const form = event.target;
                 const lines = differing.map(space => `${space.namePath} · Fiziksel ${this.m2Text(space.area)} · Faturalanan ${this.m2Text(space.billedArea)}`);
                 const confirmed = await Alpine.store('confirm').ask(
-                    'Faturalanan alanın fiziksel alandan farklı olduğunu ve sorumluluğun bende olduğunu onaylıyorum.',
+                    'Aşağıdaki alanlarda faturalanan m² fiziksel alandan farklı. Kaydetmek istiyor musunuz?',
                     'Faturalanan alan farklı', false, '', null, lines);
                 if (!confirmed) return;
                 this.billedConfirmed = true;

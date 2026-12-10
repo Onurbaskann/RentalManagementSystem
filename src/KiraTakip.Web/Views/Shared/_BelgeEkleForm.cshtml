@@ -7,8 +7,8 @@
 @if (!Model.Any()) { return; }
 
 @{
-    var zorunlular    = Model.Where(bt => bt.Required).ToList();
-    var opsiyoneller  = Model.Where(bt => !bt.Required).ToList();
+    var zorunlular = Model.Where(bt => bt.Required).ToList();
+    var opsiyoneller = Model.Where(bt => !bt.Required).ToList();
 }
 
 <div class="card mb-5">
@@ -17,7 +17,7 @@
         Belgeler
         @if (zorunlular.Any())
         {
-            <span class="text-[11.5px] font-normal text-muted">(@zorunlular.Count zorunlu)</span>
+            <span class="text-[11.5px] font-normal text-muted tabular-nums">(@zorunlular.Count zorunlu)</span>
         }
     </div>
 
@@ -29,8 +29,8 @@
                 var acceptAttr = string.Join(",", bt.AllowedExtensions.Split(',').Select(e => "." + e.Trim()));
                 <div>
                     <label class="form-label">
-                        @bt.Name <span class="text-red-500 font-bold ml-0.5">*</span>
-                        <span class="text-muted font-normal text-[11.5px] ml-1.5">(@bt.AllowedExtensions · maks. @bt.MaxSizeMb MB)</span>
+                        @bt.Name <span class="text-danger font-bold ml-0.5">*</span>
+                        <span class="text-muted font-normal text-[11.5px] ml-1.5 tabular-nums">(@bt.AllowedExtensions, maks. @bt.MaxSizeMb MB)</span>
                     </label>
                     @if (!string.IsNullOrEmpty(bt.Description))
                     {
@@ -52,11 +52,11 @@
             <button type="button" @@click="acik = !acik"
                     class="flex items-center gap-2 text-[13px] font-medium text-slate-600 hover:text-primary transition-colors select-none">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                     class="transition-transform duration-200" :class="acik ? 'rotate-90' : ''">
+                     class="transition-transform duration-200" :class="acik ? 'rotate-90' : ''" aria-hidden="true">
                     <polyline points="9 18 15 12 9 6"/>
                 </svg>
                 Ek Belgeler
-                <span class="text-muted font-normal">— opsiyonel (@opsiyoneller.Count belge türü)</span>
+                <span class="text-muted font-normal tabular-nums">— opsiyonel (@opsiyoneller.Count belge türü)</span>
             </button>
 
             <div x-show="acik" x-cloak class="flex flex-col gap-4 mt-4">
@@ -66,7 +66,7 @@
                     <div>
                         <label class="form-label">
                             @bt.Name
-                            <span class="text-muted font-normal text-[11.5px] ml-1.5">(@bt.AllowedExtensions · maks. @bt.MaxSizeMb MB)</span>
+                            <span class="text-muted font-normal text-[11.5px] ml-1.5 tabular-nums">(@bt.AllowedExtensions, maks. @bt.MaxSizeMb MB)</span>
                         </label>
                         @if (!string.IsNullOrEmpty(bt.Description))
                         {
@@ -81,4 +81,3 @@
         </div>
     }
 </div>
-

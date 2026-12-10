@@ -1,0 +1,252 @@
+@using System.Text.Json
+@model KiraTakip.Web.Models.Uni.UniSpaceTreeSelectViewModel
+@* Projedeki tek alan ağacı seçicisi (<uni-space-tree-select>). Alpine: wwwroot/js/uni-space-tree-select.js.
+   Embedded: durum çevreleyen form verisindedir, gizli inputları form yazar. Değilse bileşen kendi x-data'sıyla çalışır. *@
+@{
+    string? config = Model.Embedded ? null : JsonSerializer.Serialize(new
+    {
+        value = Model.Multiple ? (object)Model.Values : Model.Values.FirstOrDefault() ?? string.Empty,
+        invalidAttempted = Model.InvalidAttemptedValue,
+        multiple = Model.Multiple,
+        placeholder = Model.Placeholder,
+        allowClear = Model.AllowClear,
+        autoSubmit = Model.AutoSubmit,
+        disabled = Model.Disabled,
+        readOnly = Model.ReadOnly,
+        nodes = Model.Nodes.Select(n => new
+        {
+            id = n.Id,
+            value = n.Value,
+            label = n.Label,
+            pathLabel = n.PathLabel,
+            parentId = n.ParentId,
+            depth = n.Depth,
+            selectable = n.Selectable,
+            badge = n.Badge
+        })
+    });
+    string triggerClass = Model.Inline
+        ? "w-full flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2.5 text-left text-[13.5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
+        : (Model.Compact ? "uni-dropdown-trigger uni-dropdown-trigger-sm" : "uni-dropdown-trigger");
+    string panelClass = Model.Inline
+        ? "mt-1.5 rounded-xl border border-[var(--color-border)] bg-white p-3 shadow-sm"
+        : "absolute left-0 top-[calc(100%+0.25rem)] z-[70] w-full min-w-[18rem] rounded-xl border border-[var(--color-border)] bg-white p-3 shadow-lg";
+}
+<div class="@(Model.WrapperClass ?? string.Empty)"
+     data-uni-config="@config"
+     x-data="@(Model.Embedded ? null : "uniSpaceTreeSelectStandalone($el.dataset.uniConfig)")">
+    @if (!Model.Embedded)
+    {
+        <div x-ref="pickerValues" class="contents">
+            @if (Model.Multiple)
+            {
+                <template x-for="space in selectedSpaces" :key="space.id">
+                    <input type="hidden" name="@Model.Name" :value="space.value" @(Model.Disabled ? "disabled" : null) />
+                </template>
+            }
+            else
+            {
+                <input type="hidden" name="@Model.Name" @(string.IsNullOrWhiteSpace(Model.Id) ? null : $"id={Model.Id}")
+                       value="@(Model.InvalidAttemptedValue ?? Model.Values.FirstOrDefault())"
+                       :value="selectedSpaces.length ? selectedSpaces[0].value : pickerInvalid" @(Model.Disabled ? "disabled" : null) />
+            }
+        </div>
+    }
+
+    @if (Model.ReadOnly)
+    {
+        <div class="flex items-center gap-2.5 rounded-lg border border-[var(--color-border)] bg-surface px-3 py-2.5 text-[13.5px] text-muted">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true">
+                <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4" />
+            </svg>
+            <span class="flex-1 min-w-0 truncate font-semibold tabular-nums" x-text="pickerSummary() || 'Alan seçilmedi'"></span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+        </div>
+    }
+    else
+    {
+        <div class="relative" x-on:click.outside="closePickerPanel(false)" x-on:keydown.escape.stop="closePickerPanel(true)">
+            <button type="button" x-ref="pickerTrigger" class="@triggerClass"
+                    :class="@(Model.Inline ? "pickerPanelOpen ? 'border-primary ring-1 ring-primary' : 'border-[var(--color-border-strong)]'" : "{ 'is-open': pickerPanelOpen }")"
+                    :disabled="!pickerCanOpen()"
+                    :aria-expanded="pickerPanelOpen ? 'true' : 'false'" aria-haspopup="true"
+                    x-on:click="togglePickerPanel()">
+                @if (Model.Inline)
+                {
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted" aria-hidden="true">
+                        <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4" />
+                    </svg>
+                }
+                <span class="flex-1 min-w-0 truncate tabular-nums" :class="pickerHasValue() ? '@(Model.Inline ? "font-semibold" : string.Empty)' : 'text-muted'"
+                      x-text="pickerSummary() || pickerPlaceholder">@Model.Placeholder</span>
+                <span x-show="pickerAllowClear && pickerHasValue() && !pickerDisabled" x-cloak x-on:click.stop="clearPicker()"
+                      class="shrink-0 inline-flex items-center justify-center w-4 h-4 rounded-full hover:bg-slate-200 text-muted transition-colors"
+                      role="button" aria-label="Seçimi temizle">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-muted transition-transform duration-150"
+                     :class="pickerPanelOpen ? 'rotate-180' : ''" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+            </button>
+
+            <div class="@panelClass" x-show="pickerPanelOpen" x-cloak>
+                <template x-if="pickerRoots.length === 0">
+                    <div class="flex items-start gap-2.5 rounded-lg bg-surface px-3 py-3 text-[13px]">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 shrink-0 text-muted" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+                        </svg>
+                        <div><div class="font-semibold">Seçilebilir alan yok</div><div class="text-muted text-[12.5px]">Yetki kapsamınızda seçilebilir alan bulunmuyor.</div></div>
+                    </div>
+                </template>
+
+                <div x-show="pickerRoots.length > 0">
+                    <div class="relative mb-2">
+                        <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                        </svg>
+                        <input type="text" x-ref="pickerSearch" class="form-control w-full pl-9 pr-9" placeholder="@Model.SearchPlaceholder" x-model="pickerQuery" x-on:keydown.enter.prevent aria-label="Alan ara" autocomplete="off" />
+                        <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded text-muted hover:text-[var(--color-text-primary)]"
+                                x-show="pickerSearching()" x-on:click="pickerQuery = ''; $refs.pickerSearch.focus()" aria-label="Aramayı temizle">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+
+                    <div x-show="pickerSearching()" x-cloak>
+                        <div class="mb-2 flex items-center gap-2 rounded-lg bg-info/10 px-3 py-2 text-[12.5px]" x-show="pickerRemote && pickerRoots.length > 1 && loadedRootCount() < pickerRoots.length">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-info" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
+                            </svg>
+                            <span><span class="tabular-nums" x-text="`${loadedRootCount()} / ${pickerRoots.length} kök yüklü`"></span> · Arama yalnızca yüklenen kökleri kapsar.</span>
+                        </div>
+                        <div class="mb-1.5 text-[12.5px] font-semibold text-muted" x-show="pickerMatchCount() > 0" x-text="`${pickerMatchCount()} eşleşme`"></div>
+                        <div class="flex items-start gap-2.5 rounded-lg bg-surface px-3 py-3 text-[13px]" x-show="pickerMatchCount() === 0">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 shrink-0 text-muted" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                            </svg>
+                            <div class="font-semibold">@Model.EmptyText</div>
+                        </div>
+                    </div>
+
+                    <div class="max-h-[420px] overflow-y-auto pr-1 space-y-1">
+                        @* Başlık satırlarla aynı iskeletle çizilir (dış px-2 + ok boşluğu + iç px-1 ızgara), böylece sütunlar hizalı kalır. *@
+                        <div class="hidden sm:flex sticky top-0 z-10 items-center gap-1.5 bg-white px-2 pb-1 text-[12px] font-semibold text-muted" x-show="pickerRemote && !pickerSearching()">
+                            <span class="w-5 shrink-0"></span>
+                            <div class="flex-1 min-w-0 grid grid-cols-[1fr_6.5rem_11rem] gap-2 px-1">
+                                <span>Alan</span><span class="text-right">Fiziksel m²</span><span>Durum</span>
+                            </div>
+                        </div>
+                        <template x-for="root in pickerRoots" :key="root.id">
+                            <div x-show="rootVisible(root.id)">
+                                <div class="flex items-center gap-1.5 rounded-lg bg-surface px-2 py-1.5"
+                                     :class="rootNode(root.id) && isSelected(root.id) ? '!bg-accent-light' : ''">
+                                    <button type="button" class="w-5 h-5 inline-flex items-center justify-center shrink-0 text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            x-show="!pickerSearching()" x-on:click="toggleRoot(root.id)"
+                                            :aria-expanded="isRootOpen(root.id) ? 'true' : 'false'"
+                                            :aria-label="isRootOpen(root.id) ? 'Alt alanları kapat' : 'Alt alanları aç'">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                                             class="transition-transform duration-150" :class="isRootOpen(root.id) ? 'rotate-90' : ''" aria-hidden="true">
+                                            <path d="m9 18 6-6-6-6" />
+                                        </svg>
+                                    </button>
+                                    <button type="button" class="flex-1 min-w-0 grid items-center gap-2 text-left rounded-md px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed"
+                                            :class="pickerRemote ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_6.5rem_11rem]' : 'grid-cols-[1fr_auto]'"
+                                            :disabled="rootSelectable(root.id) && nodeDisabled(treeOf(root.id), rootNode(root.id))"
+                                            :aria-pressed="rootSelectable(root.id) ? (isSelected(root.id) ? 'true' : 'false') : null"
+                                            x-on:click="rootSelectable(root.id) ? toggleNode(treeOf(root.id), rootNode(root.id)) : toggleRoot(root.id)">
+                                        <span class="flex items-center gap-2 min-w-0">
+                                            <span class="inline-flex w-4 h-4 shrink-0 items-center justify-center rounded border leading-none"
+                                                  x-show="rootSelectable(root.id)"
+                                                  :class="isSelected(root.id) ? 'bg-primary border-primary text-white' : (nodeDisabled(treeOf(root.id), rootNode(root.id) || {}) ? 'border-[var(--color-border)] bg-slate-100' : 'border-[var(--color-border-strong)] bg-white')">
+                                                <svg x-show="isSelected(root.id)" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                                            </span>
+                                            <span class="text-[13.5px] font-bold truncate" x-text="root.name"></span>
+                                        </span>
+                                        <span class="text-[12.5px] text-muted text-right tabular-nums" x-show="pickerRemote" x-text="rootNode(root.id) ? nodeAreaText(rootNode(root.id)) : ''"></span>
+                                        <span :class="pickerRemote ? 'hidden sm:block' : ''">
+                                            <span class="inline-block text-[11.5px] font-semibold rounded-full px-2 py-0.5" x-show="rootNode(root.id) && nodeNote(treeOf(root.id), rootNode(root.id))"
+                                                  :class="rootNode(root.id) ? nodeNoteClass(rootNode(root.id)) : ''" x-text="rootNode(root.id) ? nodeNote(treeOf(root.id), rootNode(root.id)) : ''"></span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <div class="pt-1 space-y-0.5" x-show="rootExpanded(root.id)" x-cloak>
+                                    <div class="flex items-center gap-2 pl-9 py-1.5 text-[12.5px] text-muted" x-show="treeOf(root.id).loading">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-info" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+                                        Yükleniyor…
+                                    </div>
+                                    <div class="mx-2 my-1 flex items-start gap-2 rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger" x-show="treeOf(root.id).error">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4M12 17h.01" /></svg>
+                                        <span x-text="treeOf(root.id).error"></span>
+                                    </div>
+                                    <div class="pl-9 py-1.5 text-[12.5px] text-muted" x-show="!pickerSearching() && rootEmpty(root.id)">Bu bölümde seçilebilir alan yok.</div>
+                                    <template x-for="node in childNodes(root.id)" :key="node.id">
+                                        <div class="flex items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-primary/5"
+                                             :class="[indentClass(node.depth), isSelected(node.id) ? '!bg-accent-light' : '']">
+                                            <button type="button" class="w-5 h-5 inline-flex items-center justify-center shrink-0 text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                    x-show="hasChildren(treeOf(root.id), node) && !pickerSearching()" x-on:click="toggleCollapse(node)"
+                                                    :aria-expanded="isCollapsed(node.id) ? 'false' : 'true'"
+                                                    :aria-label="isCollapsed(node.id) ? 'Alt alanları aç' : 'Alt alanları kapat'">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                                                     class="transition-transform duration-150" :class="isCollapsed(node.id) ? '' : 'rotate-90'" aria-hidden="true">
+                                                    <path d="m9 18 6-6-6-6" />
+                                                </svg>
+                                            </button>
+                                            <span class="w-5 shrink-0" x-show="!(hasChildren(treeOf(root.id), node) && !pickerSearching())"></span>
+                                            <button type="button" class="flex-1 min-w-0 grid items-center gap-2 text-left rounded-md px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed"
+                                                    :class="pickerRemote ? 'grid-cols-[1fr_auto] sm:grid-cols-[1fr_6.5rem_11rem]' : 'grid-cols-[1fr_auto]'"
+                                                    :disabled="(node.selectable || isSelected(node.id)) && nodeDisabled(treeOf(root.id), node)"
+                                                    :aria-pressed="node.selectable || isSelected(node.id) ? (isSelected(node.id) ? 'true' : 'false') : null"
+                                                    x-on:click="node.selectable || isSelected(node.id) ? toggleNode(treeOf(root.id), node) : toggleCollapse(node)">
+                                                <span class="min-w-0">
+                                                    <span class="flex items-center gap-2 min-w-0">
+                                                        <span class="inline-flex w-4 h-4 shrink-0 items-center justify-center rounded border leading-none"
+                                                              x-show="node.selectable || isSelected(node.id)"
+                                                              :class="isSelected(node.id) ? 'bg-primary border-primary text-white' : (nodeDisabled(treeOf(root.id), node) ? 'border-[var(--color-border)] bg-slate-100' : 'border-[var(--color-border-strong)] bg-white')">
+                                                            <svg x-show="isSelected(node.id)" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                                                        </span>
+                                                        <span class="text-[13.5px] truncate"
+                                                              :class="isSelected(node.id) ? 'font-bold' : (nodeDisabled(treeOf(root.id), node) && node.selectable ? 'text-muted' : (node.selectable ? 'font-semibold' : 'font-medium text-muted'))"
+                                                              x-text="node.name"></span>
+                                                    </span>
+                                                    <span class="sm:hidden block pl-6 text-[11.5px] font-semibold text-muted" x-show="pickerRemote && nodeNote(treeOf(root.id), node)"
+                                                          x-text="nodeNote(treeOf(root.id), node)"></span>
+                                                </span>
+                                                <span class="text-[12.5px] text-muted text-right tabular-nums" x-show="pickerRemote" x-text="nodeAreaText(node)"></span>
+                                                <span :class="pickerRemote ? 'hidden sm:block' : ''">
+                                                    <span class="inline-block text-[11.5px] font-semibold rounded-full px-2 py-0.5" x-show="nodeNote(treeOf(root.id), node)"
+                                                          :class="nodeNoteClass(node)" x-text="nodeNote(treeOf(root.id), node)"></span>
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    @if (Model.Multiple)
+                    {
+                        <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2">
+                            <div>
+                                <div class="text-[13px] font-bold tabular-nums" x-text="`${selectedSpaces.length} alan seçildi`"></div>
+                                <div class="text-[12px] text-muted tabular-nums" x-show="pickerRemote" x-text="`${m2Text(totalSelectedArea())} fiziksel alan`"></div>
+                            </div>
+                            <button type="button" class="btn btn-primary" x-on:click="closePickerPanel(true)">Tamam</button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="mt-1.5 text-[12.5px] text-muted" x-show="pickerRemote && !pickerRangeValid()">Alan seçimini açmak için başlangıç ve bitiş tarihini girin.</div>
+        @if (Model.Multiple)
+        {
+            <div class="mt-1.5 flex items-center gap-1.5 text-[12.5px] text-muted" x-show="pickerPanelOpen" x-cloak>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+                Bir alan ile üst veya alt alanı aynı anda seçilemez.
+            </div>
+        }
+    }
+</div>

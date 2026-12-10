@@ -5,6 +5,12 @@
     var typeDefaults = Model.Types.ToDictionary(t => t.Id.ToHashId(), t => new { usage = t.DefaultUsage.ToString() });
     var invalidUsage = ViewData.ModelState["Usage"] is { Errors.Count: > 0, AttemptedValue: { } usageText }
         && !string.Equals(usageText, f.Usage.ToString(), StringComparison.OrdinalIgnoreCase);
+    var typeOptions = Model.Types
+        .Select(t => new UniOption(t.Id.ToHashId(), t.Name + (t.IsActive ? "" : " (pasif)")))
+        .ToList();
+    var usageOptions = new[] { SpaceUsage.Rentable, SpaceUsage.Reservable, SpaceUsage.NotRentable }
+        .Select(u => new UniOption(u.ToString(), SpaceDisplay.Usage(u)))
+        .ToList();
     var areaText = ViewData.ModelState["Area"] is { Errors.Count: > 0, AttemptedValue: { } area } ? area : null;
     var orderText = ViewData.ModelState["SortOrder"] is { Errors.Count: > 0, AttemptedValue: { } order } ? order : null;
 }
@@ -39,26 +45,20 @@
     </div>
     <div class="form-group">
         <label class="form-label">Alan Türü <span class="text-danger">*</span></label>
-        <select name="SpaceTypeId" class="form-control" x-on:change="onType($event.target.value)">
-            @foreach (var type in Model.Types)
-            {
-                <option value="@type.Id.ToHashId()" selected="@(type.Id == f.SpaceTypeId)">@type.Name@(type.IsActive ? "" : " (pasif)")</option>
-            }
-        </select>
+        <uni-select name="SpaceTypeId"
+                    items="@typeOptions"
+                    value="@(f.SpaceTypeId > 0 ? f.SpaceTypeId.ToHashId() : string.Empty)"
+                    x-on:change="onType($event.target.value)" />
         @Html.ValidationMessage("SpaceTypeId", null, new { @class = "form-error" })
     </div>
     <div class="form-group">
         <label class="form-label">Kullanım <span class="text-danger">*</span></label>
-        <select name="Usage" class="form-control" x-model="usage" x-on:change="onUsage()" required>
-            @if (invalidUsage)
-            {
-                <option value="" selected disabled>@(ViewData.ModelState["Usage"]!.AttemptedValue)</option>
-            }
-            @foreach (var usage in new[] { SpaceUsage.Rentable, SpaceUsage.Reservable, SpaceUsage.NotRentable })
-            {
-                <option value="@usage" selected="@(!invalidUsage && usage == f.Usage)">@SpaceDisplay.Usage(usage)</option>
-            }
-        </select>
+        <uni-select name="Usage"
+                    items="@usageOptions"
+                    value="@f.Usage.ToString()"
+                    alpine-model="usage"
+                    required="true"
+                    x-on:change="onUsage()" />
         @Html.ValidationMessage("Usage", null, new { @class = "form-error" })
     </div>
     <div class="form-group">

@@ -1,0 +1,123 @@
+@model KiraTakip.Web.Models.ViewModels.TreePickerViewModel
+@using System.Text.Json
+@{
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var nodesJson = JsonSerializer.Serialize(Model.Nodes, jsonOptions);
+    var configJson = JsonSerializer.Serialize(new
+    {
+        Model.InputName,
+        Model.SearchPlaceholder,
+        Model.EmptyChildrenText,
+        Model.NoMatchesText,
+        Model.EmptySelectionText,
+        Model.NodeCountLabel,
+        Model.ChildCountLabel,
+        Model.SummarySuffix,
+        Model.HighlightTitle
+    }, jsonOptions);
+}
+
+<div data-tree-picker-nodes="@nodesJson"
+     data-tree-picker-config="@configJson"
+     x-data="uniPermissionTree(JSON.parse($el.dataset.treePickerNodes), JSON.parse($el.dataset.treePickerConfig))"
+     class="relative"
+     @@click.outside="open = false"
+     @@keydown.escape.stop="open = false">
+
+    <button type="button" @@click.prevent="open = !open"
+            class="uni-dropdown-trigger"
+            :class="{ 'is-open': open }">
+        <span class="text-left flex-1 truncate" x-text="summary"></span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             class="flex-shrink-0 text-muted transition-transform duration-150" :class="open ? 'rotate-180' : ''" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+        </svg>
+    </button>
+
+    <div x-show="open" x-cloak class="uni-dropdown-popover">
+        <div class="uni-dropdown-search-wrap">
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                </svg>
+                <input x-model="query" type="search" :placeholder="config.searchPlaceholder"
+                       class="form-control w-full text-[12.5px] py-1.5 pl-8 pr-2.5" />
+            </div>
+        </div>
+
+        <div class="overflow-y-auto p-2 max-h-64">
+            <template x-for="node in filteredNodes" :key="node.value">
+                <div class="mb-1">
+                    <div x-show="node.groupLabel && isFirstInGroup(node)"
+                         class="px-2 pt-2 pb-1 text-[11px] font-bold text-muted"
+                         x-text="node.groupLabel"></div>
+
+                    <div class="flex items-center rounded-md hover:bg-surface transition-colors"
+                         :class="node.groupLabel ? 'ml-3' : ''">
+                        <label class="flex flex-1 items-center gap-2 px-2 py-1.5 cursor-pointer">
+                            <input type="checkbox"
+                                   :checked="node.selected"
+                                   :indeterminate.prop="isIndeterminate(node)"
+                                   @@change="toggleNode(node)"
+                                   class="w-4 h-4 rounded border-[var(--color-border)] accent-primary cursor-pointer" />
+                            <span class="text-[13px] font-semibold text-slate-700" x-text="node.label"></span>
+                            <span x-show="node.children.length === 0 && config.emptyChildrenText"
+                                  class="ml-auto text-[11px] text-muted font-normal"
+                                  x-text="config.emptyChildrenText"></span>
+                        </label>
+
+                        <button x-show="node.children.length > 0"
+                                type="button"
+                                @@click.stop="toggleExpanded(node)"
+                                :aria-expanded="node.expanded || !!query.trim()"
+                                class="mr-1 p-1.5 rounded-md text-muted hover:text-primary hover:bg-surface"
+                                title="Alt seçenekleri göster veya gizle">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2.5"
+                                 class="transition-transform duration-150"
+                                 :class="node.expanded || query.trim() ? 'rotate-180' : ''" aria-hidden="true">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <template x-if="node.children.length > 0">
+                        <div x-show="node.expanded || query.trim()"
+                             class="ml-4 border-l border-[var(--color-border)] pl-2 mt-0.5"
+                             :class="node.groupLabel ? 'ml-7' : ''">
+                            <template x-for="child in node.children" :key="child.value">
+                                <label x-show="childVisible(node, child)"
+                                       class="flex items-center gap-2 px-2 py-1 rounded-md cursor-pointer hover:bg-surface transition-colors">
+                                    <input type="checkbox"
+                                           :checked="child.selected"
+                                           @@change="toggleChild(node, child)"
+                                           class="w-3.5 h-3.5 rounded border-[var(--color-border)] accent-primary cursor-pointer" />
+                                    <span class="text-[12.5px] text-slate-600" x-text="child.label"></span>
+                                    <span x-show="child.highlighted"
+                                          class="ml-0.5 w-1.5 h-1.5 rounded-full bg-warning flex-shrink-0"
+                                          :title="config.highlightTitle"></span>
+                                </label>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <div x-show="filteredNodes.length === 0" class="text-center text-xs text-muted py-6"
+                 x-text="config.noMatchesText"></div>
+        </div>
+    </div>
+
+    <template x-for="node in nodes" :key="'node_' + node.value">
+        <template x-if="node.selected">
+            <input type="hidden" :name="config.inputName" :value="node.value" />
+        </template>
+    </template>
+    <template x-for="node in nodes" :key="'children_' + node.value">
+        <template x-for="child in node.children" :key="child.value">
+            <template x-if="child.selected">
+                <input type="hidden" :name="config.inputName" :value="child.value" />
+            </template>
+        </template>
+    </template>
+</div>

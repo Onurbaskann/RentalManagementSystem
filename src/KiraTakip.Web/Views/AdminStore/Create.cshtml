@@ -6,30 +6,27 @@
 }
 
 <div class="max-w-[700px] mx-auto">
-    <div class="page-header"><div class="page-title">Yeni Mağaza</div></div>
+    <uni-page-header title="Yeni Mağaza" back-url="/Admin/Store" back-text="Mağazalar" />
     <div class="card">
         <form method="post" action="/Admin/Store/Create" asp-form-write-permission="@PermissionCatalog.Store.Create">
             @Html.AntiForgeryToken()
             <div class="form-group">
-                <label class="form-label">Ad <span class="text-red-500">*</span></label>
+                <label class="form-label">Ad <span class="text-danger">*</span></label>
                 <input asp-for="Name" class="form-control" maxlength="@StoreInputRules.NameMaxLength" required />
-                <span asp-validation-for="Name" class="text-red-500 text-xs mt-1"></span>
+                <span asp-validation-for="Name" class="form-error"></span>
             </div>
             <div class="form-group">
                 <label class="form-label">Açıklama</label>
                 <textarea asp-for="Description" class="form-control" rows="3" maxlength="@StoreInputRules.DescriptionMaxLength"></textarea>
-                <span asp-validation-for="Description" class="text-red-500 text-xs mt-1"></span>
+                <span asp-validation-for="Description" class="form-error"></span>
             </div>
             <div class="form-group">
                 <label class="flex items-center gap-2 cursor-pointer">
-                    <input asp-for="IsActive" type="checkbox" class="w-4 h-4 accent-primary" />
+                    <input asp-for="IsActive" type="checkbox" class="w-4 h-4 accent-primary cursor-pointer" />
                     <span class="form-label mb-0">Aktif</span>
                 </label>
             </div>
-            <div class="flex gap-2 mt-4">
-                <button type="submit" class="btn btn-primary px-6" asp-permission="@PermissionCatalog.Store.Create">Kaydet</button>
-                <a href="/Admin/Store" class="btn btn-secondary px-6">İptal</a>
-            </div>
+            <uni-form-actions cancel-url="/Admin/Store" submit-text="Kaydet" permission="@PermissionCatalog.Store.Create" />
         </form>
     </div>
 </div>

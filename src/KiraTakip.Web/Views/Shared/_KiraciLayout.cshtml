@@ -7,6 +7,9 @@
 
     @await Html.PartialAsync("_BrandHead")
     <script src="~/js/sidebar-init.js" asp-append-version="true"></script>
+    <script defer src="~/js/datetime-picker.js" asp-append-version="true"></script>
+    <script defer src="~/js/uni-components.js" asp-append-version="true"></script>
+    <script defer src="~/js/uni-space-tree-select.js" asp-append-version="true"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
@@ -52,44 +55,35 @@
         @await Html.PartialAsync("_HelpButton")
         @if (showCentralSuccessFeedback)
         {
-            <div class="alert-success mb-4">✓ @centralSuccessFeedbackMessage</div>
+            <uni-alert variant="success" class="mb-4">@centralSuccessFeedbackMessage</uni-alert>
         }
         else if (!useCentralFeedback && TempData["Success"] != null)
         {
-            <div class="alert-success mb-4">✓ @TempData["Success"]</div>
+            <uni-alert variant="success" class="mb-4">@TempData["Success"]</uni-alert>
         }
         @if (!useCentralFeedback && TempData["Error"] != null)
         {
-            <div class="alert-danger mb-4">✕ @TempData["Error"]</div>
+            <uni-alert variant="danger" class="mb-4">@TempData["Error"]</uni-alert>
         }
         @RenderBody()
     </main>
 
-    @await Html.PartialAsync("_ConfirmDialog")
+    <uni-confirm-dialog />
 
     @if (errorMessages.Count > 0)
     {
-        <div x-data="{ open: true }" x-show="open" x-cloak
-             class="fixed inset-0 z-[200] flex items-center justify-center"
-             @@keydown.escape.window="open = false">
-            <div class="absolute inset-0 bg-slate-900/50" @@click="open = false"></div>
-            <div class="relative bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 p-6">
-                <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" class="stroke-danger" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    </div>
-                    <div class="text-[15px] font-bold text-slate-800">İşlem Gerçekleştirilemedi</div>
-                </div>
-                <ul class="text-sm text-slate-600 space-y-1.5 mb-5 list-disc list-inside">
+        <div x-data="{ open: true }">
+            <uni-modal open="open" title="İşlem Gerçekleştirilemedi" size="sm">
+                <ul class="text-sm text-slate-600 space-y-1.5 list-disc list-inside">
                     @foreach (var message in errorMessages)
                     {
                         <li>@message</li>
                     }
                 </ul>
-                <div class="flex justify-end">
-                    <button type="button" class="btn btn-primary px-6" @@click="open = false">Tamam</button>
+                <div class="uni-form-actions">
+                    <button type="button" class="btn btn-primary" @@click="open = false">Tamam</button>
                 </div>
-            </div>
+            </uni-modal>
         </div>
     }
 

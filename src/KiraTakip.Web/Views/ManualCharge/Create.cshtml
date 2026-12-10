@@ -14,176 +14,189 @@
         tenantName = lease.TenantDisplayName,
         spaceName = string.Join(" + ", lease.Spaces.Select(space => space.Path))
     }));
+
+    var uniqueTenantOptions = Model.ActiveLeases
+        .GroupBy(l => l.TenantId)
+        .Select(g => new UniOption(g.Key.ToString(), g.First().TenantDisplayName))
+        .ToList();
+
+    var spaceTreeItems = Model.Spaces
+        .Select(s => new UniTreeItem(s.Id.ToString(), s.NamePath, s.NamePath))
+        .ToList();
+
+    var chargeTypeOptions = Model.ChargeTypes
+        .Select(ct => new UniOption(ct.Id.ToString(), ct.Name, ct.Code))
+        .ToList();
 }
 
 <div class="max-w-[1000px] mx-auto">
-    <div class="page-header">
-        <a href="/ManualCharge" class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary transition-colors">← Manuel Borçlar</a>
-        <div class="page-title">Manuel Borç Ekle</div>
-        <div class="page-subtitle">Kiracı için tek seferlik borç kalemi oluşturun</div>
-    </div>
+    <uni-page-header title="Manuel Borç Ekle"
+                     subtitle="Kiracı için tek seferlik borç kalemi oluşturun"
+                     back-url="/ManualCharge"
+                     back-text="Manuel Borçlar" />
 
     <div x-data="manuelBorcForm()">
-    <form asp-action="Create" method="post" asp-form-write-permission="@PermissionCatalog.ManualCharge.Create">
-        @Html.AntiForgeryToken()
+        <form asp-action="Create" method="post" asp-form-write-permission="@PermissionCatalog.ManualCharge.Create">
+            @Html.AntiForgeryToken()
 
-
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-5 flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                <span>Kiracı ve Sözleşme</span>
-            </div>
-
-            <input type="hidden" name="TenantId" :value="tenantId" />
-            <input type="hidden" name="LeaseId" :value="leaseId || ''" />
-
-            <div class="form-group mb-4">
-                <label class="form-label">Kiracı <span class="text-red-500">*</span></label>
-                <select class="form-control" x-model.number="tenantId" @@change="kiraciDegisti()">
-                    <option value="0">— Kiracı seçin —</option>
-                    <template x-for="k in benzersizKiraciler" :key="k.tenantId">
-                        <option :value="k.tenantId" x-text="k.tenantName"></option>
-                    </template>
-                </select>
-                <span class="form-error" x-show="@(ViewData.ModelState["TenantId"]?.Errors.Count > 0 ? "true" : "false")">
-                    @(ViewData.ModelState["TenantId"]?.Errors.FirstOrDefault()?.ErrorMessage)
-                </span>
-            </div>
-
-            <template x-if="tenantId > 0 && filtreliSozlesmeler.length > 0">
-                <div class="form-group mb-0">
-                    <label class="form-label">Sözleşme <span class="text-muted font-normal">(opsiyonel)</span></label>
-                    <select class="form-control" x-model.number="leaseId" @@change="sozlesmeDegisti()">
-                        <option value="0">— Sözleşme seçmeyin —</option>
-                        <template x-for="s in filtreliSozlesmeler" :key="s.id">
-                            <option :value="s.id" x-text="s.spaceName"></option>
-                        </template>
-                    </select>
-                    <div class="form-hint">Tek alanlı sözleşmede alan otomatik seçilir. Birden fazla alan varsa borcun ait olduğu alanı seçin.</div>
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-5 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Kiracı ve Sözleşme</span>
                 </div>
-            </template>
-            <template x-if="tenantId > 0 && filtreliSozlesmeler.length === 0">
-                <div class="text-[12.5px] text-muted italic">Bu kiracının aktif sözleşmesi bulunmuyor.</div>
-            </template>
 
-        </div>
+                <input type="hidden" name="LeaseId" :value="leaseId || ''" />
 
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-5 flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                <span>Alan</span>
-            </div>
-
-            <div class="form-group mb-0">
-                <label class="form-label">Alan <span class="text-red-500">*</span></label>
-                <select class="form-control" name="SpaceId" x-model.number="spaceId">
-                    <option value="0">— Alan seçin —</option>
-                    @foreach (var space in Model.Spaces)
+                <div class="form-group mb-4"
+                     x-on:change="if ($event.target.name === 'TenantId') { tenantId = parseInt($event.target.value || '0', 10) || 0; kiraciDegisti(); }">
+                    <label class="form-label">Kiracı <span class="text-danger">*</span></label>
+                    <uni-select name="TenantId"
+                                items="@uniqueTenantOptions"
+                                value="@(Model.TenantId > 0 ? Model.TenantId.ToString() : string.Empty)"
+                                placeholder="Kiracı seçin" />
+                    @if (ViewData.ModelState["TenantId"]?.Errors.Count > 0)
                     {
-                        <option value="@space.Id" x-show="alanSecilebilir(@space.Id)" :disabled="!alanSecilebilir(@space.Id)">@space.NamePath</option>
+                        <span class="form-error block">@(ViewData.ModelState["TenantId"]?.Errors.FirstOrDefault()?.ErrorMessage)</span>
                     }
-                </select>
-                <div class="form-hint" x-show="leaseId > 0">Alan, seçilen sözleşmenin alanlarından biri olmalıdır.</div>
-                <span asp-validation-for="SpaceId" class="form-error"></span>
-            </div>
-        </div>
-
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-5 flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                <span>Borç Detayı</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div class="form-group mb-0">
-                    <label asp-for="ChargeTypeId" class="form-label">Borç Tipi <span class="text-red-500">*</span></label>
-                    <select asp-for="ChargeTypeId" class="form-control">
-                        <option value="">— Borç tipi seçin —</option>
-                        @foreach (var chargeType in Model.ChargeTypes)
-                        {
-                            <option value="@chargeType.Id">@chargeType.Name (@chargeType.Code)</option>
-                        }
-                    </select>
-                    <span asp-validation-for="ChargeTypeId" class="form-error"></span>
                 </div>
 
-                <div class="form-group mb-0">
-                    <label asp-for="DueDate" class="form-label">Vade Tarihi <span class="text-red-500">*</span></label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                        { "Name",  "DueDate" },
-                        { "Value", Model.DueDate.ToString("yyyy-MM-dd") },
-                        { "Mode",  "date" },
-                        { "Field", "vadeTarihi" }
-                    })
-                    <span asp-validation-for="DueDate" class="form-error"></span>
-                </div>
-            </div>
-
-            <div class="form-group mb-4">
-                <label asp-for="Description" class="form-label">Açıklama <span class="text-red-500">*</span></label>
-                <input asp-for="Description" type="text" maxlength="@ManualChargeInputRules.DescriptionMaxLength" class="form-control" placeholder="Ör: Anahtar bedeli, hasar tazminatı…" />
-                <span asp-validation-for="Description" class="form-error"></span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div class="form-group mb-0">
-                    <label asp-for="Amount" class="form-label">Tutar (₺) <span class="text-red-500">*</span></label>
-                    <input asp-for="Amount" type="number" step="@ManualChargeInputRules.AmountStep.ToString(CultureInfo.InvariantCulture)" min="@ManualChargeInputRules.AmountMin.ToString(CultureInfo.InvariantCulture)" max="@ManualChargeInputRules.AmountMax.ToString(CultureInfo.InvariantCulture)" class="form-control"
-                           placeholder="0,00" x-model.number="tutar" x-on:input="hesapla()" />
-                    <span asp-validation-for="Amount" class="form-error"></span>
-                </div>
-
-                <div class="form-group mb-0">
-                    <label class="form-label">KDV</label>
-                    <div class="flex items-center gap-4 pt-1">
-                        <label class="flex items-center gap-2 cursor-pointer text-[13.5px] font-medium">
-                            <input asp-for="IsVatApplied" type="checkbox" x-model="kdvAktif" x-on:change="hesapla()" class="w-4 h-4 accent-primary cursor-pointer" />
-                            KDV uygula
-                        </label>
-                        <template x-if="kdvAktif">
-                            <div class="flex items-center gap-1.5">
-                                <input asp-for="VatRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-20"
-                                       x-model.number="kdvOrani" x-on:input="hesapla()" />
-                                <span class="text-sm text-muted">%</span>
-                                <span asp-validation-for="VatRate" class="form-error"></span>
-                            </div>
-                        </template>
+                <template x-if="tenantId > 0 && filtreliSozlesmeler.length > 0">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Sözleşme <span class="text-muted font-normal">(opsiyonel)</span></label>
+                        <uni-select alpine-items="[{ value: 0, label: 'Sözleşme seçmeyin' }, ...filtreliSozlesmeler.map(s => ({ value: s.id, label: s.spaceName }))]"
+                                    alpine-model="leaseId"
+                                    model-number="true"
+                                    search="true"
+                                    aria-label="Sözleşme"
+                                    @@change="sozlesmeDegisti()" />
+                        <div class="form-hint">Tek alanlı sözleşmede alan otomatik seçilir. Birden fazla alan varsa borcun ait olduğu alanı seçin.</div>
                     </div>
-                </div>
+                </template>
+                <template x-if="tenantId > 0 && filtreliSozlesmeler.length === 0">
+                    <div class="text-[12.5px] text-muted">Bu kiracının aktif sözleşmesi bulunmuyor.</div>
+                </template>
             </div>
 
-            <template x-if="tutar > 0">
-                <div class="bg-slate-50 border border-[var(--color-border)] rounded-lg p-3.5 mb-4">
-                    <div class="flex justify-between text-[13px] mb-1">
-                        <span class="text-muted">Ara Toplam</span>
-                        <span x-text="tutar.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
-                    </div>
-                    <template x-if="kdvAktif">
-                        <div class="flex justify-between text-[13px] mb-1">
-                            <span class="text-muted">KDV (<span x-text="kdvOrani"></span>%)</span>
-                            <span x-text="kdvTutari.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-5 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Alan</span>
+                </div>
+
+                <div class="form-group mb-0">
+                    <label class="form-label">Alan <span class="text-danger">*</span></label>
+                    <template x-if="!leaseId || leaseId == 0">
+                        <div x-on:change="if ($event.target.name === 'SpaceId') { spaceId = parseInt($event.target.value || '0', 10) || 0; }">
+                            <uni-space-tree-select name="SpaceId"
+                                                   items="@spaceTreeItems"
+                                                   value="@(Model.SpaceId > 0 ? Model.SpaceId.ToString() : string.Empty)"
+                                                   placeholder="Alan seçin" />
                         </div>
                     </template>
-                    <div class="flex justify-between text-[15px] font-bold border-t border-[var(--color-border)] pt-2 mt-1">
-                        <span>Toplam</span>
-                        <span class="text-primary" x-text="toplamTutar.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                    <template x-if="leaseId > 0">
+                        <uni-select name="SpaceId"
+                                    alpine-items="@("[{ value: 0, label: 'Alan seçin' }, ..." + System.Text.Json.JsonSerializer.Serialize(Model.Spaces.Select(space => new { value = space.Id, label = space.NamePath })) + ".filter(s => alanSecilebilir(s.value))]")"
+                                    alpine-model="spaceId"
+                                    model-number="true"
+                                    search="true"
+                                    aria-label="Alan" />
+                    </template>
+                    <div class="form-hint" x-show="leaseId > 0">Alan, seçilen sözleşmenin alanlarından biri olmalıdır.</div>
+                    <span asp-validation-for="SpaceId" class="form-error"></span>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-5 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Borç Detayı</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="form-group mb-0">
+                        <label asp-for="ChargeTypeId" class="form-label">Borç Tipi <span class="text-danger">*</span></label>
+                        <uni-select name="ChargeTypeId"
+                                    id="ChargeTypeId"
+                                    items="@chargeTypeOptions"
+                                    value="@(Model.ChargeTypeId > 0 ? Model.ChargeTypeId.ToString() : string.Empty)"
+                                    placeholder="Borç tipi seçin" />
+                        <span asp-validation-for="ChargeTypeId" class="form-error"></span>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label asp-for="DueDate" class="form-label">Vade Tarihi <span class="text-danger">*</span></label>
+                        <uni-date-picker name="DueDate"
+                                         value="@Model.DueDate.ToString("yyyy-MM-dd")"
+                                         mode="date"
+                                         field="vadeTarihi" />
+                        <span asp-validation-for="DueDate" class="form-error"></span>
                     </div>
                 </div>
-            </template>
 
-            <div class="form-group mb-0">
-                <label asp-for="Note" class="form-label">Not <span class="text-muted font-normal">(opsiyonel)</span></label>
-                <textarea asp-for="Note" maxlength="@ManualChargeInputRules.NoteMaxLength" class="form-control" rows="2" placeholder="İç not, açıklama…"></textarea>
-                <span asp-validation-for="Note" class="form-error"></span>
+                <div class="form-group mb-4">
+                    <label asp-for="Description" class="form-label">Açıklama <span class="text-danger">*</span></label>
+                    <input asp-for="Description" type="text" maxlength="@ManualChargeInputRules.DescriptionMaxLength" class="form-control" placeholder="Ör: Anahtar bedeli, hasar tazminatı…" />
+                    <span asp-validation-for="Description" class="form-error"></span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="form-group mb-0">
+                        <label asp-for="Amount" class="form-label">Tutar (₺) <span class="text-danger">*</span></label>
+                        <input asp-for="Amount" type="number" step="@ManualChargeInputRules.AmountStep.ToString(CultureInfo.InvariantCulture)" min="@ManualChargeInputRules.AmountMin.ToString(CultureInfo.InvariantCulture)" max="@ManualChargeInputRules.AmountMax.ToString(CultureInfo.InvariantCulture)" class="form-control tabular-nums"
+                               placeholder="0,00" x-model.number="tutar" x-on:input="hesapla()" />
+                        <span asp-validation-for="Amount" class="form-error"></span>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="form-label">KDV</label>
+                        <div class="flex items-center gap-4 pt-1">
+                            <label class="flex items-center gap-2 cursor-pointer text-[13.5px] font-medium">
+                                <input asp-for="IsVatApplied" type="checkbox" x-model="kdvAktif" x-on:change="hesapla()" class="w-4 h-4 accent-primary cursor-pointer" />
+                                KDV uygula
+                            </label>
+                            <template x-if="kdvAktif">
+                                <div class="flex items-center gap-1.5">
+                                    <input asp-for="VatRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-20 tabular-nums"
+                                           x-model.number="kdvOrani" x-on:input="hesapla()" />
+                                    <span class="text-sm text-muted">%</span>
+                                    <span asp-validation-for="VatRate" class="form-error"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="tutar > 0">
+                    <div class="bg-surface border border-[var(--color-border)] rounded-lg p-3.5 mb-4">
+                        <div class="flex justify-between text-[13px] mb-1 tabular-nums">
+                            <span class="text-muted">Ara Toplam</span>
+                            <span x-text="tutar.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                        </div>
+                        <template x-if="kdvAktif">
+                            <div class="flex justify-between text-[13px] mb-1 tabular-nums">
+                                <span class="text-muted">KDV (<span x-text="kdvOrani"></span>%)</span>
+                                <span x-text="kdvTutari.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                            </div>
+                        </template>
+                        <div class="flex justify-between text-[15px] font-bold border-t border-[var(--color-border)] pt-2 mt-1 tabular-nums">
+                            <span>Toplam</span>
+                            <span class="text-primary" x-text="toplamTutar.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="form-group mb-0">
+                    <label asp-for="Note" class="form-label">Not <span class="text-muted font-normal">(opsiyonel)</span></label>
+                    <textarea asp-for="Note" maxlength="@ManualChargeInputRules.NoteMaxLength" class="form-control" rows="2" placeholder="İç not, açıklama…"></textarea>
+                    <span asp-validation-for="Note" class="form-error"></span>
+                </div>
             </div>
-        </div>
 
-        <div class="flex justify-end gap-3 mt-6">
-            <a href="/ManualCharge" class="btn btn-secondary px-6">İptal</a>
-            <button type="submit" class="btn btn-primary px-6" asp-permission="@PermissionCatalog.ManualCharge.Create">Manuel Borç Oluştur</button>
-        </div>
-    </form>
-</div>
+            <uni-form-actions cancel-url="/ManualCharge"
+                              submit-text="Manuel Borç Oluştur"
+                              permission="@PermissionCatalog.ManualCharge.Create" />
+        </form>
+    </div>
 </div>
 
 @section Scripts {
@@ -201,15 +214,6 @@
             kdvOrani: @Model.VatRate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
             kdvTutari: 0,
             toplamTutar: 0,
-
-            get benzersizKiraciler() {
-                const seen = new Set();
-                return sozlesmeler.filter(s => {
-                    if (seen.has(s.tenantId)) return false;
-                    seen.add(s.tenantId);
-                    return true;
-                });
-            },
 
             get filtreliSozlesmeler() {
                 if (!this.tenantId || this.tenantId == 0) return [];
@@ -254,4 +258,3 @@
 })();
 </script>
 }
-

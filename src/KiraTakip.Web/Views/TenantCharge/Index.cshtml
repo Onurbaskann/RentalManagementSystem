@@ -87,28 +87,26 @@
         <form method="get" class="flex flex-wrap items-center gap-2.5 p-3 bg-slate-50/50 border-b border-slate-200" action="@indexUrl">
             <input type="search" name="q" value="@query.Q" class="form-control w-full max-w-xs text-xs font-medium" placeholder="Ara: alan adı…" />
 
-            <select name="spaceId" class="form-control w-44 text-xs font-medium">
-                <option value="">— Tüm Alanlar —</option>
-                @foreach (var unit in Model.Spaces)
-                {
-                    <option value="@unit.Id" selected="@(query.SpaceId == unit.Id ? "selected" : null)">@unit.NamePath</option>
-                }
-            </select>
+            <uni-select name="spaceId"
+                        items="@(Model.Spaces.Select(unit => new UniOption(unit.Id.ToString(), unit.NamePath)).ToList())"
+                        value="@query.SpaceId?.ToString()"
+                        placeholder="— Tüm Alanlar —"
+                        size="sm"
+                        class="w-44" />
 
-            <select name="source" class="form-control w-32 text-xs font-medium">
-                <option value="">— Kaynak —</option>
-                <option value="lease" selected="@(query.Source == "lease" ? "selected" : null)">Sözleşme</option>
-                <option value="manuel" selected="@(query.Source == "manuel" ? "selected" : null)">Manuel</option>
-                <option value="reservation" selected="@(query.Source == "reservation" ? "selected" : null)">Rezervasyon</option>
-            </select>
+            <uni-select name="source"
+                        items="@(new List<UniOption> { new("lease", "Sözleşme"), new("manuel", "Manuel"), new("reservation", "Rezervasyon") })"
+                        value="@query.Source"
+                        placeholder="— Kaynak —"
+                        size="sm"
+                        class="w-32" />
 
-            <select name="year" class="form-control w-24 text-xs font-medium">
-                <option value="">— Yıl —</option>
-                @foreach (var year in Model.AvailableYears)
-                {
-                    <option value="@year" selected="@(query.Year == year ? "selected" : null)">@year</option>
-                }
-            </select>
+            <uni-select name="year"
+                        items="@(Model.AvailableYears.Select(year => new UniOption(year.ToString(), year.ToString())).ToList())"
+                        value="@query.Year?.ToString()"
+                        placeholder="— Yıl —"
+                        size="sm"
+                        class="w-24" />
 
             @if (status != "tum")
             {

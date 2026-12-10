@@ -5,14 +5,17 @@
     ViewData["Title"] = "Borç Tipi Düzenle";
     ViewData["UseCentralFeedback"] = true;
     var sistemKilidi = Model.IsSystem;
+    var behaviorOptions = new UniOption[]
+    {
+        new(((int)ChargeTypeBehavior.MonthlyFixed).ToString(), "Aylık Sabit — Her ay tahakkuka eklenir"),
+        new(((int)ChargeTypeBehavior.FirstMonthOneTime).ToString(), "İlk Ay Tek Seferlik — Sadece sözleşmenin ilk ayında eklenir (ör. depozito)"),
+        new(((int)ChargeTypeBehavior.UserManual).ToString(), "Kullanıcı Manuel — Kullanıcı tarafından manuel eklenir"),
+        new(((int)ChargeTypeBehavior.ReservationSpecific).ToString(), "Rezervasyon Özel — Yalnızca rezervasyon akışı tarafından oluşturulur")
+    };
 }
 
 <div class="max-w-[600px] mx-auto">
-    <div class="page-header">
-        <div>
-            <div class="page-title">Borç Tipi Düzenle</div>
-        </div>
-    </div>
+    <uni-page-header title="Borç Tipi Düzenle" back-url="/Admin/ChargeType" back-text="Borç Tipleri" />
 
     <div class="card">
         <form method="post" action="/Admin/ChargeType/Edit/@Model.Id.ToHashId()" asp-form-write-permission="@PermissionCatalog.ChargeType.Edit">
@@ -21,40 +24,39 @@
             <input asp-for="IsSystem" type="hidden" />
 
             <div class="form-group">
-                <label class="form-label">Ad <span class="text-red-500">*</span></label>
+                <label class="form-label">Ad <span class="text-danger">*</span></label>
                 <input asp-for="Name" maxlength="@ChargeTypeInputRules.NameMaxLength" class="form-control" required />
-                <span asp-validation-for="Name" class="text-red-500 text-xs mt-1"></span>
+                <span asp-validation-for="Name" class="form-error"></span>
             </div>
 
             <div class="form-group">
-                <label class="form-label">Davranış <span class="text-red-500">*</span></label>
+                <label class="form-label">Davranış <span class="text-danger">*</span></label>
                 @if (sistemKilidi)
                 {
                     <input asp-for="Behavior" type="hidden" />
-                    <select class="form-control bg-slate-100 text-slate-500" disabled>
-                        <option value="@((int)ChargeTypeBehavior.MonthlyFixed)" selected="@(Model.Behavior == ChargeTypeBehavior.MonthlyFixed)">Aylık Sabit — Her ay tahakkuka eklenir</option>
-                        <option value="@((int)ChargeTypeBehavior.FirstMonthOneTime)" selected="@(Model.Behavior == ChargeTypeBehavior.FirstMonthOneTime)">İlk Ay Tek Seferlik — Sadece sözleşmenin ilk ayında eklenir (ör. depozito)</option>
-                        <option value="@((int)ChargeTypeBehavior.UserManual)" selected="@(Model.Behavior == ChargeTypeBehavior.UserManual)">Kullanıcı Manuel — Kullanıcı tarafından manuel eklenir</option>
-                        <option value="@((int)ChargeTypeBehavior.ReservationSpecific)" selected="@(Model.Behavior == ChargeTypeBehavior.ReservationSpecific)">Rezervasyon Özel — Yalnızca rezervasyon akışı tarafından oluşturulur</option>
-                    </select>
-                    <div class="text-xs text-muted mt-1">🔒 Sistem kaydı — davranış değiştirilemez.</div>
+                    <uni-select items="@behaviorOptions"
+                                value="@(((int)Model.Behavior).ToString())"
+                                disabled="true"
+                                class="bg-slate-100 text-slate-500" />
+                    <div class="text-xs text-muted mt-1 inline-flex items-center gap-1">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                        Sistem kaydı — davranış değiştirilemez.
+                    </div>
                 }
                 else
                 {
-                    <select asp-for="Behavior" class="form-control">
-                        <option value="@((int)ChargeTypeBehavior.MonthlyFixed)">Aylık Sabit — Her ay tahakkuka eklenir</option>
-                        <option value="@((int)ChargeTypeBehavior.FirstMonthOneTime)">İlk Ay Tek Seferlik — Sadece sözleşmenin ilk ayında eklenir (ör. depozito)</option>
-                        <option value="@((int)ChargeTypeBehavior.UserManual)">Kullanıcı Manuel — Kullanıcı tarafından manuel eklenir</option>
-                        <option value="@((int)ChargeTypeBehavior.ReservationSpecific)">Rezervasyon Özel — Yalnızca rezervasyon akışı tarafından oluşturulur</option>
-                    </select>
+                    <uni-select name="Behavior"
+                                id="Behavior"
+                                items="@behaviorOptions"
+                                value="@(((int)Model.Behavior).ToString())" />
                     <div class="text-xs text-muted mt-1">Borç kaleminin tahakkuklarda nasıl oluşturulacağını belirler.</div>
-                    <span asp-validation-for="Behavior" class="text-red-500 text-xs mt-1"></span>
+                    <span asp-validation-for="Behavior" class="form-error"></span>
                 }
             </div>
 
             <div class="form-group">
                 <label class="form-label">Sıra</label>
-                <input asp-for="SortOrder" type="number" class="form-control w-24" min="@ChargeTypeInputRules.SortOrderMin" />
+                <input asp-for="SortOrder" type="number" class="form-control w-24 tabular-nums" min="@ChargeTypeInputRules.SortOrderMin" />
                 <div class="text-xs text-muted mt-1">Arayüz listeleri, fiyat matrisi kolonları ve fatura kalemlerindeki sıralama düzenini belirler.</div>
             </div>
 
@@ -65,10 +67,7 @@
                 </label>
             </div>
 
-            <div class="flex gap-2 mt-4">
-                <button type="submit" class="btn btn-primary px-6" asp-permission="@PermissionCatalog.ChargeType.Edit">Kaydet</button>
-                <a href="/Admin/ChargeType" class="btn btn-secondary px-6">İptal</a>
-            </div>
+            <uni-form-actions cancel-url="/Admin/ChargeType" submit-text="Kaydet" permission="@PermissionCatalog.ChargeType.Edit" />
         </form>
     </div>
 </div>
@@ -76,4 +75,3 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }
-

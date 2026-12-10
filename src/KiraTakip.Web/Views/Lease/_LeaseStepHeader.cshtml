@@ -1,8 +1,46 @@
+@* Sözleşme adım başlığı. ViewData: Number, NumberExpr, StepTitle.
+   StepKey verilirse adım akışına bağlanır (wwwroot/js/lease-steps.js): Hint (yalnız sıradaki adımda), SummaryExpr (tamamlanınca özet).
+   Sade tutulur: 24 px numara dairesi (✓ / kilit), özet ve kilit mesajı başlık satırında. *@
 @{
     string number = ViewData["Number"]?.ToString() ?? string.Empty;
     string title = ViewData["StepTitle"]?.ToString() ?? string.Empty;
+    string numberExpr = ViewData["NumberExpr"] as string ?? $"'{number}'";
+    string? key = ViewData["StepKey"] as string;
+    string? hint = ViewData["Hint"] as string;
+    string? summaryExpr = ViewData["SummaryExpr"] as string;
 }
-<div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2.5">
-    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-[12px] font-bold" x-text="@(ViewData["NumberExpr"] ?? $"'{number}'")">@number</span>
-    <span>@title</span>
-</div>
+@if (key is null)
+{
+    <div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-[12px] font-bold" x-text="@numberExpr">@number</span>
+        <span>@title</span>
+    </div>
+}
+else
+{
+    string state = $"stepState('{key}')";
+    <div class="mb-5 pb-3 border-b border-[var(--color-border)]">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 text-[12px] font-bold tabular-nums transition-colors"
+                  :class="{
+                      'bg-success text-white': @state === 'done',
+                      'bg-primary text-white': @state === 'current' || @state === 'todo' || @state === 'optional',
+                      'bg-slate-200 text-muted': @state === 'locked'
+                  }">
+                <span x-show="@state === 'done'" x-cloak class="inline-flex">@await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "check", ["Size"] = 13 })</span>
+                <span x-show="@state === 'locked'" x-cloak class="inline-flex">@await Html.PartialAsync("_LeaseStepIcon", null, new ViewDataDictionary(ViewData) { ["Icon"] = "lock", ["Size"] = 12 })</span>
+                <span x-show="@state !== 'done' && @state !== 'locked'" x-text="@numberExpr">@number</span>
+            </span>
+            <span class="text-[15px] font-bold shrink-0" :class="@state === 'locked' ? 'text-muted' : ''">@title</span>
+            @if (summaryExpr is not null)
+            {
+                <span class="ml-auto min-w-0 truncate text-[13px] font-semibold text-success" x-show="@state === 'done' && (@summaryExpr)" x-text="@summaryExpr" x-cloak></span>
+            }
+            <span class="ml-auto min-w-0 truncate text-[12.5px] text-muted" x-show="@state === 'locked'" x-text="stepLockText('@key')" x-cloak></span>
+        </div>
+        @if (hint is not null)
+        {
+            <div class="mt-1 pl-[34px] text-[12.5px] text-muted" x-show="!readOnly && @state === 'current'" x-cloak>@hint</div>
+        }
+    </div>
+}

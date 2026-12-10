@@ -21,7 +21,7 @@ public record SpaceScopeTreeViewModel(IReadOnlyList<AdminUserSpaceOptionViewMode
     public string ConfigJson => System.Text.Json.JsonSerializer.Serialize(
         new
         {
-            nodes = Spaces.Select(space => new { id = space.SpaceId, parentId = space.ParentId }),
+            nodes = Spaces.Select(space => new { id = space.SpaceId, parentId = space.ParentId, text = $"{space.Name} {space.NamePath}" }),
             selected = Spaces.Where(space => space.Selected).Select(space => space.SpaceId)
         },
         new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));

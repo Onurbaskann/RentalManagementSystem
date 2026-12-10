@@ -14,14 +14,13 @@
 }
 
 <div class="max-w-[1000px] mx-auto">
-    <div class="page-header">
-        <a href="@returnUrl" class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary transition-colors">← @(Model.SourceTenantId.HasValue ? "Kiracıya Dön" : "Sözleşmeler")</a>
-        <div class="page-title">Yeni Sözleşme Başvurusu</div>
-        <div class="page-subtitle">Başvuru onaylanana kadar sözleşme aktifleşmez ve tahakkuk oluşmaz.</div>
-    </div>
+    <uni-page-header title="Yeni Sözleşme Başvurusu"
+                     subtitle="Başvuru onaylanana kadar sözleşme aktifleşmez ve tahakkuk oluşmaz."
+                     back-url="@returnUrl"
+                     back-text="@(Model.SourceTenantId.HasValue ? "Kiracıya Dön" : "Sözleşmeler")" />
 
     <div x-data="leaseForm()" x-init="init()" x-cloak @@datechanged="onPickerChanged($event)">
-        <form asp-action="Create" method="post" enctype="multipart/form-data" id="leaseForm"
+        <form asp-action="Create" method="post" class="lease-steps" enctype="multipart/form-data" id="leaseForm"
               asp-form-write-permission="@PermissionCatalog.Lease.Create"
               x-on:submit="confirmBilledArea($event)">
             <input type="hidden" asp-for="SourceTenantId" />
@@ -38,7 +37,7 @@
             })
 
             <div class="sticky bottom-0 z-10 mt-6 -mx-px flex justify-end gap-3 rounded-t-xl border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-                <a href="@returnUrl" class="btn btn-secondary px-6">İptal</a>
+                <a href="@returnUrl" class="btn btn-secondary px-6">Vazgeç</a>
                 <button type="submit" class="btn btn-primary px-6 flex items-center gap-2"
                         asp-permission="@PermissionCatalog.Lease.Create" :disabled="submitting || preSubmitBlocked()">
                     <span x-text="submitting ? 'Gönderiliyor…' : 'Onaya Gönder'"></span>

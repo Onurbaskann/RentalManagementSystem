@@ -2,87 +2,85 @@
 @{
     ViewData["Title"] = "Ücret Kuralı Düzenle";
     ViewData["UseCentralFeedback"] = true;
+    var spaceItems = Model.Spaces
+        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, Depth: Math.Max(b.Path.Count(c => c == '/') - 1, 0)))
+        .ToList();
+    var chargeTypeItems = Model.ChargeTypes
+        .Select(t => new UniOption(t.Id.ToString(), t.Name))
+        .ToList();
 }
 
-<div class="page-header">
-    <a href="/Admin/ReservationRateOverride" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Rezervasyon Ücret Kuralları</a>
-    <div class="page-title">Ücret Kuralı Düzenle</div>
-</div>
+<div class="max-w-[720px] mx-auto">
+    <uni-page-header title="Ücret Kuralı Düzenle"
+                     back-url="/Admin/ReservationRateOverride"
+                     back-text="Rezervasyon Ücret Kuralları" />
 
-<div class="card">
-    <form asp-action="Edit" asp-hashid="@Model.Id" method="post" asp-form-write-permission="@PermissionCatalog.ReservationRateRule.Edit">
-        @Html.AntiForgeryToken()
+    <div class="card">
+        <form asp-action="Edit" asp-hashid="@Model.Id" method="post" asp-form-write-permission="@PermissionCatalog.ReservationRateRule.Edit">
+            @Html.AntiForgeryToken()
 
-
-
-        <div class="form-group">
-            <label asp-for="SpaceId" class="form-label">Alan <span class="text-danger">*</span></label>
-            <select asp-for="SpaceId" class="form-control">
-                <option value="">— Alan seçin —</option>
-                @foreach (var b in Model.Spaces)
-                {
-                    var depth = b.Path.Count(c => c == '/') - 1;
-                    <option value="@b.Id" selected="@(Model.SpaceId == b.Id ? "selected" : null)">@(new string('·', Math.Max(depth, 0)) + " " + b.Name)</option>
-                }
-            </select>
-            <span asp-validation-for="SpaceId" class="form-error"></span>
-        </div>
-
-        <div class="form-group">
-            <label asp-for="ChargeTypeId" class="form-label">Borç Tipi <span class="text-danger">*</span></label>
-            <select asp-for="ChargeTypeId" class="form-control">
-                <option value="">— Borç tipi seçin —</option>
-                @foreach (var t in Model.ChargeTypes)
-                {
-                    <option value="@t.Id" selected="@(Model.ChargeTypeId == t.Id ? "selected" : null)">@t.Name</option>
-                }
-            </select>
-            <span asp-validation-for="ChargeTypeId" class="form-error"></span>
-        </div>
-
-        <div class="two-col">
             <div class="form-group">
-                <label asp-for="FreeDurationMinutes" class="form-label">Ücretsiz Süre (dk) <span class="text-danger">*</span></label>
-                <input asp-for="FreeDurationMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMaxMinutes" class="form-control" />
-                <span asp-validation-for="FreeDurationMinutes" class="form-error"></span>
+                <label asp-for="SpaceId" class="form-label">Alan <span class="text-danger">*</span></label>
+                <uni-space-tree-select name="SpaceId"
+                                       id="SpaceId"
+                                       items="@spaceItems"
+                                       value="@(Model.SpaceId?.ToString() ?? string.Empty)"
+                                       placeholder="Alan seçin" />
+                <span asp-validation-for="SpaceId" class="form-error"></span>
             </div>
+
             <div class="form-group">
-                <label asp-for="BillingPeriodMinutes" class="form-label">Periyot Süresi (dk) <span class="text-danger">*</span></label>
-                <input asp-for="BillingPeriodMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMaxMinutes" class="form-control" />
-                <span asp-validation-for="BillingPeriodMinutes" class="form-error"></span>
+                <label asp-for="ChargeTypeId" class="form-label">Borç Tipi <span class="text-danger">*</span></label>
+                <uni-select name="ChargeTypeId"
+                            id="ChargeTypeId"
+                            items="@chargeTypeItems"
+                            value="@(Model.ChargeTypeId?.ToString() ?? string.Empty)"
+                            placeholder="Borç tipi seçin" />
+                <span asp-validation-for="ChargeTypeId" class="form-error"></span>
             </div>
-        </div>
 
-        <div class="two-col">
+            <div class="two-col">
+                <div class="form-group">
+                    <label asp-for="FreeDurationMinutes" class="form-label">Ücretsiz Süre (dk) <span class="text-danger">*</span></label>
+                    <input asp-for="FreeDurationMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateFreeDurationMaxMinutes" class="form-control tabular-nums" />
+                    <span asp-validation-for="FreeDurationMinutes" class="form-error"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="BillingPeriodMinutes" class="form-label">Periyot Süresi (dk) <span class="text-danger">*</span></label>
+                    <input asp-for="BillingPeriodMinutes" type="number" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMinMinutes" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RateBillingPeriodMaxMinutes" class="form-control tabular-nums" />
+                    <span asp-validation-for="BillingPeriodMinutes" class="form-error"></span>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="form-group">
+                    <label asp-for="PeriodRate" class="form-label">Periyot Ücreti (₺) <span class="text-danger">*</span></label>
+                    <input asp-for="PeriodRate" type="number" step="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control tabular-nums" />
+                    <span asp-validation-for="PeriodRate" class="form-error"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="KdvRate" class="form-label">KDV Oranı (%)</label>
+                    <input asp-for="KdvRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control tabular-nums" />
+                    <span asp-validation-for="KdvRate" class="form-error"></span>
+                </div>
+            </div>
+
             <div class="form-group">
-                <label asp-for="PeriodRate" class="form-label">Periyot Ücreti (₺) <span class="text-danger">*</span></label>
-                <input asp-for="PeriodRate" type="number" step="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Reservations.ReservationInputRules.RatePeriodRateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" />
-                <span asp-validation-for="PeriodRate" class="form-error"></span>
+                <label asp-for="Description" class="form-label">Açıklama</label>
+                <input asp-for="Description" type="text" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.RateRuleDescriptionMaxLength" class="form-control" placeholder="Opsiyonel not…" />
+                <span asp-validation-for="Description" class="form-error"></span>
             </div>
+
             <div class="form-group">
-                <label asp-for="KdvRate" class="form-label">KDV Oranı (%)</label>
-                <input asp-for="KdvRate" type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control" />
-                <span asp-validation-for="KdvRate" class="form-error"></span>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input asp-for="IsActive" type="checkbox" class="w-4 h-4 accent-primary cursor-pointer" />
+                    <span class="form-label m-0">Aktif</span>
+                </label>
             </div>
-        </div>
 
-        <div class="form-group">
-            <label asp-for="Description" class="form-label">Açıklama</label>
-            <input asp-for="Description" type="text" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.RateRuleDescriptionMaxLength" class="form-control" placeholder="Opsiyonel not…" />
-            <span asp-validation-for="Description" class="form-error"></span>
-        </div>
-
-        <div class="form-group">
-            <label class="flex items-center gap-2 cursor-pointer">
-                <input asp-for="IsActive" type="checkbox" />
-                <span class="form-label m-0">Aktif</span>
-            </label>
-        </div>
-
-        <div class="flex gap-2 mt-2">
-            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.ReservationRateRule.Edit">Güncelle</button>
-            <a href="/Admin/ReservationRateOverride" class="btn btn-secondary">İptal</a>
-        </div>
-    </form>
-</div>
+            <uni-form-actions cancel-url="/Admin/ReservationRateOverride"
+                              submit-text="Güncelle"
+                              permission="@PermissionCatalog.ReservationRateRule.Edit" />
+        </form>
+    </div>
 </div>

@@ -6,34 +6,32 @@
     ViewData["UseCentralFeedback"] = true;
     var query = ViewBag.Query as TableQuery ?? new TableQuery();
     var pagination = PaginationModel.FromPaged(Model, "/Admin/ChargeType", query.ToQueryDict());
+    var behaviorTabs = new UniFilterTab[]
+    {
+        new("", "Tümü", $"/Admin/ChargeType?size={query.Size}"),
+        new("MonthlyFixed", "Aylık Sabit", $"/Admin/ChargeType?source=MonthlyFixed&size={query.Size}"),
+        new("FirstMonthOneTime", "İlk Ay Tek Seferlik", $"/Admin/ChargeType?source=FirstMonthOneTime&size={query.Size}"),
+        new("UserManual", "Kullanıcı Manuel", $"/Admin/ChargeType?source=UserManual&size={query.Size}"),
+        new("ReservationSpecific", "Rezervasyon Özel", $"/Admin/ChargeType?source=ReservationSpecific&size={query.Size}")
+    };
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <div class="page-title">Borç Tipleri</div>
-        <div class="page-subtitle">@Model.Total kayıt</div>
-    </div>
-    <a href="/Admin/ChargeType/Create" class="btn btn-primary flex items-center gap-2">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+<uni-page-header title="Borç Tipleri" subtitle="@($"{Model.Total} kayıt")">
+    <a href="/Admin/ChargeType/Create" asp-permission="@PermissionCatalog.ChargeType.Create" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
         Yeni Borç Tipi
     </a>
-</div>
+</uni-page-header>
 
 <div class="mb-3">
-    <div class="flex flex-wrap gap-2">
-        <a href="/Admin/ChargeType?size=@query.Size" class="btn @(string.IsNullOrWhiteSpace(query.Source) ? "btn-primary" : "btn-secondary") btn-sm">Tümü</a>
-        <a href="/Admin/ChargeType?source=MonthlyFixed&size=@query.Size" class="btn @(query.Source == "MonthlyFixed" ? "btn-primary" : "btn-secondary") btn-sm">Aylık Sabit</a>
-        <a href="/Admin/ChargeType?source=FirstMonthOneTime&size=@query.Size" class="btn @(query.Source == "FirstMonthOneTime" ? "btn-primary" : "btn-secondary") btn-sm">İlk Ay Tek Seferlik</a>
-        <a href="/Admin/ChargeType?source=UserManual&size=@query.Size" class="btn @(query.Source == "UserManual" ? "btn-primary" : "btn-secondary") btn-sm">Kullanıcı Manuel</a>
-        <a href="/Admin/ChargeType?source=ReservationSpecific&size=@query.Size" class="btn @(query.Source == "ReservationSpecific" ? "btn-primary" : "btn-secondary") btn-sm">Rezervasyon Özel</a>
-    </div>
+    <uni-filter-tabs items="@behaviorTabs" active-value="@(query.Source ?? string.Empty)" aria-label="Davranış filtresi" />
 
     <div class="card p-0 overflow-hidden mt-3">
         <div class="table-wrapper">
             <table class="w-full">
                 <thead>
                     <tr>
-                        <th class="w-20 text-center">Sıra</th>
+                        <th class="w-24 text-center">Sıra</th>
                         <th>Ad</th>
                         <th class="w-40">Davranış</th>
                         <th class="w-24">Durum</th>
@@ -43,13 +41,12 @@
                 <tbody>
                     @foreach (var bt in Model.Items)
                     {
-                        var behaviorKey = bt.Behavior.ToString();
                         var (behaviorLabel, behaviorColorClass) = bt.Behavior switch
                         {
-                            ChargeTypeBehavior.MonthlyFixed => ("Aylık Sabit", "text-blue-700"),
-                            ChargeTypeBehavior.FirstMonthOneTime => ("İlk Ay Tek Seferlik", "text-purple-700"),
-                            ChargeTypeBehavior.UserManual => ("Kullanıcı Manuel", "text-amber-700"),
-                            ChargeTypeBehavior.ReservationSpecific => ("Rezervasyon Özel", "text-teal-700"),
+                            ChargeTypeBehavior.MonthlyFixed => ("Aylık Sabit", "text-info"),
+                            ChargeTypeBehavior.FirstMonthOneTime => ("İlk Ay Tek Seferlik", "text-primary"),
+                            ChargeTypeBehavior.UserManual => ("Kullanıcı Manuel", "text-warning-strong"),
+                            ChargeTypeBehavior.ReservationSpecific => ("Rezervasyon Özel", "text-success"),
                             _ => (bt.Behavior.ToString(), "text-slate-700")
                         };
                         <tr>
@@ -58,13 +55,17 @@
                                     <form asp-permission="@PermissionCatalog.ChargeType.ChangeSortOrder" method="post" action="/Admin/ChargeType/ChangeSortOrder/@bt.Id.ToHashId()" class="inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="newSortOrder" value="@(bt.SortOrder - 1)" />
-                                        <button type="submit" class="btn btn-sm btn-secondary px-1.5 py-0.5 text-[10px] leading-tight" title="Yukarı taşı" @(bt.SortOrder <= 1 ? "disabled" : "")>▲</button>
+                                        <button type="submit" class="icon-btn icon-btn-xs" title="Yukarı taşı" aria-label="Yukarı taşı" @(bt.SortOrder <= 1 ? "disabled" : "")>
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+                                        </button>
                                     </form>
-                                    <span class="text-muted text-xs min-w-[1.25rem] text-center">@bt.SortOrder</span>
+                                    <span class="text-muted text-xs min-w-[1.25rem] text-center tabular-nums">@bt.SortOrder</span>
                                     <form asp-permission="@PermissionCatalog.ChargeType.ChangeSortOrder" method="post" action="/Admin/ChargeType/ChangeSortOrder/@bt.Id.ToHashId()" class="inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="newSortOrder" value="@(bt.SortOrder + 1)" />
-                                        <button type="submit" class="btn btn-sm btn-secondary px-1.5 py-0.5 text-[10px] leading-tight" title="Aşağı taşı">▼</button>
+                                        <button type="submit" class="icon-btn icon-btn-xs" title="Aşağı taşı" aria-label="Aşağı taşı">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                        </button>
                                     </form>
                                 </div>
                             </td>
@@ -72,7 +73,7 @@
                                 @bt.Name
                                 @if (bt.IsSystem)
                                 {
-                                    <span class="ml-1.5 text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded align-middle" title="Sistem kaydı: kod ve pasifleştirme kilitli">Sistem</span>
+                                    <span class="ml-1.5 badge badge-bos text-[10px]" title="Sistem kaydı: kod ve pasifleştirme kilitli">Sistem</span>
                                 }
                             </td>
                             <td>
@@ -85,14 +86,13 @@
                                 }
                                 else
                                 {
-
                                     <span class="badge badge-gecmis">Pasif</span>
                                 }
                             </td>
-                            <td class="flex gap-1.5 justify-end">
-                                <a href="/Admin/ChargeType/Edit/@bt.Id.ToHashId()" class="icon-btn" data-tip="Düzenle" aria-label="Düzenle">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
-                                </a>
+                            <td class="flex gap-1.5 justify-end items-center">
+                                <uni-icon-btn href="/Admin/ChargeType/Edit/@bt.Id.ToHashId()" tip="Düzenle">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                                </uni-icon-btn>
                                 @if (!bt.IsSystem)
                                 {
                                     <form asp-permission="@PermissionCatalog.ChargeType.ToggleStatus" method="post" action="/Admin/ChargeType/ToggleStatus/@bt.Id.ToHashId()"
@@ -106,19 +106,20 @@
                                 }
                                 else
                                 {
-                                    <span class="text-xs text-muted px-2 py-1" title="Sistem kayıtları pasifleştirilemez">🔒</span>
+                                    <span class="inline-flex items-center text-muted px-2 py-1" title="Sistem kayıtları pasifleştirilemez" aria-label="Sistem kayıtları pasifleştirilemez">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                                    </span>
                                 }
                             </td>
                         </tr>
                     }
                     @if (!Model.Items.Any())
                     {
-                        <tr><td colspan="5" class="text-center py-8 text-muted">Henüz borç tipi tanımlanmamış.</td></tr>
+                        <uni-empty-state colspan="5" message="Henüz borç tipi tanımlanmamış." />
                     }
                 </tbody>
             </table>
         </div>
-        @await Html.PartialAsync("_Pagination", pagination)
+        <uni-pagination model="@pagination" />
     </div>
 </div>
-

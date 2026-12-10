@@ -9,84 +9,81 @@
 }
 
 <div class="max-w-[1050px] mx-auto" x-data="{ approveOpen: false, resubmitOpen: false, deleteOpen: false, extendOpen: false, terminateOpen: false }">
-    <div class="page-header flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <a href="@Url.Action("Index", "Lease")" class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary">← Sözleşmeler</a>
-            <div class="page-title">Paylaşımlı Sözleşme Grubu</div>
-            <div class="page-subtitle">@group.SpacePath • Başvuru sahibi: @group.OwnerDisplayName</div>
-            @if (group.PreviousGroupId.HasValue)
-            {
-                <div class="text-xs mt-1"><a href="@Url.Action("Group", "Lease", new { id = group.PreviousGroupId.Value })" class="text-primary">Yeniden yapılandırılan önceki grup →</a></div>
-            }
-        </div>
-        @if (Model.CanEdit || Model.CanResubmit || Model.CanApprove || Model.CanDelete || Model.CanExtend || Model.CanTerminate || Model.CanRestructure)
+    <uni-page-header title="Paylaşımlı Sözleşme Grubu"
+                     subtitle="@($"{group.SpacePath} — Başvuru sahibi: {group.OwnerDisplayName}")"
+                     back-url="@Url.Action("Index", "Lease")"
+                     back-text="Sözleşmeler">
+        @if (Model.CanExtend)
         {
-            <div class="flex flex-wrap gap-2">
-                @if (Model.CanExtend)
-                {
-                    <button type="button" class="btn btn-secondary" @@click="extendOpen = true">Grubu Uzat</button>
-                }
-                @if (Model.CanRestructure)
-                {
-                    <a href="@Url.Action("RestructureGroup", "Lease", new { id = group.GroupId })" class="btn btn-secondary">Yeniden Yapılandır</a>
-                }
-                @if (Model.CanTerminate)
-                {
-                    <button type="button" class="btn btn-danger" @@click="terminateOpen = true">Grubu Feshet</button>
-                }
-                @if (Model.CanEdit)
-                {
-                    <a href="@Url.Action("EditGroup", "Lease", new { id = group.GroupId })" class="btn btn-secondary">Düzenle</a>
-                }
-                @if (Model.CanResubmit)
-                {
-                    <button type="button" class="btn btn-secondary" @@click="resubmitOpen = true">Yeniden Gönder</button>
-                }
-                @if (Model.CanApprove)
-                {
-                    <button type="button" class="btn btn-primary" @@click="approveOpen = true">Onayla</button>
-                }
-                @if (Model.CanDelete)
-                {
-                    <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Taslağı Sil</button>
-                }
-            </div>
+            <button type="button" class="btn btn-secondary" @@click="extendOpen = true">Grubu Uzat</button>
         }
-    </div>
+        @if (Model.CanRestructure)
+        {
+            <a href="@Url.Action("RestructureGroup", "Lease", new { id = group.GroupId })" class="btn btn-secondary">Yeniden Yapılandır</a>
+        }
+        @if (Model.CanTerminate)
+        {
+            <button type="button" class="btn btn-danger" @@click="terminateOpen = true">Grubu Feshet</button>
+        }
+        @if (Model.CanEdit)
+        {
+            <a href="@Url.Action("EditGroup", "Lease", new { id = group.GroupId })" class="btn btn-secondary">Düzenle</a>
+        }
+        @if (Model.CanResubmit)
+        {
+            <button type="button" class="btn btn-secondary" @@click="resubmitOpen = true">Yeniden Gönder</button>
+        }
+        @if (Model.CanApprove)
+        {
+            <button type="button" class="btn btn-primary" @@click="approveOpen = true">Onayla</button>
+        }
+        @if (Model.CanDelete)
+        {
+            <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Taslağı Sil</button>
+        }
+    </uni-page-header>
+
+    @if (group.PreviousGroupId.HasValue)
+    {
+        <div class="text-xs mb-4 -mt-3">
+            <a href="@Url.Action("Group", "Lease", new { id = group.PreviousGroupId.Value })" class="link-more inline-flex items-center gap-1">
+                Yeniden yapılandırılan önceki grup
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
+            </a>
+        </div>
+    }
 
     @if (Model.HasRevisionRequested)
     {
-        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 text-sm">
-            <div class="font-bold">Gruptaki en az bir sözleşme için revizyon istendi.</div>
-            <div class="mt-1">Revizyon tamamlanıp grup yeniden gönderilmeden grup onaylanamaz. m² payları yalnız grup düzenleme ekranından değiştirilir.</div>
-        </div>
+        <uni-alert variant="danger" title="Gruptaki en az bir sözleşme için revizyon istendi." class="mb-4">
+            Revizyon tamamlanıp grup yeniden gönderilmeden grup onaylanamaz. m² payları yalnız grup düzenleme ekranından değiştirilir.
+        </uni-alert>
     }
     else if (Model.IsPending)
     {
-        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950 text-sm">
-            <div class="font-bold">Grup onay bekliyor.</div>
-            <div class="mt-1">Onayda tüm sözleşmeler birlikte aktifleşir ve tahakkuklar oluşturulur.</div>
-        </div>
+        <uni-alert variant="warning" title="Grup onay bekliyor." class="mb-4">
+            Onayda tüm sözleşmeler birlikte aktifleşir ve tahakkuklar oluşturulur.
+        </uni-alert>
     }
 
-    <div class="mb-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Süre</span><strong>@group.StartDate.ToString("dd.MM.yyyy") – @group.EndDate.ToString("dd.MM.yyyy")</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Vade</span><strong>@(group.DueDateRuleType == DueDateRuleType.FixedDayOfMonth ? $"Ayın {group.DueDay}. günü" : $"Dönem başı + {group.DueDay} gün")</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Alan yüzölçümü / Σ m²</span><strong class="@(areaMatches ? "" : "text-amber-700")">@group.SpaceArea.M2() / @Model.TotalArea.M2()</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Oluşturma</span><strong>@group.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
+    <div class="mb-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Süre</span><strong>@group.StartDate.ToString("dd.MM.yyyy") – @group.EndDate.ToString("dd.MM.yyyy")</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Vade</span><strong>@(group.DueDateRuleType == DueDateRuleType.FixedDayOfMonth ? $"Ayın {group.DueDay}. günü" : $"Dönem başı + {group.DueDay} gün")</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Alan yüzölçümü / Σ m²</span><strong class="@(areaMatches ? "" : "text-warning-strong")">@group.SpaceArea.M2() / @Model.TotalArea.M2()</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Oluşturma</span><strong>@group.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
     </div>
 
     @if (group.IsRentFree)
     {
-        <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">Bedelsiz sözleşme: kira bedeli tahakkuku oluşturulmaz.</div>
+        <uni-alert variant="success" class="mb-4">Bedelsiz sözleşme: kira bedeli tahakkuku oluşturulmaz.</uni-alert>
     }
     @if (!string.IsNullOrWhiteSpace(group.Description))
     {
-        <div class="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-sm whitespace-pre-wrap">@group.Description</div>
+        <div class="mb-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 text-sm whitespace-pre-wrap">@group.Description</div>
     }
 
     <div class="card">
-        <div class="text-[15px] font-bold mb-4">Sözleşmeler (@group.Members.Count)</div>
+        <div class="text-[15px] font-bold mb-4 tabular-nums">Sözleşmeler (@group.Members.Count)</div>
         <div class="space-y-3">
             @foreach (var member in group.Members)
             {
@@ -100,34 +97,34 @@
                     LeaseStatus.Terminated => "Feshedildi",
                     _ => member.Status.ToString()
                 };
-                string statusCls = member.Status switch
+                string statusTone = member.Status switch
                 {
-                    LeaseStatus.RevisionRequested => "bg-rose-100 text-rose-800",
-                    LeaseStatus.Draft => "bg-amber-100 text-amber-800",
-                    LeaseStatus.Active => "bg-emerald-100 text-emerald-800",
-                    _ => "bg-slate-100 text-slate-700"
+                    LeaseStatus.RevisionRequested => "danger",
+                    LeaseStatus.Draft => "warning",
+                    LeaseStatus.Active => "success",
+                    _ => "neutral"
                 };
                 string memberUrl = isPending
                     ? Url.Action("Draft", "Lease", new { id = member.LeaseId })!
                     : Url.Action("Details", "Lease", new { id = member.LeaseId })!;
-                <div class="rounded-lg border border-slate-200 p-3">
+                <div class="rounded-lg border border-[var(--color-border)] p-3">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <strong class="text-sm">@member.LeaseNo</strong>
+                            <strong class="text-sm tabular-nums">@member.LeaseNo</strong>
                             <span class="text-sm"> — @member.TenantName</span>
-                            <div class="text-xs text-muted mt-0.5">@member.Area.M2()</div>
+                            <div class="text-xs text-muted mt-0.5 tabular-nums">@member.Area.M2()</div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold @statusCls">@statusLabel</span>
+                            <uni-badge tone="@statusTone">@statusLabel</uni-badge>
                             <a href="@memberUrl" class="btn btn-sm btn-secondary">@(isPending ? "Taslak Ekranı" : "Sözleşme")</a>
                         </div>
                     </div>
                     @if (member.Status == LeaseStatus.RevisionRequested && member.LatestRevision != null)
                     {
-                        <div class="mt-2 rounded-md bg-rose-50 border border-rose-200 p-2 text-xs text-rose-900">
+                        <uni-alert variant="danger" class="mt-2 text-xs">
                             <div class="whitespace-pre-wrap">@member.LatestRevision.Explanation</div>
-                            <div class="mt-1 text-rose-700">@member.LatestRevision.ActorDisplayName · @member.LatestRevision.ActionDate.ToString("dd.MM.yyyy HH:mm")</div>
-                        </div>
+                            <div class="mt-1 opacity-80 tabular-nums">@member.LatestRevision.ActorDisplayName — @member.LatestRevision.ActionDate.ToString("dd.MM.yyyy HH:mm")</div>
+                        </uni-alert>
                     }
                 </div>
             }
@@ -138,17 +135,24 @@
 
     @if (Model.CanApprove)
     {
-        <div x-show="approveOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="approveOpen = false">
-            <form asp-action="ApproveGroup" method="post" class="card w-full max-w-4xl max-h-[90vh] overflow-y-auto" x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.Members.Sum(member => member.MissingCount) ?? 0) }" @@rate-choice="chosen[$event.detail.key] = $event.detail.mode" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
-                <div class="text-lg font-bold">Grubu Onayla</div><p class="text-sm text-muted my-3">Onayla birlikte gruptaki tüm sözleşmeler aktifleşir ve tahakkuklar oluşturulur.</p>
+        <uni-modal open="approveOpen"
+                   title="Grubu Onayla"
+                   subtitle="Onayla birlikte gruptaki tüm sözleşmeler aktifleşir ve tahakkuklar oluşturulur."
+                   size="xl">
+            <form asp-action="ApproveGroup" method="post"
+                  x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.Members.Sum(member => member.MissingCount) ?? 0) }"
+                  @@rate-choice="chosen[$event.detail.key] = $event.detail.mode"
+                  x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="GroupId" value="@group.GroupId" />
+                <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 @if (Model.ApprovalPreview != null)
                 {
                     int decisionIndex = 0;
                     foreach (var memberPreview in Model.ApprovalPreview.Members)
                     {
                         var member = group.Members.FirstOrDefault(item => item.LeaseId == memberPreview.Preview.LeaseId);
-                        <div class="mt-4">
+                        <div class="mt-3 first:mt-0">
                             <div class="font-bold text-sm mb-2">@(member?.TenantName) @(member?.LeaseNo)</div>
                             @await Html.PartialAsync("_LeaseApprovalTable", memberPreview, new ViewDataDictionary(ViewData) { ["DecisionIndexStart"] = decisionIndex })
                         </div>
@@ -156,35 +160,50 @@
                     }
                 }
                 <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
-                <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
+                <div class="uni-form-actions">
+                    <button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button>
+                    <button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button>
+                </div>
             </form>
-        </div>
+        </uni-modal>
     }
 
     @if (Model.CanResubmit)
     {
-        <div x-show="resubmitOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="resubmitOpen = false">
-            <form asp-action="ResubmitGroup" method="post" class="card w-full max-w-lg" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
-                <div class="text-lg font-bold">Grubu Yeniden Gönder</div><p class="text-sm text-muted my-3">Revizyon istenen sözleşmeler onay bekleyen taslağa döner.</p>
+        <uni-modal open="resubmitOpen"
+                   title="Grubu Yeniden Gönder"
+                   subtitle="Revizyon istenen sözleşmeler onay bekleyen taslağa döner.">
+            <form asp-action="ResubmitGroup" method="post" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="GroupId" value="@group.GroupId" />
+                <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="3" placeholder="Açıklama (opsiyonel)"></textarea>
-                <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="resubmitOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Yeniden Gönder</button></div>
+                <div class="uni-form-actions">
+                    <button type="button" class="btn btn-secondary" @@click="resubmitOpen = false">Vazgeç</button>
+                    <button type="submit" class="btn btn-primary">Yeniden Gönder</button>
+                </div>
             </form>
-        </div>
+        </uni-modal>
     }
 
     @if (Model.CanDelete)
     {
-        <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="deleteOpen = false">
-            <form asp-action="DeleteGroupDraft" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
-                @Html.AntiForgeryToken()<input type="hidden" name="GroupId" value="@group.GroupId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
-                <div class="text-lg font-bold text-red-700">Grup Taslağını Sil</div><p class="text-sm text-muted my-3">Gruptaki tüm taslak sözleşmeler pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.</p>
+        <uni-modal open="deleteOpen"
+                   title="Grup Taslağını Sil"
+                   subtitle="Gruptaki tüm taslak sözleşmeler pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.">
+            <form asp-action="DeleteGroupDraft" method="post" x-data="{ reason: '' }">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="GroupId" value="@group.GroupId" />
+                <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(group.RowVersion)" />
                 <textarea name="Explanation" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5" placeholder="Silme açıklaması (zorunlu)"></textarea>
-                <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
+                <div class="text-xs text-muted text-right mt-1 tabular-nums" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
                 <span class="form-error">@Html.ValidationMessage("Explanation")</span>
-                <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button><button type="submit" class="btn btn-danger">Taslağı Sil</button></div>
+                <div class="uni-form-actions">
+                    <button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger">Taslağı Sil</button>
+                </div>
             </form>
-        </div>
+        </uni-modal>
     }
 </div>
 

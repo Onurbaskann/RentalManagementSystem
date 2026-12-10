@@ -7,12 +7,8 @@
     var pagination = PaginationModel.FromPaged(Model, "/Admin/SystemSetting", query.ToQueryDict());
 }
 
-<div class="page-header">
-    <div>
-        <div class="page-title">Sistem Ayarları</div>
-        <div class="page-subtitle">Uygulamanın iş kurallarını yöneten merkezi ayarlar</div>
-    </div>
-</div>
+<uni-page-header title="Sistem Ayarları"
+                 subtitle="Uygulamanın iş kurallarını yöneten merkezi ayarlar" />
 
 <div class="card p-0 overflow-hidden">
     <div class="table-wrapper">
@@ -32,10 +28,10 @@
                         <td>
                             <span class="block font-medium text-slate-700">@setting.DisplayName</span>
                             <span class="cell-sub">@setting.Description</span>
-                            <span class="cell-sub font-mono">@setting.Key</span>
+                            <span class="cell-sub tabular-nums">@setting.Key</span>
                         </td>
                         <td><span class="badge badge-bos">@setting.GroupDisplayName</span></td>
-                        <td class="font-semibold text-slate-700">
+                        <td class="font-semibold text-slate-700 tabular-nums">
                             @if (setting.InputKind == KiraTakip.Models.Settings.SystemSettingInputKind.Boolean)
                             {
                                 @(setting.Value == KiraTakip.Models.Settings.SystemSettingDefinitions.BooleanTrue ? "Evet" : "Hayır")
@@ -48,22 +44,21 @@
                         <td class="text-right">
                             @if (setting.IsEditable)
                             {
-                                <a asp-controller="AdminSystemSetting" asp-action="Edit"
-                                   asp-route-id="@setting.Id.ToHashId()"
-                                   asp-permission="@PermissionCatalog.Parameter.Edit"
-                                   class="icon-btn" data-tip="Düzenle" aria-label="Düzenle">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
-                                </a>
+                                <uni-icon-btn href="/Admin/SystemSetting/Edit/@setting.Id.ToHashId()"
+                                              asp-permission="@PermissionCatalog.Parameter.Edit"
+                                              tip="Düzenle">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                                </uni-icon-btn>
                             }
                         </td>
                     </tr>
                 }
                 @if (Model.Total == 0)
                 {
-                    <tr><td colspan="4" class="text-center py-8 text-muted">Tanımlı sistem ayarı bulunamadı.</td></tr>
+                    <uni-empty-state colspan="4" message="Tanımlı sistem ayarı bulunamadı." />
                 }
             </tbody>
         </table>
     </div>
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="@pagination" />
 </div>

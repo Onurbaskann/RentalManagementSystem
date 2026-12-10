@@ -1,0 +1,107 @@
+@using System.Text.Json
+@model KiraTakip.Web.Models.Uni.UniTreeSelectViewModel
+@{
+    var json = JsonSerializer.Serialize(new
+    {
+        value = Model.Value,
+        invalidAttempted = Model.InvalidAttemptedValue,
+        placeholder = Model.Placeholder,
+        allowClear = Model.AllowClear,
+        disabled = Model.Disabled,
+        autoSubmit = Model.AutoSubmit,
+        nodes = Model.Nodes.Select(n => new
+        {
+            id = n.Id,
+            value = n.Value,
+            label = n.Label,
+            pathLabel = n.PathLabel,
+            parentId = n.ParentId,
+            depth = n.Depth,
+            hasChildren = n.HasChildren,
+            selectable = n.Selectable,
+            badge = n.Badge
+        })
+    });
+    var triggerClass = Model.Compact ? "uni-dropdown-trigger uni-dropdown-trigger-sm" : "uni-dropdown-trigger";
+}
+<div class="relative @(Model.WrapperClass ?? string.Empty)"
+     data-uni-config="@json"
+     x-data="uniTreeSelect($el.dataset.uniConfig)"
+     x-on:click.outside="close()"
+     x-on:keydown.escape.stop="close()">
+
+    <input type="hidden"
+           x-ref="hiddenInput"
+           name="@Model.Name"
+           @(string.IsNullOrWhiteSpace(Model.Id) ? null : $"id={Model.Id}")
+           :value="invalidAttempted ? invalidAttempted : value"
+           @(Model.Disabled ? "disabled" : null) />
+
+    <button type="button"
+            class="@triggerClass"
+            :class="{ 'is-open': open }"
+            :disabled="disabled"
+            x-on:click="toggle()">
+        <span class="truncate flex-1" :class="hasValue ? '' : 'text-muted'" x-text="hasValue ? displayLabel : placeholder"></span>
+        <span x-show="allowClear && hasValue && !disabled" x-cloak
+              x-on:click.stop="clear()"
+              class="shrink-0 inline-flex items-center justify-center w-4 h-4 rounded-full hover:bg-slate-200 text-muted transition-colors"
+              aria-label="Seçimi temizle">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             class="shrink-0 text-muted transition-transform duration-150" :class="open ? 'rotate-180' : ''" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+        </svg>
+    </button>
+
+    <div x-show="open" x-cloak class="uni-dropdown-popover">
+        <div class="uni-dropdown-search-wrap">
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                </svg>
+                <input type="search"
+                       x-ref="search"
+                       x-model="query"
+                       placeholder="@Model.SearchPlaceholder"
+                       class="form-control w-full text-[12.5px] py-1.5 pl-8 pr-2.5" />
+            </div>
+        </div>
+        <div class="uni-dropdown-list">
+            <template x-for="node in visibleNodes" :key="node.id">
+                <div class="flex items-center gap-0.5"
+                     :class="['pl-0','pl-3','pl-6','pl-9','pl-12','pl-14'][Math.min(node.depth, 5)]">
+                    <button type="button"
+                            x-show="node.hasChildren"
+                            x-on:click.stop="toggleNodeCollapse(node.id)"
+                            class="w-6 h-6 shrink-0 inline-flex items-center justify-center rounded hover:bg-surface text-muted transition-colors"
+                            :aria-label="isCollapsed(node.id) ? 'Alt alanları aç' : 'Alt alanları kapat'">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                             class="transition-transform duration-150" :class="isCollapsed(node.id) ? '' : 'rotate-90'" aria-hidden="true">
+                            <path d="m9 18 6-6-6-6" />
+                        </svg>
+                    </button>
+                    <span x-show="!node.hasChildren" class="w-6 shrink-0"></span>
+
+                    <button type="button"
+                            class="uni-dropdown-option flex-1 min-w-0"
+                            :class="{
+                                'is-selected': node.selectable && node.value === value,
+                                'font-semibold text-slate-600': !node.selectable
+                            }"
+                            x-on:click="onRowClick(node)">
+                        <span class="truncate" x-text="node.label"></span>
+                        <span class="flex items-center gap-1.5 shrink-0">
+                            <span x-show="node.badge" class="badge badge-bos text-[10px] px-1.5 py-0" x-text="node.badge"></span>
+                            <svg x-show="node.selectable && node.value === value" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-primary" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                        </span>
+                    </button>
+                </div>
+            </template>
+            <div x-show="visibleNodes.length === 0" class="py-4 px-3 text-center text-xs text-muted">@Model.EmptyText</div>
+        </div>
+    </div>
+</div>

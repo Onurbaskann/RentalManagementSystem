@@ -13,77 +13,70 @@
 }
 
 <div class="max-w-[1050px] mx-auto" x-data="{ revisionOpen: false, deleteOpen: false, approveOpen: false }">
-    <div class="page-header flex flex-wrap items-start justify-between gap-3">
-        <div>
-            <a href="/Lease" class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary">← Sözleşmeler</a>
-            <div class="page-title">Sözleşme Başvurusu @Model.LeaseNo</div>
-            <div class="page-subtitle">Başvuru sahibi: @Model.OwnerDisplayName</div>
-        </div>
-        <span class="px-3 py-1.5 rounded-full text-xs font-bold @(isRevision ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800")">
+    <uni-page-header title="@($"Sözleşme Başvurusu {Model.LeaseNo}")"
+                     subtitle="@($"Başvuru sahibi: {Model.OwnerDisplayName}")"
+                     back-url="/Lease"
+                     back-text="Sözleşmeler">
+        <uni-badge tone="@(isRevision ? "danger" : "warning")" class="px-3 py-1.5 text-xs">
             @(isRevision ? "Revizyon İstendi" : "Onay Bekliyor")
-        </span>
-    </div>
+        </uni-badge>
+    </uni-page-header>
 
     @if (Model.IsGrouped)
     {
-        <div class="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-950 text-sm">
-            <div class="font-bold">Bu sözleşme @Model.GroupMemberCount sözleşmelik paylaşımlı bir grubun parçasıdır.</div>
-            <div class="mt-1">Düzenleme, yeniden gönderme, silme ve onay işlemleri grup ekranından yapılır. Revizyon isteme ve belge yükleme bu ekranda kullanılabilir.</div>
+        <uni-alert variant="info" title="@($"Bu sözleşme {Model.GroupMemberCount} sözleşmelik paylaşımlı bir grubun parçasıdır.")" class="mb-4">
+            <div>Düzenleme, yeniden gönderme, silme ve onay işlemleri grup ekranından yapılır. Revizyon isteme ve belge yükleme bu ekranda kullanılabilir.</div>
             <a href="@Url.Action("Group", "Lease", new { id = Model.GroupId })" class="btn btn-sm btn-secondary mt-2 inline-block">Gruba Git</a>
-        </div>
+        </uni-alert>
     }
 
     @if (isRevision)
     {
-        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950">
-            <div class="font-bold">Bu başvuru için revizyon istendi.</div>
+        <uni-alert variant="danger" title="Bu başvuru için revizyon istendi." class="mb-4">
             @if (Model.LatestRevision != null)
             {
-                <div class="mt-2 whitespace-pre-wrap text-sm">@Model.LatestRevision.Explanation</div>
-                <div class="mt-2 text-xs text-rose-700">@Model.LatestRevision.ActorDisplayName · @Model.LatestRevision.ActionDate.ToString("dd.MM.yyyy HH:mm")</div>
+                <div class="mt-1 whitespace-pre-wrap text-sm">@Model.LatestRevision.Explanation</div>
+                <div class="mt-1.5 text-xs opacity-80 tabular-nums">@Model.LatestRevision.ActorDisplayName — @Model.LatestRevision.ActionDate.ToString("dd.MM.yyyy HH:mm")</div>
             }
-        </div>
+        </uni-alert>
     }
     else
     {
-        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
-            <div class="font-bold">Başvuru onay bekliyor.</div>
-            <div class="mt-1 text-sm">Onaylanana kadar sözleşme aktifleşmez ve tahakkuk oluşmaz.</div>
-        </div>
+        <uni-alert variant="warning" title="Başvuru onay bekliyor." class="mb-4">
+            Onaylanana kadar sözleşme aktifleşmez ve tahakkuk oluşmaz.
+        </uni-alert>
     }
 
     <div class="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Başvuru sahibi</span><strong>@Model.OwnerDisplayName</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Oluşturma</span><strong>@Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
-        <div class="rounded-lg border border-slate-200 bg-white p-3"><span class="text-muted block">Son güncelleme</span><strong>@((Model.UpdatedAt ?? Model.CreatedAt).ToString("dd.MM.yyyy HH:mm"))</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Başvuru sahibi</span><strong>@Model.OwnerDisplayName</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Oluşturma</span><strong class="tabular-nums">@Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Son güncelleme</span><strong class="tabular-nums">@((Model.UpdatedAt ?? Model.CreatedAt).ToString("dd.MM.yyyy HH:mm"))</strong></div>
     </div>
 
-    <div class="mb-4 rounded-lg border border-slate-200 bg-white p-3 text-xs">
-        <span class="text-muted block">Alan bilgisi (sözleşme anı)</span>
+    <div class="mb-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 text-xs">
+        <span class="text-muted block mb-1">Alan bilgisi (sözleşme anı)</span>
         @foreach (var area in Model.Areas)
         {
-            <strong class="block @(area.RentedArea != area.Area ? "text-amber-800 bg-amber-50 rounded px-1.5 py-0.5" : "")">@area.NamePath · Fiziksel @area.Area.M2() · Faturalanan @area.RentedArea.M2() · @area.TypeName</strong>
+            <strong class="block tabular-nums @(area.RentedArea != area.Area ? "text-warning-strong bg-warning/10 rounded px-1.5 py-0.5" : "")">@area.NamePath — Fiziksel @area.Area.M2() / Faturalanan @area.RentedArea.M2() (@area.TypeName)</strong>
         }
     </div>
 
     @if (Model.IsMultiSpace)
     {
-        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-            <div class="font-bold">Çok alanlı sözleşme onayı henüz açık değil.</div>
-            <div class="mt-1">Çok alanlı başvuru kaydedilebilir, revizyona gönderilebilir ve yeniden gönderilebilir; onay sonraki aşamada açılacaktır.</div>
-        </div>
+        <uni-alert variant="warning" title="Çok alanlı sözleşme onayı henüz açık değil." class="mb-4">
+            Çok alanlı başvuru kaydedilebilir, revizyona gönderilebilir ve yeniden gönderilebilir; onay sonraki aşamada açılacaktır.
+        </uni-alert>
     }
 
     @if (missingRequiredTypes.Count > 0)
     {
-        <div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-            <strong>Onay için eksik zorunlu belgeler:</strong>
+        <uni-alert variant="danger" title="Onay için eksik zorunlu belgeler" class="mb-4">
             @string.Join(", ", missingRequiredTypes.Select(type => type.Name))
-        </div>
+        </uni-alert>
     }
 
     <div x-data="leaseForm()" x-init="init()" x-cloak @@datechanged="onPickerChanged($event)">
-        <form asp-action="@editAction" method="post" id="leaseDraftForm" x-on:submit="confirmBilledArea($event)">
+        <form asp-action="@editAction" method="post" id="leaseDraftForm" class="lease-steps" x-on:submit="confirmBilledArea($event)">
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="LeaseId" />
             <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
@@ -95,11 +88,11 @@
 
             @if (Model.CanEdit && !Model.IsGrouped)
             {
-                <div class="flex flex-wrap gap-3 mt-6">
+                <div class="uni-form-actions mt-6">
+                    <a href="/Lease" class="btn btn-secondary">Vazgeç</a>
                     <button type="submit" class="btn btn-primary px-6" :disabled="submitting || preSubmitBlocked()">
                         <span x-text="submitting ? 'Kaydediliyor…' : '@(isRevision ? "Revizyonu Tamamla ve Onaya Gönder" : "Değişiklikleri Kaydet")'"></span>
                     </button>
-                    <a href="/Lease" class="btn btn-secondary">Vazgeç</a>
                 </div>
             }
         </form>
@@ -108,15 +101,18 @@
     <div class="card mt-4">
         <div class="flex items-center justify-between gap-3 mb-4">
             <div class="text-[15px] font-bold">Belgeler</div>
-            <span class="text-xs text-muted">@Model.Documents.Count belge</span>
+            <span class="text-xs text-muted tabular-nums">@Model.Documents.Count belge</span>
         </div>
         @if (Model.Documents.Count > 0)
         {
             <div class="space-y-2 mb-4">
                 @foreach (var document in Model.Documents)
                 {
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
-                        <div><strong class="text-sm">@document.DocumentTypeName</strong><div class="text-xs text-muted">@document.FileName · @(Math.Ceiling(document.FileSize / 1024m)) KB</div></div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-border)] p-3">
+                        <div>
+                            <strong class="text-sm">@document.DocumentTypeName</strong>
+                            <div class="text-xs text-muted tabular-nums">@document.FileName — @(Math.Ceiling(document.FileSize / 1024m)) KB</div>
+                        </div>
                         <a href="/Document/Download/@document.Id.ToHashId()" class="btn btn-sm btn-secondary">Görüntüle</a>
                     </div>
                 }
@@ -124,7 +120,7 @@
         }
         else
         {
-            <div class="text-sm text-muted italic mb-4">Henüz belge yüklenmedi.</div>
+            <uni-empty-state compact="true" icon="file" message="Henüz belge yüklenmedi." class="mb-4" />
         }
 
         @if (Model.CanUploadDocument)
@@ -132,13 +128,22 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 @foreach (var type in Model.DocumentTypes)
                 {
-                    <form asp-action="UploadDraftDocument" method="post" enctype="multipart/form-data" class="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                    <form asp-action="UploadDraftDocument" method="post" enctype="multipart/form-data" class="rounded-lg bg-surface border border-[var(--color-border)] p-3">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="LeaseId" value="@Model.LeaseId" />
                         <input type="hidden" name="DocumentTypeId" value="@type.Id" />
-                        <label class="text-xs font-bold block mb-2">@type.Name @(type.Required ? "*" : "")</label>
-                        <div class="flex gap-2"><input type="file" name="File" class="form-control text-xs" accept="@string.Join(",", type.AllowedExtensions.Split(',').Select(ext => "." + ext.Trim()))" required /><button class="btn btn-sm btn-secondary" type="submit">Yükle</button></div>
-                        <div class="text-[11px] text-muted mt-1">Maksimum @type.MaxSizeMb MB</div>
+                        <label class="text-xs font-bold block mb-2">
+                            @type.Name
+                            @if (type.Required)
+                            {
+                                <span class="text-danger">*</span>
+                            }
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="file" name="File" class="form-control text-xs" accept="@string.Join(",", type.AllowedExtensions.Split(',').Select(ext => "." + ext.Trim()))" required />
+                            <button class="btn btn-sm btn-secondary" type="submit">Yükle</button>
+                        </div>
+                        <div class="text-[11px] text-muted mt-1 tabular-nums">Maksimum @type.MaxSizeMb MB</div>
                     </form>
                 }
             </div>
@@ -149,60 +154,84 @@
 
     @if (Model.Status == LeaseStatus.Draft && (showApprove || Model.CanRequestRevision || showDelete))
     {
-        <div class="card mt-4 flex flex-wrap gap-3">
-            @if (showApprove)
+        <div class="card mt-4 flex flex-wrap justify-end gap-3">
+            @if (showDelete)
             {
-                <button type="button" class="btn btn-primary" @@click="approveOpen = true">Onayla</button>
+                <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Başvuruyu Sil</button>
             }
             @if (Model.CanRequestRevision)
             {
                 <button type="button" class="btn btn-secondary" @@click="revisionOpen = true">Revizyon İste</button>
             }
-            @if (showDelete)
+            @if (showApprove)
             {
-                <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Başvuruyu Sil</button>
+                <button type="button" class="btn btn-primary" @@click="approveOpen = true">Onayla</button>
             }
         </div>
     }
     else if (isRevision && showDelete)
     {
-        <div class="card mt-4"><button type="button" class="btn btn-danger" @@click="deleteOpen = true">Başvuruyu Sil</button></div>
+        <div class="card mt-4 flex justify-end">
+            <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Başvuruyu Sil</button>
+        </div>
     }
 
-    <div x-show="approveOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="approveOpen = false">
-        <form asp-action="Approve" method="post" class="card w-full max-w-4xl max-h-[90vh] overflow-y-auto" x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.MissingCount ?? 0) }" @@rate-choice="chosen[$event.detail.key] = $event.detail.mode" x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
-            @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-            <div class="text-lg font-bold">Başvuruyu Onayla</div><p class="text-sm text-muted my-3">Onayla birlikte sözleşme aktifleşir ve mevcut süreçle tahakkuklar oluşturulur.</p>
+    <uni-modal open="approveOpen"
+               title="Başvuruyu Onayla"
+               subtitle="Onayla birlikte sözleşme aktifleşir ve mevcut süreçle tahakkuklar oluşturulur."
+               size="xl">
+        <form asp-action="Approve" method="post"
+              x-data="{ chosen: {}, total: @(Model.ApprovalPreview?.MissingCount ?? 0) }"
+              @@rate-choice="chosen[$event.detail.key] = $event.detail.mode"
+              x-on:submit="if ($el.dataset.submitting) $event.preventDefault(); else $el.dataset.submitting = '1'">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="LeaseId" value="@Model.LeaseId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
             @if (Model.ApprovalPreview != null)
             {
                 @await Html.PartialAsync("_LeaseApprovalTable", Model.ApprovalPreview)
             }
             <textarea name="Explanation" maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control mt-3" rows="3" placeholder="Onay açıklaması (opsiyonel)"></textarea>
-            <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button></div>
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="approveOpen = false">Vazgeç</button>
+                <button type="submit" class="btn btn-primary" :disabled="@(Model.ApprovalPreview?.HasBlockers == true ? "true" : "false") || Object.values(chosen).filter(mode => mode).length < total">Onayla</button>
+            </div>
         </form>
-    </div>
+    </uni-modal>
 
-    <div x-show="revisionOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="revisionOpen = false">
-        <form asp-action="RequestRevision" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
-            @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-            <div class="text-lg font-bold">Revizyon İste</div><p class="text-sm text-muted my-3">Başvuru sahibine yapılması gereken değişiklikleri açıkça belirtin.</p>
+    <uni-modal open="revisionOpen"
+               title="Revizyon İste"
+               subtitle="Başvuru sahibine yapılması gereken değişiklikleri açıkça belirtin.">
+        <form asp-action="RequestRevision" method="post" x-data="{ reason: '' }">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="LeaseId" value="@Model.LeaseId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
             <textarea name="Reason" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5"></textarea>
-            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
+            <div class="text-xs text-muted text-right mt-1 tabular-nums" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
             <span class="form-error">@Html.ValidationMessage("Reason")</span>
-            <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="revisionOpen = false">Vazgeç</button><button type="submit" class="btn btn-primary">Gönder</button></div>
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="revisionOpen = false">Vazgeç</button>
+                <button type="submit" class="btn btn-primary">Gönder</button>
+            </div>
         </form>
-    </div>
+    </uni-modal>
 
-    <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" @@keydown.escape.window="deleteOpen = false">
-        <form asp-action="DeleteDraft" method="post" class="card w-full max-w-lg" x-data="{ reason: '' }">
-            @Html.AntiForgeryToken()<input type="hidden" name="LeaseId" value="@Model.LeaseId" /><input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-            <div class="text-lg font-bold text-red-700">Başvuruyu Sil</div><p class="text-sm text-muted my-3">Başvuru ve bağlı taslak verileri pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.</p>
-            <textarea name="Reason" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5"></textarea>
-            <div class="text-xs text-muted text-right mt-1" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
+    <uni-modal open="deleteOpen"
+               title="Başvuruyu Sil"
+               subtitle="Başvuru ve bağlı taslak verileri pasif hale getirilir; inceleme geçmişi denetim amacıyla korunur.">
+        <form asp-action="DeleteDraft" method="post" x-data="{ reason: '' }">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="LeaseId" value="@Model.LeaseId" />
+            <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+            <textarea name="Reason" x-model="reason" required maxlength="@KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength" class="form-control" rows="5" placeholder="Silme nedeni (zorunlu)"></textarea>
+            <div class="text-xs text-muted text-right mt-1 tabular-nums" x-text="`${reason.length}/@(KiraTakip.Domain.Leases.LeaseInputRules.ExplanationMaxLength)`"></div>
             <span class="form-error">@Html.ValidationMessage("Reason")</span>
-            <div class="flex justify-end gap-2 mt-4"><button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button><button type="submit" class="btn btn-danger">Başvuruyu Sil</button></div>
+            <div class="uni-form-actions">
+                <button type="button" class="btn btn-secondary" @@click="deleteOpen = false">Vazgeç</button>
+                <button type="submit" class="btn btn-danger">Başvuruyu Sil</button>
+            </div>
         </form>
-    </div>
+    </uni-modal>
 </div>
 
 @section Scripts {

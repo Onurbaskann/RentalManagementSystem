@@ -8,31 +8,25 @@
     var pagination = PaginationModel.FromPaged(Model.Tenants, "/Tenant", Model.Query.ToQueryDict());
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <div class="page-title">Kiracılar</div>
-        <div class="page-subtitle">@Model.Tenants.Total kayıtlı kiracı</div>
-    </div>
+<uni-page-header title="Kiracılar" subtitle="@($"{Model.Tenants.Total} kayıtlı kiracı")">
     @if (Model.CanCreate)
     {
-        <a href="@createUrl" class="btn btn-primary flex items-center gap-2">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <a href="@createUrl" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Yeni Kiracı
         </a>
     }
-</div>
+</uni-page-header>
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" asp-controller="Tenant" asp-action="Index" class="flex items-center gap-3 p-3 bg-slate-50/50 border-b border-slate-200">
+    <uni-toolbar action="/Tenant"
+                 search-name="q"
+                 search-value="@Model.Query.Q"
+                 placeholder="Ara: ad, no, telefon, e-posta…"
+                 clear-url="@($"/Tenant?size={Model.Query.Size}")"
+                 total="@Model.Tenants.Total">
         <input type="hidden" name="size" value="@Model.Query.Size" />
-        <input type="search" name="q" value="@Model.Query.Q" class="form-control w-full max-w-sm" placeholder="Ara: ad, no, telefon, e-posta…" />
-        <button type="submit" class="btn btn-secondary">Ara</button>
-        @if (!string.IsNullOrWhiteSpace(Model.Query.Q))
-        {
-            <a asp-controller="Tenant" asp-action="Index" asp-route-size="@Model.Query.Size" class="btn btn-secondary">Temizle</a>
-        }
-        <span class="ml-auto text-xs text-muted"><strong>@Model.Tenants.Total</strong> kayıt</span>
-    </form>
+    </uni-toolbar>
     <div class="table-wrapper">
         <table class="w-full">
             <thead>
@@ -55,18 +49,18 @@
                     <tr data-href="@detailsUrl"
                         class="cursor-pointer hover:bg-slate-50 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
-                        <td class="font-mono text-muted-sm">@tenant.TenantNo</td>
+                        <td class="tabular-nums text-muted text-xs">@tenant.TenantNo</td>
                         <td>
                             <div class="font-semibold">@tenant.DisplayName</div>
                             @if (!string.IsNullOrEmpty(tenant.TaxNo))
                             {
-                                <span class="cell-sub">VKN: @tenant.TaxNo</span>
+                                <span class="cell-sub tabular-nums">VKN: @tenant.TaxNo</span>
                             }
                         </td>
                         <td>
                             @if (!string.IsNullOrEmpty(tenant.TenantCategoryName))
                             {
-                                <span class="inline-block bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md text-[11px] font-medium border border-slate-200">@tenant.TenantCategoryName</span>
+                                <span class="badge badge-bos">@tenant.TenantCategoryName</span>
                             }
                             else
                             {
@@ -74,41 +68,36 @@
                             }
                         </td>
                         <td>
-                            <div>@tenant.Phone</div>
-                            <span class="cell-sub truncate max-w-[120px]">@tenant.Email</span>
+                            <div class="tabular-nums">@tenant.Phone</div>
+                            <span class="cell-sub truncate max-w-[140px]">@tenant.Email</span>
                         </td>
                         <td>
                             @if (activeLeaseCount > 0)
                             {
-                                <span class="badge badge-kirali">@activeLeaseCount Sözleşme</span>
+                                <span class="badge badge-kirali tabular-nums">@activeLeaseCount Sözleşme</span>
                             }
                             else
                             {
                                 <span class="badge badge-bos">Yok</span>
                             }
                         </td>
-                        <td class="cell-center whitespace-nowrap">@tenant.RegistrationDate.Tarih()</td>
-                        @if (Model.CanEdit)
-                        {
-                            <td class="text-right">
-                                <a href="@editUrl" class="icon-btn" data-tip="Düzenle" aria-label="Düzenle">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
-                                </a>
-                            </td>
-                        }
-                        else
-                        {
-                            <td></td>
-                        }
+                        <td class="cell-center whitespace-nowrap tabular-nums">@tenant.RegistrationDate.Tarih()</td>
+                        <td class="text-right">
+                            @if (Model.CanEdit)
+                            {
+                                <uni-icon-btn href="@editUrl" tip="Düzenle">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                                </uni-icon-btn>
+                            }
+                        </td>
                     </tr>
+                }
+                @if (!Model.Tenants.Items.Any())
+                {
+                    <uni-empty-state colspan="7" icon="users" message="Aramaya uyan kayıt bulunamadı." />
                 }
             </tbody>
         </table>
     </div>
-    @if (!Model.Tenants.Items.Any())
-    {
-        <div class="p-8 text-center text-slate-400 font-medium">Aramaya uyan kayıt bulunamadı.</div>
-    }
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="@pagination" />
 </div>
-

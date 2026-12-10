@@ -6,68 +6,56 @@
     ViewData["UseCentralFeedback"] = true;
     string filtre = ViewBag.Filter ?? "tum";
     int terminatedCount = ViewBag.TerminatedCount ?? 0;
+    int borcluSayisi = ViewBag.DebtorCount ?? 0;
     bool canEdit = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Create)
         || await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.CreateGroup);
     var query = ViewBag.Query as TableQuery ?? new TableQuery();
     var paginationExtra = query.ToQueryDict();
     paginationExtra["filter"] = filtre;
     var pagination = PaginationModel.FromPaged(Model, "/Lease", paginationExtra);
+    var qEsc = Uri.EscapeDataString(query.Q ?? string.Empty);
+
+    var filterTabs = new List<UniFilterTab>
+    {
+        new("tum", "Tümü", $"/Lease?filter=tum&q={qEsc}&size={query.Size}"),
+        new("aktif", "Aktif", $"/Lease?filter=aktif&q={qEsc}&size={query.Size}"),
+        new("onaybekliyor", "Onay Bekleyen", $"/Lease?filter=onaybekliyor&q={qEsc}&size={query.Size}"),
+        new("revizyon", "Revizyon İstenen", $"/Lease?filter=revizyon&q={qEsc}&size={query.Size}"),
+        new("surek", "Dolmak Üzere", $"/Lease?filter=surek&q={qEsc}&size={query.Size}"),
+        new("gecmis", "Sona Erdi", $"/Lease?filter=gecmis&q={qEsc}&size={query.Size}")
+    };
+    if (filtre == "feshedildi")
+    {
+        filterTabs.Add(new("feshedildi", "Feshedildi", $"/Lease?filter=feshedildi&q={qEsc}&size={query.Size}"));
+    }
+    var clearUrl = $"/Lease?filter={Uri.EscapeDataString(filtre)}&size={query.Size}";
 }
 
+<uni-page-header title="Sözleşmeler" subtitle="@($"{Model.Total} kayıt listeleniyor")">
+    @if (borcluSayisi > 0 && await PermissionService.HasPermissionAsync(PermissionCatalog.Notification.BorcHatirlatma))
+    {
+        <form asp-controller="ChargeReminder" asp-action="SendDebtorEmails" method="post"
+              data-confirm="@borcluSayisi kiracıya borç hatırlatma e-postası gönderilsin mi?">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-secondary flex items-center gap-2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
+                Borçlulara E-posta (@borcluSayisi)
+            </button>
+        </form>
+    }
+    @if (canEdit)
+    {
+        <a href="/Lease/Create" class="btn btn-primary flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            Yeni Sözleşme Başvurusu
+        </a>
+    }
+</uni-page-header>
 
-<div class="page-header flex flex-wrap items-center justify-between gap-3">
-    <div>
-        <div class="page-title">Sözleşmeler</div>
-        <div class="page-subtitle">@Model.Total kayıt listeleniyor</div>
-    </div>
-    <div class="flex items-center gap-2 flex-wrap">
-        @{
-            int borcluSayisi = ViewBag.DebtorCount ?? 0;
-        }
-        @if (borcluSayisi > 0 && await PermissionService.HasPermissionAsync(PermissionCatalog.Notification.BorcHatirlatma))
-        {
-            <form asp-controller="ChargeReminder" asp-action="SendDebtorEmails" method="post"
-                  data-confirm="@borcluSayisi kiracıya borç hatırlatma e-postası gönderilsin mi?">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-secondary flex items-center gap-2">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
-                    Borçlulara E-posta (@borcluSayisi)
-                </button>
-            </form>
-        }
-        @if (canEdit)
-        {
-            <a href="/Lease/Create" class="btn btn-primary flex items-center gap-2">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                Yeni Sözleşme Başvurusu
-            </a>
-        }
-    </div>
+<div class="@(filtre != "feshedildi" && terminatedCount > 0 ? "mb-2" : "mb-5")">
+    <uni-filter-tabs items="filterTabs" active-value="@filtre" aria-label="Sözleşme durumu filtresi" />
 </div>
 
-<!-- Filtreler -->
-<div class="flex gap-1.5 flex-wrap @(filtre != "feshedildi" && terminatedCount > 0 ? "mb-2" : "mb-5")">
-    @{
-        var filters = new[] {
-            ("tum",         "Tümü"),
-            ("aktif",       "Aktif"),
-            ("onaybekliyor", "Onay Bekleyen"),
-            ("revizyon",     "Revizyon İstenen"),
-            ("surek",       "Dolmak Üzere"),
-            ("gecmis",      "Sona Erdi")
-        };
-    }
-    @foreach (var (key, label) in filters)
-    {
-        bool isActive = filtre == key;
-        <a href="/Lease?filter=@key&q=@Uri.EscapeDataString(query.Q ?? string.Empty)&size=@query.Size"
-           class="btn btn-sm @(isActive ? "btn-primary" : "btn-secondary text-slate-600 bg-white border-slate-200")">@label</a>
-    }
-    @if (filtre == "feshedildi")
-    {
-        <a href="/Lease?filter=feshedildi&q=@Uri.EscapeDataString(query.Q ?? string.Empty)&size=@query.Size" class="btn btn-sm btn-primary">Feshedildi</a>
-    }
-</div>
 @if (filtre != "feshedildi" && terminatedCount > 0)
 {
     <div class="text-xs text-muted mb-5">
@@ -77,17 +65,16 @@
 }
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" asp-controller="Lease" asp-action="Index" class="flex items-center gap-3 p-3 bg-slate-50/50 border-b border-slate-200">
+    <uni-toolbar action="/Lease"
+                 search-name="q"
+                 search-value="@query.Q"
+                 placeholder="Ara: kiracı, alan veya sözleşme no…"
+                 clear-url="@clearUrl"
+                 total="@Model.Total">
         <input type="hidden" name="filter" value="@filtre" />
         <input type="hidden" name="size" value="@query.Size" />
-        <input type="search" name="q" value="@query.Q" class="form-control w-full max-w-sm" placeholder="Ara: kiracı, alan veya sözleşme no…" />
-        <button type="submit" class="btn btn-secondary">Ara</button>
-        @if (!string.IsNullOrWhiteSpace(query.Q))
-        {
-            <a asp-controller="Lease" asp-action="Index" asp-route-filter="@filtre" asp-route-size="@query.Size" class="btn btn-secondary">Temizle</a>
-        }
-        <span class="ml-auto text-xs text-muted"><strong>@Model.Total</strong> kayıt</span>
-    </form>
+    </uni-toolbar>
+
     <div class="table-wrapper">
         <table class="w-full">
             <thead>
@@ -110,7 +97,7 @@
                     bool feshedildi = s.Status == LeaseStatus.Terminated;
                     bool draft = s.Status == LeaseStatus.Draft;
                     bool revisionRequested = s.Status == LeaseStatus.RevisionRequested;
-                    string dayBadgeClass = kalanGun <= 10 ? "bg-red-50 text-red-700 border-red-200" : kalanGun <= 30 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    string dayTone = kalanGun <= 10 ? "danger" : kalanGun <= 30 ? "warning" : "success";
                     string statusSearch = draft ? "onay bekliyor taslak" : revisionRequested ? "revizyon istendi" : string.Empty;
                     var search = $"{s.Id} {s.TenantDisplayName} {s.SpacePath} {s.SpaceName} {statusSearch}".ToLower();
                     string rowHref = draft || revisionRequested
@@ -118,9 +105,9 @@
                         : $"/Lease/Details/{s.Id.ToHashId()}";
 
                     <tr data-row data-search="@search" data-href="@rowHref"
-                        class="cursor-pointer hover:bg-slate-50 transition-colors"
+                        class="cursor-pointer hover:bg-surface/60 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
-                        <td class="font-mono text-muted-sm">@s.LeaseNo</td>
+                        <td class="tabular-nums text-muted-sm">@s.LeaseNo</td>
                         <td>
                             <a href="/Tenant/Details/@s.TenantId.ToHashId()" class="font-semibold text-primary hover:underline">@s.TenantDisplayName</a>
                             @if (!string.IsNullOrEmpty(s.TenantCategoryName))
@@ -131,12 +118,12 @@
                         <td>
                             <span class="font-medium">@(string.IsNullOrEmpty(s.SpacePath) ? s.SpaceName : s.SpacePath)</span>
                         </td>
-                        <td class="cell-center">@s.StartDate.Tarih()</td>
-                        <td class="cell-center">@s.EndDate.Tarih()</td>
-                        <td class="num">
+                        <td class="cell-center tabular-nums">@s.StartDate.Tarih()</td>
+                        <td class="cell-center tabular-nums">@s.EndDate.Tarih()</td>
+                        <td class="num tabular-nums">
                             @if (s.IsRentFree)
                             {
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-50 text-emerald-800 border-emerald-200">BEDELSİZ</span>
+                                <uni-badge tone="success">BEDELSİZ</uni-badge>
                             }
                             else
                             {
@@ -146,26 +133,22 @@
                         <td class="cell-center whitespace-nowrap">
                             @if (draft)
                             {
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-50 text-amber-800 border-amber-200">ONAY BEKLİYOR</span>
+                                <uni-badge tone="warning">ONAY BEKLİYOR</uni-badge>
                             }
                             else if (revisionRequested)
                             {
-
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border bg-rose-50 text-rose-800 border-rose-200">REVİZYON İSTENDİ</span>
+                                <uni-badge tone="danger">REVİZYON İSTENDİ</uni-badge>
                             }
                             else if (feshedildi)
                             {
-
                                 <span class="text-muted text-[11px] italic" title="Durum: Feshedildi">Feshedildi</span>
                             }
                             else if (aktif)
                             {
-
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border @dayBadgeClass" title="Durum: @(surek ? "Doluyor" : "Aktif")">@kalanGun GÜN</span>
+                                <uni-badge tone="@dayTone" class="tabular-nums" title="Durum: @(surek ? "Doluyor" : "Aktif")">@kalanGun GÜN</uni-badge>
                             }
                             else
                             {
-
                                 <span class="text-muted text-[11px] italic" title="Durum: Sona Erdi">Sona erdi</span>
                             }
                         </td>
@@ -173,11 +156,10 @@
                 }
                 @if (!Model.Items.Any())
                 {
-                    <tr><td colspan="8" class="text-center py-12 text-muted italic">Bu filtreye uygun sözleşme bulunamadı.</td></tr>
+                    <uni-empty-state colspan="7" icon="file" message="Bu filtreye uygun sözleşme bulunamadı." />
                 }
             </tbody>
         </table>
     </div>
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="pagination" />
 </div>
-

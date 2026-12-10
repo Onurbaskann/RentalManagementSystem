@@ -8,37 +8,31 @@
 }
 
 <div class="max-w-[600px] mx-auto">
-    <div class="page-header">
-        <a href="/Admin/SpaceAttribute" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Alan Özellikleri</a>
-        <div class="page-title">@(isEdit ? "Alan Özelliğini Düzenle" : "Yeni Alan Özelliği")</div>
-    </div>
+    <uni-page-header title="@(isEdit ? "Alan Özelliğini Düzenle" : "Yeni Alan Özelliği")"
+                     back-url="/Admin/SpaceAttribute"
+                     back-text="Alan Özellikleri" />
 
     <div class="card" x-data="{ type: '@(invalidType ? string.Empty : Model.DataType.ToString())' }">
         <form method="post" action="@action" asp-form-write-permission="@permission">
             @Html.AntiForgeryToken()
 
             <div class="form-group">
-                <label class="form-label">Kod <span class="text-red-500">*</span></label>
+                <label class="form-label">Kod <span class="text-danger">*</span></label>
                 <input name="Code" value="@Model.Code" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceAttributeInputRules.CodeMaxLength" />
                 @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Code), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
-                <label class="form-label">Ad <span class="text-red-500">*</span></label>
+                <label class="form-label">Ad <span class="text-danger">*</span></label>
                 <input name="Name" value="@Model.Name" class="form-control" maxlength="@KiraTakip.Domain.Spaces.SpaceAttributeInputRules.NameMaxLength" />
                 @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Name), null, new { @class = "form-error" })
             </div>
             <div class="form-group">
-                <label class="form-label">Veri Tipi <span class="text-red-500">*</span></label>
-                <select name="DataType" class="form-control" x-model="type" required>
-                    @if (invalidType)
-                    {
-                        <option value="" selected disabled>@(ViewData.ModelState["DataType"]!.AttemptedValue)</option>
-                    }
-                    @foreach (var dataType in new[] { AttributeDataType.Text, AttributeDataType.Number, AttributeDataType.Boolean, AttributeDataType.List })
-                    {
-                        <option value="@dataType" selected="@(!invalidType && dataType == Model.DataType)">@SpaceDisplay.DataType(dataType)</option>
-                    }
-                </select>
+                <label class="form-label">Veri Tipi <span class="text-danger">*</span></label>
+                <uni-select name="DataType"
+                            items="@(new[] { AttributeDataType.Text, AttributeDataType.Number, AttributeDataType.Boolean, AttributeDataType.List }.Select(t => new UniOption(t.ToString(), SpaceDisplay.DataType(t))).ToList())"
+                            value="@Model.DataType.ToString()"
+                            alpine-model="type"
+                            required="true" />
                 @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.DataType), null, new { @class = "form-error" })
             </div>
             <div class="form-group" x-show="type === 'List'" x-cloak>
@@ -48,10 +42,7 @@
                 @Html.ValidationMessage(nameof(SpaceAttributeFormViewModel.Options), null, new { @class = "form-error" })
             </div>
 
-            <div class="flex gap-2 mt-4">
-                <button type="submit" class="btn btn-primary px-6" asp-permission="@permission">Kaydet</button>
-                <a href="/Admin/SpaceAttribute" class="btn btn-secondary px-6">İptal</a>
-            </div>
+            <uni-form-actions cancel-url="/Admin/SpaceAttribute" submit-text="Kaydet" permission="@permission" />
         </form>
     </div>
 </div>

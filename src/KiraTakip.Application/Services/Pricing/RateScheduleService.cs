@@ -5,6 +5,7 @@ using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Catalog;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Pricing;
+using KiraTakip.Domain.Financial;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Services.Interfaces.Pricing;
 
@@ -65,7 +66,7 @@ public class RateScheduleService(
                     bt.Id,
                     mevcut?.CalculationMethod ?? CalculationMethod.Fixed,
                     mevcut?.UnitValue ?? 0,
-                    mevcut?.KdvRate ?? 0
+                    mevcut?.KdvRate ?? VatPolicy.DefaultRate
                 );
             }).ToList()
         )).ToList();
@@ -184,7 +185,7 @@ public class RateScheduleService(
                         ChargeTypeId = bt.Id,
                         CalculationMethod = CalculationMethod.Fixed,
                         UnitValue = 0,
-                        KdvRate = 0
+                        KdvRate = VatPolicy.DefaultRate
                     });
                 }
             }

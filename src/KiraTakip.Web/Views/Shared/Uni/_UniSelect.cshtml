@@ -1,0 +1,128 @@
+@using System.Text.Json
+@model KiraTakip.Web.Models.Uni.UniSelectViewModel
+@* Projedeki tek düz açılır liste (<uni-select>). Alpine: wwwroot/js/uni-components.js (uniSelect). *@
+@{
+    var options = Model.Items.Select(i => new { value = i.Value, label = i.Label, subtext = i.Subtext, disabled = i.Disabled }).ToList();
+    if (Model.Placeholder != null)
+    {
+        options.Insert(0, new { value = string.Empty, label = Model.Placeholder, subtext = (string?)null, disabled = false });
+    }
+    var json = JsonSerializer.Serialize(new
+    {
+        value = Model.Value,
+        invalidAttempted = Model.InvalidAttemptedValue,
+        placeholder = Model.Placeholder ?? string.Empty,
+        allowClear = Model.AllowClear,
+        disabled = Model.Disabled,
+        autoSubmit = Model.AutoSubmit,
+        showSearch = Model.ShowSearch,
+        items = options
+    });
+    var triggerClass = Model.Compact ? "uni-dropdown-trigger uni-dropdown-trigger-sm" : "uni-dropdown-trigger";
+    var model = Model.AlpineModel;
+}
+@if (Model.PassThroughAttributes != null)
+{
+    @:<div class="contents" @Html.Raw(Model.PassThroughAttributes)>
+}
+<div class="relative @(Model.WrapperClass ?? string.Empty)"
+     data-uni-config="@json"
+     x-data="uniSelect($el.dataset.uniConfig)"
+     x-init="@(string.IsNullOrWhiteSpace(model) ? null : $"bindModel(() => {model}, v => {{ {model} = {(Model.ModelNumber ? "(v === '' ? v : Number(v))" : "v")}; }})")"
+     x-effect="@(Model.AlpineDisabled == null && Model.AlpineItems == null ? null : $"{(Model.AlpineDisabled == null ? "" : $"disabled = !!({Model.AlpineDisabled}); ")}{(Model.AlpineItems == null ? "" : $"setItems({Model.AlpineItems});")}")"
+     x-on:click.outside="close()"
+     x-on:keydown.escape="if (open) { $event.stopPropagation(); close(); }">
+
+    <input type="hidden"
+           x-ref="hiddenInput"
+           name="@(string.IsNullOrWhiteSpace(Model.Name) ? null : Model.Name)"
+           id="@(string.IsNullOrWhiteSpace(Model.Id) ? null : Model.Id)"
+           value="@(Model.InvalidAttemptedValue ?? Model.Value)"
+           :value="invalidAttempted ? invalidAttempted : value"
+           :name="@(Model.AlpineName ?? null)"
+           disabled="@(Model.Disabled ? "disabled" : null)"
+           :disabled="disabled" />
+
+    @if (Model.Required && !Model.Disabled)
+    {
+        @* Gizli input tarayıcı doğrulamasına girmez; required uyarısı için adsız, görünmez vekil alan. *@
+        <input type="text" tabindex="-1" aria-hidden="true" required autocomplete="off"
+               class="absolute left-0 bottom-0 w-full h-px opacity-0 pointer-events-none"
+               :value="invalidAttempted ? '' : value"
+               :disabled="disabled" />
+    }
+
+    <button type="button"
+            x-ref="trigger"
+            class="@triggerClass"
+            :class="{ 'is-open': open }"
+            :disabled="disabled"
+            aria-haspopup="listbox"
+            :aria-expanded="open ? 'true' : 'false'"
+            aria-label="@(string.IsNullOrWhiteSpace(Model.AriaLabel) ? null : Model.AriaLabel)"
+            x-on:click="toggle()"
+            x-on:keydown.arrow-down.prevent="if (!open) toggle(); else move(1)"
+            x-on:keydown.arrow-up.prevent="if (open) move(-1)"
+            x-on:keydown.enter.prevent="open ? chooseActive() : toggle()">
+        <span class="truncate flex-1 text-left" :class="hasValue ? '' : 'text-muted'" x-text="hasValue ? displayLabel : placeholder">@(Model.Items.FirstOrDefault(i => i.Value == Model.Value)?.Label ?? Model.Placeholder)</span>
+        <span x-show="allowClear && hasValue && !disabled" x-cloak
+              x-on:click.stop="clear()"
+              class="shrink-0 inline-flex items-center justify-center w-4 h-4 rounded-full hover:bg-slate-200 text-muted transition-colors"
+              role="button" aria-label="Seçimi temizle">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             class="shrink-0 text-muted transition-transform duration-150" :class="open ? 'rotate-180' : ''" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+        </svg>
+    </button>
+
+    <div x-show="open" x-cloak class="uni-dropdown-popover">
+        @if (Model.ShowSearch)
+        {
+            <div class="uni-dropdown-search-wrap">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                    </svg>
+                    <input type="search"
+                           x-ref="search"
+                           x-model="query"
+                           x-on:input="activeIndex = 0"
+                           x-on:change.stop
+                           x-on:keydown.arrow-down.prevent="move(1)"
+                           x-on:keydown.arrow-up.prevent="move(-1)"
+                           x-on:keydown.enter.prevent="chooseActive()"
+                           placeholder="@Model.SearchPlaceholder"
+                           aria-label="@Model.SearchPlaceholder"
+                           class="form-control w-full text-[12.5px] py-1.5 pl-8 pr-2.5" />
+                </div>
+            </div>
+        }
+        <div class="uni-dropdown-list" role="listbox">
+            <template x-for="(item, idx) in filtered" :key="item.value + '-' + idx">
+                <button type="button"
+                        class="uni-dropdown-option"
+                        role="option"
+                        :aria-selected="item.value === value ? 'true' : 'false'"
+                        :class="{ 'is-selected': item.value === value, 'is-highlighted': idx === activeIndex, 'text-muted': item.value === '' }"
+                        :disabled="item.disabled"
+                        x-on:mouseenter="activeIndex = idx"
+                        x-on:click="select(item)">
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate" x-text="item.label"></span>
+                        <span x-show="item.subtext" class="block text-[11px] text-muted truncate" x-text="item.subtext"></span>
+                    </span>
+                    <svg x-show="item.value !== '' && item.value === value" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="shrink-0 text-primary" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                </button>
+            </template>
+            <div x-show="filtered.length === 0" class="py-4 px-3 text-center text-xs text-muted">@Model.EmptyText</div>
+        </div>
+    </div>
+</div>
+@if (Model.PassThroughAttributes != null)
+{
+    @:</div>
+}

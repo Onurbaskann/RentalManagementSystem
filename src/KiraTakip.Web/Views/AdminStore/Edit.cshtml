@@ -8,10 +8,7 @@
 }
 
 <div class="max-w-[900px] mx-auto">
-    <div class="page-header">
-        <a href="/Admin/Store" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Mağazalar</a>
-        <div class="page-title">@Model.Store.Name</div>
-    </div>
+    <uni-page-header title="@Model.Store.Name" back-url="/Admin/Store" back-text="Mağazalar" />
 
     <div class="card mb-4">
         <div class="font-semibold text-slate-800 mb-4">Mağaza Bilgileri</div>
@@ -19,21 +16,21 @@
             @Html.AntiForgeryToken()
             <input type="hidden" name="Id" value="@Model.Store.Id" />
             <div class="form-group">
-                <label class="form-label">Ad <span class="text-red-500">*</span></label>
+                <label class="form-label">Ad <span class="text-danger">*</span></label>
                 @Html.TextBox("Name", Model.Store.Name, new { @class = "form-control", maxlength = StoreInputRules.NameMaxLength, required = "required" })
-                @Html.ValidationMessage("Name", null, new { @class = "text-red-500 text-xs mt-1" })
+                @Html.ValidationMessage("Name", null, new { @class = "form-error" })
             </div>
             <div class="form-group">
                 <label class="form-label">Açıklama</label>
                 @Html.TextArea("Description", Model.Store.Description, 3, 0, new { @class = "form-control", maxlength = StoreInputRules.DescriptionMaxLength })
-                @Html.ValidationMessage("Description", null, new { @class = "text-red-500 text-xs mt-1" })
+                @Html.ValidationMessage("Description", null, new { @class = "form-error" })
             </div>
             <label class="flex items-center gap-2 cursor-pointer">
-                <input name="IsActive" type="checkbox" value="true" checked="@Model.Store.IsActive" class="w-4 h-4 accent-primary" />
+                <input name="IsActive" type="checkbox" value="true" checked="@Model.Store.IsActive" class="w-4 h-4 accent-primary cursor-pointer" />
                 <input name="IsActive" type="hidden" value="false" />
                 <span class="form-label mb-0">Aktif</span>
             </label>
-            <button type="submit" class="btn btn-primary mt-4" asp-permission="@PermissionCatalog.Store.Edit">Bilgileri Kaydet</button>
+            <uni-form-actions submit-text="Bilgileri Kaydet" permission="@PermissionCatalog.Store.Edit" />
         </form>
     </div>
 
@@ -47,19 +44,16 @@
 
         @if (activeAccount != null)
         {
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 overflow-hidden mb-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-b border-emerald-100">
+            <div class="rounded-lg border border-success/30 bg-success/5 overflow-hidden mb-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-b border-success/20">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
+                        <div class="w-10 h-10 rounded-lg bg-success text-white flex items-center justify-center font-bold text-sm">
                             @activeAccount.ProviderCode[..1].ToUpperInvariant()
                         </div>
                         <div>
                             <div class="flex items-center gap-2">
                                 <span class="font-semibold text-slate-800">Aktif ödeme hesabı</span>
-                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    Kullanıma hazır
-                                </span>
+                                <span class="badge badge-kirali">Kullanıma hazır</span>
                             </div>
                             <div class="text-xs text-slate-500 mt-0.5">Bu mağazaya yönlendirilen ödemelerde kullanılacak hesap</div>
                         </div>
@@ -70,7 +64,7 @@
                         <button type="submit" class="btn btn-sm btn-danger" asp-permission="@PermissionCatalog.Store.DeactivateAccount">Hesabı Kapat</button>
                     </form>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-emerald-100">
+                <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-success/20">
                     <div class="px-4 py-3">
                         <div class="text-[11px] font-semibold text-slate-400">Sağlayıcı</div>
                         <div class="font-medium text-slate-700 mt-1">@activeAccount.ProviderCode</div>
@@ -78,7 +72,7 @@
                     </div>
                     <div class="px-4 py-3">
                         <div class="text-[11px] font-semibold text-slate-400">Merchant ID</div>
-                        <div class="font-medium text-slate-700 mt-1 break-all">@activeAccount.MerchantId</div>
+                        <div class="font-medium text-slate-700 mt-1 break-all tabular-nums">@activeAccount.MerchantId</div>
                     </div>
                     <div class="px-4 py-3">
                         <div class="text-[11px] font-semibold text-slate-400">Merchant Kullanıcı</div>
@@ -89,13 +83,9 @@
         }
         else
         {
-            <div class="rounded-xl bg-amber-50 border border-amber-200 p-4 mb-5 flex items-start gap-3 text-amber-900">
-                <div class="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0 font-bold">!</div>
-                <div>
-                    <div class="font-semibold">Aktif ödeme hesabı bulunmuyor</div>
-                    <div class="text-sm text-amber-800 mt-0.5">Bu mağaza, aşağıdan bir hesap tanımlanana kadar ödeme yönlendirmesinde kullanılamaz.</div>
-                </div>
-            </div>
+            <uni-alert variant="warning" title="Aktif ödeme hesabı bulunmuyor" class="mb-5">
+                Bu mağaza, aşağıdan bir hesap tanımlanana kadar ödeme yönlendirmesinde kullanılamaz.
+            </uni-alert>
         }
 
         <form method="post" action="/Admin/Store/ReplaceAccount/@Model.Store.Id.ToHashId()"
@@ -105,44 +95,37 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div class="form-group">
                     <label class="form-label">Sağlayıcı</label>
-                    <select name="ProviderCode" class="form-control">
-                        @foreach (var provider in PaymentProviderCodes.Supported)
-                        {
-                            <option value="@provider" selected="@(Model.AccountForm.ProviderCode == provider)">@provider</option>
-                        }
-                    </select>
-                    @Html.ValidationMessage("ProviderCode", null, new { @class = "text-red-500 text-xs mt-1" })
+                    <uni-select name="ProviderCode"
+                                items="@(PaymentProviderCodes.Supported.Select(p => new UniOption(p, p)))"
+                                value="@Model.AccountForm.ProviderCode" />
+                    @Html.ValidationMessage("ProviderCode", null, new { @class = "form-error" })
                 </div>
                 <div class="form-group">
                     <label class="form-label">Para Birimi</label>
-                    <select name="Currency" class="form-control">
-                        @foreach (var currency in CurrencyCodes.Supported)
-                        {
-                            <option value="@currency" selected="@(Model.AccountForm.Currency == currency)">@currency</option>
-                        }
-                    </select>
-                    @Html.ValidationMessage("Currency", null, new { @class = "text-red-500 text-xs mt-1" })
+                    <uni-select name="Currency"
+                                items="@(CurrencyCodes.Supported.Select(c => new UniOption(c, c)))"
+                                value="@Model.AccountForm.Currency" />
+                    @Html.ValidationMessage("Currency", null, new { @class = "form-error" })
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Merchant ID <span class="text-red-500">*</span></label>
-                    <input name="MerchantId" value="@Model.AccountForm.MerchantId" class="form-control" maxlength="@StoreInputRules.MerchantIdMaxLength" required />
-                    @Html.ValidationMessage("MerchantId", null, new { @class = "text-red-500 text-xs mt-1" })
+                    <label class="form-label">Merchant ID <span class="text-danger">*</span></label>
+                    <input name="MerchantId" value="@Model.AccountForm.MerchantId" class="form-control tabular-nums" maxlength="@StoreInputRules.MerchantIdMaxLength" required />
+                    @Html.ValidationMessage("MerchantId", null, new { @class = "form-error" })
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Merchant Kullanıcı <span class="text-red-500">*</span></label>
+                    <label class="form-label">Merchant Kullanıcı <span class="text-danger">*</span></label>
                     <input name="MerchantUser" value="@Model.AccountForm.MerchantUser" class="form-control" maxlength="@StoreInputRules.MerchantUserMaxLength" required />
-                    @Html.ValidationMessage("MerchantUser", null, new { @class = "text-red-500 text-xs mt-1" })
+                    @Html.ValidationMessage("MerchantUser", null, new { @class = "form-error" })
                 </div>
             </div>
             <div class="form-group">
-                <label class="form-label">Merchant Parola <span class="text-red-500">*</span></label>
+                <label class="form-label">Merchant Parola <span class="text-danger">*</span></label>
                 <input name="MerchantPassword" value="" type="password" autocomplete="new-password" class="form-control" maxlength="@StoreInputRules.MerchantPasswordMaxLength" required />
-                @Html.ValidationMessage("MerchantPassword", null, new { @class = "text-red-500 text-xs mt-1" })
+                @Html.ValidationMessage("MerchantPassword", null, new { @class = "form-error" })
                 <div class="text-xs text-muted mt-1">Mevcut parola gösterilmez. Her hesap sürümü için parola yeniden girilir.</div>
             </div>
-            <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Store.ReplaceAccount">
-                @(activeAccount == null ? "Hesap Oluştur" : "Yeni Hesap Sürümü Oluştur")
-            </button>
+            <uni-form-actions submit-text="@(activeAccount == null ? "Hesap Oluştur" : "Yeni Hesap Sürümü Oluştur")"
+                              permission="@PermissionCatalog.Store.ReplaceAccount" />
         </form>
     </div>
 
@@ -159,15 +142,15 @@
                     {
                         <tr>
                             <td>@account.ProviderCode / @account.Currency</td>
-                            <td>@account.MerchantId<br /><span class="text-xs text-muted">@account.MerchantUser</span></td>
-                            <td>@account.ValidFrom.TurkiyeTarihSaat()</td>
-                            <td>@account.ValidUntil.TurkiyeTarihSaat()</td>
+                            <td class="tabular-nums">@account.MerchantId<br /><span class="text-xs text-muted">@account.MerchantUser</span></td>
+                            <td class="tabular-nums">@account.ValidFrom.TurkiyeTarihSaat()</td>
+                            <td class="tabular-nums">@account.ValidUntil.TurkiyeTarihSaat()</td>
                             <td><span class="badge @(account.IsActive ? "badge-kirali" : "badge-gecmis")">@(account.IsActive ? "Aktif" : "Geçmiş")</span></td>
                         </tr>
                     }
                     @if (!Model.Store.Accounts.Any())
                     {
-                        <tr><td colspan="5" class="text-center py-6 text-muted">Hesap tarihçesi bulunmuyor.</td></tr>
+                        <uni-empty-state colspan="5" compact="true" message="Hesap tarihçesi bulunmuyor." />
                     }
                 </tbody>
             </table>

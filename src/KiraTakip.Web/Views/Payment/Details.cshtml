@@ -40,31 +40,24 @@
         PaymentChannel.Cash => "Nakit",
         _ => "Diğer"
     };
+    var docModel = new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
+    {
+        OwnerType = DocumentOwnerType.Payment,
+        OwnerId = Model.Id,
+        DocumentTypes = documentTypes,
+        Documents = documents,
+        CanEdit = canUpload
+    };
 }
 
-<div class="page-header flex items-center justify-between">
-    <div>
-        <a href="/Payment" class="text-[12.5px] text-slate-400 font-bold no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-            Ödemeler
-        </a>
-        <div class="page-title">@Model.PaymentNo</div>
-        <div class="page-subtitle">@Model.TenantDisplayName — @Model.ChargePeriodStart.ToString("MMMM yyyy")</div>
-    </div>
-    @{
-        string backgroundClass = Model.Status switch
-        {
-            PaymentStatus.Approved => "bg-emerald-50 text-emerald-700 border-emerald-100",
-            PaymentStatus.Rejected => "bg-red-50 text-red-700 border-red-100",
-            _ => "bg-amber-50 text-amber-700 border-amber-100"
-        };
-    }
-    <span class="px-4 py-1.5 rounded-full border @backgroundClass text-xs font-bold shadow-sm" data-tip="@statusTooltip">@statusLabel</span>
-</div>
-
+<uni-page-header title="@Model.PaymentNo"
+                 subtitle="@($"{Model.TenantDisplayName} — {Model.ChargePeriodStart:MMMM yyyy}")"
+                 back-url="/Payment"
+                 back-text="Ödemeler">
+    <span class="badge @statusClass text-xs px-3.5 py-1.5" data-tip="@statusTooltip">@statusLabel</span>
+</uni-page-header>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-    <!-- Sol: Ödeme bilgileri -->
     <div class="flex flex-col gap-4">
         <div class="card p-6">
             <div class="text-base font-bold text-slate-800 mb-6 flex items-center gap-2">
@@ -74,19 +67,19 @@
             <div class="grid grid-cols-2 gap-x-4 gap-y-6">
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Tutar</div>
-                    <div class="text-2xl font-bold text-slate-900">@Model.Amount.Tl()</div>
+                    <div class="text-2xl font-bold text-slate-900 tabular-nums">@Model.Amount.Tl()</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Ödeme Tarihi</div>
-                    <div class="text-base font-bold text-slate-700">@Model.PaymentDate.Tarih()</div>
+                    <div class="text-base font-bold text-slate-700 tabular-nums">@Model.PaymentDate.Tarih()</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Kanal</div>
-                    <div class="text-[14px] font-bold text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-100 inline-block">@channelLabel</div>
+                    <div class="badge badge-bos">@channelLabel</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Giriş Tarihi</div>
-                    <div class="text-[14px] font-medium text-slate-500">@Model.EntryDate.ToString("dd.MM.yyyy HH:mm")</div>
+                    <div class="text-[14px] font-medium text-slate-500 tabular-nums">@Model.EntryDate.ToString("dd.MM.yyyy HH:mm")</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Giriş Yapan</div>
@@ -112,7 +105,7 @@
                 {
                     <div>
                         <div class="text-[10px] text-slate-400 font-bold mb-1">Onaylayan</div>
-                        <div class="text-[14px] font-bold text-emerald-600">@(Model.ApprovedByUserDisplayName ?? "—")</div>
+                        <div class="text-[14px] font-bold text-success">@(Model.ApprovedByUserDisplayName ?? "—")</div>
                     </div>
                 }
             </div>
@@ -120,22 +113,17 @@
             {
                 <div class="mt-6 pt-5 border-t border-slate-100">
                     <div class="text-[10px] text-slate-400 font-bold mb-2">Açıklama</div>
-                    <div class="text-[13.5px] text-slate-600 leading-relaxed bg-slate-50/50 p-3 rounded-lg border border-slate-100 italic">"@Model.Description"</div>
+                    <div class="text-[13.5px] text-slate-600 leading-relaxed bg-surface p-3 rounded-lg border border-[var(--color-border)]">@Model.Description</div>
                 </div>
             }
             @if (Model.Status == PaymentStatus.Rejected && !string.IsNullOrEmpty(Model.RejectionReason))
             {
-                <div class="mt-5 p-4 bg-red-50 rounded-xl border border-red-100">
-                    <div class="text-[10px] text-red-400 font-bold mb-2 flex items-center gap-1.5">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                        Red Nedeni
-                    </div>
-                    <div class="text-[13.5px] text-red-800 font-medium">@Model.RejectionReason</div>
-                </div>
+                <uni-alert variant="danger" title="Red Nedeni" class="mt-5">
+                    @Model.RejectionReason
+                </uni-alert>
             }
         </div>
 
-        <!-- Onay / Red -->
         @if (pending && (canApprove || canReject))
         {
             <div class="card p-6" x-data="{ showRedForm: false }">
@@ -149,12 +137,18 @@
                         <form method="post" action="/Payment/Approve/@Model.Id.ToHashId()"
                               data-confirm="Bu ödemeyi onaylamak istediğinize emin misiniz?">
                             @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-primary px-8">✓ Onayla</button>
+                            <button type="submit" class="btn btn-primary px-8">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                                Onayla
+                            </button>
                         </form>
                     }
                     @if (canReject)
                     {
-                        <button type="button" class="btn bg-red-50 text-red-600 border-red-100 hover:bg-red-600 hover:text-white px-8 transition-all" @@click="showRedForm=!showRedForm">✕ Reddet</button>
+                        <button type="button" class="btn btn-danger px-8" @@click="showRedForm=!showRedForm">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                            Reddet
+                        </button>
                     }
                 </div>
                 @if (canReject)
@@ -164,10 +158,13 @@
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="PaymentId" value="@Model.Id" />
                             <div class="form-group mb-4">
-                                <label class="form-label">Red Nedeni *</label>
-                                <textarea name="Reason" maxlength="@PaymentInputRules.RejectionReasonMaxLength" class="form-control" rows="3" placeholder="Neden reddedildiğini açıklayın..."></textarea>
+                                <label class="form-label">Red Nedeni <span class="text-danger">*</span></label>
+                                <textarea name="Reason" maxlength="@PaymentInputRules.RejectionReasonMaxLength" class="form-control" rows="3" placeholder="Neden reddedildiğini açıklayın…"></textarea>
                             </div>
-                            <button type="submit" class="btn btn-danger w-full">Reddi Onayla</button>
+                            <div class="uni-form-actions">
+                                <button type="button" class="btn btn-secondary" @@click="showRedForm = false">Vazgeç</button>
+                                <button type="submit" class="btn btn-danger">Reddi Onayla</button>
+                            </div>
                         </form>
                     </div>
                 }
@@ -175,67 +172,55 @@
         }
     </div>
 
-    <!-- Sağ: Belgeler -->
     <div class="flex flex-col gap-4">
         <div>
-            @await Html.PartialAsync("_DocumentPanel", new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
-            {
-                OwnerType = DocumentOwnerType.Payment,
-                OwnerId = Model.Id,
-                DocumentTypes = documentTypes,
-                Documents = documents,
-                CanEdit = canUpload
-            })
+            <uni-document-panel model="@docModel" />
         </div>
 
-        <!-- Banka eşleşmeleri -->
         @if (onlinePaymentEnabled || Model.BankMatches.Any())
         {
-        <div class="card p-5">
-            <div class="flex items-center justify-between mb-5">
-                <div class="text-[15px] font-bold text-slate-800 flex items-center gap-2">
-                    <span class="w-1.5 h-4 bg-emerald-500 rounded-full"></span>
-                    Banka Eşleşmeleri (@Model.BankMatches.Count)
-                </div>
-                @if (canMatch)
-                {
-                    <a href="/BankTransaction/SelectForPayment/@Model.Id.ToHashId()" class="text-xs font-bold text-primary hover:text-navy-mid hover:underline transition-all">+ Yeni Eşleşme</a>
-                }
-            </div>
-            @if (Model.BankMatches.Any())
-            {
-                <div class="flex flex-col gap-2.5">
-                    @foreach (var match in Model.BankMatches)
+            <div class="card p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="text-[15px] font-bold text-slate-800 flex items-center gap-2">
+                        <span class="w-1.5 h-4 bg-success rounded-full"></span>
+                        Banka Eşleşmeleri (@Model.BankMatches.Count)
+                    </div>
+                    @if (canMatch)
                     {
-                        <div class="p-3 bg-slate-50 border border-slate-100 rounded-xl group hover:border-emerald-200 transition-all">
-                            <div class="flex items-center justify-between mb-1.5">
-                                <div class="text-[13px] font-bold text-slate-700">@match.BankTransactionAmount.Tl()</div>
-                                <div class="text-[11px] font-bold text-slate-400">@match.BankTransactionDate.Tarih()</div>
-                            </div>
-                            <div class="text-slate-500 text-[11.5px] leading-relaxed truncate mb-2" title="@match.BankTransactionDescription">@match.BankTransactionDescription</div>
-                            <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-200/60">
-                                <span class="text-[10px] font-bold text-slate-400">@(match.MatchType == MatchType.Manual ? "Manuel Eşleşme" : "Otomatik")</span>
-                                @if (canRemoveMatch)
-                                {
-                                    <form method="post" action="/BankTransaction/RemovePaymentMatch" data-confirm="Banka eşleşmesi kaldırılsın mı?" class="shrink-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="matchId" value="@match.Id" />
-                                        <button type="submit" class="text-[10px] font-bold text-red-400 hover:text-red-600 transition-colors">Eşleşmeyi Kaldır</button>
-                                    </form>
-                                }
-                            </div>
-                        </div>
+                        <a href="/BankTransaction/SelectForPayment/@Model.Id.ToHashId()" class="link-more">+ Yeni Eşleşme</a>
                     }
                 </div>
-            }
-            else
-            {
-                <div class="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-6 text-center text-slate-400 text-xs font-medium">
-                    Banka hareketi eşleşmesi bulunamadı.
-                </div>
-            }
-        </div>
+                @if (Model.BankMatches.Any())
+                {
+                    <div class="flex flex-col gap-2.5">
+                        @foreach (var match in Model.BankMatches)
+                        {
+                            <div class="p-3 bg-surface border border-[var(--color-border)] rounded-lg">
+                                <div class="flex items-center justify-between mb-1.5 tabular-nums">
+                                    <div class="text-[13px] font-bold text-slate-700">@match.BankTransactionAmount.Tl()</div>
+                                    <div class="text-[11px] font-bold text-slate-400">@match.BankTransactionDate.Tarih()</div>
+                                </div>
+                                <div class="text-slate-500 text-[11.5px] leading-relaxed truncate mb-2" title="@match.BankTransactionDescription">@match.BankTransactionDescription</div>
+                                <div class="flex items-center justify-between mt-2 pt-2 border-t border-[var(--color-border)]">
+                                    <span class="text-[10px] font-bold text-slate-400">@(match.MatchType == MatchType.Manual ? "Manuel Eşleşme" : "Otomatik")</span>
+                                    @if (canRemoveMatch)
+                                    {
+                                        <form method="post" action="/BankTransaction/RemovePaymentMatch" data-confirm="Banka eşleşmesi kaldırılsın mı?" class="shrink-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="matchId" value="@match.Id" />
+                                            <button type="submit" class="text-[11px] font-bold text-danger hover:underline cursor-pointer bg-transparent border-0 p-0">Eşleşmeyi Kaldır</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <uni-empty-state compact="true" message="Banka hareketi eşleşmesi bulunamadı." />
+                }
+            </div>
         }
     </div>
 </div>
-

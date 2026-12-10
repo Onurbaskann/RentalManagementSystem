@@ -3,70 +3,76 @@
     ViewData["Title"] = "Kullanıcı Davet Et";
     ViewData["UseCentralFeedback"] = true;
     var tenantId = ViewBag.TenantId as int? ?? 0;
+    var tenantHash = tenantId.ToHashId();
     var tenantName = ViewBag.TenantName as string ?? "—";
+    var usersPath = $"/Admin/Tenants/{tenantHash}/Users";
+    var roleOptions = Model.Roles
+        .Select(r => new UniOption(r.Id.ToString(), r.Name))
+        .Prepend(new UniOption("0", "Seçin"))
+        .ToList();
 }
 
-<div class="page-header">
-    <div>
-        <a href="/Admin/Tenants/@tenantId.ToHashId()/Users" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
-            ← @tenantName — Kullanıcılar
-        </a>
-        <div class="page-title">Kullanıcı Davet Et</div>
-        <div class="page-subtitle">@tenantName kiracısına yeni kullanıcı davet edin</div>
-    </div>
-</div>
+<div class="max-w-[720px] mx-auto">
+    <uni-page-header title="Kullanıcı Davet Et"
+                     subtitle="@($"{tenantName} kiracısına yeni kullanıcı davet edin")"
+                     back-url="@usersPath"
+                     back-text="@($"{tenantName} — Kullanıcılar")" />
 
-<div class="card">
-    <form asp-form-write-permission="@PermissionCatalog.Invitation.Create" method="post" action="/Admin/Tenants/@tenantId.ToHashId()/Users/Invite">
-        @Html.AntiForgeryToken()
+    <div class="card">
+        <form asp-form-write-permission="@PermissionCatalog.Invitation.Create" method="post" action="@usersPath/Invite">
+            @Html.AntiForgeryToken()
 
-
-        <div class="form-group">
-            <label class="form-label">E-posta *</label>
-            <input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" />
-            <span asp-validation-for="Email" class="form-error"></span>
-        </div>
-
-        <div class="form-group">
-            <label class="form-label">Ad Soyad</label>
-            <input asp-for="FullName" class="form-control" placeholder="Opsiyonel" />
-        </div>
-
-        <div class="form-group">
-            <label class="form-label">Rol *</label>
-            <select asp-for="RoleId" class="form-control">
-                <option value="0">— Seçin —</option>
-                @foreach (var r in Model.Roles)
-                {
-                    <option value="@r.Id">@r.Name</option>
-                }
-            </select>
-            <span asp-validation-for="RoleId" class="form-error"></span>
-        </div>
-
-        @if (Model.Spaces.Any())
-        {
             <div class="form-group">
-                <label class="form-label">Alan Erişimi <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span></label>
-                <div class="border border-[var(--color-border)] rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto">
-                    @foreach (var b in Model.Spaces)
-                    {
-                        <label class="flex items-center gap-2 text-[13.5px] cursor-pointer">
-                            <input type="checkbox" name="SpaceIds" value="@b.Id"
-                                   class="w-4 h-4 accent-primary"
-                                   @(Model.SpaceIds.Contains(b.Id) ? "checked" : "") />
-                            <span>@b.NamePath</span>
-                        </label>
-                    }
-                </div>
+                <label class="form-label">E-posta <span class="text-danger">*</span></label>
+                <input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" />
+                <span asp-validation-for="Email" class="form-error"></span>
             </div>
-        }
 
-        @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
+            <div class="form-group">
+                <label class="form-label">Ad Soyad</label>
+                <input asp-for="FullName" class="form-control" placeholder="Opsiyonel" />
+            </div>
 
-        <div class="flex gap-2.5 mt-6">
-            <button type="submit" class="btn btn-primary px-6">Davet Gönder</button>
-            <a href="/Admin/Tenants/@tenantId.ToHashId()/Users" class="btn btn-secondary px-6">İptal</a>
-        </div>
-    </form>
+            <div class="form-group">
+                <label class="form-label">Rol <span class="text-danger">*</span></label>
+                <uni-select name="RoleId"
+                            id="RoleId"
+                            items="@roleOptions"
+                            value="@(Model.RoleId > 0 ? Model.RoleId.ToString() : "0")" />
+                <span asp-validation-for="RoleId" class="form-error"></span>
+            </div>
+
+            @if (Model.Spaces.Any())
+            {
+                <div class="form-group" x-data="{ q: '' }">
+                    <label class="form-label">Alan Erişimi <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span></label>
+                    <div class="border border-[var(--color-border)] rounded-lg overflow-hidden">
+                        <div class="p-2 bg-surface border-b border-[var(--color-border)]">
+                            <div class="relative">
+                                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+                                <input type="search" x-model="q" placeholder="Alan ara…" class="form-control text-xs py-1.5 pl-8 pr-2.5" />
+                            </div>
+                        </div>
+                        <div class="p-3 flex flex-col gap-2 max-h-52 overflow-y-auto">
+                            @foreach (var b in Model.Spaces)
+                            {
+                                <label data-search="@b.NamePath"
+                                       x-show="!q.trim() || ($el.dataset.search || '').toLocaleLowerCase('tr').includes(q.trim().toLocaleLowerCase('tr'))"
+                                       class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+                                    <input type="checkbox" name="SpaceIds" value="@b.Id"
+                                           class="w-4 h-4 accent-primary cursor-pointer"
+                                           @(Model.SpaceIds.Contains(b.Id) ? "checked" : "") />
+                                    <span>@b.NamePath</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
+
+            <uni-form-actions cancel-url="@usersPath" submit-text="Davet Gönder" permission="@PermissionCatalog.Invitation.Create" />
+        </form>
+    </div>
 </div>

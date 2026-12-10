@@ -3,191 +3,189 @@
 @using KiraTakip.Web.Models.ViewModels
 @{
     ViewData["Title"] = "Rezervasyon Ekle";
+    var reservationControllerName = nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", "");
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.ReservationController.Index), reservationControllerName)!;
+    var spaceTreeItems = Model.Spaces
+        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, b.Name))
+        .ToList();
+    var tenantOptions = Model.Tenants
+        .Select(t => new UniOption(t.Id.ToString(), t.DisplayName))
+        .ToList();
 }
 
 <div class="max-w-[1000px] mx-auto">
-    <div class="page-header">
-        <a href="@Url.Action(
-                nameof(KiraTakip.Web.Controllers.ReservationController.Index),
-                nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""))"
-           class="text-[12.5px] text-muted no-underline inline-block mb-2 hover:text-primary transition-colors">← Rezervasyonlar</a>
-        <div class="page-title">Rezervasyon Ekle</div>
-        <div class="page-subtitle">Seçilen alan için tarih ve saat belirleyin</div>
-    </div>
+    <uni-page-header title="Rezervasyon Ekle"
+                     subtitle="Seçilen alan için tarih ve saat belirleyin"
+                     back-url="@indexUrl"
+                     back-text="Rezervasyonlar" />
 
     <div x-data="rezervasyonForm()" @@datechanged="onPickerChanged($event)">
-    <form method="post" asp-form-write-permission="@PermissionCatalog.Reservation.Create">
-        @Html.AntiForgeryToken()
+        <form method="post" asp-form-write-permission="@PermissionCatalog.Reservation.Create">
+            @Html.AntiForgeryToken()
 
-        <div asp-validation-summary="ModelOnly" class="form-error bg-red-50 border border-red-200 rounded-lg p-3 mb-5"></div>
-
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-5 flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                <span>Alan ve Kiracı</span>
-            </div>
-
-            <div class="form-group mb-5">
-                <label asp-for="SpaceId" class="form-label">Alan <span class="text-red-500">*</span></label>
-                <select asp-for="SpaceId" class="form-control" x-on:change="birimSecildi($event)">
-                    <option value="">— Alan seçin —</option>
-                    @foreach (var b in Model.Spaces)
-                    {
-                        <option value="@b.Id">@b.Name</option>
-                    }
-                </select>
-                <span asp-validation-for="SpaceId" class="form-error"></span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="form-group mb-0">
-                    <label asp-for="TenantId" class="form-label">Kiracı <span class="text-red-500">*</span></label>
-                    <select asp-for="TenantId" class="form-control" x-model="tenantId" x-on:change="kiraciSecildi($event)">
-                        <option value="">— Kiracı seçin —</option>
-                        @foreach (var tenant in Model.Tenants)
-                        {
-                            <option value="@tenant.Id">@tenant.DisplayName</option>
-                        }
-
-                    </select>
-                    <span asp-validation-for="TenantId" class="form-error"></span>
-                </div>
-
-            </div>
-        </div>
-
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-5 flex items-center gap-2">
-                <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                <span>Tarih ve Saat</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div class="form-group mb-0">
-                    <label class="form-label">Başlangıç <span class="text-red-500">*</span></label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                        { "Name",  "StartDate" },
-                        { "Value", Model.StartDate.ToString("yyyy-MM-ddTHH:mm") },
-                        { "Mode",  "datetime" },
-                        { "Field", "baslangic" }
-                    })
-                    <span asp-validation-for="StartDate" class="form-error"></span>
-                </div>
-                <div class="form-group mb-0">
-                    <label class="form-label">Bitiş <span class="text-red-500">*</span></label>
-                    @await Html.PartialAsync("_DateTimePicker", null, new ViewDataDictionary(ViewData) {
-                        { "Name",  "EndDate" },
-                        { "Value", Model.EndDate.ToString("yyyy-MM-ddTHH:mm") },
-                        { "Mode",  "datetime" },
-                        { "Field", "bitis" }
-                    })
-                    <span asp-validation-for="EndDate" class="form-error"></span>
-                </div>
-            </div>
-
-            <!-- Ücret Önizlemesi -->
-            <template x-if="hesapSonucu">
-                <div class="bg-slate-50 border border-[var(--color-border)] rounded-lg p-3.5 mt-1">
-                    <div class="text-[11px] font-bold text-muted mb-2.5">Ücret Önizlemesi</div>
-                    <div class="grid grid-cols-3 gap-3 mb-2.5">
-                        <div>
-                            <div class="text-[10px] text-muted">Toplam Süre</div>
-                            <div class="font-semibold" x-text="hesapSonucu.totalDurationMinutes + ' dk'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] text-muted">Ücretsiz Süre</div>
-                            <div class="font-semibold text-emerald-600" x-text="hesapSonucu.freeDurationMinutes + ' dk'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] text-muted">Ücretli Süre</div>
-                            <div class="font-semibold" x-text="hesapSonucu.paidDurationMinutes + ' dk'"></div>
-                        </div>
-                    </div>
-                    <template x-if="hesapSonucu.rateAmount > 0">
-                        <div>
-                            <div class="flex justify-between text-[13px] mb-1">
-                                <span class="text-muted">Ücret (<span x-text="hesapSonucu.paidPeriodCount"></span> periyot × <span x-text="hesapSonucu.unitRate.toLocaleString('tr-TR', {minimumFractionDigits:2})"></span> ₺)</span>
-                                <span x-text="hesapSonucu.rateAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
-                            </div>
-                            <div class="flex justify-between text-[13px] mb-1.5">
-                                <span class="text-muted">KDV (%<span x-text="hesapSonucu.vatRate"></span>)</span>
-                                <span x-text="hesapSonucu.vatAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
-                            </div>
-                            <div class="flex justify-between text-[15px] font-bold border-t border-[var(--color-border)] pt-2 mt-1">
-                                <span>Toplam</span>
-                                <span class="text-primary" x-text="hesapSonucu.totalAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
-                            </div>
-                        </div>
-                    </template>
-                    <template x-if="hesapSonucu.rateAmount === 0">
-                        <div class="text-sm font-semibold text-emerald-600 text-center py-1">✓ Ücretsiz kullanım — süre sınırı aşılmıyor</div>
-                    </template>
-                </div>
-            </template>
-            <template x-if="hataMessaji">
-                <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-sm text-amber-800 mt-1" x-text="hataMessaji"></div>
-            </template>
-        </div>
-
-        <div class="card mb-4">
-            <div class="form-group mb-5">
-                <label asp-for="Title" class="form-label">Rezervasyon Başlığı <span class="text-red-500">*</span></label>
-                <input asp-for="Title" class="form-control" maxlength="200" />
-                <span asp-validation-for="Title" class="form-error"></span>
-            </div>
-            <div class="form-group mb-0">
-                <label asp-for="Description" class="form-label">Açıklama <span class="text-muted font-normal">(opsiyonel)</span></label>
-                <textarea asp-for="Description" class="form-control" rows="2" placeholder="Rezervasyon konusu, katılımcılar vb."></textarea>
-                <span asp-validation-for="Description" class="form-error"></span>
-            </div>
-            <div class="form-group mt-4 mb-0">
-                <label asp-for="Notes" class="form-label">Rezervasyon Notları <span class="text-muted font-normal">(opsiyonel)</span></label>
-                <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
-                <span asp-validation-for="Notes" class="form-error"></span>
-            </div>
-            <div class="form-group mt-4 mb-0">
-                <label asp-for="InternalNotes" class="form-label">İç Notlar <span class="text-muted font-normal">(kiracıya gösterilmez)</span></label>
-                <textarea asp-for="InternalNotes" class="form-control" rows="2"></textarea>
-                <span asp-validation-for="InternalNotes" class="form-error"></span>
-            </div>
-        </div>
-
-        <div class="card mb-4">
-            <div class="text-lg font-bold mb-1">Katılımcılar</div>
-            <div class="text-xs text-muted mb-4">Talep sahibi otomatik olarak ana katılımcı eklenir. Diğer katılımcılar isteğe bağlıdır.</div>
-            @for (var index = 0; index < Math.Max(3, Model.Attendees.Count); index++)
+            @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
             {
-                var attendee = index < Model.Attendees.Count ? Model.Attendees[index] : new ReservationAttendeeInputViewModel();
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-                    <div>
-                        <input name="Attendees[@index].DisplayName" value="@attendee.DisplayName" class="form-control" placeholder="Ad soyad" maxlength="200" />
-                        @Html.ValidationMessage($"Attendees[{index}].DisplayName", null, new { @class = "form-error" })
+                <div asp-validation-summary="ModelOnly" class="uni-alert uni-alert-danger mb-5"></div>
+            }
+
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-5 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Alan ve Kiracı</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="form-group mb-0"
+                         x-on:change="if ($event.target.name === 'SpaceId') birimSecildi($event)">
+                        <label asp-for="SpaceId" class="form-label">Alan <span class="text-danger">*</span></label>
+                        <uni-space-tree-select name="SpaceId"
+                                               id="SpaceId"
+                                               items="@spaceTreeItems"
+                                               value="@(Model.SpaceId?.ToString() ?? string.Empty)"
+                                               placeholder="Alan seçin" />
+                        <span asp-validation-for="SpaceId" class="form-error"></span>
                     </div>
-                    <div>
-                        <input name="Attendees[@index].EmailAddress" value="@attendee.EmailAddress" type="email" class="form-control" placeholder="E-posta" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.AttendeeEmailMaxLength" />
-                        @Html.ValidationMessage($"Attendees[{index}].EmailAddress", null, new { @class = "form-error" })
+
+                    <div class="form-group mb-0"
+                         x-on:change="if ($event.target.name === 'TenantId') kiraciSecildi($event)">
+                        <label asp-for="TenantId" class="form-label">Kiracı <span class="text-danger">*</span></label>
+                        <uni-select name="TenantId"
+                                    id="TenantId"
+                                    items="@tenantOptions"
+                                    value="@(Model.TenantId?.ToString() ?? string.Empty)"
+                                    placeholder="Kiracı seçin" />
+                        <span asp-validation-for="TenantId" class="form-error"></span>
                     </div>
                 </div>
-            }
-        </div>
+            </div>
 
-        <div class="flex justify-end gap-3 mt-6">
-            <a href="@Url.Action(
-                    nameof(KiraTakip.Web.Controllers.ReservationController.Index),
-                    nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""))"
-               class="btn btn-secondary px-6">İptal</a>
-            <button type="submit" class="btn btn-secondary px-6" asp-permission="@PermissionCatalog.Reservation.Create">Talep Oluştur</button>
-            <button type="submit" name="CreateAndApprove" value="true" class="btn btn-primary px-6" asp-permission="@PermissionCatalog.Reservation.Approve">Oluştur ve Onayla</button>
-        </div>
-    </form>
-</div>
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-5 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-primary rounded-full"></span>
+                    <span>Tarih ve Saat</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Başlangıç <span class="text-danger">*</span></label>
+                        <uni-date-picker name="StartDate"
+                                         value="@Model.StartDate.ToString("yyyy-MM-ddTHH:mm")"
+                                         mode="datetime"
+                                         field="baslangic" />
+                        <span asp-validation-for="StartDate" class="form-error"></span>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Bitiş <span class="text-danger">*</span></label>
+                        <uni-date-picker name="EndDate"
+                                         value="@Model.EndDate.ToString("yyyy-MM-ddTHH:mm")"
+                                         mode="datetime"
+                                         field="bitis" />
+                        <span asp-validation-for="EndDate" class="form-error"></span>
+                    </div>
+                </div>
+
+                <template x-if="hesapSonucu">
+                    <div class="bg-surface border border-[var(--color-border)] rounded-lg p-3.5 mt-1">
+                        <div class="text-[11px] font-bold text-muted mb-2.5">Ücret Önizlemesi</div>
+                        <div class="grid grid-cols-3 gap-3 mb-2.5 tabular-nums">
+                            <div>
+                                <div class="text-[10px] text-muted">Toplam Süre</div>
+                                <div class="font-semibold" x-text="hesapSonucu.totalDurationMinutes + ' dk'"></div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-muted">Ücretsiz Süre</div>
+                                <div class="font-semibold text-success" x-text="hesapSonucu.freeDurationMinutes + ' dk'"></div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-muted">Ücretli Süre</div>
+                                <div class="font-semibold" x-text="hesapSonucu.paidDurationMinutes + ' dk'"></div>
+                            </div>
+                        </div>
+                        <template x-if="hesapSonucu.rateAmount > 0">
+                            <div class="tabular-nums">
+                                <div class="flex justify-between text-[13px] mb-1">
+                                    <span class="text-muted">Ücret (<span x-text="hesapSonucu.paidPeriodCount"></span> periyot × <span x-text="hesapSonucu.unitRate.toLocaleString('tr-TR', {minimumFractionDigits:2})"></span> ₺)</span>
+                                    <span x-text="hesapSonucu.rateAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                                </div>
+                                <div class="flex justify-between text-[13px] mb-1.5">
+                                    <span class="text-muted">KDV (%<span x-text="hesapSonucu.vatRate"></span>)</span>
+                                    <span x-text="hesapSonucu.vatAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                                </div>
+                                <div class="flex justify-between text-[15px] font-bold border-t border-[var(--color-border)] pt-2 mt-1">
+                                    <span>Toplam</span>
+                                    <span class="text-primary" x-text="hesapSonucu.totalAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                                </div>
+                            </div>
+                        </template>
+                        <template x-if="hesapSonucu.rateAmount === 0">
+                            <div class="text-sm font-semibold text-success text-center py-1 inline-flex items-center justify-center gap-1.5 w-full">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                                Ücretsiz kullanım — süre sınırı aşılmıyor
+                            </div>
+                        </template>
+                    </div>
+                </template>
+                <template x-if="hataMessaji">
+                    <div class="uni-alert uni-alert-warning mt-2" x-text="hataMessaji"></div>
+                </template>
+            </div>
+
+            <div class="card mb-4">
+                <div class="form-group mb-5">
+                    <label asp-for="Title" class="form-label">Rezervasyon Başlığı <span class="text-danger">*</span></label>
+                    <input asp-for="Title" class="form-control" maxlength="200" />
+                    <span asp-validation-for="Title" class="form-error"></span>
+                </div>
+                <div class="form-group mb-0">
+                    <label asp-for="Description" class="form-label">Açıklama <span class="text-muted font-normal">(opsiyonel)</span></label>
+                    <textarea asp-for="Description" class="form-control" rows="2" placeholder="Rezervasyon konusu, katılımcılar vb."></textarea>
+                    <span asp-validation-for="Description" class="form-error"></span>
+                </div>
+                <div class="form-group mt-4 mb-0">
+                    <label asp-for="Notes" class="form-label">Rezervasyon Notları <span class="text-muted font-normal">(opsiyonel)</span></label>
+                    <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="Notes" class="form-error"></span>
+                </div>
+                <div class="form-group mt-4 mb-0">
+                    <label asp-for="InternalNotes" class="form-label">İç Notlar <span class="text-muted font-normal">(kiracıya gösterilmez)</span></label>
+                    <textarea asp-for="InternalNotes" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="InternalNotes" class="form-error"></span>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="text-lg font-bold mb-1">Katılımcılar</div>
+                <div class="text-xs text-muted mb-4">Talep sahibi otomatik olarak ana katılımcı eklenir. Diğer katılımcılar isteğe bağlıdır.</div>
+                @for (var index = 0; index < Math.Max(3, Model.Attendees.Count); index++)
+                {
+                    var attendee = index < Model.Attendees.Count ? Model.Attendees[index] : new ReservationAttendeeInputViewModel();
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <input name="Attendees[@index].DisplayName" value="@attendee.DisplayName" class="form-control" placeholder="Ad soyad" maxlength="200" />
+                            @Html.ValidationMessage($"Attendees[{index}].DisplayName", null, new { @class = "form-error" })
+                        </div>
+                        <div>
+                            <input name="Attendees[@index].EmailAddress" value="@attendee.EmailAddress" type="email" class="form-control" placeholder="E-posta" maxlength="@KiraTakip.Domain.Reservations.ReservationInputRules.AttendeeEmailMaxLength" />
+                            @Html.ValidationMessage($"Attendees[{index}].EmailAddress", null, new { @class = "form-error" })
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="uni-form-actions">
+                <a href="@indexUrl" class="btn btn-secondary">Vazgeç</a>
+                <button type="submit" class="btn btn-secondary" asp-permission="@PermissionCatalog.Reservation.Create">Talep Oluştur</button>
+                <button type="submit" name="CreateAndApprove" value="true" class="btn btn-primary" asp-permission="@PermissionCatalog.Reservation.Approve">Oluştur ve Onayla</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 @section Scripts {
 <script>
 const reservationCalculateUrl = '@Url.Action(
     nameof(KiraTakip.Web.Controllers.ReservationController.Calculate),
-    nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", ""))';
+    reservationControllerName)';
 
 function rezervasyonForm() {
     return {
@@ -252,4 +250,3 @@ function rezervasyonForm() {
 }
 </script>
 }
-

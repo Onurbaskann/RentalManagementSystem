@@ -40,10 +40,12 @@
         <div x-show="mode === 'notcharged'" class="text-muted font-normal">Bu borç tipi bu alan için kesilmeyecek.</div>
         <div x-show="suggested" class="text-xs text-muted font-normal">TÜFE önerisi dolduruldu.</div>
         <div x-show="mode === 'price'" class="grid grid-cols-3 gap-2 font-normal">
-            <select name="RateDecisions[@Model.Key].CalculationMethod" class="form-control form-control-sm" x-model="method" :disabled="mode !== 'price'">
-                <option value="@((int)CalculationMethod.Fixed)">Sabit tutar</option>
-                <option value="@((int)CalculationMethod.M2)">m² başına</option>
-            </select>
+            <uni-select name="RateDecisions[@Model.Key].CalculationMethod"
+                        items="@(new List<UniOption> { new(((int)CalculationMethod.Fixed).ToString(), "Sabit tutar"), new(((int)CalculationMethod.M2).ToString(), "m² başına") })"
+                        alpine-model="method"
+                        alpine-disabled="mode !== 'price'"
+                        aria-label="Hesaplama yöntemi"
+                        size="sm" />
             <input type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" name="RateDecisions[@Model.Key].UnitValue" class="form-control form-control-sm" placeholder="Birim değer" x-model="unit" :required="mode === 'price'" :disabled="mode !== 'price'" />
             <input type="number" step="@KiraTakip.Domain.Financial.VatPolicy.RateStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Financial.VatPolicy.RateMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Financial.VatPolicy.RateMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" name="RateDecisions[@Model.Key].KdvRate" class="form-control form-control-sm" placeholder="KDV (%)" x-model="kdv" :required="mode === 'price'" :disabled="mode !== 'price'" />
         </div>

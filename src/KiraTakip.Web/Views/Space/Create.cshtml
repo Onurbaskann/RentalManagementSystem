@@ -12,17 +12,10 @@
 }
 
 <div class="max-w-[1000px] mx-auto">
-    <div class="page-header">
-        <a href="@backUrl" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-            @backText
-        </a>
-        <div class="page-title">@(Model.IsRoot ? "Yeni Alan Ekle" : "Yeni Alt Alan Ekle")</div>
-        @if (!Model.IsRoot)
-        {
-            <div class="page-subtitle">Üst alan: @Model.ParentName</div>
-        }
-    </div>
+    <uni-page-header title="@(Model.IsRoot ? "Yeni Alan Ekle" : "Yeni Alt Alan Ekle")"
+                     subtitle="@(!Model.IsRoot ? $"Üst alan: {Model.ParentName}" : null)"
+                     back-url="@backUrl"
+                     back-text="@backText" />
 
     <div class="card">
         <div class="card-title">Temel Bilgiler</div>
@@ -35,10 +28,9 @@
             }
             @Html.ValidationMessage("ParentId", null, new { @class = "form-error" })
             @await Html.PartialAsync("_SpaceFields", new SpaceFieldsModel(form, Model.Types, Model.IsRoot, false))
-            <div class="flex items-center gap-3">
-                <button type="submit" class="btn btn-primary" asp-permission="@PermissionCatalog.Space.Create">@(Model.IsRoot ? "Alan Ekle" : "Alt Alan Ekle")</button>
-                <a href="@backUrl" class="btn btn-secondary">Vazgeç</a>
-            </div>
+            <uni-form-actions cancel-url="@backUrl"
+                              submit-text="@(Model.IsRoot ? "Alan Ekle" : "Alt Alan Ekle")"
+                              permission="@PermissionCatalog.Space.Create" />
         </form>
     </div>
 </div>

@@ -1,0 +1,105 @@
+@model KiraTakip.Web.Models.ViewModels.TenantUserEditViewModel
+
+<div class="form-group">
+    <label class="form-label">E-posta</label>
+    <div class="form-control bg-surface text-muted cursor-default">@Model.Email</div>
+    <input type="hidden" asp-for="Email" />
+</div>
+<div class="form-group">
+    <label class="form-label">Ad Soyad</label>
+    <input asp-for="FullName" class="form-control" />
+    <span asp-validation-for="FullName" class="form-error"></span>
+</div>
+<div class="form-group">
+    <label class="form-label">Rol</label>
+    @if (Model.Roles.Any(role => role.Id == Model.RoleId))
+    {
+        <select asp-for="RoleId" class="form-control">
+            <option value="0">— Seçin —</option>
+            @foreach (var role in Model.Roles)
+            {
+                <option value="@role.Id">@role.Name</option>
+            }
+        </select>
+    }
+    else
+    {
+        <input type="hidden" asp-for="RoleId" />
+        <div class="form-control bg-surface text-muted cursor-default">
+            Bu kullanıcının rolü yalnızca yetkili iç kullanıcılar tarafından değiştirilebilir.
+        </div>
+    }
+    <span asp-validation-for="RoleId" class="form-error"></span>
+</div>
+
+<div x-data="uniTenantScope(@(Model.HasAccessToAllSpaces ? "true" : "false"))">
+    @if (Model.CanGrantAllSpaces)
+    {
+        <div class="form-group">
+            <label class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+                <input asp-for="HasAccessToAllSpaces" x-model="allSpaces" class="w-4 h-4 accent-primary" />
+                <span class="font-semibold">Tüm Alanlara Erişim</span>
+            </label>
+            <div class="text-muted text-[12.5px] mt-1">Kapalıysa kullanıcının erişebileceği alanları aşağıdan seçin.</div>
+        </div>
+    }
+
+    <div id="unitScopeOptions" class="form-group transition-opacity" :class="allSpaces ? 'opacity-50' : ''">
+        <label class="form-label">Alan Erişimi</label>
+        <span asp-validation-for="SpaceIds" class="form-error block mb-2"></span>
+        @if (!Model.LeaseSpaces.Any() && !Model.ReservableSpaces.Any())
+        {
+            <div class="text-muted text-[13px]">Atanabilecek alan bulunamadı.</div>
+        }
+        else
+        {
+            <div class="border border-[var(--color-border)] rounded-lg bg-white overflow-hidden">
+                <div class="p-2.5 border-b border-[var(--color-border)] bg-surface">
+                    <div class="relative">
+                        <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                        </svg>
+                        <input type="search"
+                               x-model="query"
+                               :disabled="allSpaces"
+                               placeholder="Alan ara…"
+                               aria-label="Alan erişim listesinde ara"
+                               class="form-control w-full text-[13px] py-1.5 pl-8 pr-2.5" />
+                    </div>
+                </div>
+                <div class="p-3 max-h-64 overflow-y-auto">
+                    @if (Model.LeaseSpaces.Any())
+                    {
+                        <div class="text-[12px] font-semibold text-muted mb-2">Sözleşmeli Alanlar</div>
+                        <div class="flex flex-col gap-2 mb-4">
+                            @foreach (var unit in Model.LeaseSpaces)
+                            {
+                                <label x-show="matches('@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(unit.NamePath))')"
+                                       class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+                                    <input type="checkbox" name="SpaceIds" value="@unit.Id" :disabled="allSpaces" class="unit-scope-checkbox w-4 h-4 accent-primary" @(Model.SpaceIds.Contains(unit.Id) ? "checked" : null) />
+                                    <span>@unit.NamePath</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                    @if (Model.ReservableSpaces.Any())
+                    {
+                        <div class="text-[12px] font-semibold text-muted mb-2">Rezervasyon Alanları</div>
+                        <div class="flex flex-col gap-2">
+                            @foreach (var unit in Model.ReservableSpaces)
+                            {
+                                <label x-show="matches('@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(unit.Name))')"
+                                       class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+                                    <input type="checkbox" name="SpaceIds" value="@unit.Id" :disabled="allSpaces" class="unit-scope-checkbox w-4 h-4 accent-primary" @(Model.SpaceIds.Contains(unit.Id) ? "checked" : null) />
+                                    <span>@unit.Name</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
