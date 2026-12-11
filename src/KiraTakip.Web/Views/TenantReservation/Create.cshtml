@@ -41,7 +41,7 @@
                 <div class="form-group mb-0">
                     <label class="form-label">Başlangıç <span class="text-danger">*</span></label>
                     <uni-date-picker name="StartDate"
-                                     value="@Model.StartDate.ToString("yyyy-MM-ddTHH:mm")"
+                                     value="@(Model.StartDate == default ? "" : Model.StartDate.ToString("yyyy-MM-ddTHH:mm"))"
                                      mode="datetime"
                                      field="start" />
                     <span asp-validation-for="StartDate" class="form-error"></span>
@@ -49,7 +49,7 @@
                 <div class="form-group mb-0">
                     <label class="form-label">Bitiş <span class="text-danger">*</span></label>
                     <uni-date-picker name="EndDate"
-                                     value="@Model.EndDate.ToString("yyyy-MM-ddTHH:mm")"
+                                     value="@(Model.EndDate == default ? "" : Model.EndDate.ToString("yyyy-MM-ddTHH:mm"))"
                                      mode="datetime"
                                      field="end" />
                     <span asp-validation-for="EndDate" class="form-error"></span>

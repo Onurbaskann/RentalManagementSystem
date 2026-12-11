@@ -17,6 +17,7 @@
     --rgb-danger:         217 53 53;
     --rgb-info:           79 82 200;
     --rgb-on-brand:       255 255 255;
+    --rgb-surface:        244 245 249;
 
     /* Brand */
     --color-navy:        rgb(var(--rgb-navy));
@@ -28,7 +29,7 @@
     --color-on-brand:    rgb(var(--rgb-on-brand)); /* koyu marka yüzeyi (sidebar, buton) üzerindeki metin */
 
     /* Neutrals */
-    --color-surface:       #f4f5f9;
+    --color-surface:       rgb(var(--rgb-surface));
     --color-surface-hover: #f7f8fc;
     --color-card:          #ffffff;
     --color-border:        #dde1ec;

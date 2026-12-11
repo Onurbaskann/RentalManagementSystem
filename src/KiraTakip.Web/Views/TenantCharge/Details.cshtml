@@ -61,10 +61,9 @@
     <div class="card mb-4">
         <div class="flex items-start justify-between flex-wrap gap-5">
             <div>
-                <div class="text-[11.5px] font-bold text-muted mb-1.5 tabular-nums">Dönem — @Model.Charge.ChargeNo</div>
-                <div class="font-display text-[28px] font-bold leading-tight">@Model.Charge.PeriodStart.ToString("MMMM yyyy")</div>
-                <div class="text-[13px] text-muted mt-1 tabular-nums">
-                    @Model.Charge.PeriodStart.Tarih() — @Model.Charge.PeriodEnd.Tarih() / Vade: @Model.Charge.DueDate.Tarih()
+                <div class="text-[11.5px] font-bold text-muted mb-1">Dönem aralığı</div>
+                <div class="text-[13px] tabular-nums">
+                    @Model.Charge.PeriodStart.Tarih() — @Model.Charge.PeriodEnd.Tarih()
                 </div>
                 <div class="mt-2"><span class="badge @statusCssClass text-[12.5px] px-3.5 py-1.5">@statusLabel</span></div>
             </div>
