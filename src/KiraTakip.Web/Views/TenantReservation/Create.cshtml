@@ -3,42 +3,55 @@
 @{
     Layout = "_KiraciLayout";
     ViewData["Title"] = "Rezervasyon Talebi";
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantReservationController.Index), "TenantReservation")!;
 }
 
 <div class="max-w-[900px] mx-auto">
-    <div class="page-header">
-        <a asp-controller="TenantReservation" asp-action="Index" class="text-[12.5px] text-muted no-underline inline-block mb-2">← Rezervasyonlarım</a>
-        <div class="page-title">Rezervasyon Talebi Oluştur</div>
-        <div class="page-subtitle">Talebiniz yetkili kullanıcı tarafından incelendikten sonra kesinleşir.</div>
-    </div>
+    <uni-page-header title="Rezervasyon Talebi Oluştur"
+                     subtitle="Talebiniz yetkili kullanıcı tarafından incelendikten sonra kesinleşir."
+                     back-url="@indexUrl"
+                     back-text="Rezervasyonlarım" />
 
     <form method="post" asp-controller="TenantReservation" asp-action="Create">
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="ModelOnly" class="form-error bg-red-50 border border-red-200 rounded-lg p-3 mb-5"></div>
+
+        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div asp-validation-summary="ModelOnly" class="uni-alert uni-alert-danger mb-5"></div>
+        }
 
         <div class="card mb-4">
             <div class="form-group">
-                <label asp-for="SpaceId" class="form-label">Alan <span class="text-red-500">*</span></label>
-                <uni-select name="SpaceId" id="SpaceId"
+                <label asp-for="SpaceId" class="form-label">Alan <span class="text-danger">*</span></label>
+                <uni-select name="SpaceId"
+                            id="SpaceId"
                             items="@(Model.Spaces.Select(unit => new UniOption(unit.Id.ToString(), unit.Name)).ToList())"
                             value="@Model.SpaceId?.ToString()"
-                            placeholder="— Alan seçin —" />
+                            placeholder="Alan seçin" />
                 <span asp-validation-for="SpaceId" class="form-error"></span>
             </div>
+
             <div class="form-group">
-                <label asp-for="Title" class="form-label">Rezervasyon Başlığı <span class="text-red-500">*</span></label>
+                <label asp-for="Title" class="form-label">Rezervasyon Başlığı <span class="text-danger">*</span></label>
                 <input asp-for="Title" class="form-control" maxlength="200" />
                 <span asp-validation-for="Title" class="form-error"></span>
             </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="form-group mb-0">
-                    <label asp-for="StartDate" class="form-label">Başlangıç <span class="text-red-500">*</span></label>
-                    <input asp-for="StartDate" type="datetime-local" class="form-control" />
+                    <label class="form-label">Başlangıç <span class="text-danger">*</span></label>
+                    <uni-date-picker name="StartDate"
+                                     value="@Model.StartDate.ToString("yyyy-MM-ddTHH:mm")"
+                                     mode="datetime"
+                                     field="start" />
                     <span asp-validation-for="StartDate" class="form-error"></span>
                 </div>
                 <div class="form-group mb-0">
-                    <label asp-for="EndDate" class="form-label">Bitiş <span class="text-red-500">*</span></label>
-                    <input asp-for="EndDate" type="datetime-local" class="form-control" />
+                    <label class="form-label">Bitiş <span class="text-danger">*</span></label>
+                    <uni-date-picker name="EndDate"
+                                     value="@Model.EndDate.ToString("yyyy-MM-ddTHH:mm")"
+                                     mode="datetime"
+                                     field="end" />
                     <span asp-validation-for="EndDate" class="form-error"></span>
                 </div>
             </div>
@@ -76,9 +89,8 @@
             }
         </div>
 
-        <div class="flex justify-end gap-3">
-            <a asp-controller="TenantReservation" asp-action="Index" class="btn btn-secondary">İptal</a>
-            <button type="submit" class="btn btn-primary">Talep Gönder</button>
-        </div>
+        <uni-form-actions cancel-url="@indexUrl"
+                          submit-text="Talep Gönder"
+                          permission="@PermissionCatalog.TenantPortal.Reservation.Create" />
     </form>
 </div>

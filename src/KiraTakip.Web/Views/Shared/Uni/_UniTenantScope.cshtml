@@ -6,21 +6,18 @@
     <input type="hidden" asp-for="Email" />
 </div>
 <div class="form-group">
-    <label class="form-label">Ad Soyad</label>
+    <label class="form-label" for="FullName">Ad Soyad</label>
     <input asp-for="FullName" class="form-control" />
     <span asp-validation-for="FullName" class="form-error"></span>
 </div>
 <div class="form-group">
-    <label class="form-label">Rol</label>
+    <label class="form-label" for="RoleId">Rol</label>
     @if (Model.Roles.Any(role => role.Id == Model.RoleId))
     {
-        <select asp-for="RoleId" class="form-control">
-            <option value="0">— Seçin —</option>
-            @foreach (var role in Model.Roles)
-            {
-                <option value="@role.Id">@role.Name</option>
-            }
-        </select>
+        <uni-select name="RoleId"
+                    id="RoleId"
+                    items="@(Model.Roles.Select(role => new UniOption(role.Id.ToString(), role.Name)).Prepend(new UniOption("0", "Seçin")).ToList())"
+                    value="@Model.RoleId.ToString()" />
     }
     else
     {
@@ -53,7 +50,7 @@
         }
         else
         {
-            <div class="border border-[var(--color-border)] rounded-lg bg-white overflow-hidden">
+            <div class="border border-[var(--color-border)] rounded-lg bg-[var(--color-card)] overflow-hidden">
                 <div class="p-2.5 border-b border-[var(--color-border)] bg-surface">
                     <div class="relative">
                         <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

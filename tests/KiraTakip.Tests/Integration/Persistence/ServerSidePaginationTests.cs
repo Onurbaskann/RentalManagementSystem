@@ -55,17 +55,14 @@ public class ServerSidePaginationUiTests
         {
             var content = File.ReadAllText(Path.Combine(ProjectRoot, relativePath));
             Assert.DoesNotContain("clientTable", content);
-            Assert.True(
-                content.Contains("_Pagination", StringComparison.Ordinal)
-                || content.Contains("<uni-pagination", StringComparison.Ordinal),
-                $"{relativePath} içinde sayfalama bileşeni bulunamadı.");
+            Assert.Contains("<uni-pagination", content);
         }
 
         Assert.DoesNotContain(
             "clientTable",
             File.ReadAllText(Path.Combine(ProjectRoot, "wwwroot/js/site.js")));
 
-        var paginationPartial = File.ReadAllText(Path.Combine(ProjectRoot, "Views/Shared/_Pagination.cshtml"));
+        var paginationPartial = File.ReadAllText(Path.Combine(ProjectRoot, "Views/Shared/Uni/_UniPagination.cshtml"));
         Assert.Contains("UrlForSize", paginationPartial);
         Assert.Contains("10, 25, 50, 100, 200", paginationPartial);
 

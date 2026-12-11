@@ -66,12 +66,11 @@ public class SpaceTreeSelectArchitectureTests
         Assert.DoesNotContain("Alpine.data('uniSearchSelect'", Read("wwwroot", "js", "uni-components.js"));
     }
 
-    // Elle yazılmış <select> yalnız sayfalama boyutu ve kapsam ağacının küçük kontrollerinde kalır.
+    // Elle yazılmış <select> yalnız sayfalama boyutu kontrollerinde kalır.
     private static readonly string[] NativeSelectAllowList =
     [
         "Views/Shared/_Pagination.cshtml",
-        "Views/Shared/Uni/_UniPagination.cshtml",
-        "Views/Shared/Uni/_UniTenantScope.cshtml"
+        "Views/Shared/Uni/_UniPagination.cshtml"
     ];
 
     [Fact]

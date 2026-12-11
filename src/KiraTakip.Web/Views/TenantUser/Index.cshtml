@@ -6,106 +6,144 @@
     ViewData["Title"] = "Kullanıcılar";
     ViewData["UseCentralFeedback"] = true;
     var controllerName = nameof(KiraTakip.Web.Controllers.TenantUserController).Replace("Controller", "");
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantUserController.Index), controllerName)!;
+    var clearUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantUserController.Index), controllerName, new { size = Model.Query.Size })!;
     var pagination = PaginationModel.FromPaged(Model.Users, "/Tenant/Users", Model.Query.ToQueryDict());
 }
 
-
-<div class="page-header flex items-center justify-between">
-    <div>
-        <div class="page-title">Kullanıcılar</div>
-        <div class="page-subtitle">@Model.Users.Total kayıtlı kullanıcı</div>
-    </div>
+<uni-page-header title="Kullanıcılar" subtitle="@($"{Model.Users.Total} kayıtlı kullanıcı")">
     @if (Model.CanInvite)
     {
-        <a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Invite)" class="btn btn-primary">Davet Gönder</a>
+        <a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Invite)" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            Davet Gönder
+        </a>
     }
-</div>
+</uni-page-header>
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" asp-controller="@controllerName" asp-action="Index" class="table-toolbar">
+    <uni-toolbar action="@indexUrl"
+                 search-name="q"
+                 search-value="@Model.Query.Q"
+                 placeholder="Ara: ad, e-posta, rol…"
+                 clear-url="@clearUrl"
+                 total="@Model.Users.Total">
         <input type="hidden" name="size" value="@Model.Query.Size" />
-        <input type="search" name="q" value="@Model.Query.Q" class="form-control toolbar-search" placeholder="Ara: ad, e-posta, rol…" />
-        <button type="submit" class="btn btn-secondary">Ara</button>
-        @if (!string.IsNullOrWhiteSpace(Model.Query.Q))
-        {
-            <a asp-controller="@controllerName" asp-action="Index" asp-route-size="@Model.Query.Size" class="btn btn-secondary">Temizle</a>
-        }
-        <span class="pagination-info ml-auto"><strong>@Model.Users.Total</strong> kayıt</span>
-    </form>
+    </uni-toolbar>
+
     <div class="table-wrapper">
         <table>
-            <thead><tr><th>Ad Soyad</th><th>E-posta</th><th>Rol</th><th>Durum</th><th class="w-48"></th></tr></thead>
-            <tbody>
-            @foreach (var user in Model.Users.Items)
-            {
+            <thead>
                 <tr>
-                    <td class="font-semibold">@user.FullName @if (user.IsCurrentUser) { <span class="text-xs text-muted ml-1">(siz)</span> }</td>
-                    <td class="text-sm text-muted">@user.Email</td>
-                    <td><span class="badge badge-bos">@user.RoleName</span></td>
-                    <td>@if (user.IsActive) { <span class="badge badge-kirali">Aktif</span> } else { <span class="badge badge-gecmis">Pasif</span> }</td>
-                    <td>
-                    @if (!user.IsCurrentUser)
-                    {
-                        @if (Model.CanEdit)
-                        {
-                            <a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Edit)" asp-route-id="@user.Id" class="icon-btn" data-tip="Düzenle" aria-label="Düzenle">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
-                            </a>
-                        }
-                        @if (Model.CanToggleStatus)
-                        {
-                            <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.ToggleStatus)" asp-route-id="@user.Id"
-                                  data-confirm="@(user.IsActive ? "Kullanıcı pasif yapılsın mı?" : "Kullanıcı aktif yapılsın mı?")" class="inline ml-1.5">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-sm @(user.IsActive ? "btn-danger" : "btn-amber")">@(user.IsActive ? "Pasif Yap" : "Aktif Yap")</button>
-                            </form>
-                        }
-                    }
-                    </td>
+                    <th>Ad Soyad</th>
+                    <th>E-posta</th>
+                    <th>Rol</th>
+                    <th>Durum</th>
+                    <th class="w-48"></th>
                 </tr>
-            }
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Users.Items)
+                {
+                    var editUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantUserController.Edit), controllerName, new { id = user.Id })!;
+                    <tr>
+                        <td class="font-semibold">
+                            @user.FullName
+                            @if (user.IsCurrentUser)
+                            {
+                                <span class="text-xs text-muted ml-1">(siz)</span>
+                            }
+                        </td>
+                        <td class="text-sm text-muted">@user.Email</td>
+                        <td><uni-badge tone="neutral">@user.RoleName</uni-badge></td>
+                        <td>
+                            @if (user.IsActive)
+                            {
+                                <uni-badge tone="success">Aktif</uni-badge>
+                            }
+                            else
+                            {
+                                <uni-badge tone="danger">Pasif</uni-badge>
+                            }
+                        </td>
+                        <td class="text-right">
+                            @if (!user.IsCurrentUser)
+                            {
+                                @if (Model.CanEdit)
+                                {
+                                    <uni-icon-btn href="@editUrl" tip="Düzenle">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                                    </uni-icon-btn>
+                                }
+                                @if (Model.CanToggleStatus)
+                                {
+                                    <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.ToggleStatus)" asp-route-id="@user.Id"
+                                          data-confirm="@(user.IsActive ? "Kullanıcı pasif yapılsın mı?" : "Kullanıcı aktif yapılsın mı?")" class="inline ml-1.5">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm @(user.IsActive ? "btn-danger" : "btn-amber")">@(user.IsActive ? "Pasif Yap" : "Aktif Yap")</button>
+                                    </form>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Users.Items.Any())
+                {
+                    <uni-empty-state colspan="5" icon="users" message="Aramaya uyan kullanıcı bulunamadı." />
+                }
             </tbody>
         </table>
     </div>
-    @if (!Model.Users.Items.Any())
-    {
-        <div class="p-8 text-center text-slate-400 font-medium">Aramaya uyan kullanıcı bulunamadı.</div>
-    }
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="pagination" />
 </div>
 
 @if (Model.PendingInvitations.Any())
 {
     <div class="mt-6">
         <div class="page-header"><div class="page-title text-base">Bekleyen Davetler</div></div>
-        <div class="card p-0 overflow-hidden"><div class="table-wrapper"><table>
-            <thead><tr><th>E-posta</th><th>Ad Soyad</th><th>Rol</th><th>Gönderilme</th><th>Son Tarih</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var invitation in Model.PendingInvitations)
-            {
-                <tr>
-                    <td>@invitation.Email</td>
-                    <td class="text-sm text-muted">@(invitation.FullName ?? "—")</td>
-                    <td><span class="badge badge-bos">@invitation.RoleName</span></td>
-                    <td class="text-sm text-muted">@invitation.SentAt.ToString("dd.MM.yyyy HH:mm")</td>
-                    <td class="text-sm @(invitation.ExpiresAt < Clock.Now.AddDays(1) ? "text-red-600" : "text-muted")">@invitation.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</td>
-                    <td class="flex gap-1.5 justify-end">
-                    @if (Model.CanResendInvite)
-                    {
-                        <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.ResendInvite)" asp-route-id="@invitation.Id.ToHashId()" class="inline">
-                            @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-secondary">Yeniden Gönder</button>
-                        </form>
-                    }
-                    @if (Model.CanCancelInvite)
-                    {
-                        <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.CancelInvite)" asp-route-id="@invitation.Id.ToHashId()" data-confirm="Bu daveti iptal etmek istediğinizden emin misiniz?" class="inline">
-                            @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-danger">İptal</button>
-                        </form>
-                    }
-                    </td>
-                </tr>
-            }
-            </tbody>
-        </table></div></div>
+        <div class="card p-0 overflow-hidden">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>E-posta</th>
+                            <th>Ad Soyad</th>
+                            <th>Rol</th>
+                            <th>Gönderilme</th>
+                            <th>Son Tarih</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var invitation in Model.PendingInvitations)
+                        {
+                            <tr>
+                                <td>@invitation.Email</td>
+                                <td class="text-sm text-muted">@(invitation.FullName ?? "—")</td>
+                                <td><uni-badge tone="neutral">@invitation.RoleName</uni-badge></td>
+                                <td class="text-sm text-muted tabular-nums">@invitation.SentAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="text-sm tabular-nums @(invitation.ExpiresAt < Clock.Now.AddDays(1) ? "text-danger font-medium" : "text-muted")">@invitation.ExpiresAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="flex gap-1.5 justify-end">
+                                    @if (Model.CanResendInvite)
+                                    {
+                                        <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.ResendInvite)" asp-route-id="@invitation.Id.ToHashId()" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-secondary">Yeniden Gönder</button>
+                                        </form>
+                                    }
+                                    @if (Model.CanCancelInvite)
+                                    {
+                                        <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.CancelInvite)" asp-route-id="@invitation.Id.ToHashId()" data-confirm="Bu daveti iptal etmek istediğinizden emin misiniz?" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-danger">İptal</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 }

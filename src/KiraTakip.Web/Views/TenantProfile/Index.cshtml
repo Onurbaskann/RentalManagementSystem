@@ -11,14 +11,8 @@
         .Select(part => char.ToUpper(part[0], trCulture)));
 }
 
-<div class="page-header">
-    <div>
-        <div class="page-title">Firma Profili</div>
-        <div class="page-subtitle">Firmanıza ait kayıt bilgileri</div>
-    </div>
-</div>
+<uni-page-header title="Firma Profili" subtitle="Firmanıza ait kayıt bilgileri" />
 
-<!-- Ana Kart: Firma Başlığı -->
 <div class="card mb-4">
     <div class="flex items-start gap-4">
         <div class="w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center text-[20px] font-bold flex-shrink-0">
@@ -29,34 +23,33 @@
             <div class="mt-1.5 flex flex-wrap gap-1.5 items-center">
                 @if (!string.IsNullOrEmpty(Model.TenantCategoryName))
                 {
-                    <span class="badge badge-bos">@Model.TenantCategoryName</span>
+                    <uni-badge tone="neutral">@Model.TenantCategoryName</uni-badge>
                 }
                 @if (!string.IsNullOrEmpty(Model.SectorName))
                 {
-                    <span class="badge badge-bos">@Model.SectorName</span>
+                    <uni-badge tone="neutral">@Model.SectorName</uni-badge>
                 }
             </div>
             @if (!string.IsNullOrEmpty(Model.TenantNo))
             {
                 <div class="mt-2 text-[12.5px] text-muted">
-                    Kiracı No: <span class="font-mono font-semibold">@Model.TenantNo</span>
+                    Kiracı No: <span class="tabular-nums font-semibold">@Model.TenantNo</span>
                 </div>
             }
         </div>
     </div>
 </div>
 
-<!-- 2 Kolonlu Detay -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <!-- Genel & Vergi -->
     <div class="card">
         <div class="card-title">Genel Bilgiler</div>
         <div class="mt-3 grid grid-cols-1 gap-0">
             @{
-                void Row(string label, string? value, bool mono = false) {
+                void Row(string label, string? value, bool numeric = false)
+                {
                     <div class="px-1 py-2.5 border-b border-[var(--color-border)] last:border-0">
                         <div class="detail-label">@label</div>
-                        <div class="text-sm font-medium @(mono ? "font-mono" : "")">@(string.IsNullOrEmpty(value) ? "—" : value)</div>
+                        <div class="text-sm font-medium @(numeric ? "tabular-nums" : "")">@(string.IsNullOrEmpty(value) ? "—" : value)</div>
                     </div>
                 }
                 Row("Firma Adı", Model.Name);
@@ -69,12 +62,11 @@
         </div>
     </div>
 
-    <!-- İletişim & Adres -->
     <div class="card">
         <div class="card-title">İletişim Bilgileri</div>
         <div class="mt-3 grid grid-cols-1 gap-0">
             @{
-                Row("Telefon", Model.Phone);
+                Row("Telefon", Model.Phone, true);
                 Row("E-posta", Model.Email);
                 Row("Adres", Model.Address);
             }
@@ -85,4 +77,3 @@
 <div class="mt-5 text-[12px] text-muted italic">
     Firma bilgilerinizde güncelleme yapılması gerekiyorsa lütfen yönetici ile iletişime geçin.
 </div>
-

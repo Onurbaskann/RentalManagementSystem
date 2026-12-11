@@ -4,6 +4,7 @@
 @{
     Layout = "_KiraciLayout";
     ViewData["Title"] = "Rezervasyon Uygunluğu";
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantReservationController.Index), "TenantReservation")!;
     var days = Enumerable.Range(0, 7).Select(offset => Model.FromDate.AddDays(offset)).ToList();
     var previousDate = Model.FromDate.AddDays(-7).ToString("yyyy-MM-dd");
     var nextDate = Model.FromDate.AddDays(7).ToString("yyyy-MM-dd");
@@ -13,80 +14,95 @@
         : Model.Spaces;
 }
 
-<div class="page-header">
-    <a asp-controller="TenantReservation" asp-action="Index" class="text-[12.5px] text-muted no-underline inline-block mb-2">← Rezervasyonlarım</a>
-    <div class="page-title">Rezervasyon Uygunluğu</div>
-    <div class="page-subtitle">@Model.FromDate.ToString("dd.MM.yyyy") – @Model.ToDate.ToString("dd.MM.yyyy")</div>
-</div>
+<uni-page-header title="Rezervasyon Uygunluğu"
+                 subtitle="@($"{Model.FromDate:dd.MM.yyyy} – {Model.ToDate:dd.MM.yyyy}")"
+                 back-url="@indexUrl"
+                 back-text="Rezervasyonlarım" />
 
 <div class="card mb-4">
     <form method="get" asp-controller="TenantReservation" asp-action="Calendar" class="flex items-end gap-3 flex-wrap">
         <div class="form-group mb-0 min-w-[260px]">
-            <label for="spaceId">Alan</label>
-            <uni-select name="spaceId" id="spaceId"
-                        items="@(calendarUnits.Select(unit => new UniOption(unit.Id.ToString(), unit.Name)).ToList())"
+            <label class="form-label" for="spaceId">Alan</label>
+            <uni-select name="spaceId"
+                        id="spaceId"
+                        items="@(Model.Spaces.Select(unit => new UniOption(unit.Id.ToString(), unit.Name)).ToList())"
                         value="@Model.SelectedSpaceId?.ToString()"
-                        placeholder="Tüm rezervasyon alanları" />
+                        placeholder="Tüm rezervasyon alanları"
+                        allow-clear="true" />
         </div>
-        <div class="form-group mb-0">
-            <label for="date">Hafta</label>
-            <input id="date" name="date" type="date" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control" />
+        <div class="form-group mb-0 min-w-[190px]">
+            <label class="form-label">Hafta</label>
+            <uni-date-picker name="date"
+                             value="@Model.FromDate.ToString("yyyy-MM-dd")"
+                             mode="date"
+                             field="calendarDate" />
         </div>
         <button type="submit" class="btn btn-primary">Göster</button>
         <div class="flex gap-2 ml-auto">
-            <a href="/Tenant/MyReservations/Calendar?date=@previousDate@selectedSpaceQuery" class="btn btn-secondary">← Önceki</a>
-            <a href="/Tenant/MyReservations/Calendar?date=@nextDate@selectedSpaceQuery" class="btn btn-secondary">Sonraki →</a>
+            <a href="/Tenant/MyReservations/Calendar?date=@previousDate@selectedSpaceQuery" class="btn btn-secondary inline-flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                Önceki
+            </a>
+            <a href="/Tenant/MyReservations/Calendar?date=@nextDate@selectedSpaceQuery" class="btn btn-secondary inline-flex items-center gap-1.5">
+                Sonraki
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </a>
         </div>
     </form>
 </div>
 
 <div class="flex gap-4 mb-3 text-xs text-slate-600 flex-wrap" aria-label="Takvim açıklaması">
-    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-violet-100 border border-violet-300"></span> Dolu</span>
-    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-300"></span> Onay bekleyen zaman</span>
-    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-300"></span> Tamamlandı</span>
-    <span class="inline-flex items-center gap-1.5 text-slate-400">Geçmiş boş günler “Geçmiş” olarak gösterilir.</span>
+    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-info/15 border border-info/40"></span> Dolu</span>
+    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-warning/15 border border-warning/40"></span> Onay bekleyen zaman</span>
+    <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-surface border border-[var(--color-border)]"></span> Tamamlandı</span>
+    <span class="inline-flex items-center gap-1.5 text-muted">Geçmiş boş günler “Geçmiş” olarak gösterilir.</span>
 </div>
 
 <div class="card p-0 overflow-hidden">
     <div class="table-wrapper max-h-[70vh] overflow-y-auto">
         <table class="w-full min-w-[1200px]">
-            <thead class="sticky top-0 z-10"><tr><th class="w-56">Alan</th>@foreach (var day in days) {
-                <th class="min-w-[135px]">@day.ToString("dddd")<span class="cell-sub">@day.ToString("dd.MM")</span></th>
-            }
-        </tr></thead>
-        <tbody>
-            @foreach (var unit in Model.Spaces)
-            {
+            <thead class="sticky top-0 z-10">
                 <tr>
-                    <td class="align-top"><span class="font-semibold">@unit.Name</span></td>
+                    <th class="w-56">Alan</th>
                     @foreach (var day in days)
                     {
-                        var dayEnd = day.AddDays(1);
-                        var entries = Model.Items.Where(item => item.SpaceId == unit.Id && item.StartDate < dayEnd && item.EndDate > day).ToList();
-                        <td class="align-top p-2">
-                            @foreach (var entry in entries)
-                            {
-                                var confirmed = entry.Status == ReservationStatus.Confirmed;
-                                var completed = entry.Status == ReservationStatus.Completed;
-                                <div class="rounded-lg border p-2 mb-2 @(completed ? "bg-slate-100 border-slate-300 text-slate-600" : confirmed ? "bg-violet-50 border-violet-200 text-violet-900" : "bg-amber-50 border-amber-200 text-amber-900")">
-                                    <span class="block text-[11px] font-bold">@entry.StartDate.ToString("HH:mm")–@entry.EndDate.ToString("HH:mm")</span>
-                                    <span class="block text-xs font-semibold">@(completed ? entry.IsOwnedByCurrentTenant ? "Rezervasyonunuz — Tamamlandı" : "Tamamlandı" : entry.IsOwnedByCurrentTenant ? "Rezervasyonunuz" : confirmed ? "Dolu" : "Onay bekleyen zaman")</span>
-                                    <span class="sr-only">@entry.Status.GetDisplayLabel()</span>
-                                </div>
-                            }
-                            @if (entries.Count == 0)
-                            {
-                                <span class="text-[11px] text-slate-300">@(day.Date < Clock.Today ? "Geçmiş" : "Uygun")</span>
-                            }
-                        </td>
+                        <th class="min-w-[135px]">@day.ToString("dddd")<span class="cell-sub tabular-nums">@day.ToString("dd.MM")</span></th>
                     }
                 </tr>
-            }
-            @if (calendarUnits.Count == 0)
-            {
-                <tr><td colspan="8" class="py-14 text-center text-slate-400">Rezervasyona uygun birim bulunamadı.</td></tr>
-            }
-        </tbody>
-    </table>
-</div>
+            </thead>
+            <tbody>
+                @foreach (var unit in calendarUnits)
+                {
+                    <tr>
+                        <td class="align-top"><span class="font-semibold">@unit.Name</span></td>
+                        @foreach (var day in days)
+                        {
+                            var dayEnd = day.AddDays(1);
+                            var entries = Model.Items.Where(item => item.SpaceId == unit.Id && item.StartDate < dayEnd && item.EndDate > day).ToList();
+                            <td class="align-top p-2">
+                                @foreach (var entry in entries)
+                                {
+                                    var confirmed = entry.Status == ReservationStatus.Confirmed;
+                                    var completed = entry.Status == ReservationStatus.Completed;
+                                    <div class="rounded-lg border p-2 mb-2 @(completed ? "bg-surface border-[var(--color-border)] text-slate-600" : confirmed ? "bg-info/10 border-info/30 text-primary" : "bg-warning/10 border-warning/30 text-warning-strong")">
+                                        <span class="block text-[11px] font-bold tabular-nums">@entry.StartDate.ToString("HH:mm")–@entry.EndDate.ToString("HH:mm")</span>
+                                        <span class="block text-xs font-semibold">@(completed ? entry.IsOwnedByCurrentTenant ? "Rezervasyonunuz — Tamamlandı" : "Tamamlandı" : entry.IsOwnedByCurrentTenant ? "Rezervasyonunuz" : confirmed ? "Dolu" : "Onay bekleyen zaman")</span>
+                                        <span class="sr-only">@entry.Status.GetDisplayLabel()</span>
+                                    </div>
+                                }
+                                @if (entries.Count == 0)
+                                {
+                                    <span class="text-[11px] text-slate-300">@(day.Date < Clock.Today ? "Geçmiş" : "Uygun")</span>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+                @if (calendarUnits.Count == 0)
+                {
+                    <uni-empty-state colspan="8" icon="calendar" message="Rezervasyona uygun alan bulunamadı." />
+                }
+            </tbody>
+        </table>
+    </div>
 </div>

@@ -166,12 +166,7 @@ public class ReservationValidationTests
     [Fact]
     public void DetailViews_ShouldShowRejectedReservationReasonSafely()
     {
-        var repoRoot = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory,
-            "..", "..", "..", "..", ".."));
-        var viewsRoot = Directory.Exists(Path.Combine(repoRoot, "src", "KiraTakip.Web", "Views"))
-            ? Path.Combine(repoRoot, "src", "KiraTakip.Web", "Views")
-            : Path.Combine(repoRoot, "Views");
+        var viewsRoot = FindViewsRoot();
         var internalDetails = File.ReadAllText(Path.Combine(
             viewsRoot, "Reservation", "Details.cshtml"));
         var tenantDetails = File.ReadAllText(Path.Combine(
@@ -183,6 +178,22 @@ public class ReservationValidationTests
         Assert.Contains("Model.RejectionReason", tenantDetails);
         Assert.Contains("Model.RejectedAt", tenantDetails);
         Assert.DoesNotContain("Model.RejectedByDisplayName", tenantDetails);
+    }
+
+    private static string FindViewsRoot()
+    {
+        foreach (var startPath in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            var directory = new DirectoryInfo(startPath);
+            while (directory != null)
+            {
+                var candidate = Path.Combine(directory.FullName, "src", "KiraTakip.Web", "Views");
+                if (Directory.Exists(candidate)) return candidate;
+                directory = directory.Parent;
+            }
+        }
+
+        throw new DirectoryNotFoundException("src/KiraTakip.Web/Views proje yolu bulunamadı.");
     }
 }
 

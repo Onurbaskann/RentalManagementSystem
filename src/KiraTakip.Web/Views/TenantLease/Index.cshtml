@@ -7,26 +7,21 @@
     ViewData["UseCentralFeedback"] = true;
     var query = ViewBag.Query as TableQuery ?? new TableQuery();
     var pagination = PaginationModel.FromPaged(Model, "/Tenant/Leases", query.ToQueryDict());
+    var clearUrl = $"/Tenant/Leases?size={query.Size}";
 }
 
-<div class="page-header">
-    <div>
-        <div class="page-title">Sözleşmelerim</div>
-        <div class="page-subtitle">@Model.Total sözleşme</div>
-    </div>
-</div>
+<uni-page-header title="Sözleşmelerim" subtitle="@($"{Model.Total} sözleşme")" />
 
 <div class="card p-0 overflow-hidden">
-    <form method="get" action="/Tenant/Leases" class="flex items-center gap-3 p-3 bg-slate-50/50 border-b border-slate-200">
+    <uni-toolbar action="/Tenant/Leases"
+                 search-name="q"
+                 search-value="@query.Q"
+                 placeholder="Ara: alan veya sözleşme no…"
+                 clear-url="@clearUrl"
+                 total="@Model.Total">
         <input type="hidden" name="size" value="@query.Size" />
-        <input type="search" name="q" value="@query.Q" class="form-control w-full max-w-sm" placeholder="Ara: alan veya sözleşme no…" />
-        <button type="submit" class="btn btn-secondary">Ara</button>
-        @if (!string.IsNullOrWhiteSpace(query.Q))
-        {
-            <a href="/Tenant/Leases?size=@query.Size" class="btn btn-secondary">Temizle</a>
-        }
-        <span class="ml-auto text-xs text-muted"><strong>@Model.Total</strong> kayıt</span>
-    </form>
+    </uni-toolbar>
+
     <div class="table-wrapper">
         <table class="w-full">
             <thead>
@@ -46,7 +41,7 @@
                     int remainingDays = lease.RemainingDays;
                     bool isExpiringSoon = isActive && remainingDays <= 30;
                     bool isTerminated = lease.Status == LeaseStatus.Terminated;
-                    string dayBadgeClass = remainingDays <= 10 ? "bg-red-50 text-red-700 border-red-200" : remainingDays <= 30 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    string dayTone = remainingDays <= 10 ? "danger" : remainingDays <= 30 ? "warning" : "success";
                     var search = $"{lease.SpaceName} {lease.SpacePath}".ToLower();
                     var detailsHref = Url.Action(
                         nameof(KiraTakip.Web.Controllers.TenantLeaseController.Details),
@@ -54,26 +49,33 @@
                         new { id = lease.Id.ToHashId() });
 
                     <tr data-row data-search="@search" data-href="@detailsHref"
-                        class="cursor-pointer hover:bg-slate-50 transition-colors"
+                        class="cursor-pointer hover:bg-surface/60 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="font-semibold">@lease.SpaceName</td>
                         <td class="text-sm text-muted">@lease.SpacePath</td>
-                        <td class="cell-center text-sm">@lease.StartDate.Tarih()</td>
-                        <td class="cell-center text-sm">@lease.EndDate.Tarih()</td>
-                        <td class="num text-sm font-medium">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl())</td>
-                        <td class="cell-center">
+                        <td class="cell-center text-sm tabular-nums">@lease.StartDate.Tarih()</td>
+                        <td class="cell-center text-sm tabular-nums">@lease.EndDate.Tarih()</td>
+                        <td class="num text-sm font-medium tabular-nums">
+                            @if (lease.IsRentFree)
+                            {
+                                <uni-badge tone="success">Bedelsiz</uni-badge>
+                            }
+                            else
+                            {
+                                @lease.MonthlyAmount.Tl()
+                            }
+                        </td>
+                        <td class="cell-center whitespace-nowrap">
                             @if (isTerminated)
                             {
                                 <span class="text-muted text-[11px] italic" title="Durum: Feshedildi">Feshedildi</span>
                             }
                             else if (isActive)
                             {
-
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold border @dayBadgeClass" title="Durum: @(isExpiringSoon ? "Doluyor" : "Aktif")">@remainingDays GÜN</span>
+                                <uni-badge tone="@dayTone" class="tabular-nums" title="Durum: @(isExpiringSoon ? "Doluyor" : "Aktif")">@remainingDays GÜN</uni-badge>
                             }
                             else
                             {
-
                                 <span class="text-muted text-[11px] italic" title="Durum: Sona Erdi">Sona erdi</span>
                             }
                         </td>
@@ -81,11 +83,10 @@
                 }
                 @if (!Model.Items.Any())
                 {
-                    <tr><td colspan="6" class="text-center py-12 text-muted italic">Henüz sözleşmeniz yok.</td></tr>
+                    <uni-empty-state colspan="6" icon="file" message="Henüz sözleşmeniz yok." />
                 }
             </tbody>
         </table>
     </div>
-    @await Html.PartialAsync("_Pagination", pagination)
+    <uni-pagination model="pagination" />
 </div>
-

@@ -46,56 +46,52 @@
     bool canPay = (Model.CanReportPayment || Model.CanStartOnlinePayment) && !isCancelled && !isFullyPaid && payableLineItems.Count > 0;
 }
 
-
-<div x-data="{ odemeYapModal: false, odemeDetayModal: null, odemeTab: 'havale' }">
-
-    <!-- Breadcrumb -->
-    <div class="flex items-center justify-between mb-5">
-        <a href="@indexUrl" class="text-[12.5px] text-muted no-underline hover:text-primary transition-colors">← Tahakkuklarım</a>
-        <div class="flex gap-2">
-            @if (canPay)
-            {
-                <button type="button" @@click="odemeYapModal = true; odemeTab = '@(Model.CanReportPayment ? "havale" : "pos")'" class="btn btn-sm btn-primary">Ödeme Yap</button>
-            }
-        </div>
-    </div>
+<div x-data="{ odemeYapModal: false, odemeDetayOpen: false, odemeDetayModal: null, odemeTab: 'havale' }">
+    <uni-page-header title="@Model.Charge.PeriodStart.ToString("MMMM yyyy")"
+                     subtitle="@($"{Model.Charge.ChargeNo} — Vade: {Model.Charge.DueDate.Tarih()}")"
+                     back-url="@indexUrl"
+                     back-text="Tahakkuklarım">
+        @if (canPay)
+        {
+            <button type="button" @@click="odemeYapModal = true; odemeTab = '@(Model.CanReportPayment ? "havale" : "pos")'" class="btn btn-primary">Ödeme Yap</button>
+        }
+    </uni-page-header>
 
     <!-- Özet kart -->
     <div class="card mb-4">
         <div class="flex items-start justify-between flex-wrap gap-5">
             <div>
-                <div class="text-[11.5px] font-bold text-muted mb-1.5">Dönem <span class="font-mono font-normal normal-case text-muted">· @Model.Charge.ChargeNo</span></div>
+                <div class="text-[11.5px] font-bold text-muted mb-1.5 tabular-nums">Dönem — @Model.Charge.ChargeNo</div>
                 <div class="font-display text-[28px] font-bold leading-tight">@Model.Charge.PeriodStart.ToString("MMMM yyyy")</div>
-                <div class="text-[13px] text-muted mt-1">
-                    @Model.Charge.PeriodStart.Tarih() — @Model.Charge.PeriodEnd.Tarih()
-                    &nbsp;•&nbsp; Vade: @Model.Charge.DueDate.Tarih()
+                <div class="text-[13px] text-muted mt-1 tabular-nums">
+                    @Model.Charge.PeriodStart.Tarih() — @Model.Charge.PeriodEnd.Tarih() / Vade: @Model.Charge.DueDate.Tarih()
                 </div>
                 <div class="mt-2"><span class="badge @statusCssClass text-[12.5px] px-3.5 py-1.5">@statusLabel</span></div>
             </div>
             <div class="flex flex-col items-end gap-3">
-                <div class="flex gap-6 flex-wrap">
+                <div class="flex gap-6 flex-wrap tabular-nums">
                     <div class="text-center">
                         <div class="text-[11.5px] font-bold text-muted mb-1">Beklenen</div>
                         <div class="text-xl font-bold">@Model.Charge.TotalAmount.Tl()</div>
                     </div>
                     <div class="text-center">
                         <div class="text-[11.5px] font-bold text-muted mb-1">Ödenen</div>
-                        <div class="text-xl font-bold text-emerald-800">@Model.Charge.PaidAmount.Tl()</div>
+                        <div class="text-xl font-bold text-success">@Model.Charge.PaidAmount.Tl()</div>
                     </div>
                     <div class="text-center">
                         <div class="text-[11.5px] font-bold text-muted mb-1">Kalan</div>
-                        <div class="text-xl font-bold @(remainingAmount > 0 ? "text-red-500" : "text-emerald-800")">@remainingAmount.Tl()</div>
+                        <div class="text-xl font-bold @(remainingAmount > 0 ? "text-danger" : "text-success")">@remainingAmount.Tl()</div>
                     </div>
                 </div>
 
                 <details class="group w-full">
-                    <summary class="list-none cursor-pointer flex items-center gap-2.5 p-2 px-3 bg-slate-50 border border-slate-200 rounded-lg select-none group-open:rounded-b-none hover:bg-slate-100/50 transition-all">
-                        <span class="text-[10px] font-bold bg-primary-light text-primary border border-slate-200 rounded px-1.5 py-0.5">Kalem Bazında</span>
-                        <span class="text-[11px] text-slate-500 font-medium">@Model.Charge.LineItems.Count kalem</span>
-                        <span class="ml-auto text-[10px] text-slate-300 group-open:rotate-180 transition-transform">▼</span>
+                    <summary class="list-none cursor-pointer flex items-center gap-2.5 p-2 px-3 bg-surface border border-[var(--color-border)] rounded-lg select-none group-open:rounded-b-none hover:bg-surface/80 transition-all">
+                        <span class="text-[10px] font-bold bg-primary-light text-primary border border-[var(--color-border)] rounded px-1.5 py-0.5">Kalem Bazında</span>
+                        <span class="text-[11px] text-muted font-medium tabular-nums">@Model.Charge.LineItems.Count kalem</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="ml-auto text-muted group-open:rotate-180 transition-transform" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </summary>
-                    <div class="border border-slate-200 border-t-0 rounded-b-lg bg-white p-3">
-                        <div class="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-1.5 text-xs items-center">
+                    <div class="border border-[var(--color-border)] border-t-0 rounded-b-lg bg-[var(--color-card)] p-3">
+                        <div class="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-1.5 text-xs items-center tabular-nums">
                             <span class="text-[10px] font-bold text-slate-400 pb-1 border-b border-slate-100">Kalem</span>
                             <span class="text-[10px] font-bold text-slate-400 pb-1 border-b border-slate-100 text-right">Toplam</span>
                             <span class="text-[10px] font-bold text-slate-400 pb-1 border-b border-slate-100 text-right">Ödenen</span>
@@ -106,9 +102,9 @@
                                     @item.ChargeTypeName
                                     <span class="block text-[10px] text-muted font-normal">@item.Description</span>
                                 </span>
-                                <span class="text-right font-bold text-slate-600 font-mono">@item.TotalAmount.Tl()</span>
-                                <span class="text-right font-bold text-emerald-700 font-mono">@item.PaidAmount.Tl()</span>
-                                <span class="text-right font-bold font-mono @(item.RemainingAmount > 0 ? "text-red-500" : "text-emerald-700")">@item.RemainingAmount.Tl()</span>
+                                <span class="text-right font-bold text-slate-600">@item.TotalAmount.Tl()</span>
+                                <span class="text-right font-bold text-success">@item.PaidAmount.Tl()</span>
+                                <span class="text-right font-bold @(item.RemainingAmount > 0 ? "text-danger" : "text-success")">@item.RemainingAmount.Tl()</span>
                             }
                         </div>
                     </div>
@@ -116,7 +112,7 @@
             </div>
         </div>
 
-        <div class="mt-4 pt-3.5 border-t border-slate-200 flex gap-8 flex-wrap text-[13px]">
+        <div class="mt-4 pt-3.5 border-t border-[var(--color-border)] flex gap-8 flex-wrap text-[13px]">
             <div>
                 <span class="text-muted">Alan: </span>
                 <span class="font-semibold">@(string.IsNullOrEmpty(Model.Charge.SpaceDisplay) ? "—" : Model.Charge.SpaceDisplay)</span>
@@ -126,14 +122,14 @@
 
     <!-- Kalem Dökümü -->
     <div class="card p-0 overflow-hidden mb-4">
-        <div class="p-[14px_20px] border-b border-slate-200">
+        <div class="p-[14px_20px] border-b border-[var(--color-border)]">
             <div class="text-sm font-bold">Kalem Dökümü</div>
         </div>
         @if (Model.Charge.LineItems.Any())
         {
-            <div class="overflow-hidden rounded-lg border border-slate-200 bg-white m-4">
+            <div class="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] m-4">
                 <table class="w-full text-xs">
-                    <thead class="bg-slate-50 border-b border-slate-200">
+                    <thead class="bg-surface border-b border-[var(--color-border)]">
                         <tr class="text-slate-500 font-bold text-[10px]">
                             <th class="p-2 px-3 text-left">Açıklama</th>
                             <th class="p-2 px-3 text-right">Birim</th>
@@ -143,27 +139,27 @@
                             <th class="p-2 px-3 text-right">Toplam</th>
                         </tr>
                     </thead>
-                    <tbody x-data="{ open: {} }">
+                    <tbody x-data="{ open: {} }" class="tabular-nums">
                         @foreach (var lineItem in Model.Charge.LineItems.OrderBy(lineItem => lineItem.ChargeTypeSortOrder))
                         {
                             var multiArea = lineItem.Details.Count > 1;
-                            <tr class="border-t border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors @(multiArea ? "cursor-pointer" : "")"
+                            <tr class="border-t border-slate-100 last:border-0 hover:bg-surface/60 transition-colors @(multiArea ? "cursor-pointer" : "")"
                                 @@click="@(multiArea ? $"open[{lineItem.Id}] = !open[{lineItem.Id}]" : "")">
                                 <td class="p-2 px-3 text-slate-600 font-medium">
                                     @if (multiArea)
                                     {
-                                        <span class="inline-block text-slate-300 transition-transform duration-200 mr-1" :class="open[@lineItem.Id] ? 'rotate-180' : ''">▼</span>
+                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="inline-block text-muted transition-transform duration-200 mr-1" :class="open[@lineItem.Id] ? 'rotate-180' : ''" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                                     }
                                     @lineItem.Description
                                     @if (lineItem.ShowsSingleArea)
                                     {
-                                        <span class="block text-[10px] text-muted font-normal">@lineItem.Details[0].SpaceName · @lineItem.Details[0].SpacePath</span>
+                                        <span class="block text-[10px] text-muted font-normal">@lineItem.Details[0].SpaceName — @lineItem.Details[0].SpacePath</span>
                                     }
                                 </td>
                                 <td class="p-2 px-3 text-right text-slate-500">@(lineItem.UnitValue == null && multiArea ? ChargeSpaceText.AreaCountLabel(lineItem.Details.Count) : lineItem.UnitValue.Tl() + (lineItem.CalculationMethod == CalculationMethod.M2 ? "/m²" : ""))</td>
                                 <td class="p-2 px-3 text-right font-semibold text-slate-600">@lineItem.Amount.Tl()</td>
-                                <td class="p-2 px-3 text-right text-slate-400/60">@lineItem.KdvRate.Yuzde(0)</td>
-                                <td class="p-2 px-3 text-right text-slate-400/60">@lineItem.VatAmount.Tl()</td>
+                                <td class="p-2 px-3 text-right text-muted">@lineItem.KdvRate.Yuzde(0)</td>
+                                <td class="p-2 px-3 text-right text-muted">@lineItem.VatAmount.Tl()</td>
                                 <td class="p-2 px-3 text-right font-bold text-slate-700">@lineItem.TotalAmount.Tl()</td>
                             </tr>
                             @if (multiArea)
@@ -172,12 +168,12 @@
                             }
                         }
                     </tbody>
-                    <tfoot class="bg-slate-50 border-t-2 border-slate-200">
+                    <tfoot class="bg-surface border-t-2 border-[var(--color-border)] tabular-nums">
                         <tr class="font-bold text-[10px] text-slate-500">
                             <td colspan="2" class="p-2 px-3">Toplam</td>
                             <td class="p-2 px-3 text-right text-slate-600">@Model.Charge.ExpectedAmount.Tl()</td>
                             <td></td>
-                            <td class="p-2 px-3 text-right text-slate-400/60">@Model.Charge.VatAmount.Tl()</td>
+                            <td class="p-2 px-3 text-right text-muted">@Model.Charge.VatAmount.Tl()</td>
                             <td class="p-2 px-3 text-right text-slate-700">@Model.Charge.TotalAmount.Tl()</td>
                         </tr>
                     </tfoot>
@@ -186,13 +182,13 @@
         }
         else
         {
-            <div class="p-8 text-center text-muted">Kalem bilgisi yok.</div>
+            <uni-empty-state compact="true" icon="inbox" message="Kalem bilgisi yok." />
         }
     </div>
 
     <!-- Ödeme Geçmişi -->
     <div class="card p-0 overflow-hidden">
-        <div class="p-[14px_20px] border-b border-slate-200">
+        <div class="p-[14px_20px] border-b border-[var(--color-border)]">
             <div class="text-sm font-bold">Ödeme Geçmişi</div>
         </div>
         @if (Model.Charge.Allocations.Any())
@@ -203,7 +199,7 @@
                         <tr>
                             <th>Ödeme Tarihi</th>
                             <th>Kalem</th>
-                            <th class="text-right">Tutar</th>
+                            <th class="num">Tutar</th>
                             <th>Kanal</th>
                             <th>Durum</th>
                             <th>Dekont</th>
@@ -241,11 +237,11 @@
                                 description = allocation.Description ?? "—",
                                 rejectionReason = allocation.RejectionReason ?? "—"
                             });
-                            <tr class="cursor-pointer hover:bg-slate-50 transition-colors"
-                                @@click='!$event.target.closest("a,[data-stop]") && (odemeDetayModal = @Html.Raw(paymentJson))'>
-                                <td class="font-semibold">@allocation.PaymentDate.Tarih()</td>
+                            <tr class="cursor-pointer hover:bg-surface/60 transition-colors"
+                                @@click='if (!$event.target.closest("a,[data-stop]")) { odemeDetayModal = @Html.Raw(paymentJson); odemeDetayOpen = true; }'>
+                                <td class="font-semibold tabular-nums">@allocation.PaymentDate.Tarih()</td>
                                 <td class="text-[13px]">@allocation.ChargeTypeName</td>
-                                <td class="text-right font-bold @(allocation.Status == PaymentStatus.Approved ? "text-emerald-800" : "")">@allocation.Amount.Tl()</td>
+                                <td class="num font-bold tabular-nums @(allocation.Status == PaymentStatus.Approved ? "text-success" : "")">@allocation.Amount.Tl()</td>
                                 <td class="text-[13px]">@paymentChannelLabel</td>
                                 <td><span class="badge @paymentStatusCssClass">@paymentStatusLabel</span></td>
                                 <td>
@@ -257,12 +253,12 @@
                                         @foreach (var document in allocationDocuments)
                                         {
                                             <a href="@Url.Action(
-                                                                                                    nameof(KiraTakip.Web.Controllers.DocumentController.Download),
-                                                                                                    nameof(KiraTakip.Web.Controllers.DocumentController).Replace("Controller", ""),
-                                                                                                    new { id = document.Id.ToHashId() })" target="_blank"
+                                                nameof(KiraTakip.Web.Controllers.DocumentController.Download),
+                                                nameof(KiraTakip.Web.Controllers.DocumentController).Replace("Controller", ""),
+                                                new { id = document.Id.ToHashId() })" target="_blank"
                                                class="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:text-navy-mid hover:underline transition-colors"
                                                title="@document.FileName">
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                                                 İndir
                                             </a>
                                         }
@@ -280,33 +276,25 @@
         }
         else
         {
-            <div class="p-8 text-center text-muted">Bu dönem için henüz ödeme kaydı yok.</div>
+            <uni-empty-state compact="true" icon="clock" message="Bu dönem için henüz ödeme kaydı yok." />
         }
     </div>
 
     <!-- Ödeme Bildir Modal -->
-    <div x-show="odemeYapModal" x-cloak @@keydown.escape.window="odemeYapModal = false"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div @@click.outside="odemeYapModal = false" class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" x-data="tenantKalemSecimi()">
-            <!-- Header -->
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between shrink-0">
-                <div>
-                    <div class="text-sm font-bold text-slate-800">Ödeme</div>
-                    <div class="text-[12px] text-muted mt-0.5">@Model.Charge.PeriodStart.ToString("MMMM yyyy") — Seçili kalem kalanı: <span class="font-bold text-red-600" x-text="seciliTutarText"></span></div>
-                </div>
-                <button type="button" @@click="odemeYapModal = false" class="text-slate-400 hover:text-slate-700 transition-colors">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                </button>
+    <uni-modal open="odemeYapModal" title="Ödeme" size="lg">
+        <div x-data="tenantKalemSecimi()">
+            <div class="text-xs text-muted mb-3 -mt-1 tabular-nums">
+                @Model.Charge.PeriodStart.ToString("MMMM yyyy") — Seçili kalem kalanı:
+                <span class="font-bold text-danger" x-text="seciliTutarText"></span>
             </div>
 
-            <!-- Kalem Seçimi (ödeme kanalından bağımsız, her iki sekmeyi de etkiler) -->
-            <div class="px-5 pt-4 pb-3 border-b border-slate-200 shrink-0">
-                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ödeme Yapılacak Kalem *</label>
+            <div class="pb-3 mb-3 border-b border-[var(--color-border)]">
+                <label class="form-label">Ödeme Yapılacak Kalem <span class="text-danger">*</span></label>
                 @foreach (var item in payableLineItems)
                 {
-                    <label class="flex items-start justify-between gap-3 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 mb-2 last:mb-0 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
+                    <label class="flex items-start justify-between gap-3 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 mb-2 last:mb-0 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-colors">
                         <span class="flex items-start gap-2">
-                            <input type="radio" name="tenantDetailsLineItemRadio" value="@item.Id" class="accent-blue-600 mt-0.5"
+                            <input type="radio" name="tenantDetailsLineItemRadio" value="@item.Id" class="accent-primary mt-0.5"
                                    checked="@(defaultLineItemId == item.Id)"
                                    x-model.number="lineItemId" @@change="secimiUygula()" />
                             <span>
@@ -314,124 +302,116 @@
                                 <span class="text-xs text-muted block">@item.Description</span>
                             </span>
                         </span>
-                        <span class="text-right shrink-0">
+                        <span class="text-right shrink-0 tabular-nums">
                             <span class="text-[10px] text-muted block">Kalan</span>
                             <span class="text-[13px] font-bold">@item.RemainingAmount.Tl()</span>
                             @if (item.PendingAmount > 0)
                             {
-                                <span class="block text-[10px] text-amber-600 font-medium mt-0.5">⏳ @item.PendingAmount.Tl() onay bekliyor — @item.AvailableAmount.Tl() girilebilir</span>
+                                <span class="block text-[10px] text-warning-strong font-medium mt-0.5">@item.PendingAmount.Tl() onay bekliyor — @item.AvailableAmount.Tl() girilebilir</span>
                             }
                         </span>
                     </label>
                 }
             </div>
 
-            <!-- Tabs -->
-            <div class="flex border-b border-slate-200 shrink-0">
+            <div class="flex border-b border-[var(--color-border)] mb-4">
                 @if (Model.CanReportPayment)
                 {
-                <button type="button" @@click="odemeTab = 'havale'"
-                        :class="odemeTab === 'havale' ? 'border-blue-600 text-blue-700 bg-blue-50/40' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                        class="flex-1 px-4 py-3 border-b-2 text-[13px] font-bold transition-colors flex items-center justify-center gap-2">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l9 4 9-4M3 18V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-                    Havale / EFT Bildir
-                </button>
+                    <button type="button" @@click="odemeTab = 'havale'"
+                            :class="odemeTab === 'havale' ? 'border-primary text-primary bg-primary/5' : 'border-transparent text-muted hover:text-slate-700'"
+                            class="flex-1 px-4 py-2.5 border-b-2 text-[13px] font-bold transition-colors flex items-center justify-center gap-2">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l9 4 9-4M3 18V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                        Havale / EFT Bildir
+                    </button>
                 }
                 @if (Model.CanStartOnlinePayment)
                 {
-                <button type="button" @@click="odemeTab = 'pos'"
-                        :class="odemeTab === 'pos' ? 'border-blue-600 text-blue-700 bg-blue-50/40' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                        class="flex-1 px-4 py-3 border-b-2 text-[13px] font-bold transition-colors flex items-center justify-center gap-2">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
-                    Kart ile Öde
-                </button>
+                    <button type="button" @@click="odemeTab = 'pos'"
+                            :class="odemeTab === 'pos' ? 'border-primary text-primary bg-primary/5' : 'border-transparent text-muted hover:text-slate-700'"
+                            class="flex-1 px-4 py-2.5 border-b-2 text-[13px] font-bold transition-colors flex items-center justify-center gap-2">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
+                        Kart ile Öde
+                    </button>
                 }
             </div>
 
-            <!-- Content -->
-            <div class="p-6 overflow-y-auto">
-
-                @if (Model.CanReportPayment)
-                {
-                <!-- HAVALE TAB -->
+            @if (Model.CanReportPayment)
+            {
                 <div x-show="odemeTab === 'havale'">
                     <form method="post" action="@reportPaymentUrl" enctype="multipart/form-data">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="ChargeId" value="@Model.Charge.Id" />
                         <input type="hidden" name="ChargeLineItemId" :value="lineItemId" />
 
-                        <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tutar (₺) *</label>
-                                <input type="number" name="Amount" step="@KiraTakip.Domain.Payments.PaymentInputRules.AmountStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Payments.PaymentInputRules.AmountMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-full" x-model.number="amount" :max="maxAmount" />
+                                <label class="form-label">Tutar (₺) <span class="text-danger">*</span></label>
+                                <input type="number" name="Amount" step="@KiraTakip.Domain.Payments.PaymentInputRules.AmountStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Payments.PaymentInputRules.AmountMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control w-full tabular-nums" x-model.number="amount" :max="maxAmount" />
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ödeme Tarihi *</label>
-                                <input type="date" name="PaymentDate" value="@Clock.Today.ToString("yyyy-MM-dd")" class="form-control w-full" />
+                                <label class="form-label">Ödeme Tarihi <span class="text-danger">*</span></label>
+                                <uni-date-picker name="PaymentDate" value="@Clock.Today.ToString("yyyy-MM-dd")" mode="date" field="paymentDate" />
                             </div>
                         </div>
 
                         <div class="mb-4">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Ödeme Kanalı *</label>
-                            <div class="grid grid-cols-4 gap-2">
-                                <label class="flex items-center gap-2 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
-                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.BankTransfer)" checked class="accent-blue-600" />
+                            <label class="form-label">Ödeme Kanalı <span class="text-danger">*</span></label>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <label class="flex items-center gap-2 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-colors">
+                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.BankTransfer)" checked class="accent-primary" />
                                     <span class="text-[13px] font-medium">Havale</span>
                                 </label>
-                                <label class="flex items-center gap-2 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
-                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Eft)" class="accent-blue-600" />
+                                <label class="flex items-center gap-2 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-colors">
+                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Eft)" class="accent-primary" />
                                     <span class="text-[13px] font-medium">EFT</span>
                                 </label>
-                                <label class="flex items-center gap-2 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
-                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Cash)" class="accent-blue-600" />
+                                <label class="flex items-center gap-2 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-colors">
+                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Cash)" class="accent-primary" />
                                     <span class="text-[13px] font-medium">Nakit</span>
                                 </label>
-                                <label class="flex items-center gap-2 cursor-pointer border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 transition-colors">
-                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Other)" class="accent-blue-600" />
+                                <label class="flex items-center gap-2 cursor-pointer border border-[var(--color-border)] rounded-lg px-3 py-2 hover:border-primary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 transition-colors">
+                                    <input type="radio" name="PaymentChannel" value="@((int)PaymentChannel.Other)" class="accent-primary" />
                                     <span class="text-[13px] font-medium">Diğer</span>
                                 </label>
                             </div>
                         </div>
 
                         <div class="mb-4">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Dekont *</label>
+                            <label class="form-label">Dekont <span class="text-danger">*</span></label>
                             <input type="file" name="Receipt" accept=".pdf,.jpg,.jpeg,.png" class="form-control w-full" />
-                            <div class="text-[11px] text-muted mt-1">PDF, JPG veya PNG (zorunlu)</div>
+                            <div class="form-hint">PDF, JPG veya PNG (zorunlu)</div>
                         </div>
 
-                        <div class="mb-5">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Açıklama</label>
+                        <div class="mb-4">
+                            <label class="form-label">Açıklama</label>
                             <textarea name="Description" rows="2" class="form-control w-full" placeholder="Opsiyonel not"></textarea>
                         </div>
 
-                        <div class="bg-blue-50/60 border border-blue-100 text-blue-800 p-3 rounded-lg text-[12px] mb-5 flex items-start gap-2">
-                            <svg class="shrink-0 mt-0.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                            <span>Ödemeniz yönetici onayı sonrası tahakkuka işlenecektir.</span>
-                        </div>
+                        <uni-alert variant="info" class="mb-4 text-xs">
+                            Ödemeniz yönetici onayı sonrası tahakkuka işlenecektir.
+                        </uni-alert>
 
-                        <div class="flex gap-2 justify-end">
-                            <button type="button" @@click="odemeYapModal = false" class="btn btn-secondary">İptal</button>
+                        <div class="uni-form-actions">
+                            <button type="button" @@click="odemeYapModal = false" class="btn btn-secondary">Vazgeç</button>
                             <button type="submit" class="btn btn-primary">Ödemeyi Bildir</button>
                         </div>
                     </form>
                 </div>
-                }
+            }
 
-                @if (Model.CanStartOnlinePayment)
-                {
-                <!-- POS TAB -->
+            @if (Model.CanStartOnlinePayment)
+            {
                 <div x-show="odemeTab === 'pos'" x-cloak>
-                    <div class="rounded-xl bg-slate-50 border border-slate-200 px-5 py-8 text-center">
-                        <svg class="mx-auto mb-3 text-slate-300" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
-                        <p class="text-[13px] text-slate-500 max-w-sm mx-auto">
-                            Kart bilgilerinizi güvenli ödeme sağlayıcısının kendi sayfasında
-                            gireceksiniz — kart bilgileriniz hiçbir zaman KiraTakip üzerinden geçmez.
+                    <div class="rounded-xl bg-surface border border-[var(--color-border)] px-5 py-8 text-center">
+                        <svg class="mx-auto mb-3 text-slate-300" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
+                        <p class="text-[13px] text-muted max-w-sm mx-auto">
+                            Kart bilgilerinizi güvenli ödeme sağlayıcısının kendi sayfasında gireceksiniz — kart bilgileriniz hiçbir zaman KiraTakip üzerinden geçmez.
                         </p>
                     </div>
 
-                    <div class="rounded-xl bg-slate-50 border border-slate-200/70 px-5 py-4 mt-5">
-                        <div class="flex items-end justify-between">
-                            <div class="text-[11px] text-slate-500 font-semibold">Seçili Kalem Ödenecek</div>
+                    <div class="rounded-xl bg-surface border border-[var(--color-border)] px-5 py-4 mt-4">
+                        <div class="flex items-end justify-between tabular-nums">
+                            <div class="text-[11px] text-muted font-semibold">Seçili Kalem Ödenecek</div>
                             <div class="text-2xl font-bold text-slate-800" x-text="seciliTutarText">@remainingAmount.Tl()</div>
                         </div>
                     </div>
@@ -441,59 +421,51 @@
                         <input type="hidden" name="chargeId" value="@Model.Charge.Id" />
                         <input type="hidden" name="chargeLineItemId" :value="lineItemId" />
                         <input type="hidden" name="amount" :value="maxAmount" />
-                        <button type="submit" class="w-full btn py-3 text-sm font-bold btn-primary rounded-xl flex justify-center items-center gap-2">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-                            Ödemeyi Tamamla
-                        </button>
+                        <div class="uni-form-actions">
+                            <button type="button" @@click="odemeYapModal = false" class="btn btn-secondary">Vazgeç</button>
+                            <button type="submit" class="btn btn-primary inline-flex items-center gap-2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                                Ödemeyi Tamamla
+                            </button>
+                        </div>
                     </form>
                 </div>
-                }
-            </div>
+            }
         </div>
-    </div>
+    </uni-modal>
 
     <!-- Ödeme Detayı Modal -->
-    <div x-show="odemeDetayModal !== null" x-cloak @@keydown.escape.window="odemeDetayModal = null"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div @@click.outside="odemeDetayModal = null" class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
-                <div class="text-sm font-bold text-slate-800">Ödeme Detayı</div>
-                <button type="button" @@click="odemeDetayModal = null" class="text-slate-400 hover:text-slate-700">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                </button>
+    <uni-modal open="odemeDetayOpen" title="Ödeme Detayı" size="sm">
+        <div class="space-y-3 text-[13px] tabular-nums" x-show="odemeDetayModal">
+            <div class="flex justify-between gap-3">
+                <span class="text-muted">Tarih:</span>
+                <span class="font-semibold" x-text="odemeDetayModal?.date"></span>
             </div>
-            <div class="p-5 space-y-3 text-[13px]" x-show="odemeDetayModal">
-                <div class="flex justify-between gap-3">
-                    <span class="text-muted">Tarih:</span>
-                    <span class="font-semibold" x-text="odemeDetayModal?.date"></span>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <span class="text-muted">Tutar:</span>
-                    <span class="font-bold text-emerald-700" x-text="odemeDetayModal?.amount"></span>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <span class="text-muted">Kanal:</span>
-                    <span class="font-semibold" x-text="odemeDetayModal?.channel"></span>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <span class="text-muted">Durum:</span>
-                    <span class="font-semibold" x-text="odemeDetayModal?.status"></span>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <span class="text-muted">Açıklama:</span>
-                    <span class="font-semibold text-right" x-text="odemeDetayModal?.description"></span>
-                </div>
-                <div class="flex justify-between gap-3" x-show="odemeDetayModal?.rejectionReason && odemeDetayModal?.rejectionReason !== '—'">
-                    <span class="text-muted">Red Nedeni:</span>
-                    <span class="font-semibold text-red-600 text-right" x-text="odemeDetayModal?.rejectionReason"></span>
-                </div>
+            <div class="flex justify-between gap-3">
+                <span class="text-muted">Tutar:</span>
+                <span class="font-bold text-success" x-text="odemeDetayModal?.amount"></span>
             </div>
-            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button type="button" @@click="odemeDetayModal = null" class="btn btn-secondary btn-sm">Kapat</button>
+            <div class="flex justify-between gap-3">
+                <span class="text-muted">Kanal:</span>
+                <span class="font-semibold" x-text="odemeDetayModal?.channel"></span>
+            </div>
+            <div class="flex justify-between gap-3">
+                <span class="text-muted">Durum:</span>
+                <span class="font-semibold" x-text="odemeDetayModal?.status"></span>
+            </div>
+            <div class="flex justify-between gap-3">
+                <span class="text-muted">Açıklama:</span>
+                <span class="font-semibold text-right" x-text="odemeDetayModal?.description"></span>
+            </div>
+            <div class="flex justify-between gap-3" x-show="odemeDetayModal?.rejectionReason && odemeDetayModal?.rejectionReason !== '—'">
+                <span class="text-muted">Red Nedeni:</span>
+                <span class="font-semibold text-danger text-right" x-text="odemeDetayModal?.rejectionReason"></span>
             </div>
         </div>
-    </div>
-
+        <div class="uni-form-actions">
+            <button type="button" @@click="odemeDetayOpen = false" class="btn btn-secondary">Kapat</button>
+        </div>
+    </uni-modal>
 </div>
 
 @section Scripts {

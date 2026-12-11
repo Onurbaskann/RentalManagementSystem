@@ -115,23 +115,31 @@ public class TenantUserValidationTests
     [Fact]
     public void TenantAndAdminEditViews_ShouldUseTheSharedScopeForm()
     {
-        var repoRoot = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory,
-            "..", "..", "..", "..", ".."));
-        var viewsRoot = Directory.Exists(Path.Combine(repoRoot, "src", "KiraTakip.Web", "Views"))
-            ? Path.Combine(repoRoot, "src", "KiraTakip.Web", "Views")
-            : Path.Combine(repoRoot, "Views");
+        var viewsRoot = FindViewsRoot();
         var tenantView = File.ReadAllText(Path.Combine(viewsRoot, "TenantUser", "Edit.cshtml"));
         var adminView = File.ReadAllText(Path.Combine(viewsRoot, "AdminTenantUser", "Edit.cshtml"));
-        var sharedForm = File.ReadAllText(Path.Combine(viewsRoot, "Shared", "_TenantUserEditFields.cshtml"));
         var uniSharedForm = File.ReadAllText(Path.Combine(viewsRoot, "Shared", "Uni", "_UniTenantScope.cshtml"));
 
-        Assert.True(tenantView.Contains("_TenantUserEditFields", StringComparison.Ordinal) || tenantView.Contains("<uni-tenant-scope", StringComparison.Ordinal));
-        Assert.True(adminView.Contains("_TenantUserEditFields", StringComparison.Ordinal) || adminView.Contains("<uni-tenant-scope", StringComparison.Ordinal));
-        Assert.Contains("Tüm Alanlara Erişim", sharedForm);
-        Assert.Contains("Rezervasyon Alanları", sharedForm);
+        Assert.Contains("<uni-tenant-scope", tenantView);
+        Assert.Contains("<uni-tenant-scope", adminView);
         Assert.Contains("Tüm Alanlara Erişim", uniSharedForm);
         Assert.Contains("Rezervasyon Alanları", uniSharedForm);
+    }
+
+    private static string FindViewsRoot()
+    {
+        foreach (var startPath in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            var directory = new DirectoryInfo(startPath);
+            while (directory != null)
+            {
+                var candidate = Path.Combine(directory.FullName, "src", "KiraTakip.Web", "Views");
+                if (Directory.Exists(candidate)) return candidate;
+                directory = directory.Parent;
+            }
+        }
+
+        throw new DirectoryNotFoundException("src/KiraTakip.Web/Views proje yolu bulunamadı.");
     }
 
     [Fact]

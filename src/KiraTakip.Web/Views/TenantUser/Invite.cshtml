@@ -4,30 +4,77 @@
     ViewData["Title"] = "Kullanıcı Davet Et";
     ViewData["UseCentralFeedback"] = true;
     var controllerName = nameof(KiraTakip.Web.Controllers.TenantUserController).Replace("Controller", "");
+    var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantUserController.Index), controllerName)!;
 }
-<div class="page-header"><div>
-    <a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Index)" class="text-[12.5px] text-muted no-underline inline-flex items-center gap-1 mb-2 hover:text-primary transition-colors">← Kullanıcılar</a>
-    <div class="page-title">Kullanıcı Davet Et</div><div class="page-subtitle">Yeni bir kullanıcıyı sisteme davet edin</div>
-</div></div>
-<div class="card">
-<form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Invite)">
-    @Html.AntiForgeryToken()
 
-    <div class="form-group"><label class="form-label">E-posta *</label><input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" /><span asp-validation-for="Email" class="form-error"></span></div>
-    <div class="form-group"><label class="form-label">Ad Soyad</label><input asp-for="FullName" class="form-control" placeholder="Opsiyonel" /><span asp-validation-for="FullName" class="form-error"></span></div>
-    <div class="form-group"><label class="form-label">Rol *</label><uni-select name="RoleId" id="RoleId" items="@(Model.Roles.Select(role => new UniOption(role.Id.ToString(), role.Name)).Prepend(new UniOption("0", "— Seçin —")).ToList())" value="@Model.RoleId.ToString()" /><span asp-validation-for="RoleId" class="form-error"></span></div>
-    @if (Model.Spaces.Any())
-    {
-        <div class="form-group"><label class="form-label">Alan Erişimi <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span></label>
-            <div class="border border-[var(--color-border)] rounded-lg p-3 flex flex-col gap-2 max-h-48 overflow-y-auto">
-            @foreach (var unit in Model.Spaces)
-            {
-                <label class="flex items-center gap-2 text-[13.5px] cursor-pointer"><input type="checkbox" name="SpaceIds" value="@unit.Id" class="w-4 h-4 accent-primary" @(Model.SpaceIds.Contains(unit.Id) ? "checked" : "") /><span>@unit.NamePath</span></label>
-            }
+<div class="max-w-[760px] mx-auto">
+    <uni-page-header title="Kullanıcı Davet Et"
+                     subtitle="Yeni bir kullanıcıyı sisteme davet edin"
+                     back-url="@indexUrl"
+                     back-text="Kullanıcılar" />
+
+    <div class="card">
+        <form method="post" asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Invite)">
+            @Html.AntiForgeryToken()
+
+            <div class="form-group">
+                <label class="form-label" for="Email">E-posta <span class="text-danger">*</span></label>
+                <input asp-for="Email" class="form-control" type="email" placeholder="ornek@sirket.com" />
+                <span asp-validation-for="Email" class="form-error"></span>
             </div>
-        </div>
-    }
-    @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
-    <div class="flex gap-2.5 mt-6"><button type="submit" class="btn btn-primary px-6">Davet Gönder</button><a asp-controller="@controllerName" asp-action="@nameof(KiraTakip.Web.Controllers.TenantUserController.Index)" class="btn btn-secondary px-6">İptal</a></div>
-</form>
+
+            <div class="form-group">
+                <label class="form-label" for="FullName">Ad Soyad</label>
+                <input asp-for="FullName" class="form-control" placeholder="Opsiyonel" />
+                <span asp-validation-for="FullName" class="form-error"></span>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="RoleId">Rol <span class="text-danger">*</span></label>
+                <uni-select name="RoleId"
+                            id="RoleId"
+                            items="@(Model.Roles.Select(role => new UniOption(role.Id.ToString(), role.Name)).Prepend(new UniOption("0", "Seçin")).ToList())"
+                            value="@Model.RoleId.ToString()" />
+                <span asp-validation-for="RoleId" class="form-error"></span>
+            </div>
+
+            @if (Model.Spaces.Any())
+            {
+                <div class="form-group" x-data="uniTenantScope(false)">
+                    <label class="form-label">
+                        Alan Erişimi
+                        <span class="text-muted font-normal">@(Model.CanGrantAllSpaces ? "(opsiyonel — boş bırakılırsa tüm alanlar)" : "(en az bir alan seçin)")</span>
+                    </label>
+                    <div class="border border-[var(--color-border)] rounded-lg bg-[var(--color-card)] overflow-hidden">
+                        <div class="p-2.5 border-b border-[var(--color-border)] bg-surface">
+                            <div class="relative">
+                                <svg class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+                                </svg>
+                                <input type="search"
+                                       x-model="query"
+                                       placeholder="Alan ara…"
+                                       aria-label="Alan erişim listesinde ara"
+                                       class="form-control w-full text-[13px] py-1.5 pl-8 pr-2.5" />
+                            </div>
+                        </div>
+                        <div class="p-3 flex flex-col gap-2 max-h-52 overflow-y-auto">
+                            @foreach (var unit in Model.Spaces)
+                            {
+                                <label x-show="matches('@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(unit.NamePath))')"
+                                       class="flex items-center gap-2 text-[13.5px] cursor-pointer">
+                                    <input type="checkbox" name="SpaceIds" value="@unit.Id" class="w-4 h-4 accent-primary" @(Model.SpaceIds.Contains(unit.Id) ? "checked" : "") />
+                                    <span>@unit.NamePath</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @await Html.PartialAsync("_TenantLeaseCoverageWarning", Model.LeaseCoverage)
+
+            <uni-form-actions cancel-url="@indexUrl" submit-text="Davet Gönder" />
+        </form>
+    </div>
 </div>
