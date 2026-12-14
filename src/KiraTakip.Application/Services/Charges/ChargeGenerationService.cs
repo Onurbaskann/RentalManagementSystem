@@ -226,9 +226,9 @@ public class ChargeGenerationService(
         };
     }
 
-    public async Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(
-        int leaseId, DateTime startDate)
+    public async Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input)
     {
+        var (leaseId, startDate) = input;
         var lease = await LoadRegenerableLeaseAsync(leaseId);
         var startMonth = MonthStart(startDate);
         var classified = ChargeRegenerationPolicy.ClassifyAll(

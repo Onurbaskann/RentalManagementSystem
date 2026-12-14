@@ -1081,8 +1081,8 @@ public class LeaseApprovalServiceTests : IDisposable
         public Task RegenerateAsync(RegenerateLeaseChargesInput input)
             => inner.RegenerateAsync(input);
 
-        public Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(int leaseId, DateTime startDate)
-            => inner.GetRegenerationPreviewAsync(leaseId, startDate);
+        public Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input)
+            => inner.GetRegenerationPreviewAsync(input);
 
         public Task<IReadOnlyList<RetainedChargeDto>> CancelFutureChargesAsync(CancelFutureLeaseChargesInput input)
             => inner.CancelFutureChargesAsync(input);

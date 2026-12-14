@@ -57,13 +57,14 @@ public class DocumentTypeService(
         await uow.SaveChangesAsync();
     }
 
-    public async Task<DocumentType?> GetByIdAsync(int id)
+    public async Task<DocumentType?> GetByIdAsync(GetDocumentTypeByIdInput input)
     {
-        return await documentTypeRepository.GetByIdAsync(id);
+        return await documentTypeRepository.GetByIdAsync(input.DocumentTypeId);
     }
 
-    public async Task UpdateAsync(int id, EditInput input)
+    public async Task UpdateAsync(EditInput input)
     {
+        var id = input.DocumentTypeId;
         var entity = await documentTypeRepository.GetByIdAsync(id);
         entity = Guard.NotFound(entity != null && !entity.IsDeleted ? entity : null, "Belge türü bulunamadı.");
 
@@ -148,9 +149,9 @@ public class DocumentTypeService(
             "DocumentType.SortOrderOutOfRange");
     }
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<bool> ToggleStatusAsync(ToggleDocumentTypeStatusInput input)
     {
-        var entity = await documentTypeRepository.GetByIdAsync(id);
+        var entity = await documentTypeRepository.GetByIdAsync(input.DocumentTypeId);
         entity = Guard.NotFound(entity != null && !entity.IsDeleted ? entity : null, "Belge türü bulunamadı.");
 
         Guard.Conflict(
@@ -166,9 +167,9 @@ public class DocumentTypeService(
         return entity.IsActive;
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(DeleteDocumentTypeInput input)
     {
-        var entity = await documentTypeRepository.GetByIdAsync(id);
+        var entity = await documentTypeRepository.GetByIdAsync(input.DocumentTypeId);
         entity = Guard.NotFound(entity != null && !entity.IsDeleted ? entity : null, "Belge türü bulunamadı.");
 
         Guard.Conflict(!DocumentTypeLifecyclePolicy.CanDelete(entity.IsSystem), "Sistem kaydı silinemez.");

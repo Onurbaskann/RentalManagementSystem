@@ -691,8 +691,7 @@ public class LeaseService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
         EnsureLeaseInScope(lease);
-        var preview = await chargeGenerationService.GetRegenerationPreviewAsync(
-            input.LeaseId, input.StartDate);
+        var preview = await chargeGenerationService.GetRegenerationPreviewAsync(input);
         var current = await rules.GetRegenerationRatesAsync(lease, preview.StartMonth);
         preview = preview with { StoreMessages = await rules.GetStoreMismatchesAsync(lease, preview.StartMonth, lease.EndDate, current) };
         var lines = preview.Rates

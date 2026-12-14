@@ -14,6 +14,7 @@ public record CreateInput(
 );
 
 public record EditInput(
+    int DocumentTypeId,
     string Name,
     string? Description,
     DocumentOwnerType TargetEntity,
@@ -23,3 +24,9 @@ public record EditInput(
     int SortOrder,
     bool IsActive
 );
+
+public record GetDocumentTypeByIdInput(int DocumentTypeId);
+
+public record ToggleDocumentTypeStatusInput(int DocumentTypeId);
+
+public record DeleteDocumentTypeInput(int DocumentTypeId);

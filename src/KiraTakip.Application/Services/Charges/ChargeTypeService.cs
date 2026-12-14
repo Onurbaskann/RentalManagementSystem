@@ -26,7 +26,7 @@ public class ChargeTypeService(
     public Task<PagedResult<ChargeTypeListItemDto>> GetPagedListAsync(TableQuery query)
         => chargeTypeRepository.GetPagedListAsync(query);
 
-    public Task<ChargeType?> GetByIdAsync(int id) => chargeTypeRepository.GetByIdAsync(id);
+    public Task<ChargeType?> GetByIdAsync(GetChargeTypeByIdInput input) => chargeTypeRepository.GetByIdAsync(input.ChargeTypeId);
 
     public async Task<int> GetNextSortOrderAsync() => (await chargeTypeRepository.GetMaxSortOrderAsync()) + 1;
 
@@ -58,8 +58,9 @@ public class ChargeTypeService(
         return entity.Id;
     }
 
-    public async Task UpdateAsync(int id, EditInput input)
+    public async Task UpdateAsync(EditInput input)
     {
+        var id = input.ChargeTypeId;
         var entity = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(id), $"Borç tipi {id} bulunamadı.");
 
         ValidateInput(input.Name, input.SortOrder);
@@ -129,15 +130,15 @@ public class ChargeTypeService(
             "ChargeType.SortOrderTooSmall");
     }
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<bool> ToggleStatusAsync(ToggleChargeTypeStatusInput input)
     {
-        var entity = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(id), $"Borç tipi {id} bulunamadı.");
+        var entity = Guard.NotFound(await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId), $"Borç tipi {input.ChargeTypeId} bulunamadı.");
 
         if (entity.IsActive)
         {
             Guard.Conflict(entity.IsSystem, $"'{entity.Name}' bir sistem kaydıdır ve pasif yapılamaz.");
             Guard.Conflict(
-                await reservationRateRepository.AnyActiveByChargeTypeAsync(id),
+                await reservationRateRepository.AnyActiveByChargeTypeAsync(input.ChargeTypeId),
                 ActiveReservationRuleMessage,
                 "CHARGE_TYPE_USED_BY_ACTIVE_RESERVATION_RULE");
         }
@@ -145,7 +146,7 @@ public class ChargeTypeService(
         {
             Guard.Conflict(
                 operationalPolicyProvider.IsOnlinePaymentEnabled()
-                    && !await paymentStoreRoutingRepository.HasUsableDefaultAsync(id),
+                    && !await paymentStoreRoutingRepository.HasUsableDefaultAsync(input.ChargeTypeId),
                 "Borç tipi aktifleştirilmeden önce kullanılabilir bir genel mağaza yönlendirmesi tanımlanmalıdır.",
                 "CHARGE_TYPE_DEFAULT_STORE_REQUIRED");
         }
@@ -160,18 +161,18 @@ public class ChargeTypeService(
     private const string ActiveReservationRuleMessage =
         "Bu borç tipi aktif bir rezervasyon kuralında kullanılıyor. Önce ilgili kuralı pasif yapın veya başka bir borç tipi seçin.";
 
-    public async Task ChangeSortOrderAsync(int id, int newSortOrder)
+    public async Task ChangeSortOrderAsync(ChangeChargeTypeSortOrderInput input)
     {
-        var entity = await chargeTypeRepository.GetByIdAsync(id);
+        var entity = await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId);
         if (entity == null) return;
 
         Guard.InvalidField(
-            !ChargeTypeInputRules.IsValidSortOrder(newSortOrder),
+            !ChargeTypeInputRules.IsValidSortOrder(input.NewSortOrder),
             "SortOrder",
             $"Sıra en az {ChargeTypeInputRules.SortOrderMin} olmalıdır.",
             "ChargeType.SortOrderTooSmall");
 
-        entity.SortOrder = newSortOrder;
+        entity.SortOrder = input.NewSortOrder;
 
         await uow.SaveChangesAsync();
     }

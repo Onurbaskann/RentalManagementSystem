@@ -7,6 +7,8 @@ using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Persistence;
 using KiraTakip.Models.Constants;
+using KiraTakip.Models.Dtos.ChargeType;
+using KiraTakip.Models.Dtos.DocumentType;
 using ChargeCreate = KiraTakip.Models.Dtos.ChargeType.CreateInput;
 using ChargeEdit = KiraTakip.Models.Dtos.ChargeType.EditInput;
 using DocCreate = KiraTakip.Models.Dtos.DocumentType.CreateInput;
@@ -248,14 +250,14 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
 
         if (sortOrder >= ChargeTypeInputRules.SortOrderMin)
         {
-            await NewChargeTypeService().ChangeSortOrderAsync(id, sortOrder);
+            await NewChargeTypeService().ChangeSortOrderAsync(new ChangeChargeTypeSortOrderInput(id, sortOrder));
             _context.ChangeTracker.Clear();
             Assert.Equal(sortOrder, (await _context.ChargeTypes.AsNoTracking().SingleAsync(c => c.Id == id)).SortOrder);
             return;
         }
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => NewChargeTypeService().ChangeSortOrderAsync(id, sortOrder));
+            () => NewChargeTypeService().ChangeSortOrderAsync(new ChangeChargeTypeSortOrderInput(id, sortOrder)));
         Assert.Equal("ChargeType.SortOrderTooSmall", exception.Code);
         Assert.Equal("SortOrder", exception.Field);
         _context.ChangeTracker.Clear();
@@ -270,7 +272,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         _context.ChangeTracker.Clear();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => NewChargeTypeService().UpdateAsync(id, new ChargeEdit(new string('x', 101), ChargeTypeBehavior.UserManual, 902, false)));
+            () => NewChargeTypeService().UpdateAsync(new ChargeEdit(id, new string('x', 101), ChargeTypeBehavior.UserManual, 902, false)));
         Assert.Equal("ChargeType.NameTooLong", exception.Code);
 
         _context.ChangeTracker.Clear();
@@ -383,12 +385,35 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         _context.ChangeTracker.Clear();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => NewDocumentTypeService().UpdateAsync(entity.Id, new DocEdit(
-                name, null, DocumentOwnerType.Tenant, false, "pdf", 101, 1, true)));
+            () => NewDocumentTypeService().UpdateAsync(new DocEdit(
+                entity.Id, name, null, DocumentOwnerType.Tenant, false, "pdf", 101, 1, true)));
         Assert.Equal("DocumentType.MaxSizeMbOutOfRange", exception.Code);
 
         _context.ChangeTracker.Clear();
         Assert.Equal(5, (await _context.DocumentTypes.SingleAsync(d => d.Id == entity.Id)).MaxSizeMb);
+    }
+
+    [Fact]
+    public async Task DocumentType_DeleteInput_SoftDeletesOnlyTheRequestedType()
+    {
+        var service = NewDocumentTypeService();
+        var targetInput = DocInput();
+        var otherInput = DocInput();
+        await service.CreateAsync(targetInput);
+        await service.CreateAsync(otherInput);
+        var targetId = await _context.DocumentTypes.Where(item => item.Name == targetInput.Name)
+            .Select(item => item.Id).SingleAsync();
+        var otherId = await _context.DocumentTypes.Where(item => item.Name == otherInput.Name)
+            .Select(item => item.Id).SingleAsync();
+        _context.ChangeTracker.Clear();
+
+        await service.DeleteAsync(new DeleteDocumentTypeInput(targetId));
+
+        var target = await _context.DocumentTypes.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(item => item.Id == targetId);
+        var other = await _context.DocumentTypes.AsNoTracking().SingleAsync(item => item.Id == otherId);
+        Assert.True(target.IsDeleted);
+        Assert.False(other.IsDeleted);
     }
 
     // ---- Z10: Store / StoreAccount ----

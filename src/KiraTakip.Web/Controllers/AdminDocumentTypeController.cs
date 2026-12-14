@@ -66,7 +66,7 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(id);
+        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
         if (entity == null || entity.IsDeleted) return NotFound();
         return View(ToFormVm(entity));
     }
@@ -78,7 +78,7 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     {
         if (id != model.Id) return BadRequest();
 
-        var entity = await documentTypeService.GetByIdAsync(id);
+        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
         if (entity == null || entity.IsDeleted) return NotFound();
 
         if (entity.IsSystem)
@@ -92,7 +92,8 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
 
         try
         {
-            await documentTypeService.UpdateAsync(id, new EditInput(
+            await documentTypeService.UpdateAsync(new EditInput(
+                id,
                 model.Name,
                 model.Description,
                 model.TargetEntity,
@@ -118,10 +119,10 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(id);
+        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
         if (entity == null || entity.IsDeleted) return NotFound();
 
-        await documentTypeService.ToggleStatusAsync(id);
+        await documentTypeService.ToggleStatusAsync(new ToggleDocumentTypeStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -130,10 +131,10 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(id);
+        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
         if (entity == null || entity.IsDeleted) return NotFound();
 
-        await documentTypeService.DeleteAsync(id);
+        await documentTypeService.DeleteAsync(new DeleteDocumentTypeInput(id));
         return RedirectToAction(nameof(Index));
     }
 

@@ -57,7 +57,7 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
     [Authorize(Policy = PermissionCatalog.ChargeType.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var entity = await chargeTypeService.GetByIdAsync(id);
+        var entity = await chargeTypeService.GetByIdAsync(new GetChargeTypeByIdInput(id));
         if (entity == null) return NotFound();
 
         var vm = ToFormVm(entity);
@@ -71,7 +71,7 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
     {
         if (id != model.Id) return BadRequest();
 
-        var entity = await chargeTypeService.GetByIdAsync(id);
+        var entity = await chargeTypeService.GetByIdAsync(new GetChargeTypeByIdInput(id));
         if (entity == null) return NotFound();
 
         // Sistem tiplerinde Davranış değiştirilemez
@@ -86,8 +86,8 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
 
         try
         {
-            await chargeTypeService.UpdateAsync(id,
-                new EditInput(model.Name, model.Behavior, model.SortOrder, model.IsActive));
+            await chargeTypeService.UpdateAsync(
+                new EditInput(id, model.Name, model.Behavior, model.SortOrder, model.IsActive));
         }
         catch (BusinessValidationException exception)
         {
@@ -104,10 +104,10 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
     [Authorize(Policy = PermissionCatalog.ChargeType.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        var entity = await chargeTypeService.GetByIdAsync(id);
+        var entity = await chargeTypeService.GetByIdAsync(new GetChargeTypeByIdInput(id));
         if (entity == null) return NotFound();
 
-        await chargeTypeService.ToggleStatusAsync(id);
+        await chargeTypeService.ToggleStatusAsync(new ToggleChargeTypeStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -116,11 +116,11 @@ public class AdminChargeTypeController(IChargeTypeService chargeTypeService) : C
     [Authorize(Policy = PermissionCatalog.ChargeType.ChangeSortOrder)]
     public async Task<IActionResult> ChangeSortOrder(int id, int newSortOrder)
     {
-        var entity = await chargeTypeService.GetByIdAsync(id);
+        var entity = await chargeTypeService.GetByIdAsync(new GetChargeTypeByIdInput(id));
         if (entity == null) return NotFound();
         try
         {
-            await chargeTypeService.ChangeSortOrderAsync(id, newSortOrder);
+            await chargeTypeService.ChangeSortOrderAsync(new ChangeChargeTypeSortOrderInput(id, newSortOrder));
         }
         catch (BusinessValidationException exception)
         {

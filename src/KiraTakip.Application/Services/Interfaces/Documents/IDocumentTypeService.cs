@@ -9,8 +9,8 @@ public interface IDocumentTypeService
     Task<PagedResult<DocumentType>> GetPagedListAsync(TableQuery query);
     Task<int> GetMaxSortOrderAsync();
     Task CreateAsync(CreateInput input);
-    Task<DocumentType?> GetByIdAsync(int id);
-    Task UpdateAsync(int id, EditInput input);
-    Task<bool> ToggleStatusAsync(int id);
-    Task DeleteAsync(int id);
+    Task<DocumentType?> GetByIdAsync(GetDocumentTypeByIdInput input);
+    Task UpdateAsync(EditInput input);
+    Task<bool> ToggleStatusAsync(ToggleDocumentTypeStatusInput input);
+    Task DeleteAsync(DeleteDocumentTypeInput input);
 }

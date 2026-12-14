@@ -4,7 +4,9 @@
 > ilgili phase/refactor dosyalarında bulunur. Tarihsel bir karar gerektiğinde
 > [`PROGRESS-HISTORY.md`](PROGRESS-HISTORY.md) yalnız ilgili bölüm için okunur; dosya artık güncellenmez.
 
-**Kod standardı Faz 2 Ödeme ve Mağaza (2026-12-11)** · [Paket kaydı](refactor-kod-standardi-faz2-odeme.md). Dokuz servis imzası tek DTO'ya geçti. Geçici liste 38 kayıt. Hedefli koşular 67/67, 50/50 ve 170/170 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 355/355. Commit bekliyor.
+**Kod standardı Faz 2 Tahakkuk ve Katalog (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-tahakkuk-katalog.md#uygulama-doğrulaması). Dokuz servis imzası tek DTO’ya geçti. Geçici liste 29 kayıt. Hedefli koşular 71/71, 130/130 ve 173/173 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 345/345. Commit bekliyor.
+
+**Kod standardı Faz 2 Ödeme ve Mağaza (2026-12-11)** · [Paket kaydı](refactor-kod-standardi-faz2-odeme.md). Dokuz servis imzası tek DTO'ya geçti. Geçici liste 38 kayda indi. Hedefli koşular 67/67, 50/50 ve 170/170 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 355/355. Paket `64d9bf9` ile commit edildi.
 
 **Kod standardı refactor (2026-12-09):** Faz 1 tamamlandı, Claude uygulama denetimi ONAY (99/99). Tam test farkları [uygulama planında](refactor-kod-standardi-uygulama-plani.md). Faz 2 [Alan / Ön Tahsis pilotu](refactor-kod-standardi-faz2-pilot.md) 33 imzayla tamamlandı, Claude uygulama denetimi ONAY (153/153 ve 484/484). [Sözleşme ve Tarife paketi](refactor-kod-standardi-faz2-sozlesme-tarife.md) 30 imzayla uygulandı, Claude uygulama denetimi ONAY (111/111). Tam koşuda 2.909/2.915 geçti, Event Log erişiminden düşen altı senaryo sandbox dışındaki 7/7 tekrar koşusunda geçti. Mimari test kalan 47 imzayı doğruluyor. Paket commit'e hazır.
 

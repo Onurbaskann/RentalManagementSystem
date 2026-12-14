@@ -48,7 +48,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var id = await service.CreateAsync(new CreateInput(name, ChargeTypeBehavior.UserManual, 999));
         Assert.False((await _context.ChargeTypes.SingleAsync(item => item.Id == id)).IsActive);
 
-        var missing = await Assert.ThrowsAsync<BusinessException>(() => service.ToggleStatusAsync(id));
+        var missing = await Assert.ThrowsAsync<BusinessException>(() => service.ToggleStatusAsync(new ToggleChargeTypeStatusInput(id)));
         Assert.Equal("CHARGE_TYPE_DEFAULT_STORE_REQUIRED", missing.Code);
 
         var store = new Store
@@ -80,7 +80,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         });
         await _context.SaveChangesAsync();
 
-        Assert.True(await service.ToggleStatusAsync(id));
+        Assert.True(await service.ToggleStatusAsync(new ToggleChargeTypeStatusInput(id)));
     }
 
     [Fact]
@@ -96,8 +96,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var id = await service.CreateAsync(new CreateInput(name, ChargeTypeBehavior.UserManual, 998));
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(
-            id,
-            new EditInput(name, ChargeTypeBehavior.UserManual, 998, true)));
+            new EditInput(id, name, ChargeTypeBehavior.UserManual, 998, true)));
 
         Assert.Equal("CHARGE_TYPE_DEFAULT_STORE_REQUIRED", exception.Code);
     }
@@ -124,8 +123,8 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
             new UnitOfWork(_context), new TestOperationalPolicyProvider());
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(
-            systemChargeType.Id,
             new EditInput(
+                systemChargeType.Id,
                 systemChargeType.Name,
                 systemChargeType.Behavior,
                 systemChargeType.SortOrder,
@@ -160,8 +159,7 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
         var newName = $"Yeni Ad {Guid.NewGuid():N}";
 
         await service.UpdateAsync(
-            systemChargeType.Id,
-            new EditInput(newName, systemChargeType.Behavior, systemChargeType.SortOrder, true));
+            new EditInput(systemChargeType.Id, newName, systemChargeType.Behavior, systemChargeType.SortOrder, true));
 
         _context.ChangeTracker.Clear();
         var updated = await _context.ChargeTypes.SingleAsync(type => type.Id == systemChargeType.Id);
@@ -183,8 +181,8 @@ public sealed class ChargeTypeDefaultRoutingTests : IDisposable
 
         var toggledId = await service.CreateAsync(new CreateInput(toggledName, ChargeTypeBehavior.UserManual, 995));
         var editedId = await service.CreateAsync(new CreateInput(editedName, ChargeTypeBehavior.UserManual, 994));
-        await service.ToggleStatusAsync(toggledId);
-        await service.UpdateAsync(editedId, new EditInput(editedName, ChargeTypeBehavior.UserManual, 994, true));
+        await service.ToggleStatusAsync(new ToggleChargeTypeStatusInput(toggledId));
+        await service.UpdateAsync(new EditInput(editedId, editedName, ChargeTypeBehavior.UserManual, 994, true));
 
         Assert.True((await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == toggledId)).IsActive);
         Assert.True((await _context.ChargeTypes.AsNoTracking().SingleAsync(item => item.Id == editedId)).IsActive);
