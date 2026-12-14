@@ -1,6 +1,7 @@
 using System.Reflection;
 using KiraTakip.Data;
 using KiraTakip.Models.Dtos;
+using KiraTakip.Models.Dtos.Home;
 using KiraTakip.Models.Dtos.Space;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -118,7 +119,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var tenant = await _data.NewTenantAsync();
         await AddActiveLeaseAsync(tenant.Id, a, b);
 
-        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         var row = Assert.Single(dashboard.SpaceOccupancies);
         Assert.Equal(3, row.RentableSpaceCount);
@@ -142,7 +143,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var tenant = await _data.NewTenantAsync();
         await _data.AddAsync(a, tenant.Id, TestBusinessClock.Create().Now.AddDays(1));
 
-        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         Assert.Equal(2, dashboard.RentableSpaces);
         Assert.Equal(1, dashboard.PreAllocatedSpaces);
@@ -163,7 +164,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var tenant = await _data.NewTenantAsync();
         await AddActiveLeaseAsync(tenant.Id, a, b);
 
-        var dashboard = await CreateService(await PathOfAsync(a)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(a)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         Assert.Equal(1, dashboard.TotalRootSpaces);
         Assert.Equal(1, dashboard.RentableSpaces);
@@ -181,7 +182,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var b = await NewChildAsync(root, typeId);
         await _data.Services.Spaces.DeactivateAsync(new DeactivateSpaceInput(b));
 
-        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         Assert.Equal(1, dashboard.RentableSpaces);
         Assert.Equal(1, dashboard.VacantSpaces);
@@ -197,7 +198,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var floor = await NewChildAsync(root, typeId);
         var office = await NewChildAsync(floor, typeId);
 
-        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         Assert.Equal(1, dashboard.RentableSpaces);
         var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
@@ -214,7 +215,7 @@ public class HomeDashboardOccupancyTests : IDisposable
         var typeId = await _data.NewTypeAsync();
         var root = await _data.NewRootAsync(typeId);
 
-        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(false);
+        var dashboard = await CreateService(await PathOfAsync(root)).GetDashboardAsync(new GetHomeDashboardInput(IncludePayment: false));
 
         var vacant = Assert.Single(dashboard.VacantSpaceSummaries);
         Assert.Equal(root, vacant.SpaceId);

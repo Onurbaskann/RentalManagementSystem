@@ -501,7 +501,8 @@ public class LeaseService(
             input.IsVatApplied,
             input.VatRate);
 
-        var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
+        var oldAmount = await statisticsService.GetMonthlyAmountAsync(
+            new GetLeaseMonthlyAmountAtMonthInput(LeaseAmountContextMapper.FromLease(lease), lease.EndDate.Date));
         var written = await rules.ApplyExtensionRatesAsync(
             lease,
             input.NewEndDate,
@@ -509,9 +510,9 @@ public class LeaseService(
             BuildExtensionDecisions(lease, input.RateDecisions, input.RateOverrides));
         if (written.Count > 0) await uow.SaveChangesAsync();
 
-        var newAmount = await statisticsService.GetMonthlyAmountAsync(
-            lease,
-            LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)));
+        var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
+            LeaseAmountContextMapper.FromLease(lease),
+            LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1))));
 
         var oldEndDate = lease.EndDate;
         lease.EndDate = input.NewEndDate;
@@ -1059,24 +1060,15 @@ public class LeaseService(
         var itemList = items.ToList();
         var asOf = clock.Now;
         foreach (var item in itemList) item.AsOf = asOf;
-        var leases = itemList.Select(item => new Lease
-        {
-            Id = item.Id,
-            TenantId = item.TenantId,
-            IsRentFree = item.IsRentFree,
-            Areas =
-            [
-                new LeaseArea
-                {
-                    LeaseId = item.Id,
-                    SpaceId = item.SpaceId,
-                    RentedArea = item.RentedArea,
-                    Space = new Space { Id = item.SpaceId, Area = item.SpaceArea }
-                }
-            ]
-        }).ToList();
+        var leases = itemList.Select(item => new LeaseAmountContextDto(
+            item.Id,
+            item.TenantId,
+            item.IsRentFree,
+            item.StartDate,
+            IsInLeaseGroup: false,
+            new LeaseAmountPrimaryAreaDto(0, item.SpaceId, item.SpaceArea, item.RentedArea))).ToList();
 
-        var amounts = await statisticsService.GetMonthlyAmountsAsync(leases);
+        var amounts = await statisticsService.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput(leases));
         foreach (var item in itemList)
         {
             if (amounts.TryGetValue(item.Id, out var amount)) item.MonthlyAmount = amount;

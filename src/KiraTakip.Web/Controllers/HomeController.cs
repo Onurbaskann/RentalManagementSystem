@@ -1,4 +1,5 @@
 using KiraTakip.Authorization;
+using KiraTakip.Models.Dtos.Home;
 using KiraTakip.Web.Authorization;
 using KiraTakip.Models.Enums;
 using KiraTakip.Web.Models.ViewModels;
@@ -28,7 +29,7 @@ public class HomeController(
             return RedirectToAction(nameof(TenantPanelController.Index), "TenantPanel");
 
         var includePayment = await permissionService.HasModuleAccessAsync(PermissionCatalog.Payment.Module);
-        var viewModel = await homeDashboardService.GetDashboardAsync(includePayment);
+        var viewModel = await homeDashboardService.GetDashboardAsync(new GetHomeDashboardInput(includePayment));
 
         viewModel.UserName = currentUser.AdSoyad ?? currentUser.Email ?? "Kullanıcı";
         viewModel.UserRole = currentUser.IsSuperAdmin ? SuperAdminDisplayName

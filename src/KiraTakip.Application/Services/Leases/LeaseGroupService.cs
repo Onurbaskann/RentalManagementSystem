@@ -390,13 +390,14 @@ public class LeaseGroupService(
 
         foreach (var lease in leases)
         {
-            var oldAmount = await statisticsService.GetMonthlyAmountAsync(lease, lease.EndDate.Date);
+            var oldAmount = await statisticsService.GetMonthlyAmountAsync(
+                new GetLeaseMonthlyAmountAtMonthInput(LeaseAmountContextMapper.FromLease(lease), lease.EndDate.Date));
             var written = await rules.ApplyExtensionRatesAsync(
                 lease, input.NewEndDate, input.CanOverrideRate, DecisionsOf(lease));
             if (written.Count > 0) await uow.SaveChangesAsync();
-            var newAmount = await statisticsService.GetMonthlyAmountAsync(
-                lease,
-                LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)));
+            var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
+                LeaseAmountContextMapper.FromLease(lease),
+                LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1))));
 
             var oldEndDate = lease.EndDate;
             lease.EndDate = input.NewEndDate;

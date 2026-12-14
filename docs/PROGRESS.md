@@ -4,7 +4,11 @@
 > ilgili phase/refactor dosyalarında bulunur. Tarihsel bir karar gerektiğinde
 > [`PROGRESS-HISTORY.md`](PROGRESS-HISTORY.md) yalnız ilgili bölüm için okunur; dosya artık güncellenmez.
 
-**Kod standardı Faz 2 Tahakkuk ve Katalog (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-tahakkuk-katalog.md#uygulama-doğrulaması). Dokuz servis imzası tek DTO’ya geçti. Geçici liste 29 kayıt. Hedefli koşular 71/71, 130/130 ve 173/173 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 345/345. Commit bekliyor.
+**DESİS verisi için sistem genişletme — PLANLAMA (2026-12-14)** · [Plan ve kararlar](plan-desis-genisletme.md). Kod değişikliği yok. Faz 1 Kiracı türü (gerçek/tüzel) kararları tamam (T1–T27, R1–R16; denetim ONAY); Faz 2 Alan araştırması tamam (A1–A14, AR1–AR12; denetim ONAY), kararlar soruluyor.
+
+**Kod standardı Faz 2 Raporlama ve Ana Sayfa (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-raporlama-ana-sayfa.md#uygulama-doğrulaması). Sekiz imza tek DTO alıyor. Geçici liste 21 kayıt. Hedefli koşular 70/70, 17/17 ve 92/92 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız tam koşu 2993/2993. Commit bekliyor.
+
+**Kod standardı Faz 2 Tahakkuk ve Katalog (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-tahakkuk-katalog.md#uygulama-doğrulaması). Dokuz servis imzası tek DTO’ya geçti. Geçici liste 29 kayıt. Hedefli koşular 71/71, 130/130 ve 173/173 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 345/345. Paket `1dcd198` ile commit edildi.
 
 **Kod standardı Faz 2 Ödeme ve Mağaza (2026-12-11)** · [Paket kaydı](refactor-kod-standardi-faz2-odeme.md). Dokuz servis imzası tek DTO'ya geçti. Geçici liste 38 kayda indi. Hedefli koşular 67/67, 50/50 ve 170/170 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 355/355. Paket `64d9bf9` ile commit edildi.
 

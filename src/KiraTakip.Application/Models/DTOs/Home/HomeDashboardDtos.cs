@@ -1,5 +1,7 @@
 ﻿namespace KiraTakip.Models.Dtos.Home;
 
+public sealed record GetHomeDashboardInput(bool IncludePayment);
+
 public class HomeDashboardDto
 {
     public string UserName { get; set; } = string.Empty;

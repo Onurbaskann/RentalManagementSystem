@@ -4,5 +4,5 @@ namespace KiraTakip.Services.Interfaces.Home;
 
 public interface IHomeDashboardService
 {
-    Task<HomeDashboardDto> GetDashboardAsync(bool includePayment);
+    Task<HomeDashboardDto> GetDashboardAsync(GetHomeDashboardInput input);
 }

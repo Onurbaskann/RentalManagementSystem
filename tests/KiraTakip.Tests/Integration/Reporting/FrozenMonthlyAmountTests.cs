@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Services.Leases;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
@@ -161,9 +162,10 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await SpaceTestSeed.AddRateAsync(_ctx, context.Parent, context.Category.Id, type.Id, 500m, CalculationMethod.M2);
         var statistics = CreateStatistics();
 
-        Assert.Equal(32000m, await statistics.GetMonthlyAmountAsync(lease));
-        Assert.Equal(32000m, await statistics.GetMonthlyAmountAsync(lease, Jan));
-        Assert.Equal(32000m, (await statistics.GetMonthlyAmountsAsync([lease]))[lease.Id]);
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        Assert.Equal(32000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
+        Assert.Equal(32000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Jan)));
+        Assert.Equal(32000m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
         var summary = await statistics.GetLeaseSummaryAsync(new GetLeaseSummaryInput(
             lease.Id, context.Tenant.Id, space.Id, space.Area, Jan, lease.EndDate,
             LeaseStatus.Active, new DateTime(2026, 2, 10)));
@@ -173,7 +175,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await CreateGeneration().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
         var charge = await _ctx.Charges.AsNoTracking()
             .Where(item => item.LeaseId == lease.Id).OrderBy(item => item.PeriodStart).FirstAsync();
-        Assert.Equal(charge.ExpectedAmount, await statistics.GetMonthlyAmountAsync(lease, Jan));
+        Assert.Equal(charge.ExpectedAmount, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Jan)));
     }
 
     [Fact]
@@ -191,11 +193,13 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await AddRowAsync(context, single, other, type, Jan, CalculationMethod.Fixed, 700m);
         var statistics = CreateStatistics();
 
-        var batch = await statistics.GetMonthlyAmountsAsync([lease, single]);
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        var batch = await statistics.GetMonthlyAmountsAsync(
+            new GetLeaseMonthlyAmountsInput([amountContext, LeaseAmountContextMapper.FromLease(single)]));
 
         Assert.Equal(34500m, batch[lease.Id]);
         Assert.Equal(700m, batch[single.Id]);
-        Assert.Equal(34500m, await statistics.GetMonthlyAmountAsync(lease, Mar));
+        Assert.Equal(34500m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Mar)));
     }
 
     [Fact]
@@ -210,8 +214,9 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await AddRowAsync(context, lease, space, fee, Jan, null, null, notCharged: true);
         var statistics = CreateStatistics();
 
-        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(lease, Mar));
-        Assert.Equal(1000m, (await statistics.GetMonthlyAmountsAsync([lease]))[lease.Id]);
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Mar)));
+        Assert.Equal(1000m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
     }
 
     [Fact]
@@ -227,9 +232,10 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await AddRowAsync(context, lease, space, later, Apr, CalculationMethod.Fixed, 200m);
         var statistics = CreateStatistics();
 
-        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(lease, Mar));
-        Assert.Equal(1700m, await statistics.GetMonthlyAmountAsync(lease, Apr));
-        Assert.Equal(1700m, await statistics.GetMonthlyAmountAsync(lease, new DateTime(2026, 6, 20)));
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Mar)));
+        Assert.Equal(1700m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Apr)));
+        Assert.Equal(1700m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, new DateTime(2026, 6, 20))));
     }
 
     private async Task<(LeaseServiceTestHarness Harness, LeaseServiceTestHarness.Seed Seed, Lease Lease)> ActiveLeaseAsync(
@@ -278,8 +284,9 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         await AddRowAsync(context, lease, space, type, start, CalculationMethod.Fixed, 1000m);
         var statistics = CreateStatistics();
 
-        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(lease));
-        Assert.Equal(1000m, (await statistics.GetMonthlyAmountsAsync([lease]))[lease.Id]);
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        Assert.Equal(1000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
+        Assert.Equal(1000m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
         var summary = await statistics.GetLeaseSummaryAsync(new GetLeaseSummaryInput(
             lease.Id, context.Tenant.Id, space.Id, space.Area, start, lease.EndDate,
             LeaseStatus.Active, clock.Now));
@@ -301,7 +308,8 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         var loaded = await _ctx.Leases.Include(item => item.Areas).ThenInclude(area => area.Space)
             .SingleAsync(item => item.Id == lease.Id);
 
-        Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(loaded));
-        Assert.Equal(1500m, (await statistics.GetMonthlyAmountsAsync([loaded]))[lease.Id]);
+        var amountContext = LeaseAmountContextMapper.FromLease(loaded);
+        Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
+        Assert.Equal(1500m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
     }
 }

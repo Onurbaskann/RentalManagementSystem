@@ -70,20 +70,30 @@ public partial class LeaseController(
 
         var previousLeases = await leaseService.GetBySpaceAsync(new GetLeasesBySpaceInput(leaseDetails.SpaceId));
         var tenantLeases = await leaseService.GetByTenantAsync(new GetLeasesByTenantInput(leaseDetails.TenantId));
-        var lease = BuildLeaseForStatistics(leaseDetails);
+        var activeState = new GetLeaseActiveStateInput(leaseDetails.Status, leaseDetails.StartDate, leaseDetails.EndDate);
+        var remainingDays = new GetLeaseRemainingDaysInput(leaseDetails.EndDate);
+        var amountContext = new LeaseAmountContextDto(
+            leaseDetails.Id,
+            leaseDetails.TenantId,
+            leaseDetails.IsRentFree,
+            leaseDetails.StartDate,
+            IsInLeaseGroup: false,
+            new LeaseAmountPrimaryAreaDto(
+                0, leaseDetails.SpaceId, leaseDetails.SpaceArea, leaseDetails.RentedArea ?? leaseDetails.SpaceArea));
 
         var viewModel = new LeaseDetailsViewModel
         {
             Lease = leaseDetails,
             GroupId = (await leaseGroupService.GetLinkByLeaseIdAsync(new GetLeaseGroupLinkByLeaseIdInput(id)))?.GroupId,
-            RemainingDays = statisticsService.GetRemainingDays(lease),
-            MonthlyAmount = await statisticsService.GetMonthlyAmountAsync(lease),
-            AnnualAmount = await statisticsService.GetAnnualAmountAsync(lease),
-            IsActive = statisticsService.IsActive(lease),
-            DurationPercentage = statisticsService.GetDurationPercentage(lease),
+            RemainingDays = statisticsService.GetRemainingDays(remainingDays),
+            MonthlyAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)),
+            AnnualAmount = await statisticsService.GetAnnualAmountAsync(new GetLeaseAnnualAmountInput(amountContext)),
+            IsActive = statisticsService.IsActive(activeState),
+            DurationPercentage = statisticsService.GetDurationPercentage(
+                new GetLeaseDurationPercentageInput(leaseDetails.StartDate, leaseDetails.EndDate)),
             SpaceStatus = LeaseOccupancyPolicy.DetermineStatus(
-                statisticsService.IsActive(lease),
-                statisticsService.GetRemainingDays(lease),
+                statisticsService.IsActive(activeState),
+                statisticsService.GetRemainingDays(remainingDays),
                 operationalPolicyProvider.Current.LeaseExpiringSoonStatusDays),
             PreviousLeases = previousLeases.Where(item => item.Id != id).ToList(),
             TenantOtherLeases = tenantLeases
@@ -644,28 +654,6 @@ public partial class LeaseController(
         throw new BusinessException(
             string.IsNullOrWhiteSpace(message) ? "Girilen bilgiler geçersiz." : message);
     }
-
-    private static Lease BuildLeaseForStatistics(LeaseDetailDto details)
-        => new()
-        {
-            Id = details.Id,
-            TenantId = details.TenantId,
-            StartDate = details.StartDate,
-            EndDate = details.EndDate,
-            Status = details.Status,
-            TerminationDate = details.TerminationDate,
-            IsRentFree = details.IsRentFree,
-            Areas =
-            [
-                new LeaseArea
-                {
-                    LeaseId = details.Id,
-                    SpaceId = details.SpaceId,
-                    RentedArea = details.RentedArea ?? details.SpaceArea,
-                    Space = new Space { Id = details.SpaceId, Area = details.SpaceArea }
-                }
-            ]
-        };
 
     private static List<LeaseRateOverrideInput> BuildRateOverrideInputs(
         IEnumerable<LeaseLineItemInputDto> lineItems,

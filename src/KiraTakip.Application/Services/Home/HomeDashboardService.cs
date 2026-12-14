@@ -29,7 +29,7 @@ public class HomeDashboardService(
     IOperationalPolicyProvider operationalPolicyProvider,
     IBusinessClock clock) : IHomeDashboardService
 {
-    public async Task<HomeDashboardDto> GetDashboardAsync(bool includePayment)
+    public async Task<HomeDashboardDto> GetDashboardAsync(GetHomeDashboardInput input)
     {
         var now = clock.Now;
         var today = clock.Today;
@@ -141,7 +141,7 @@ public class HomeDashboardService(
 
         viewModel.VacantSpaceSummaries = vacantSpaces.Take(5).ToList();
 
-        if (includePayment)
+        if (input.IncludePayment)
         {
             viewModel.HasPaymentAccess = true;
             await chargeService.UpdateDelaysAsync();

@@ -1,7 +1,6 @@
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Pricing;
-using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Leases;
@@ -25,48 +24,45 @@ public class StatisticsService(
     IOperationalPolicyProvider operationalPolicyProvider,
     IBusinessClock clock) : IStatisticsService
 {
-    private static LeaseArea? GetPrimaryArea(Lease lease)
-        => lease.Areas.OrderBy(area => area.Id).FirstOrDefault();
+    public bool IsActive(GetLeaseActiveStateInput input)
+        => LeaseSchedulePolicy.IsActive(input.Status, input.StartDate, input.EndDate, clock.Now);
 
-    public bool IsActive(Lease lease)
-        => LeaseSchedulePolicy.IsActive(lease.Status, lease.StartDate, lease.EndDate, clock.Now);
+    public Task<decimal> GetMonthlyAmountAsync(GetLeaseMonthlyAmountInput input)
+        => GetMonthlyAmountAsync(input.Lease, clock.Today, clampToLeaseStart: true);
 
-    public Task<decimal> GetMonthlyAmountAsync(Lease lease)
-        => GetMonthlyAmountAsync(lease, clock.Today, clampToLeaseStart: true);
+    public Task<decimal> GetMonthlyAmountAsync(GetLeaseMonthlyAmountAtMonthInput input)
+        => GetMonthlyAmountAsync(input.Lease, input.Month, clampToLeaseStart: false);
 
-    public Task<decimal> GetMonthlyAmountAsync(Lease lease, DateTime month)
-        => GetMonthlyAmountAsync(lease, month, clampToLeaseStart: false);
-
-    private async Task<decimal> GetMonthlyAmountAsync(Lease lease, DateTime month, bool clampToLeaseStart)
+    private async Task<decimal> GetMonthlyAmountAsync(LeaseAmountContextDto lease, DateTime month, bool clampToLeaseStart)
     {
-        var frozen = await GetFrozenMonthlyAmountsAsync([(lease.Id, lease.IsRentFree)], month, clampToLeaseStart);
-        if (frozen.TryGetValue(lease.Id, out var amount)) return amount;
+        var frozen = await GetFrozenMonthlyAmountsAsync([(lease.LeaseId, lease.IsRentFree)], month, clampToLeaseStart);
+        if (frozen.TryGetValue(lease.LeaseId, out var amount)) return amount;
 
-        var primary = GetPrimaryArea(lease);
         return await GetMonthlyAmountAsync(
-            lease.Id,
+            lease.LeaseId,
             lease.TenantId,
-            primary?.SpaceId ?? 0,
-            await GetPricingAreasAsync(lease, primary),
+            lease.PrimaryArea?.SpaceId ?? 0,
+            await GetPricingAreasAsync(lease),
             month,
             lease.IsRentFree);
     }
 
-    private async Task<IReadOnlyList<FrozenAreaPricingInfo>> GetPricingAreasAsync(Lease lease, LeaseArea? primary)
+    private async Task<IReadOnlyList<FrozenAreaPricingInfo>> GetPricingAreasAsync(LeaseAmountContextDto lease)
     {
-        var infos = await leaseRepository.GetAreaPricingInfosAsync([lease.Id]);
+        var infos = await leaseRepository.GetAreaPricingInfosAsync([lease.LeaseId]);
         if (infos.Count > 0) return infos.OrderBy(info => info.LeaseAreaId).ToList();
 
+        var primary = lease.PrimaryArea;
         return primary == null
             ? []
             : [new FrozenAreaPricingInfo(
-                lease.Id,
-                primary.Id,
-                primary.Space?.Area ?? 0m,
+                lease.LeaseId,
+                primary.LeaseAreaId,
+                primary.SpaceArea,
                 primary.RentedArea,
                 lease.StartDate,
                 primary.SpaceId,
-                lease.LeaseGroupId != null)];
+                lease.IsInLeaseGroup)];
     }
 
     private static decimal SumBaseAmount(RateSnapshot snapshot, IReadOnlyList<FrozenAreaPricingInfo> areas)
@@ -114,17 +110,18 @@ public class StatisticsService(
         return result;
     }
 
-    public async Task<Dictionary<int, decimal>> GetMonthlyAmountsAsync(IReadOnlyCollection<Lease> leases)
+    public async Task<Dictionary<int, decimal>> GetMonthlyAmountsAsync(GetLeaseMonthlyAmountsInput input)
     {
+        var leases = input.Leases;
         var result = new Dictionary<int, decimal>();
         if (leases.Count == 0) return result;
 
         var frozen = await GetFrozenMonthlyAmountsAsync(
-            leases.Select(lease => (lease.Id, lease.IsRentFree)).ToList(),
+            leases.Select(lease => (lease.LeaseId, lease.IsRentFree)).ToList(),
             clock.Today,
             clampToLeaseStart: true);
         foreach (var (leaseId, amount) in frozen) result[leaseId] = amount;
-        leases = leases.Where(lease => !frozen.ContainsKey(lease.Id)).ToList();
+        leases = leases.Where(lease => !frozen.ContainsKey(lease.LeaseId)).ToList();
         if (leases.Count == 0) return result;
 
         var allChargeTypes = await chargeTypeRepository.GetActiveGenerationTypesAsync();
@@ -139,27 +136,27 @@ public class StatisticsService(
             foreach (var chargeType in monthlyFixedTypes)
             {
                 if (!LeaseBillingPolicy.ShouldIncludeChargeType(lease.IsRentFree, chargeType.Code)) continue;
-                requests.Add(new RateResolutionRequest(lease.Id, lease.TenantId, GetPrimaryArea(lease)?.SpaceId ?? 0, chargeType.Id, period));
+                requests.Add(new RateResolutionRequest(lease.LeaseId, lease.TenantId, lease.PrimaryArea?.SpaceId ?? 0, chargeType.Id, period));
             }
         }
 
         var snapshots = await batchRateResolver.ResolveManyAsync(new ResolveRatesBatchInput(requests));
-        var infosByLease = (await leaseRepository.GetAreaPricingInfosAsync(leases.Select(lease => lease.Id).ToList()))
+        var infosByLease = (await leaseRepository.GetAreaPricingInfosAsync(leases.Select(lease => lease.LeaseId).ToList()))
             .GroupBy(info => info.LeaseId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<FrozenAreaPricingInfo>)group.OrderBy(info => info.LeaseAreaId).ToList());
 
         foreach (var lease in leases)
         {
             decimal total = 0m;
-            var areas = infosByLease.TryGetValue(lease.Id, out var infos)
+            var areas = infosByLease.TryGetValue(lease.LeaseId, out var infos)
                 ? infos
-                : await GetPricingAreasAsync(lease, GetPrimaryArea(lease));
+                : await GetPricingAreasAsync(lease);
             foreach (var chargeType in monthlyFixedTypes)
             {
-                if (!snapshots.TryGetValue((lease.Id, chargeType.Id), out var snapshot) || snapshot == null) continue;
+                if (!snapshots.TryGetValue((lease.LeaseId, chargeType.Id), out var snapshot) || snapshot == null) continue;
                 total += SumBaseAmount(snapshot, areas);
             }
-            result[lease.Id] = total;
+            result[lease.LeaseId] = total;
         }
 
         return result;
@@ -230,14 +227,14 @@ public class StatisticsService(
         return total;
     }
 
-    public async Task<decimal> GetAnnualAmountAsync(Lease lease)
-        => await GetMonthlyAmountAsync(lease) * 12;
+    public async Task<decimal> GetAnnualAmountAsync(GetLeaseAnnualAmountInput input)
+        => await GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(input.Lease)) * 12;
 
-    public int GetRemainingDays(Lease lease)
-        => LeaseSchedulePolicy.GetRemainingDays(lease.EndDate, clock.Now);
+    public int GetRemainingDays(GetLeaseRemainingDaysInput input)
+        => LeaseSchedulePolicy.GetRemainingDays(input.EndDate, clock.Now);
 
-    public double GetDurationPercentage(Lease lease)
-        => LeaseSchedulePolicy.GetDurationPercentage(lease.StartDate, lease.EndDate, clock.Now);
+    public double GetDurationPercentage(GetLeaseDurationPercentageInput input)
+        => LeaseSchedulePolicy.GetDurationPercentage(input.StartDate, input.EndDate, clock.Now);
 
     public decimal CalculateInflationAdjustedAmount(CalculateInflationAdjustedAmountInput input)
     {

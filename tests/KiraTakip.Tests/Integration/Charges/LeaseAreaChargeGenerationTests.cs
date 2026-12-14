@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Services.Leases;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Charges;
@@ -230,13 +231,16 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
 
         var leases = await _ctx.Leases.Include(l => l.Areas).ThenInclude(area => area.Space)
             .Where(l => l.Id == a.Id || l.Id == b.Id || l.Id == c.Id).ToListAsync();
-        var batch = await statistics.GetMonthlyAmountsAsync(leases);
+        var contexts = leases.Select(LeaseAmountContextMapper.FromLease).ToList();
+        var batch = await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput(contexts));
 
         Assert.Equal(2000m, batch[a.Id]);
         Assert.Equal(1500m, batch[b.Id]);
         Assert.Equal(6000m, batch[c.Id]);
-        Assert.Equal(2000m, await statistics.GetMonthlyAmountAsync(leases.Single(l => l.Id == a.Id)));
-        Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(leases.Single(l => l.Id == b.Id)));
+        Assert.Equal(2000m, await statistics.GetMonthlyAmountAsync(
+            new GetLeaseMonthlyAmountInput(contexts.Single(lease => lease.LeaseId == a.Id))));
+        Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(
+            new GetLeaseMonthlyAmountInput(contexts.Single(lease => lease.LeaseId == b.Id))));
     }
 
     private async Task<(Lease Lease, Space Second)> AddTwoAreaLeaseAsync(Seed seed, decimal firstBilled, decimal secondBilled)
@@ -259,7 +263,10 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         var loaded = await _ctx.Leases.Include(l => l.Areas).ThenInclude(area => area.Space)
             .SingleAsync(l => l.Id == lease.Id);
         var statistics = CreateStatistics();
-        return (await statistics.GetMonthlyAmountAsync(loaded), (await statistics.GetMonthlyAmountsAsync([loaded]))[lease.Id]);
+        var context = LeaseAmountContextMapper.FromLease(loaded);
+        var single = await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(context));
+        var batch = await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([context]));
+        return (single, batch[lease.Id]);
     }
 
     [Theory]
