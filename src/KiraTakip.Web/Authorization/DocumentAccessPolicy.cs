@@ -21,9 +21,13 @@ public class DocumentAccessPolicy(
             var draftAllowed = await permissionService.HasPermissionAsync(
                 PermissionCatalog.Lease.UploadDraftDocument,
                 cancellationToken);
+            var isApprover = draftAllowed && await permissionService.HasPermissionAsync(
+                PermissionCatalog.Lease.Approve,
+                cancellationToken);
             return new DocumentAccessContext(
                 draftAllowed ? [DocumentOwnerType.Lease] : [],
-                tenantId);
+                tenantId,
+                isApprover);
         }
 
         var canEdit = operation == DocumentOperation.Modify;

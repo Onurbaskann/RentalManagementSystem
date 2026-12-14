@@ -2,7 +2,13 @@ namespace KiraTakip.Models.Dtos.Store;
 
 public record CreateStoreInput(string Name, string? Description, bool IsActive);
 
-public record UpdateStoreInput(string Name, string? Description, bool IsActive);
+public record UpdateStoreInput(int StoreId, string Name, string? Description, bool IsActive);
+
+public sealed record GetStoreDetailInput(int StoreId);
+
+public sealed record ToggleStoreStatusInput(int StoreId);
+
+public sealed record DeactivateStoreAccountInput(int StoreId, int AccountId);
 
 public record CreateStoreAccountVersionInput(
     int StoreId,

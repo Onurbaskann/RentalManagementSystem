@@ -433,8 +433,8 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         _context.ChangeTracker.Clear();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => NewStoreService().UpdateAsync(id, new UpdateStoreInput(
-                name, new string('d', StoreInputRules.DescriptionMaxLength + 1), true)));
+            () => NewStoreService().UpdateAsync(new UpdateStoreInput(
+                id, name, new string('d', StoreInputRules.DescriptionMaxLength + 1), true)));
         Assert.Equal("Store.DescriptionTooLong", exception.Code);
 
         _context.ChangeTracker.Clear();

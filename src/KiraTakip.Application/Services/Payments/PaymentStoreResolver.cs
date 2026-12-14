@@ -10,12 +10,11 @@ public class PaymentStoreResolver(IPaymentStoreRoutingRepository routingReposito
     : IPaymentStoreResolver
 {
     public async Task<ResolvedPaymentStoreAccountDto> ResolveAsync(
-        int chargeTypeId,
-        int? spaceId,
+        ResolvePaymentStoreInput input,
         CancellationToken cancellationToken = default)
     {
         var candidate = Guard.NotFound(
-            await routingRepository.GetResolutionCandidateAsync(chargeTypeId, spaceId, cancellationToken),
+            await routingRepository.GetResolutionCandidateAsync(input.ChargeTypeId, input.SpaceId, cancellationToken),
             "Alan bulunamadı.",
             "PAYMENT_ROUTING_SPACE_NOT_FOUND");
 
@@ -39,7 +38,7 @@ public class PaymentStoreResolver(IPaymentStoreRoutingRepository routingReposito
         return new ResolvedPaymentStoreAccountDto(
             candidate.RoutingId!.Value,
             candidate.MatchedSpaceId,
-            chargeTypeId,
+            input.ChargeTypeId,
             candidate.SpaceId,
             candidate.StoreId!.Value,
             candidate.StoreAccountId!.Value,

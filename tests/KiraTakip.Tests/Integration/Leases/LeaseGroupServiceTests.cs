@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
@@ -394,6 +395,81 @@ public class LeaseGroupServiceTests : IDisposable
             group.Id, await VersionAsync(group.Id), "Düzeltildi", seed.ApplicantId));
 
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Draft, lease.Status));
+    }
+
+    [Fact]
+    public async Task UpdateGroup_ApproverNotOwner_AllDraft_Updates()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var leases = await LoadLeasesAsync(group.Id);
+        var a = leases.Single(lease => lease.TenantId == seed.TenantId);
+        var b = leases.Single(lease => lease.TenantId == tenantB);
+
+        await _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
+            .UpdateGroupAsync(UpdateInput(
+                seed, group.Id, await VersionAsync(group.Id), (a.Id, seed.TenantId, 35), (b.Id, tenantB, 25))
+                with { ActorUserId = seed.ReviewerId });
+
+        var areas = await _context.LeaseAreas
+            .Where(area => area.LeaseId == a.Id || area.LeaseId == b.Id)
+            .ToDictionaryAsync(area => area.LeaseId, area => area.RentedArea);
+        Assert.Equal(35m, areas[a.Id]);
+        Assert.Equal(25m, areas[b.Id]);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_NotOwnerWithoutApproveGroup_Forbidden()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var leases = await LoadLeasesAsync(group.Id);
+
+        var version = await VersionAsync(group.Id);
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.UpdateGroup)
+                .UpdateGroupAsync(UpdateInput(
+                    seed, group.Id, version,
+                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))
+                    with { ActorUserId = seed.ReviewerId }));
+
+        Assert.Equal("Lease.NotApplicationOwner", exception.Code);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_ApproverNotOwner_MemberRevisionRequested_Forbidden()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var leases = await LoadLeasesAsync(group.Id);
+        await RequestRevisionAsync(seed, leases[0]);
+
+        var version = await VersionAsync(group.Id);
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
+                .UpdateGroupAsync(UpdateInput(
+                    seed, group.Id, version,
+                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))
+                    with { ActorUserId = seed.ReviewerId }));
+
+        Assert.Equal("Lease.NotApplicationOwner", exception.Code);
+    }
+
+    [Fact]
+    public async Task ResubmitGroup_ApproverNotOwner_Forbidden()
+    {
+        var (seed, tenantB) = await SeedAsync();
+        var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
+        var leases = await LoadLeasesAsync(group.Id);
+        await RequestRevisionAsync(seed, leases[0]);
+
+        var version = await VersionAsync(group.Id);
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
+                .ResubmitGroupAsync(new ResubmitLeaseGroupInput(
+                    group.Id, version, "Gönder", seed.ReviewerId)));
+
+        Assert.Equal("Lease.NotApplicationOwner", exception.Code);
     }
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int TenantB)> SeedAsync()

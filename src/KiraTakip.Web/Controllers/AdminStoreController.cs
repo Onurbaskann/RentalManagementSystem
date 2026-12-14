@@ -65,9 +65,7 @@ public class AdminStoreController(IStoreService storeService) : Controller
 
         try
         {
-            await storeService.UpdateAsync(
-                id,
-                new UpdateStoreInput(model.Name, model.Description, model.IsActive));
+            await storeService.UpdateAsync(new UpdateStoreInput(id, model.Name, model.Description, model.IsActive));
         }
         catch (BusinessValidationException exception)
         {
@@ -83,7 +81,7 @@ public class AdminStoreController(IStoreService storeService) : Controller
     [Authorize(Policy = PermissionCatalog.Store.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        await storeService.ToggleStatusAsync(id);
+        await storeService.ToggleStatusAsync(new ToggleStoreStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -120,7 +118,7 @@ public class AdminStoreController(IStoreService storeService) : Controller
     [Authorize(Policy = PermissionCatalog.Store.DeactivateAccount)]
     public async Task<IActionResult> DeactivateAccount(int id, int accountId)
     {
-        await storeService.DeactivateAccountAsync(id, accountId);
+        await storeService.DeactivateAccountAsync(new DeactivateStoreAccountInput(id, accountId));
         return RedirectToAction(nameof(Edit), new { id });
     }
 
@@ -129,7 +127,7 @@ public class AdminStoreController(IStoreService storeService) : Controller
         StoreAccountFormViewModel? accountForm = null,
         bool clearPassword = false)
     {
-        var store = await storeService.GetDetailAsync(id);
+        var store = await storeService.GetDetailAsync(new GetStoreDetailInput(id));
         if (store == null) return null;
 
         accountForm ??= new StoreAccountFormViewModel { StoreId = id };

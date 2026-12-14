@@ -61,12 +61,12 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
         int chargeTypeId;
         try
         {
-            chargeTypeId = await routingService.DeactivateOverrideAsync(id);
+            chargeTypeId = await routingService.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(id));
         }
         catch (BusinessException exception)
         {
             TempData["Error"] = exception.Message;
-            var failedChargeTypeId = await routingService.GetOverrideChargeTypeIdAsync(id);
+            var failedChargeTypeId = await routingService.GetOverrideChargeTypeIdAsync(new GetPaymentStoreOverrideChargeTypeInput(id));
             return failedChargeTypeId.HasValue
                 ? RedirectToAction(nameof(Index), new { chargeTypeId = failedChargeTypeId.Value })
                 : RedirectToAction(nameof(Index));
@@ -91,7 +91,7 @@ public class AdminPaymentStoreRoutingController(IPaymentStoreRoutingService rout
                 option.Id,
                 option.Name,
                 option.IsActive,
-                await routingService.HasUsableDefaultAsync(option.Id));
+                await routingService.HasUsableDefaultAsync(new CheckUsableDefaultPaymentStoreInput(option.Id)));
 
         return new PaymentStoreRoutingIndexViewModel
         {

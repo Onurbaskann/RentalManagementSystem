@@ -5,7 +5,6 @@ namespace KiraTakip.Services.Interfaces.Payments;
 public interface IPaymentStoreResolver
 {
     Task<ResolvedPaymentStoreAccountDto> ResolveAsync(
-        int chargeTypeId,
-        int? spaceId,
+        ResolvePaymentStoreInput input,
         CancellationToken cancellationToken = default);
 }

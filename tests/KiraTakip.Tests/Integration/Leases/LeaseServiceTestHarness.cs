@@ -123,7 +123,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         await context.SaveChangesAsync();
     }
 
-    public LeaseService CreateService(string actorUserId)
+    public LeaseService CreateService(string actorUserId, params string[] actorPermissions)
     {
         var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateRepository(context);
@@ -177,7 +177,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             _scopeContext,
             TestBusinessClock.Create(),
             new PreAllocationRepository(context, TestBusinessClock.Create()),
-            new TestOperationalPolicyProvider());
+            new TestOperationalPolicyProvider(),
+            new TestLeaseApproverPolicy(actorPermissions));
     }
 
     private DocumentService CreateDocumentService(string actorUserId)
@@ -240,7 +241,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,
-        IDepositRefundStatusService? depositRefundStatusService = null)
+        IDepositRefundStatusService? depositRefundStatusService = null,
+        params string[] actorPermissions)
     {
         var leaseRepository = new LeaseRepository(context, TestBusinessClock.Create());
         var rateRepository = new LeaseRateRepository(context);
@@ -288,7 +290,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new TestUserContext(actorUserId),
             _scopeContext,
             new UnitOfWork(context),
-            TestBusinessClock.Create());
+            TestBusinessClock.Create(),
+            new TestLeaseApproverPolicy(actorPermissions));
     }
 
     private static ApplicationUser CreateUser(string userName, string displayName) => new()

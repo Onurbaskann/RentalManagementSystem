@@ -356,6 +356,36 @@ public sealed class DocumentAccessTests(DatabaseFixture fixture) : ScopeTestBase
     }
 
     [Fact]
+    public async Task UploadLeaseDraft_ApproverOnForeignDraft_Uploads()
+    {
+        var matrix = await SeedAsync();
+        var types = await TypesAsync();
+        var foreignDraft = await AccessSeed.AddLeaseAsync(Ctx, matrix.A1.Tenant, LeaseStatus.Draft, matrix.ChildA1);
+        await AccessSeed.SetLeaseCreatorAsync(Ctx, foreignDraft.Id, "someone-else");
+        var service = Internal(matrix.ScopeA1(), PermissionCatalog.Lease.UploadDraftDocument, PermissionCatalog.Lease.Approve);
+
+        await service.UploadLeaseDraftDocumentAsync(Upload(DocumentOwnerType.Lease, foreignDraft.Id, types.Lease.Id));
+
+        Assert.Equal(1, await AccessSeed.DocumentCountAsync(Ctx, DocumentOwnerType.Lease, foreignDraft.Id));
+    }
+
+    [Fact]
+    public async Task UploadLeaseDraft_ApproverOnForeignRevisionRequested_Forbidden()
+    {
+        var matrix = await SeedAsync();
+        var types = await TypesAsync();
+        var foreignDraft = await AccessSeed.AddLeaseAsync(Ctx, matrix.A1.Tenant, LeaseStatus.RevisionRequested, matrix.ChildA1);
+        await AccessSeed.SetLeaseCreatorAsync(Ctx, foreignDraft.Id, "someone-else");
+        var service = Internal(matrix.ScopeA1(), PermissionCatalog.Lease.UploadDraftDocument, PermissionCatalog.Lease.Approve);
+
+        await ScopeAssert.RejectsAsync(
+            () => service.UploadLeaseDraftDocumentAsync(Upload(DocumentOwnerType.Lease, foreignDraft.Id, types.Lease.Id)),
+            ErrorType.Forbidden, Forbidden);
+
+        Assert.Equal(0, await AccessSeed.DocumentCountAsync(Ctx, DocumentOwnerType.Lease, foreignDraft.Id));
+    }
+
+    [Fact]
     public async Task Portal_LeaseAndPaymentDocuments_OnlyOwnTenantReadable()
     {
         var matrix = await SeedAsync();

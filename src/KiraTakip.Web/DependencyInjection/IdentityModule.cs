@@ -90,6 +90,7 @@ namespace KiraTakip.Web.DependencyInjection
             services.AddScoped<ICurrentUserPermissionContext, CurrentUserPermissionContext>();
             services.AddScoped<ICurrentUserPermissionService, CurrentUserPermissionService>();
             services.AddScoped<KiraTakip.Services.Interfaces.Documents.IDocumentAccessPolicy, DocumentAccessPolicy>();
+            services.AddScoped<KiraTakip.Services.Interfaces.Leases.ILeaseApproverPolicy, LeaseApproverPolicy>();
             services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
             services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, PermissionClaimsTransformer>();
             services.AddSingleton<IAuthorizationHandler, AdminBypassHandler>();

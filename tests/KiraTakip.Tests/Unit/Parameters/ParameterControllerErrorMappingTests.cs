@@ -12,13 +12,19 @@ public class ParameterControllerErrorMappingTests
 {
     private sealed class ThrowingStoreService(BusinessValidationException exception) : IStoreService
     {
+        public UpdateStoreInput? UpdateInput { get; private set; }
+
         public Task<PagedResult<StoreListItemDto>> GetPagedListAsync(TableQuery query) => throw new NotSupportedException();
-        public Task<StoreDetailDto?> GetDetailAsync(int id) => Task.FromResult<StoreDetailDto?>(new StoreDetailDto { Id = id });
+        public Task<StoreDetailDto?> GetDetailAsync(GetStoreDetailInput input) => Task.FromResult<StoreDetailDto?>(new StoreDetailDto { Id = input.StoreId });
         public Task<int> CreateAsync(CreateStoreInput input) => throw exception;
-        public Task UpdateAsync(int id, UpdateStoreInput input) => throw exception;
-        public Task<bool> ToggleStatusAsync(int id) => throw new NotSupportedException();
+        public Task UpdateAsync(UpdateStoreInput input)
+        {
+            UpdateInput = input;
+            throw exception;
+        }
+        public Task<bool> ToggleStatusAsync(ToggleStoreStatusInput input) => throw new NotSupportedException();
         public Task ReplaceAccountAsync(CreateStoreAccountVersionInput input) => throw exception;
-        public Task DeactivateAccountAsync(int storeId, int accountId) => throw new NotSupportedException();
+        public Task DeactivateAccountAsync(DeactivateStoreAccountInput input) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -43,6 +49,21 @@ public class ParameterControllerErrorMappingTests
         var result = await controller.Create(new StoreFormViewModel { Name = "***" });
 
         Assert.IsType<ViewResult>(result);
+        Assert.True(controller.ModelState.ContainsKey("Name"));
+    }
+
+    [Fact]
+    public async Task StoreEdit_ForwardsRouteStoreIdAndKeepsNameFieldError()
+    {
+        const int storeId = 5;
+        var service = new ThrowingStoreService(
+            new BusinessValidationException("Name", "Ad en az bir harf veya rakam içermelidir.", "Store.NameProducesEmptyCode"));
+        var controller = new AdminStoreController(service);
+
+        var result = await controller.Edit(storeId, new StoreFormViewModel { Id = storeId, Name = "***", IsActive = true });
+
+        Assert.IsType<ViewResult>(result);
+        Assert.Equal(new UpdateStoreInput(storeId, "***", null, true), service.UpdateInput);
         Assert.True(controller.ModelState.ContainsKey("Name"));
     }
 }

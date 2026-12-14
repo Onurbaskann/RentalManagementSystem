@@ -37,7 +37,8 @@ public class LeaseGroupService(
     ICurrentUserContext currentUserContext,
     IPermissionScopeReader scopeReader,
     IUnitOfWork uow,
-    IBusinessClock clock) : ILeaseGroupService, ITransactionalService
+    IBusinessClock clock,
+    ILeaseApproverPolicy approverPolicy) : ILeaseGroupService, ITransactionalService
 {
     public async Task<LeaseGroup> CreateGroupAsync(CreateLeaseGroupInput input)
     {
@@ -103,7 +104,8 @@ public class LeaseGroupService(
             input.ActorUserId,
             input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
-            requireOwner: true);
+            requireOwner: true,
+            allowApprover: true);
         var existingIds = group.Leases.Select(lease => lease.Id).ToHashSet();
         var space = await ValidateGroupAsync(
             group.SpaceId,
@@ -754,7 +756,8 @@ public class LeaseGroupService(
         string actorUserId,
         byte[] expectedRowVersion,
         Func<LeaseStatus, bool> canProceed,
-        bool requireOwner)
+        bool requireOwner,
+        bool allowApprover = false)
     {
         await EnsureActorAsync(actorUserId);
         var group = Guard.NotFound(
@@ -771,8 +774,14 @@ public class LeaseGroupService(
             "İşlem grubun mevcut durumunda yapılamaz.",
             "Lease.InvalidDraftStatus");
         Guard.Forbidden(
-            requireOwner && group.CreatedBy != actorUserId,
-            "Bu grubu yalnız oluşturan kişi düzenleyebilir.",
+            requireOwner
+                && group.CreatedBy != actorUserId
+                && !(allowApprover
+                    && group.Leases.All(lease => lease.Status == LeaseStatus.Draft)
+                    && await approverPolicy.CanApproveGroupAsync()),
+            allowApprover
+                ? "Bu grubu yalnız oluşturan kişi veya onaylayıcı düzenleyebilir."
+                : "Bu grubu yalnız oluşturan kişi düzenleyebilir.",
             "Lease.NotApplicationOwner");
         return group;
     }

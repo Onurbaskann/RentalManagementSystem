@@ -15,6 +15,7 @@ using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Models.Dtos.Payment;
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Document;
 
@@ -300,7 +301,7 @@ public class PaymentService(
         if (!operationalPolicyProvider.IsOnlinePaymentEnabled())
             return null;
 
-        return (await storeResolver.ResolveAsync(chargeTypeId, spaceId)).StoreAccountId;
+        return (await storeResolver.ResolveAsync(new ResolvePaymentStoreInput(chargeTypeId, spaceId))).StoreAccountId;
     }
 
     private void EnsureManualPaymentFields(

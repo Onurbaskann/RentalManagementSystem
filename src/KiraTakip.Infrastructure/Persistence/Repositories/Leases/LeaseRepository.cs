@@ -933,13 +933,14 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             {
                 lease.CreatedBy,
                 lease.TenantId,
+                lease.Status,
                 SpacePaths = lease.Areas.Select(area => area.Space.Path).ToList()
             })
             .FirstOrDefaultAsync();
 
         return context == null
             ? null
-            : new LeaseDraftUploadContextDto(context.CreatedBy, context.TenantId, context.SpacePaths);
+            : new LeaseDraftUploadContextDto(context.CreatedBy, context.TenantId, context.SpacePaths, context.Status);
     }
 
     public async Task<LeasePricingIdentityDto?> GetPricingIdentityAsync(int leaseId)

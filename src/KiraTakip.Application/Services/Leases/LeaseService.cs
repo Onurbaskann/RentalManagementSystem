@@ -51,7 +51,8 @@ public class LeaseService(
     IPermissionScopeReader scopeReader,
     IBusinessClock clock,
     IPreAllocationRepository preAllocationRepository,
-    IOperationalPolicyProvider operationalPolicyProvider) :ILeaseService, ITransactionalService
+    IOperationalPolicyProvider operationalPolicyProvider,
+    ILeaseApproverPolicy approverPolicy) :ILeaseService, ITransactionalService
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
@@ -329,7 +330,8 @@ public class LeaseService(
             input.ActorUserId,
             input.ExpectedRowVersion,
             LeaseApplicationLifecycle.CanEditDraft,
-            requireOwner: true);
+            requireOwner: true,
+            allowApprover: true);
         EnsureNotGrouped(lease);
         var plan = await ApplyApplicationChangesAsync(
             lease,
@@ -986,7 +988,8 @@ public class LeaseService(
         string actorUserId,
         byte[] expectedRowVersion,
         Func<LeaseStatus, bool> canProceed,
-        bool requireOwner)
+        bool requireOwner,
+        bool allowApprover = false)
     {
         await EnsureActorAsync(actorUserId);
         var lease = Guard.NotFound(
@@ -1003,8 +1006,14 @@ public class LeaseService(
             "Başvuru başka bir kullanıcı tarafından güncellenmiş. Sayfayı yenileyin.",
             "Lease.ConcurrencyConflict");
         Guard.Forbidden(
-            requireOwner && lease.CreatedBy != actorUserId,
-            "Bu başvuruyu yalnız başvuru sahibi düzenleyebilir.",
+            requireOwner
+                && lease.CreatedBy != actorUserId
+                && !(allowApprover
+                    && lease.Status == LeaseStatus.Draft
+                    && await approverPolicy.CanApproveLeaseAsync()),
+            allowApprover
+                ? "Bu başvuruyu yalnız başvuru sahibi veya onaylayıcı düzenleyebilir."
+                : "Bu başvuruyu yalnız başvuru sahibi düzenleyebilir.",
             "Lease.NotApplicationOwner");
         return lease;
     }

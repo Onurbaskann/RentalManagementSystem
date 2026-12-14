@@ -5,6 +5,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.OnlinePayment;
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Charges;
@@ -77,7 +78,8 @@ public class OnlinePaymentService(
             "Bu kalem için sonuçlanmamış bir sanal POS denemesi zaten var.",
             "ONLINE_PAYMENT_ACTIVE_ATTEMPT_EXISTS");
 
-        var resolved = await storeResolver.ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting, cancellationToken);
+        var resolved = await storeResolver.ResolveAsync(
+            new ResolvePaymentStoreInput(balance.ChargeTypeId, balance.SpaceIdForRouting), cancellationToken);
 
         var provider = Guard.NotFound(
             providers.FirstOrDefault(candidate => candidate.ProviderCode == resolved.ProviderCode),

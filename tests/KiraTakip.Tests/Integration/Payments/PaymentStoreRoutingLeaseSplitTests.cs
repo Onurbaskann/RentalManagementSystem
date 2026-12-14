@@ -2,6 +2,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Persistence;
 using KiraTakip.Models.Constants;
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
@@ -203,7 +204,7 @@ public sealed class PaymentStoreRoutingLeaseSplitTests : IDisposable
             item.SpaceId == seed.B.Id && item.IsActive);
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            CreateService().DeactivateOverrideAsync(routing.Id));
+            CreateService().DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(routing.Id)));
 
         Assert.Equal(PaymentRoutingErrorCodes.SplitsLeases, exception.Code);
         Assert.True((await _context.PaymentStoreRoutings.AsNoTracking().SingleAsync(item => item.Id == routing.Id)).IsActive);

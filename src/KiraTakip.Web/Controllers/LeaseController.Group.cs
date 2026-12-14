@@ -92,8 +92,7 @@ public partial class LeaseController
 
         var isOwner = string.Equals(group.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal);
         var viewModel = new LeaseGroupDetailViewModel { Group = group };
-        viewModel.CanEdit = isOwner && viewModel.IsPending
-            && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateGroup);
+        viewModel.CanEdit = viewModel.IsPending && await CanEditGroupAsync(viewModel, isOwner);
         viewModel.CanResubmit = isOwner && viewModel.HasRevisionRequested
             && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.ResubmitGroup);
         viewModel.CanDelete = viewModel.IsPending
@@ -117,16 +116,22 @@ public partial class LeaseController
         return View("Group", viewModel);
     }
 
+    /// <summary>Grubu sahibi, tüm üyeler Onay Bekliyor ise onaylayıcı da düzenleyebilir; servis aynı kuralı uygular.</summary>
+    private async Task<bool> CanEditGroupAsync(LeaseGroupDetailViewModel viewModel, bool isOwner)
+        => (isOwner || (viewModel.AllDraft && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.ApproveGroup)))
+            && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateGroup);
+
     [HttpGet("Lease/Group/{id}/Edit")]
     [Authorize(Policy = PermissionCatalog.Lease.Module)]
     public async Task<IActionResult> EditGroup(int id)
     {
         var group = await leaseGroupService.GetDetailAsync(new GetLeaseGroupInput(id));
         if (group == null) return NotFound();
-        if (!string.Equals(group.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal)
-            || !await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateGroup))
+        var detail = new LeaseGroupDetailViewModel { Group = group };
+        var isOwner = string.Equals(group.OwnerUserId, CurrentActorUserId(), StringComparison.Ordinal);
+        if (!await CanEditGroupAsync(detail, isOwner))
             return Forbid();
-        if (!new LeaseGroupDetailViewModel { Group = group }.IsPending)
+        if (!detail.IsPending)
         {
             TempData["Error"] = "Grup bu durumda düzenlenemez.";
             return RedirectToAction(nameof(Group), new { id });

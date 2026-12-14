@@ -82,8 +82,9 @@ public class DocumentService(
         });
     }
 
-    // R04 (a): sözleşme taslağına belge yükleme. Lease.UploadDraftDocument izni + taslak sahibi + alan kapsamı;
-    // Lease.Edit aranmaz. Kapsam dışı veya taslak olmayan sözleşme NotFound (mevcut davranış), başkasının taslağı Forbidden.
+    // R04 (a): sözleşme taslağına belge yükleme. Lease.UploadDraftDocument izni + (taslak sahibi veya Onay Bekliyor
+    // durumunda Lease.Approve onaylayıcısı) + alan kapsamı; Lease.Edit aranmaz. Kapsam dışı veya taslak olmayan
+    // sözleşme NotFound (mevcut davranış), başkasının taslağı (onaylayıcı değilse) Forbidden.
     public async Task UploadLeaseDraftDocumentAsync(UploadDocumentInput input)
     {
         Guard.Against(
@@ -107,7 +108,8 @@ public class DocumentService(
                 "Belge sahibi kayıt bulunamadı.",
                 "Document.OwnerNotFound");
             Guard.Forbidden(
-                !string.Equals(draft!.OwnerUserId, currentUserContext.UserId, StringComparison.Ordinal),
+                !string.Equals(draft!.OwnerUserId, currentUserContext.UserId, StringComparison.Ordinal)
+                    && !(access.IsLeaseApprover && draft.Status == LeaseStatus.Draft),
                 "Bu belge üzerinde işlem yetkiniz bulunmuyor.",
                 "Document.Forbidden");
         });

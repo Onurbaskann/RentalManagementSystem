@@ -2,6 +2,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos.ManualCharge;
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
@@ -195,7 +196,7 @@ public sealed class ManualChargeLeaseDetailTests(DatabaseFixture fixture) : Scop
 
         Assert.Equal(matrix.RootB.Id, balance!.SpaceIdForRouting);
         var resolved = await new PaymentStoreResolver(new PaymentStoreRoutingRepository(Ctx))
-            .ResolveAsync(balance.ChargeTypeId, balance.SpaceIdForRouting);
+            .ResolveAsync(new ResolvePaymentStoreInput(balance.ChargeTypeId, balance.SpaceIdForRouting));
         Assert.Equal(areaStoreId, resolved.StoreId);
     }
 }

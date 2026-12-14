@@ -77,25 +77,25 @@ public class PaymentStoreRoutingService(
         await SaveWithDuplicateConflictAsync();
     }
 
-    public async Task<int> DeactivateOverrideAsync(int id)
+    public async Task<int> DeactivateOverrideAsync(DeactivatePaymentStoreOverrideInput input)
     {
         operationalPolicyProvider.EnsureOnlinePaymentEnabled();
         await lockRepository.AcquirePaymentRoutingLockAsync(SpaceLockMode.Exclusive);
-        var routing = await businessRules.GetActiveOverrideAsync(id);
+        var routing = await businessRules.GetActiveOverrideAsync(input.RoutingId);
         await businessRules.EnsureNoLeaseSplitAsync(routing.ChargeTypeId, routing.SpaceId, null);
         routing.IsActive = false;
         await unitOfWork.SaveChangesAsync();
         return routing.ChargeTypeId;
     }
 
-    public Task<int?> GetOverrideChargeTypeIdAsync(int id)
-        => businessRules.GetVisibleChargeTypeIdAsync(id);
+    public Task<int?> GetOverrideChargeTypeIdAsync(GetPaymentStoreOverrideChargeTypeInput input)
+        => businessRules.GetVisibleChargeTypeIdAsync(input.RoutingId);
 
-    public Task<int?> GetDefaultStoreIdAsync(int chargeTypeId)
-        => routingRepository.GetDefaultStoreIdAsync(chargeTypeId);
+    public Task<int?> GetDefaultStoreIdAsync(GetDefaultPaymentStoreInput input)
+        => routingRepository.GetDefaultStoreIdAsync(input.ChargeTypeId);
 
-    public Task<bool> HasUsableDefaultAsync(int chargeTypeId)
-        => routingRepository.HasUsableDefaultAsync(chargeTypeId);
+    public Task<bool> HasUsableDefaultAsync(CheckUsableDefaultPaymentStoreInput input)
+        => routingRepository.HasUsableDefaultAsync(input.ChargeTypeId);
 
     private async Task SaveWithDuplicateConflictAsync()
     {

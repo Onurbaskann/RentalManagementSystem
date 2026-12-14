@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
@@ -52,6 +53,8 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var general = await _context.PaymentStoreRoutings.SingleAsync(routing =>
             routing.ChargeTypeId == seed.ChargeTypeId && routing.SpaceId == null);
         Assert.Equal(seed.StoreBId, general.StoreId);
+        Assert.Equal(seed.StoreBId, await service.GetDefaultStoreIdAsync(new GetDefaultPaymentStoreInput(seed.ChargeTypeId)));
+        Assert.True(await service.HasUsableDefaultAsync(new CheckUsableDefaultPaymentStoreInput(seed.ChargeTypeId)));
 
         var managementData = await service.GetManagementDataAsync(new());
         Assert.Contains(managementData.Routings.Items, item => item.Id == general.Id);
@@ -59,7 +62,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         Assert.Contains(managementData.Stores, item => item.Id == seed.StoreAId);
 
         var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.SpaceId == seed.SpaceId);
-        await service.DeactivateOverrideAsync(unitOverride.Id);
+        await service.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(unitOverride.Id));
         await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreBId));
 
         var unitHistory = await _context.PaymentStoreRoutings.IgnoreQueryFilters()
@@ -71,7 +74,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         Assert.True(unitHistory[1].IsActive);
         Assert.False(unitHistory[0].IsDeleted);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DeactivateOverrideAsync(general.Id));
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(general.Id)));
         Assert.Equal("PAYMENT_ROUTING_DEFAULT_CANNOT_DEACTIVATE", exception.Code);
     }
 
@@ -82,7 +85,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var service = CreateService();
         await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreAId));
         var unitOverride = await _context.PaymentStoreRoutings.SingleAsync(routing => routing.SpaceId == seed.SpaceId);
-        await service.DeactivateOverrideAsync(unitOverride.Id);
+        await service.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(unitOverride.Id));
 
         var defaultView = await service.GetManagementDataAsync(new());
         Assert.DoesNotContain(defaultView.Routings.Items, item => item.Id == unitOverride.Id);
@@ -203,13 +206,13 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var missingSpace = await Assert.ThrowsAsync<BusinessException>(() =>
             scoped.UpsertAsync(new(seed.ChargeTypeId, int.MaxValue, seed.StoreAId)));
         var deactivate = await Assert.ThrowsAsync<BusinessException>(() =>
-            scoped.DeactivateOverrideAsync(otherRouting.Id));
+            scoped.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(otherRouting.Id)));
 
         Assert.Equal(ErrorType.NotFound, save.ErrorType);
         Assert.Equal(missingSpace.Message, save.Message);
         Assert.Equal(missingSpace.Code, save.Code);
         Assert.Equal(ErrorType.NotFound, deactivate.ErrorType);
-        Assert.Null(await scoped.GetOverrideChargeTypeIdAsync(otherRouting.Id));
+        Assert.Null(await scoped.GetOverrideChargeTypeIdAsync(new GetPaymentStoreOverrideChargeTypeInput(otherRouting.Id)));
         Assert.True((await _context.PaymentStoreRoutings.AsNoTracking().SingleAsync(item => item.Id == otherRouting.Id)).IsActive);
     }
 
@@ -227,13 +230,13 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var save = await Assert.ThrowsAsync<BusinessException>(() =>
             scoped.UpsertAsync(new(seed.ChargeTypeId, null, seed.StoreBId)));
         var deactivate = await Assert.ThrowsAsync<BusinessException>(() =>
-            scoped.DeactivateOverrideAsync(general.Id));
+            scoped.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(general.Id)));
         await scoped.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreBId));
 
         Assert.Equal(ErrorType.Forbidden, save.ErrorType);
         Assert.Equal(PaymentRoutingErrorCodes.GeneralRequiresGlobalAccess, save.Code);
         Assert.Equal(ErrorType.Forbidden, deactivate.ErrorType);
-        Assert.Equal(seed.ChargeTypeId, await scoped.GetOverrideChargeTypeIdAsync(general.Id));
+        Assert.Equal(seed.ChargeTypeId, await scoped.GetOverrideChargeTypeIdAsync(new GetPaymentStoreOverrideChargeTypeInput(general.Id)));
         Assert.Equal(seed.StoreAId, (await _context.PaymentStoreRoutings.AsNoTracking().SingleAsync(item => item.Id == general.Id)).StoreId);
         Assert.Contains(await _context.PaymentStoreRoutings.AsNoTracking().ToListAsync(),
             item => item.SpaceId == seed.SpaceId && item.IsActive && item.StoreId == seed.StoreBId);
@@ -247,8 +250,8 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         await service.UpsertAsync(new(seed.ChargeTypeId, seed.SpaceId, seed.StoreAId));
         var routing = await _context.PaymentStoreRoutings.SingleAsync(item => item.SpaceId == seed.SpaceId);
 
-        Assert.Equal(seed.ChargeTypeId, await service.GetOverrideChargeTypeIdAsync(routing.Id));
-        Assert.Equal(seed.ChargeTypeId, await service.DeactivateOverrideAsync(routing.Id));
+        Assert.Equal(seed.ChargeTypeId, await service.GetOverrideChargeTypeIdAsync(new GetPaymentStoreOverrideChargeTypeInput(routing.Id)));
+        Assert.Equal(seed.ChargeTypeId, await service.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(routing.Id)));
     }
 
     private sealed class NoOpScopeCacheInvalidator : IPermissionScopeCacheInvalidator
@@ -345,7 +348,7 @@ public sealed class PaymentStoreRoutingManagementTests : IDisposable
         var upsert = await Assert.ThrowsAsync<BusinessException>(
             () => service.UpsertAsync(new KiraTakip.Models.Dtos.PaymentStoreRouting.UpsertPaymentStoreRoutingInput(1, null, 1)));
         var deactivate = await Assert.ThrowsAsync<BusinessException>(
-            () => service.DeactivateOverrideAsync(1));
+            () => service.DeactivateOverrideAsync(new DeactivatePaymentStoreOverrideInput(1)));
 
         Assert.Equal(OnlinePaymentFeature.DisabledCode, upsert.Code);
         Assert.Equal(OnlinePaymentFeature.DisabledCode, deactivate.Code);

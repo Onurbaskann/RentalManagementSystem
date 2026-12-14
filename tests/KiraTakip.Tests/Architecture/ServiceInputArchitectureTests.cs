@@ -25,6 +25,7 @@ public class ServiceInputArchitectureTests
         "Identity.IUserPermissionCacheInvalidator",
         "Identity.IUserSecurityService",
         "Leases.ILeaseApplicationRules",
+        "Leases.ILeaseApproverPolicy",
         "Notifications.IMailService",
         "Notifications.ISmtpConfigurationValidator",
         "Payments.IOnlinePaymentBusinessRules",

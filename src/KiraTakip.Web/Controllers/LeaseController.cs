@@ -222,6 +222,8 @@ public partial class LeaseController(
 
         var actorUserId = CurrentActorUserId();
         var isOwner = string.Equals(draft.OwnerUserId, actorUserId, StringComparison.Ordinal);
+        var isDraftApprover = draft.Status == LeaseStatus.Draft
+            && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Approve);
         var groupLink = await leaseGroupService.GetLinkByLeaseIdAsync(new GetLeaseGroupLinkByLeaseIdInput(id));
         var model = new LeaseDraftViewModel
         {
@@ -248,11 +250,11 @@ public partial class LeaseController(
             UpdatedAt = draft.UpdatedAt,
             LatestRevision = draft.LatestRevision,
             ReviewHistory = await leaseService.GetReviewHistoryAsync(new GetLeaseReviewHistoryInput(id)),
-            CanEdit = isOwner && await permissionService.HasPermissionAsync(
-                draft.Status == LeaseStatus.RevisionRequested
-                    ? PermissionCatalog.Lease.ResubmitRevision
-                    : PermissionCatalog.Lease.UpdateDraft),
-            CanUploadDocument = isOwner && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UploadDraftDocument),
+            CanEdit = draft.Status == LeaseStatus.RevisionRequested
+                ? isOwner && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.ResubmitRevision)
+                : (isOwner || isDraftApprover) && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdateDraft),
+            CanUploadDocument = (isOwner || isDraftApprover)
+                && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.UploadDraftDocument),
             CanApprove = draft.Status == LeaseStatus.Draft && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.Approve),
             CanRequestRevision = draft.Status == LeaseStatus.Draft && await permissionService.HasPermissionAsync(PermissionCatalog.Lease.RequestRevision),
             CanDelete = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.DeleteDraft),

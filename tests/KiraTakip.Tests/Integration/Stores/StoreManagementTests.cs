@@ -100,7 +100,7 @@ public sealed class StoreManagementTests : IDisposable
         var account = await _context.StoreAccounts.SingleAsync(item => item.StoreId == storeId);
 
         _timeProvider.Advance(TimeSpan.FromMinutes(30));
-        await service.DeactivateAccountAsync(storeId, account.Id);
+        await service.DeactivateAccountAsync(new DeactivateStoreAccountInput(storeId, account.Id));
 
         var stored = await _context.StoreAccounts.SingleAsync(item => item.Id == account.Id);
         Assert.False(stored.IsActive);
@@ -115,8 +115,8 @@ public sealed class StoreManagementTests : IDisposable
         var storeId = await service.CreateAsync(new CreateStoreInput("Pasif Mağaza", null, true));
         await service.ReplaceAccountAsync(AccountInput(storeId, "merchant-passive", "secret"));
 
-        var isActive = await service.ToggleStatusAsync(storeId);
-        var detail = await service.GetDetailAsync(storeId);
+        var isActive = await service.ToggleStatusAsync(new ToggleStoreStatusInput(storeId));
+        var detail = await service.GetDetailAsync(new GetStoreDetailInput(storeId));
 
         Assert.False(isActive);
         Assert.NotNull(detail);
@@ -199,11 +199,11 @@ public sealed class StoreManagementTests : IDisposable
         var writes = new Func<Task>[]
         {
             () => service.CreateAsync(new CreateStoreInput("Kapalı Mağaza", null, true)),
-            () => service.UpdateAsync(store.Id, new UpdateStoreInput("Kapalı Mağaza", null, true)),
-            () => service.ToggleStatusAsync(store.Id),
+            () => service.UpdateAsync(new UpdateStoreInput(store.Id, "Kapalı Mağaza", null, true)),
+            () => service.ToggleStatusAsync(new ToggleStoreStatusInput(store.Id)),
             () => service.ReplaceAccountAsync(new CreateStoreAccountVersionInput(
                 store.Id, PaymentProviderCodes.Paratika, CurrencyCodes.Try, "merchant", "user", "secret")),
-            () => service.DeactivateAccountAsync(store.Id, 0)
+            () => service.DeactivateAccountAsync(new DeactivateStoreAccountInput(store.Id, 0))
         };
 
         foreach (var write in writes)

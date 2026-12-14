@@ -93,11 +93,12 @@ public record LeaseOwnerContextDto(int TenantId, IReadOnlyList<string> SpacePath
 
 public record LeasePricingIdentityDto(int SpaceId, int TenantId);
 
-// Taslak/revizyon aşamasındaki sözleşmenin belge yükleme bağlamı: sahibi (CreatedBy), kiracı ve alan yolları.
+// Taslak/revizyon aşamasındaki sözleşmenin belge yükleme bağlamı: sahibi (CreatedBy), kiracı, alan yolları ve durum.
 public record LeaseDraftUploadContextDto(
     string OwnerUserId,
     int TenantId,
-    IReadOnlyList<string> SpacePaths);
+    IReadOnlyList<string> SpacePaths,
+    LeaseStatus Status);
 
 public record ExtendLeaseInput(
     int LeaseId,

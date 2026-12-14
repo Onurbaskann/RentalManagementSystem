@@ -35,11 +35,13 @@ public enum DocumentOperation
     UploadLeaseDraft
 }
 
-// Politikanın verdiği sonuç: işlem için izinli sahip türleri ve kiracı kullanıcıda TenantId.
+// Politikanın verdiği sonuç: işlem için izinli sahip türleri, kiracı kullanıcıda TenantId ve
+// taslak belge yüklemede kullanıcının sözleşme onaylayıcısı olup olmadığı.
 // Alan kapsamı burada taşınmaz; DocumentService reader'dan okur.
 public record DocumentAccessContext(
     IReadOnlyList<DocumentOwnerType> AllowedOwnerTypes,
-    int? TenantId = null);
+    int? TenantId = null,
+    bool IsLeaseApprover = false);
 
 public record GetDocumentsForOwnersInput(
     DocumentOwnerType OwnerType,

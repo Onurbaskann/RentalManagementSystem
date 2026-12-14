@@ -1,6 +1,7 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
+using KiraTakip.Models.Dtos.PaymentStoreRouting;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
@@ -36,17 +37,30 @@ public sealed class PaymentStoreResolverTests : IDisposable
         var seed = await SeedScenarioAsync();
         var resolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
-        var a101 = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitA101Id);
-        var a102 = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitA102Id);
-        var b101 = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitB101Id);
-        var b102 = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitB102Id);
-        var other = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitOtherId);
+        var a101 = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitA101Id));
+        var a102 = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitA102Id));
+        var b101 = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitB101Id));
+        var b102 = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitB102Id));
+        var other = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitOtherId));
+        var general = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, null));
 
         Assert.Equal((seed.StoreAId, seed.UnitA101Id), (a101.StoreId, a101.MatchedSpaceId));
         Assert.Equal((seed.StoreBId, seed.UnitA102Id), (a102.StoreId, a102.MatchedSpaceId));
         Assert.Equal((seed.StoreBId, seed.UnitB101Id), (b101.StoreId, b101.MatchedSpaceId));
         Assert.Equal((seed.StoreCId, seed.PropertyBId), (b102.StoreId, b102.MatchedSpaceId));
         Assert.Equal((seed.StoreAId, (int?)null), (other.StoreId, other.MatchedSpaceId));
+        Assert.Equal((seed.StoreAId, (int?)null), (general.StoreId, general.MatchedSpaceId));
+        Assert.Null(general.SpaceId);
+    }
+
+    [Fact]
+    public async Task Resolve_GeneralRouting_ForwardsCancellationToken()
+    {
+        var resolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
+        var canceled = new CancellationToken(canceled: true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            resolver.ResolveAsync(new ResolvePaymentStoreInput(1, null), canceled));
     }
 
     [Fact]
@@ -59,7 +73,7 @@ public sealed class PaymentStoreResolverTests : IDisposable
         var resolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitB101Id));
+            resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitB101Id)));
 
         Assert.Equal("PAYMENT_ROUTING_STORE_INACTIVE", exception.Code);
     }
@@ -73,15 +87,15 @@ public sealed class PaymentStoreResolverTests : IDisposable
         await _context.SaveChangesAsync();
         var resolver = new PaymentStoreResolver(new PaymentStoreRoutingRepository(_context));
 
-        var resolved = await resolver.ResolveAsync(seed.ChargeTypeId, seed.UnitOtherId);
+        var resolved = await resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, seed.UnitOtherId));
         Assert.Equal(seed.StoreAId, resolved.StoreId);
 
         var missingRouting = await Assert.ThrowsAsync<BusinessException>(() =>
-            resolver.ResolveAsync(int.MaxValue, seed.UnitOtherId));
+            resolver.ResolveAsync(new ResolvePaymentStoreInput(int.MaxValue, seed.UnitOtherId)));
         Assert.Equal("PAYMENT_ROUTING_NOT_FOUND", missingRouting.Code);
 
         var missingUnit = await Assert.ThrowsAsync<BusinessException>(() =>
-            resolver.ResolveAsync(seed.ChargeTypeId, int.MaxValue));
+            resolver.ResolveAsync(new ResolvePaymentStoreInput(seed.ChargeTypeId, int.MaxValue)));
         Assert.Equal("PAYMENT_ROUTING_SPACE_NOT_FOUND", missingUnit.Code);
     }
 

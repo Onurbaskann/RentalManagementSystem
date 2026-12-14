@@ -25,8 +25,8 @@ public class StoreService(
     public Task<PagedResult<StoreListItemDto>> GetPagedListAsync(TableQuery query)
         => storeRepository.GetPagedListAsync(query);
 
-    public Task<StoreDetailDto?> GetDetailAsync(int id)
-        => storeRepository.GetDetailAsync(id);
+    public Task<StoreDetailDto?> GetDetailAsync(GetStoreDetailInput input)
+        => storeRepository.GetDetailAsync(input.StoreId);
 
     public async Task<int> CreateAsync(CreateStoreInput input)
     {
@@ -53,10 +53,10 @@ public class StoreService(
         return store.Id;
     }
 
-    public async Task UpdateAsync(int id, UpdateStoreInput input)
+    public async Task UpdateAsync(UpdateStoreInput input)
     {
         operationalPolicyProvider.EnsureOnlinePaymentEnabled();
-        var store = await businessRules.GetStoreAsync(id);
+        var store = await businessRules.GetStoreAsync(input.StoreId);
         ValidateStoreInput(input.Name, input.Description);
         var name = input.Name.Trim();
         var code = CodeSlugger.ToRequiredCode(
@@ -64,7 +64,7 @@ public class StoreService(
             StoreInputRules.CodeMaxLength,
             nameof(input.Name),
             "Store.NameProducesEmptyCode");
-        await businessRules.EnsureCodeAvailableAsync(code, id);
+        await businessRules.EnsureCodeAvailableAsync(code, input.StoreId);
 
         store.Name = name;
         store.Code = code;
@@ -74,10 +74,10 @@ public class StoreService(
         await SaveWithUniqueConflictAsync(FieldRules.NameProducesExistingCodeMessage, "STORE_CODE_EXISTS");
     }
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<bool> ToggleStatusAsync(ToggleStoreStatusInput input)
     {
         operationalPolicyProvider.EnsureOnlinePaymentEnabled();
-        var store = await businessRules.GetStoreAsync(id);
+        var store = await businessRules.GetStoreAsync(input.StoreId);
         store.IsActive = !store.IsActive;
         await unitOfWork.SaveChangesAsync();
         return store.IsActive;
@@ -122,10 +122,10 @@ public class StoreService(
             "STORE_ACTIVE_ACCOUNT_EXISTS");
     }
 
-    public async Task DeactivateAccountAsync(int storeId, int accountId)
+    public async Task DeactivateAccountAsync(DeactivateStoreAccountInput input)
     {
         operationalPolicyProvider.EnsureOnlinePaymentEnabled();
-        var account = await businessRules.GetActiveAccountAsync(storeId, accountId);
+        var account = await businessRules.GetActiveAccountAsync(input.StoreId, input.AccountId);
         account.IsActive = false;
         account.ValidUntil = clock.Now;
         await unitOfWork.SaveChangesAsync();

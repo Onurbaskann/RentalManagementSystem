@@ -3,6 +3,16 @@ using KiraTakip.Models.Dtos.Space;
 
 namespace KiraTakip.Models.Dtos.PaymentStoreRouting;
 
+public sealed record ResolvePaymentStoreInput(int ChargeTypeId, int? SpaceId);
+
+public sealed record DeactivatePaymentStoreOverrideInput(int RoutingId);
+
+public sealed record GetPaymentStoreOverrideChargeTypeInput(int RoutingId);
+
+public sealed record GetDefaultPaymentStoreInput(int ChargeTypeId);
+
+public sealed record CheckUsableDefaultPaymentStoreInput(int ChargeTypeId);
+
 public record UpsertPaymentStoreRoutingInput(
     int ChargeTypeId,
     int? SpaceId,

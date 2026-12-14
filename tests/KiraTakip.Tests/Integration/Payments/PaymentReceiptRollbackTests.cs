@@ -254,9 +254,8 @@ public sealed class PaymentReceiptRollbackTests(DatabaseFixture fixture)
 
 internal sealed class FixedPaymentStoreResolver(int storeId, int storeAccountId) : IPaymentStoreResolver
 {
-    public Task<ResolvedPaymentStoreAccountDto> ResolveAsync(
-        int chargeTypeId, int? spaceId, CancellationToken cancellationToken = default)
+    public Task<ResolvedPaymentStoreAccountDto> ResolveAsync(ResolvePaymentStoreInput input, CancellationToken cancellationToken = default)
         => Task.FromResult(new ResolvedPaymentStoreAccountDto(
-            0, spaceId, chargeTypeId, spaceId, storeId, storeAccountId,
+            0, input.SpaceId, input.ChargeTypeId, input.SpaceId, storeId, storeAccountId,
             PaymentProviderCodes.Paratika, CurrencyCodes.Try));
 }

@@ -5,10 +5,10 @@ namespace KiraTakip.Services.Interfaces.Payments;
 public interface IStoreService
 {
     Task<PagedResult<StoreListItemDto>> GetPagedListAsync(TableQuery query);
-    Task<StoreDetailDto?> GetDetailAsync(int id);
+    Task<StoreDetailDto?> GetDetailAsync(GetStoreDetailInput input);
     Task<int> CreateAsync(CreateStoreInput input);
-    Task UpdateAsync(int id, UpdateStoreInput input);
-    Task<bool> ToggleStatusAsync(int id);
+    Task UpdateAsync(UpdateStoreInput input);
+    Task<bool> ToggleStatusAsync(ToggleStoreStatusInput input);
     Task ReplaceAccountAsync(CreateStoreAccountVersionInput input);
-    Task DeactivateAccountAsync(int storeId, int accountId);
+    Task DeactivateAccountAsync(DeactivateStoreAccountInput input);
 }
