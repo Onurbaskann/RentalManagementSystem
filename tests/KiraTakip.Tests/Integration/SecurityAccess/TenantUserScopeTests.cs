@@ -362,7 +362,8 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
         }
 
         var input = new SendInitialTenantRepresentativeInput(
-            f.Tenant.Id, $"ilk-{Guid.NewGuid():N}@test.local", "İlk Temsilci", "access-actor");
+            f.Tenant.Id, $"ilk-{Guid.NewGuid():N}@test.local", "İlk Temsilci", "access-actor",
+            CanInviteInitialRepresentative: true);
 
         foreach (var (_, scope, user) in f.NarrowA1Actors)
         {
@@ -370,6 +371,12 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
                 () => Service(scope, user).TrySendInitialRepresentativeInvitationAsync(input),
                 ErrorType.Forbidden, "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
         }
+        Assert.Empty(_invitations.Sent);
+
+        await ScopeAssert.RejectsAsync(
+            () => Service(f.Matrix.ScopeGlobal(), new AccessUserContext())
+                .TrySendInitialRepresentativeInvitationAsync(input with { CanInviteInitialRepresentative = false }),
+            ErrorType.Forbidden, "TENANT_INITIAL_INVITATION_NOT_PERMITTED");
         Assert.Empty(_invitations.Sent);
 
         var result = await Service(f.Matrix.ScopeGlobal(), new AccessUserContext())

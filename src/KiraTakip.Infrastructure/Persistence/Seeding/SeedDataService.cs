@@ -2886,6 +2886,7 @@ public class SeedDataService(
         ctx.Reservations.RemoveRange(ctx.Reservations.IgnoreQueryFilters());
         ctx.RezervasyonTarifeler.RemoveRange(ctx.RezervasyonTarifeler.IgnoreQueryFilters());
 
+        ctx.ChargeLineItemDetails.RemoveRange(ctx.ChargeLineItemDetails.IgnoreQueryFilters());
         ctx.ChargeLineItems.RemoveRange(ctx.ChargeLineItems.IgnoreQueryFilters());
         ctx.Charges.RemoveRange(ctx.Charges.IgnoreQueryFilters());
 
@@ -3112,6 +3113,7 @@ public class SeedDataService(
             PermissionCatalog.PreAllocation.Cancel,
             PermissionCatalog.Tenant.Module,
             PermissionCatalog.Tenant.Create,
+            PermissionCatalog.Tenant.InviteInitialRepresentative,
             PermissionCatalog.Tenant.Edit,
             PermissionCatalog.Lease.Module,
             PermissionCatalog.Lease.Create,

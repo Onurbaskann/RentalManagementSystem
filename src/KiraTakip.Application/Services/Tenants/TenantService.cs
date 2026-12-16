@@ -65,6 +65,12 @@ public class TenantService(
     {
         EnsureCanCreate();
 
+        Guard.InvalidField(
+            input.InitialInvitationRequested && !input.CanInviteInitialRepresentative,
+            "InitialRepresentativeEmail",
+            "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
+            "Tenant.InitialInvitationNotPermitted");
+
         TenantInputGuards.EnsureTenantNo(input.TenantNo);
         TenantInputGuards.EnsureFields(
             input.Name, input.TaxNo, input.TaxOffice, input.Phone, input.Email, input.Address);

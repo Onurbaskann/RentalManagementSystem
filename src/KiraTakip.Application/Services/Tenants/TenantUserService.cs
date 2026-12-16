@@ -246,6 +246,10 @@ public class TenantUserService(
             !scopeReader.GlobalAccess,
             "İlk yetkili davetini yalnızca tüm alanlara erişimi olan kullanıcılar gönderebilir.",
             "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
+        Guard.Forbidden(
+            !input.CanInviteInitialRepresentative,
+            "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
+            "TENANT_INITIAL_INVITATION_NOT_PERMITTED");
 
         try
         {

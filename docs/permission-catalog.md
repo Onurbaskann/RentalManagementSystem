@@ -56,6 +56,7 @@ Rol seed'i: "Tesis ve Operasyon Sorumlusu" dört izni de alır; Finans rolü alm
 | `Kiraci.View` | Kiracı listele/detay |
 | `Kiraci.Create` | Kiracı ekle |
 | `Kiraci.Edit` | Kiracı düzenle |
+| `Internal.Tenant.InviteInitialRepresentative` | Kiracı oluştururken (`POST Tenant/Create`) ilk firma yetkilisine Firma Yetkilisi rolüyle davet gönderme — endpoint değil alan düzeyinde izin; yetkisiz kullanıcı davet kartını görmez, e-posta gönderirse kiracı oluşturulmadan reddedilir; tüm alanlara erişim şartı ayrıca geçerli. Yeni izin (önceden `Tenant.Create` yetiyordu); seed'de `Tenant.Create` sahibi role verilir, mevcut DB'lerde `Tenant.Create` sahiplerine SQL ile eklenir |
 
 ## Sözleşme
 

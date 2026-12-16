@@ -10,6 +10,7 @@ public static class PermissionTreePickerViewModelFactory
         "Terminate",
         "OverrideRate",
         "EditBilledArea",
+        "InviteInitialRepresentative",
         "Approve",
         "Reject"
     ];

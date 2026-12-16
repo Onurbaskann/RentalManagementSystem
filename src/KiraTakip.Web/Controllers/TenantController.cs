@@ -80,7 +80,8 @@ public class TenantController(
     {
         var viewModel = new TenantFormViewModel
         {
-            TenantNo = await tenantService.GenerateTenantNoAsync()
+            TenantNo = await tenantService.GenerateTenantNoAsync(),
+            CanInviteInitialRepresentative = await CanInviteInitialRepresentativeAsync()
         };
         await PopulateTenantFormOptionsAsync(viewModel);
 
@@ -91,6 +92,7 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Create)]
     public async Task<IActionResult> Create(TenantFormViewModel viewModel)
     {
+        viewModel.CanInviteInitialRepresentative = await CanInviteInitialRepresentativeAsync();
         await PopulateDocumentTypesAsync(viewModel);
 
         if (!ModelState.IsValid)
@@ -137,7 +139,8 @@ public class TenantController(
                     result.TenantId,
                     viewModel.InitialRepresentativeEmail,
                     viewModel.InitialRepresentativeFullName,
-                    currentUserContext.UserId!));
+                    currentUserContext.UserId!,
+                    viewModel.CanInviteInitialRepresentative));
 
             if (!invitationResult.Sent)
             {
@@ -226,6 +229,9 @@ public class TenantController(
             .ToList();
     }
 
+    private Task<bool> CanInviteInitialRepresentativeAsync()
+        => permissionService.HasPermissionAsync(PermissionCatalog.Tenant.InviteInitialRepresentative);
+
     private async Task PopulateDocumentTypesAsync(TenantFormViewModel viewModel)
     {
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
@@ -247,7 +253,9 @@ public class TenantController(
             viewModel.Address,
             viewModel.TenantCategoryId!.Value,
             viewModel.SectorId,
-            documents);
+            documents,
+            InitialInvitationRequested: !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail),
+            CanInviteInitialRepresentative: viewModel.CanInviteInitialRepresentative);
 
     private static UpdateTenantInput ToUpdateInput(
         int id,

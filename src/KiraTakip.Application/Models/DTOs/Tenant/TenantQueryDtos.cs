@@ -20,7 +20,9 @@ public record CreateTenantInput(
     string? Address,
     int TenantCategoryId,
     int? SectorId,
-    IReadOnlyList<TenantDocumentUploadInput> Documents);
+    IReadOnlyList<TenantDocumentUploadInput> Documents,
+    bool InitialInvitationRequested = false,
+    bool CanInviteInitialRepresentative = false);
 
 public record TenantDocumentUploadInput(
     int DocumentTypeId,

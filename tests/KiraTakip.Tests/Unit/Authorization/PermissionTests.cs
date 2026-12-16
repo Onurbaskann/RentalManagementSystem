@@ -189,6 +189,22 @@ public class PermissionTests
     }
 
     [Fact]
+    public void PermissionCatalog_InviteInitialRepresentative_IsInternalOnlyWithDisplayName()
+    {
+        var tenantModule = Assert.Single(
+            PermissionCatalog.AllModules,
+            module => module.Path == PermissionCatalog.Tenant.Module);
+
+        Assert.Equal("Internal.Tenant.InviteInitialRepresentative", PermissionCatalog.Tenant.InviteInitialRepresentative);
+        Assert.Contains(PermissionCatalog.Tenant.InviteInitialRepresentative, tenantModule.Actions);
+        Assert.Contains(PermissionCatalog.Tenant.InviteInitialRepresentative, PermissionCatalog.InternalAll);
+        Assert.DoesNotContain(PermissionCatalog.Tenant.InviteInitialRepresentative, PermissionCatalog.TenantAll);
+        Assert.Equal(
+            "İlk Yetkili Daveti",
+            Assert.Single(tenantModule.ActionDefinitions, x => x.Path == PermissionCatalog.Tenant.InviteInitialRepresentative).DisplayName);
+    }
+
+    [Fact]
     public void PermissionCatalog_EditBilledArea_IsInternalOnlyWithDisplayName()
     {
         var leaseModule = Assert.Single(

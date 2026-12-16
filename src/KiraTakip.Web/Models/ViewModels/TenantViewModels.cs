@@ -1,6 +1,7 @@
 ﻿using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Common;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
@@ -32,6 +33,8 @@ public class TenantFormViewModel
     public string? InitialRepresentativeEmail { get; set; }
 
     public string? InitialRepresentativeFullName { get; set; }
+    [BindNever]
+    public bool CanInviteInitialRepresentative { get; set; }
     public List<CategoryListItemDto> TenantCategories { get; set; } = [];
     public List<CategoryListItemDto> Sectors { get; set; } = [];
     public List<DocumentType> DocumentTypes { get; set; } = [];

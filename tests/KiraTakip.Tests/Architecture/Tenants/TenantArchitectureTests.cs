@@ -418,6 +418,59 @@ public class TenantTransactionTests
     }
 
     [Fact]
+    public async Task Create_RejectsInitialInvitationWithoutPermissionBeforeCreatingTenant()
+    {
+        await using var context = _fixture.CreateContext();
+        var category = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Tenant && item.IsActive);
+        var unitOfWork = new UnitOfWork(context);
+        var service = new TenantService(
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new CategoryRepository(context),
+            unitOfWork,
+            new DocumentService(
+                new DocumentRepository(context),
+                new DocumentContentRepository(context),
+                new DocumentTypeRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
+                new LeaseRepository(context, TestBusinessClock.Create()),
+                new PaymentAllocationRepository(context),
+                new PaymentTestDocumentAccessPolicy(),
+                TestScopes.Global(),
+                new PaymentTestUserContext(),
+                unitOfWork, TestBusinessClock.Create()),
+            new SqlServerUniqueConstraintViolationDetector(),
+            TestScopes.Global(),
+            new PaymentTestUserContext(), TestBusinessClock.Create());
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var tenantNo = $"IV-{suffix}";
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
+            new CreateTenantInput(
+                tenantNo,
+                $"Davet Kiracı {suffix}",
+                null,
+                null,
+                null,
+                null,
+                "5551112233",
+                $"davet-{suffix}@test.local",
+                null,
+                category.Id,
+                null,
+                [],
+                InitialInvitationRequested: true,
+                CanInviteInitialRepresentative: false)));
+
+        Assert.Equal("InitialRepresentativeEmail", exception.Field);
+        context.ChangeTracker.Clear();
+        Assert.False(await context.Tenants
+            .IgnoreQueryFilters()
+            .AnyAsync(tenant => tenant.TenantNo == tenantNo));
+    }
+
+    [Fact]
     public async Task Create_RollsBackTenantWhenDocumentUploadFails()
     {
         await using var context = _fixture.CreateContext();

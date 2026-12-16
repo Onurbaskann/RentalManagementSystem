@@ -60,7 +60,8 @@ public record SendInitialTenantRepresentativeInput(
     int TenantId,
     string Email,
     string? FullName,
-    string InvitedByUserId);
+    string InvitedByUserId,
+    bool CanInviteInitialRepresentative);
 
 public record InitialTenantInvitationResultDto(bool Sent, string? Error);
 

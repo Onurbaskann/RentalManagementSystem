@@ -64,7 +64,8 @@ public static class PermissionCatalog
         public const string Create = "Internal.Tenant.Create";
         public const string Edit   = "Internal.Tenant.Edit";
         public const string Delete = "Internal.Tenant.Delete";
-        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Delete, "Sil")];
+        public const string InviteInitialRepresentative = "Internal.Tenant.InviteInitialRepresentative";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Delete, "Sil"), new(InviteInitialRepresentative, "İlk Yetkili Daveti")];
     }
 
     public static class Lease
@@ -396,7 +397,7 @@ public static class PermissionCatalog
         Space.Module, Space.Create, Space.Edit, Space.Deactivate, Space.Activate, Space.Delete,
         Space.EditRate, Space.EditAddress, Space.EditAttributes,
         PreAllocation.Module, PreAllocation.Create, PreAllocation.Extend, PreAllocation.Cancel,
-        Tenant.Module, Tenant.Create, Tenant.Edit, Tenant.Delete,
+        Tenant.Module, Tenant.Create, Tenant.Edit, Tenant.Delete, Tenant.InviteInitialRepresentative,
         Lease.Module, Lease.Create, Lease.Edit, Lease.Extend, Lease.Terminate, Lease.OverrideRate,
         Lease.Approve, Lease.RequestRevision, Lease.DeleteDraft,
         Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate, Lease.EditBilledArea,
