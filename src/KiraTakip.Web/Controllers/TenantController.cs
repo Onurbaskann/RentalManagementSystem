@@ -32,6 +32,9 @@ public class TenantController(
     ISectorService sectorService,
     ICurrentUserPermissionService permissionService) : Controller
 {
+    private const string CreateViewName = "Create";
+    private const string EditViewName = "Edit";
+
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
@@ -44,8 +47,8 @@ public class TenantController(
             Tenants = tenants,
             Query = query,
             CanCreate = tenantService.CanCreate()
-                && await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Create),
-            CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Edit)
+                && await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save),
+            CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save)
         });
     }
 
@@ -74,9 +77,9 @@ public class TenantController(
         });
     }
 
-    [HttpGet("Create")]
+    [HttpGet("Form")]
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Form()
     {
         var viewModel = new TenantFormViewModel
         {
@@ -85,46 +88,76 @@ public class TenantController(
         };
         await PopulateTenantFormOptionsAsync(viewModel);
 
-        return View(viewModel);
+        return View(CreateViewName, viewModel);
     }
 
-    [HttpPost("Create")]
-    [Authorize(Policy = PermissionCatalog.Tenant.Create)]
-    public async Task<IActionResult> Create(TenantFormViewModel viewModel)
+    [HttpGet("Form/{id}")]
+    [Authorize(Policy = PermissionCatalog.Tenant.Module)]
+    public async Task<IActionResult> Form(int id)
     {
+        var tenant = await tenantService.GetDetailsAsync(new GetTenantDetailsInput(id));
+
+        var viewModel = new TenantFormViewModel
+        {
+            Id = tenant.Id,
+            Type = tenant.Type,
+            TenantNo = tenant.TenantNo,
+            Name = tenant.Name,
+            TradeRegistryNo = tenant.TradeRegistryNo,
+            TaxNo = tenant.TaxNo,
+            TaxOffice = tenant.TaxOffice,
+            MersisNo = tenant.MersisNo,
+            Phone = tenant.Phone,
+            Email = tenant.Email,
+            Address = tenant.Address,
+            TenantCategoryId = tenant.TenantCategoryId,
+            SectorId = tenant.SectorId
+        };
+        await PopulateTenantFormOptionsAsync(viewModel);
+
+        return View(EditViewName, viewModel);
+    }
+
+    [HttpPost("Save")]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCatalog.Tenant.Save)]
+    public async Task<IActionResult> Save(TenantFormViewModel viewModel)
+    {
+        var viewName = viewModel.Id.HasValue ? EditViewName : CreateViewName;
         viewModel.CanInviteInitialRepresentative = await CanInviteInitialRepresentativeAsync();
 
         if (!ModelState.IsValid)
         {
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewModel);
+            return View(viewName, viewModel);
         }
 
-        var documents = (await UploadedDocumentFiles.ReadAsync(Request))
-            .Select(file => new TenantDocumentUploadInput(file.DocumentTypeId, file.FileName, file.ContentType, file.Content))
-            .ToList();
+        var documents = viewModel.Id.HasValue
+            ? []
+            : (await UploadedDocumentFiles.ReadAsync(Request))
+                .Select(file => new TenantDocumentUploadInput(file.DocumentTypeId, file.FileName, file.ContentType, file.Content))
+                .ToList();
 
         CreatedTenantDto result;
         try
         {
-            result = await tenantService.CreateAsync(
-                ToCreateInput(viewModel, documents));
+            result = await tenantService.SaveAsync(ToSaveInput(viewModel, documents));
         }
         catch (BusinessValidationException exception)
         {
             ModelState.AddModelError(exception.Field, exception.Message);
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewModel);
+            return View(viewName, viewModel);
         }
         catch (BusinessException exception) when (
             exception.ErrorType is ErrorType.Failure or ErrorType.Conflict)
         {
             ModelState.AddModelError(string.Empty, exception.Message);
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewModel);
+            return View(viewName, viewModel);
         }
 
-        if (!string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail))
+        if (!viewModel.Id.HasValue && !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail))
         {
             var invitationResult = await tenantUserService.TrySendInitialRepresentativeInvitationAsync(
                 new SendInitialTenantRepresentativeInput(
@@ -141,57 +174,6 @@ public class TenantController(
         }
 
         return RedirectToAction(nameof(Details), new { id = result.TenantId });
-    }
-
-    [HttpGet("Edit/{id}")]
-    [Authorize(Policy = PermissionCatalog.Tenant.Module)]
-    public async Task<IActionResult> Edit(int id)
-    {
-        var tenant = await tenantService.GetDetailsAsync(new GetTenantDetailsInput(id));
-
-        var viewModel = new TenantFormViewModel
-        {
-            Id = tenant.Id,
-            TenantNo = tenant.TenantNo,
-            Name = tenant.Name,
-            TradeRegistryNo = tenant.TradeRegistryNo,
-            TaxNo = tenant.TaxNo,
-            TaxOffice = tenant.TaxOffice,
-            MersisNo = tenant.MersisNo,
-            Phone = tenant.Phone,
-            Email = tenant.Email,
-            Address = tenant.Address,
-            TenantCategoryId = tenant.TenantCategoryId,
-            SectorId = tenant.SectorId
-        };
-        await PopulateTenantFormOptionsAsync(viewModel);
-
-        return View(viewModel);
-    }
-
-    [HttpPost("Edit/{id}")]
-    [Authorize(Policy = PermissionCatalog.Tenant.Edit)]
-    public async Task<IActionResult> Edit(int id, TenantFormViewModel viewModel)
-    {
-        if (id != viewModel.Id) return BadRequest();
-
-        if (!ModelState.IsValid)
-        {
-            await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewModel);
-        }
-
-        try
-        {
-            await tenantService.UpdateAsync(ToUpdateInput(id, viewModel));
-        }
-        catch (BusinessValidationException exception)
-        {
-            ModelState.AddModelError(exception.Field, exception.Message);
-            await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewModel);
-        }
-        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost("Delete/{id}")]
@@ -228,10 +210,11 @@ public class TenantController(
             new GetDocumentTypesInput(DocumentOwnerType.Tenant));
     }
 
-    private static CreateTenantInput ToCreateInput(
+    private static SaveTenantInput ToSaveInput(
         TenantFormViewModel viewModel,
         IReadOnlyList<TenantDocumentUploadInput> documents)
         => new(
+            viewModel.Id,
             viewModel.TenantNo,
             viewModel.Name!,
             viewModel.TradeRegistryNo,
@@ -244,22 +227,7 @@ public class TenantController(
             viewModel.TenantCategoryId!.Value,
             viewModel.SectorId,
             documents,
-            InitialInvitationRequested: !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail));
-
-    private static UpdateTenantInput ToUpdateInput(
-        int id,
-        TenantFormViewModel viewModel)
-        => new(
-            id,
-            viewModel.TenantNo,
-            viewModel.Name!,
-            viewModel.TradeRegistryNo,
-            viewModel.TaxNo,
-            viewModel.TaxOffice,
-            viewModel.MersisNo,
-            viewModel.Phone,
-            viewModel.Email,
-            viewModel.Address,
-            viewModel.TenantCategoryId!.Value,
-            viewModel.SectorId);
+            InitialInvitationRequested: !viewModel.Id.HasValue
+                && !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail),
+            Type: viewModel.Type);
 }

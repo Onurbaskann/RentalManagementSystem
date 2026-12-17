@@ -6,14 +6,14 @@
     ViewData["Title"] = Model.Tenant.DisplayName;
     ViewData["UseCentralFeedback"] = true;
     var tenant = Model.Tenant;
-    bool canEdit = await PermissionService.HasPermissionAsync(PermissionCatalog.Tenant.Edit);
+    bool canEdit = await PermissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save);
     bool canDelete = await PermissionService.HasPermissionAsync(PermissionCatalog.Tenant.Delete);
     bool hasLeaseModule = await PermissionService.HasModuleAccessAsync(PermissionCatalog.Lease.Module);
     var tenantControllerName = nameof(KiraTakip.Web.Controllers.TenantController).Replace("Controller", "");
     var leaseControllerName = nameof(KiraTakip.Web.Controllers.LeaseController).Replace("Controller", "");
     var tenantUserControllerName = nameof(KiraTakip.Web.Controllers.AdminTenantUserController).Replace("Controller", "");
     var tenantIndexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Index), tenantControllerName)!;
-    var tenantEditUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Edit), tenantControllerName, new { id = tenant.Id.ToHashId() })!;
+    var tenantEditUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Form), tenantControllerName, new { id = tenant.Id.ToHashId() })!;
     var tenantDeleteUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Delete), tenantControllerName, new { id = tenant.Id.ToHashId() })!;
     var tenantUsersUrl = Url.Action(nameof(KiraTakip.Web.Controllers.AdminTenantUserController.Index), tenantUserControllerName, new { tenantId = tenant.Id.ToHashId() })!;
     var leaseCreateUrl = Url.Action(

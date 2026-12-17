@@ -34,6 +34,8 @@ public static class LeaseErrorCodes
     public const string InvalidDueDateRuleType = "Lease.InvalidDueDateRuleType";
     public const string DuplicateChargeType = "Lease.DuplicateChargeType";
     public const string RegenerationStartDateRequired = "Lease.RegenerationStartDateRequired";
+    public const string RegenerationStartNotPeriodStart = "Lease.RegenerationStartNotPeriodStart";
+    public const string ExtensionEndNotPeriodEnd = "Lease.ExtensionEndNotPeriodEnd";
     public const string RentIncreaseAmountNegative = "RentIncrease.CurrentAmountNegative";
     public const string RentIncreaseAmountTooLarge = "RentIncrease.CurrentAmountTooLarge";
     public const string RentIncreaseInflationRateNegative = "RentIncrease.InflationRateNegative";

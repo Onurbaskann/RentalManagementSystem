@@ -105,7 +105,7 @@ public class CurrentUserPermissionContextTests
     {
         var cache = new TrackingPermissionCache();
         cache.SetUserPermissions("user-A", PermissionCatalog.Space.Module);
-        cache.SetUserPermissions("user-B", PermissionCatalog.Tenant.Module, PermissionCatalog.Tenant.Edit);
+        cache.SetUserPermissions("user-B", PermissionCatalog.Tenant.Module, PermissionCatalog.Tenant.Save);
 
         var httpContext = new DefaultHttpContext
         {
@@ -227,7 +227,7 @@ public class CurrentUserPermissionContextTests
     {
         var cache = new TrackingPermissionCache();
         cache.SetUserPermissions("request-user", PermissionCatalog.Space.Module, PermissionCatalog.Space.Edit);
-        cache.SetUserPermissions("target-user", PermissionCatalog.Tenant.Module, PermissionCatalog.Tenant.Edit);
+        cache.SetUserPermissions("target-user", PermissionCatalog.Tenant.Module, PermissionCatalog.Tenant.Save);
 
         var requestUser = new ClaimsPrincipal(new ClaimsIdentity(new[]
         {
@@ -251,10 +251,10 @@ public class CurrentUserPermissionContextTests
         Assert.False(targetHasPropertyEdit);
 
         // Target user has Tenant.Edit, request user does NOT
-        var requestHasTenantEdit = await service.HasPermissionAsync(requestUser, PermissionCatalog.Tenant.Edit);
+        var requestHasTenantEdit = await service.HasPermissionAsync(requestUser, PermissionCatalog.Tenant.Save);
         Assert.False(requestHasTenantEdit);
 
-        var targetHasTenantEdit = await service.HasPermissionAsync(targetUser, PermissionCatalog.Tenant.Edit);
+        var targetHasTenantEdit = await service.HasPermissionAsync(targetUser, PermissionCatalog.Tenant.Save);
         Assert.True(targetHasTenantEdit);
     }
 

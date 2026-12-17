@@ -82,6 +82,8 @@ public class ServiceInputMapperTests
         Assert.Equal(ImportConstants.MissingMarker, input.TaxOffice);
         Assert.Equal(ImportConstants.MissingMarker, input.Address);
         Assert.Empty(input.Documents);
+        Assert.Null(input.TenantId);
+        Assert.Equal(TenantType.Tuzel, input.Type);
     }
 
     [Theory]

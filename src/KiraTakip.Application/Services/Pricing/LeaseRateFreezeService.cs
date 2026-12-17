@@ -83,7 +83,7 @@ public class LeaseRateFreezeService(
                 lines.Add(resolved == null
                     ? CreateLine(area, type, input.Lease.IsRentFree, null, null, null, null, null, null, null)
                     : CreateLine(area, type, input.Lease.IsRentFree, resolved.Source,
-                        resolved.CalculationMethod, resolved.UnitValue, resolved.KdvRate,
+                        resolved.CalculationMethod, ToPeriodAmount(resolved.UnitValue, input.Lease), resolved.KdvRate,
                         resolved.SourceSpaceId, resolved.SourceSpaceRateId, resolved.SourceRateScheduleId));
             }
         }
@@ -101,6 +101,9 @@ public class LeaseRateFreezeService(
             lines,
             input.Lease.LeaseGroupId != null);
     }
+
+    private static decimal ToPeriodAmount(decimal unitValue, Lease lease)
+        => unitValue * (int)lease.BillingPeriod;
 
     public void ValidateDecisions(LeaseRateFreezePlanDecisionsInput input)
     {

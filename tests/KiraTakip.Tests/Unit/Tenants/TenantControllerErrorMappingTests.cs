@@ -57,7 +57,7 @@ public class TenantControllerErrorMappingTests
 
     private static TenantController CreateController(BusinessValidationException failure)
         => new(
-            Stub<ITenantService>(method => method is "CreateAsync" or "UpdateAsync"
+            Stub<ITenantService>(method => method == "SaveAsync"
                 ? failure
                 : null),
             Stub<ILeaseService>(),
@@ -70,9 +70,9 @@ public class TenantControllerErrorMappingTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
 
-    private static TenantFormViewModel Form() => new()
+    private static TenantFormViewModel Form(int? id = 5) => new()
     {
-        Id = 5,
+        Id = id,
         TenantNo = "KRC-1",
         Name = "Test",
         TaxNo = "1234567890",
@@ -85,12 +85,12 @@ public class TenantControllerErrorMappingTests
     };
 
     [Fact]
-    public async Task Edit_ServiceFieldError_LandsUnderSameFormField()
+    public async Task Save_Edit_ServiceFieldError_LandsUnderSameFormField()
     {
         var failure = new BusinessValidationException("Phone", "Telefon zorunludur.", "Tenant.PhoneRequired");
         var controller = CreateController(failure);
 
-        var result = await controller.Edit(5, Form());
+        var result = await controller.Save(Form());
 
         Assert.IsType<ViewResult>(result);
         Assert.True(controller.ModelState.TryGetValue("Phone", out var entry));
@@ -98,12 +98,12 @@ public class TenantControllerErrorMappingTests
     }
 
     [Fact]
-    public async Task Create_ServiceFieldError_LandsUnderSameFormField()
+    public async Task Save_Create_ServiceFieldError_LandsUnderSameFormField()
     {
         var failure = new BusinessValidationException("TaxOffice", "Vergi Dairesi zorunludur.", "Tenant.TaxOfficeRequired");
         var controller = CreateController(failure);
 
-        var result = await controller.Create(Form());
+        var result = await controller.Save(Form(id: null));
 
         Assert.IsType<ViewResult>(result);
         Assert.True(controller.ModelState.TryGetValue("TaxOffice", out var entry));

@@ -87,13 +87,13 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         return new Seed(category.Id, sector.Id, incomplete.Id, incomplete.TenantNo);
     }
 
-    private static CreateTenantInput ValidCreate(Seed seed) => new(
-        string.Empty, "Test Kiracı", null, NewTaxNo(), "Test VD", null,
+    private static SaveTenantInput ValidCreate(Seed seed) => new(
+        null, string.Empty, "Test Kiracı", null, NewTaxNo(), "Test VD", null,
         "5551112233", "test@example.com", "Test adresi", seed.CategoryId, seed.SectorId, []);
 
-    private static UpdateTenantInput ValidUpdate(Seed seed) => new(
+    private static SaveTenantInput ValidUpdate(Seed seed) => new(
         seed.IncompleteTenantId, seed.IncompleteTenantNo, "Test Kiracı", null, NewTaxNo(), "Test VD", null,
-        "5551112233", "test@example.com", "Test adresi", seed.CategoryId, seed.SectorId);
+        "5551112233", "test@example.com", "Test adresi", seed.CategoryId, seed.SectorId, []);
 
     public static TheoryData<string, string, string, string> Violations => new()
     {
@@ -123,19 +123,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         { "Email", "x@test.local".PadLeft(TenantInputRules.EmailMaxLength, 'a') },
     };
 
-    private static CreateTenantInput Apply(CreateTenantInput input, string field, string value) => field switch
-    {
-        "Name" => input with { Name = value },
-        "TaxNo" => input with { TaxNo = value },
-        "TaxOffice" => input with { TaxOffice = value },
-        "Address" => input with { Address = value },
-        "Phone" => input with { Phone = value },
-        "Email" => input with { Email = value },
-        "TenantNo" => input with { TenantNo = value },
-        _ => throw new ArgumentOutOfRangeException(nameof(field))
-    };
-
-    private static UpdateTenantInput Apply(UpdateTenantInput input, string field, string value) => field switch
+    private static SaveTenantInput Apply(SaveTenantInput input, string field, string value) => field switch
     {
         "Name" => input with { Name = value },
         "TaxNo" => input with { TaxNo = value },
@@ -157,7 +145,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var before = await CountAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(Apply(ValidCreate(seed), property, value)));
+            () => CreateService().SaveAsync(Apply(ValidCreate(seed), property, value)));
 
         Assert.Equal(code, exception.Code);
         Assert.Equal(field, exception.Field);
@@ -172,7 +160,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().UpdateAsync(Apply(ValidUpdate(seed), property, value)));
+            () => CreateService().SaveAsync(Apply(ValidUpdate(seed), property, value)));
 
         Assert.Equal(code, exception.Code);
         Assert.Equal(field, exception.Field);
@@ -190,7 +178,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
         var before = await CountAsync();
 
-        await CreateService().CreateAsync(Apply(ValidCreate(seed), property, value));
+        await CreateService().SaveAsync(Apply(ValidCreate(seed), property, value));
 
         Assert.Equal(before + 1, await CountAsync());
     }
@@ -201,7 +189,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
         var tenantNo = ("L" + Guid.NewGuid().ToString("N"))[..TenantInputRules.TenantNoMaxLength];
 
-        await CreateService().CreateAsync(ValidCreate(seed) with { TenantNo = tenantNo });
+        await CreateService().SaveAsync(ValidCreate(seed) with { TenantNo = tenantNo });
 
         Assert.True(await _context.Tenants.AnyAsync(t => t.TenantNo == tenantNo));
     }
@@ -213,22 +201,39 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var created = await CreateService().CreateAsync(ValidCreate(seed) with { TenantNo = tenantNo });
+        var created = await CreateService().SaveAsync(ValidCreate(seed) with { TenantNo = tenantNo });
 
         var stored = await _context.Tenants.SingleAsync(t => t.Id == created.TenantId);
         Assert.False(string.IsNullOrWhiteSpace(stored.TenantNo));
     }
 
     [Fact]
+    public async Task Save_EditBranch_IgnoresDocumentsAndInvitationRequest()
+    {
+        var seed = await SeedAsync();
+        var before = await CountAsync();
+        var input = ValidUpdate(seed) with
+        {
+            InitialInvitationRequested = true,
+            Documents = [new TenantDocumentUploadInput(int.MaxValue, "belge.pdf", "application/pdf", [1, 2, 3])]
+        };
+
+        var saved = await CreateService().SaveAsync(input);
+
+        Assert.Equal(seed.IncompleteTenantId, saved.TenantId);
+        Assert.Equal(before, await CountAsync());
+    }
+
+    [Fact]
     public async Task Update_IncompleteTenant_PhoneOnlyChangeRejectedWithMissingFieldError()
     {
         var seed = await SeedAsync();
-        var phoneOnly = new UpdateTenantInput(
+        var phoneOnly = new SaveTenantInput(
             seed.IncompleteTenantId, seed.IncompleteTenantNo, "Eksik Kiracı", null, null, null, null,
-            "5559998877", string.Empty, null, seed.CategoryId, seed.SectorId);
+            "5559998877", string.Empty, null, seed.CategoryId, seed.SectorId, []);
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().UpdateAsync(phoneOnly));
+            () => CreateService().SaveAsync(phoneOnly));
 
         Assert.Equal("Tenant.TaxNoRequired", exception.Code);
         Assert.Equal("TaxNo", exception.Field);
@@ -242,7 +247,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        await CreateService().UpdateAsync(ValidUpdate(seed));
+        await CreateService().SaveAsync(ValidUpdate(seed));
 
         _context.ChangeTracker.Clear();
         var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
@@ -263,7 +268,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         return string.Concat(digits);
     }
 
-    private static CreateTenantInput GercekCreate(Seed seed) => ValidCreate(seed) with
+    private static SaveTenantInput GercekCreate(Seed seed) => ValidCreate(seed) with
     {
         Type = TenantType.Gercek,
         Name = "Test Kişi",
@@ -276,7 +281,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var created = await CreateService().CreateAsync(GercekCreate(seed) with
+        var created = await CreateService().SaveAsync(GercekCreate(seed) with
         {
             TradeRegistryNo = "TS-1",
             MersisNo = "0123456789012345"
@@ -295,7 +300,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        var created = await CreateService().CreateAsync(ValidCreate(seed) with
+        var created = await CreateService().SaveAsync(ValidCreate(seed) with
         {
             TradeRegistryNo = "TS-1",
             MersisNo = "0123456789012345"
@@ -317,7 +322,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(GercekCreate(seed) with { TaxNo = taxNo }));
+            () => CreateService().SaveAsync(GercekCreate(seed) with { TaxNo = taxNo }));
 
         Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
         Assert.Equal("TaxNo", exception.Field);
@@ -333,7 +338,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var before = await CountAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(ValidCreate(seed) with { Type = (TenantType)type }));
+            () => CreateService().SaveAsync(ValidCreate(seed) with { Type = (TenantType)type }));
 
         Assert.Equal("Tenant.TypeInvalid", exception.Code);
         Assert.Equal("Type", exception.Field);
@@ -349,7 +354,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().UpdateAsync(ValidUpdate(seed) with { Type = (TenantType)type }));
+            () => CreateService().SaveAsync(ValidUpdate(seed) with { Type = (TenantType)type }));
 
         Assert.Equal("Tenant.TypeInvalid", exception.Code);
         Assert.Equal("Type", exception.Field);
@@ -365,7 +370,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(ValidCreate(seed) with { TaxNo = NewTckn() }));
+            () => CreateService().SaveAsync(ValidCreate(seed) with { TaxNo = NewTckn() }));
 
         Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
     }
@@ -376,7 +381,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(GercekCreate(seed) with { Phone = "" }));
+            () => CreateService().SaveAsync(GercekCreate(seed) with { Phone = "" }));
 
         Assert.Equal("Tenant.PhoneRequired", exception.Code);
     }
@@ -387,7 +392,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         var seed = await SeedAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(ValidCreate(seed) with { TaxOffice = null }));
+            () => CreateService().SaveAsync(ValidCreate(seed) with { TaxOffice = null }));
 
         Assert.Equal("Tenant.TaxOfficeRequired", exception.Code);
     }
@@ -397,10 +402,10 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
         var input = GercekCreate(seed);
-        await CreateService().CreateAsync(input);
+        await CreateService().SaveAsync(input);
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().CreateAsync(input));
+            () => CreateService().SaveAsync(input));
 
         Assert.Equal("Tenant.TaxNoConflict", exception.Code);
         Assert.Contains("T.C. Kimlik No", exception.Message);
@@ -419,13 +424,13 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         };
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().UpdateAsync(toGercek));
+            () => CreateService().SaveAsync(toGercek));
         Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
         _context.ChangeTracker.Clear();
         var unchanged = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
         Assert.Equal(TenantType.Tuzel, unchanged.Type);
 
-        await CreateService().UpdateAsync(toGercek with { TaxNo = NewTckn() });
+        await CreateService().SaveAsync(toGercek with { TaxNo = NewTckn() });
 
         _context.ChangeTracker.Clear();
         var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
@@ -438,7 +443,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     public async Task Update_GercekToTuzel_WithTckn_Rejected()
     {
         var seed = await SeedAsync();
-        await CreateService().UpdateAsync(ValidUpdate(seed) with
+        await CreateService().SaveAsync(ValidUpdate(seed) with
         {
             Type = TenantType.Gercek,
             TaxNo = NewTckn(),
@@ -446,7 +451,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         });
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => CreateService().UpdateAsync(ValidUpdate(seed) with { TaxNo = NewTckn() }));
+            () => CreateService().SaveAsync(ValidUpdate(seed) with { TaxNo = NewTckn() }));
 
         Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
         _context.ChangeTracker.Clear();
@@ -459,7 +464,7 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        await CreateService().UpdateAsync(ValidUpdate(seed) with { TenantNo = "  " });
+        await CreateService().SaveAsync(ValidUpdate(seed) with { TenantNo = "  " });
 
         _context.ChangeTracker.Clear();
         var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);

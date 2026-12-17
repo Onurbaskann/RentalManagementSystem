@@ -180,6 +180,7 @@ O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 
 - "Bu ay beklenen", trend grafiği, `RevenueShareReportQueries.cs:95-99`: kod değişmez (7a-A), yalnız açıklama metni.
 - Testler: dashboard servis testi (karışık dönem), teknopark kartı aynen.
 - S3 denetim notu (2026-12-17): `StatisticsService` (~84-107) ve `FrozenRateAmountPolicy.MonthlyTotal` herhangi bir ayla çağrıldığında N>1'de, o ayın içinde başlayan dönemin tarifesi seçilebilir (ör. ay 11.2026 → 16.11 tarifesi). Bu çağıranlar S7'de dönem başına göre düzeltilir.
+- S6 denetim notu (2026-12-17): Onay önizlemesi `_LeaseApprovalTable.cshtml:~77` "Aylık toplam" etiketi N>1'de dönem tutarını gösteriyor; S7 listesine eklenir ("Dönem bedeli (3 ay)").
 
 ### S8 — TÜFE yarı otomatik artış (S9, S9a, S11, S19, U1, U3)
 - Bağımlılık: O2 (TÜFE oranları), S4.

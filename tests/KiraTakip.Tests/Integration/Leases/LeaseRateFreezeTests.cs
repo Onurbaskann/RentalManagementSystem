@@ -411,11 +411,64 @@ public class LeaseRateFreezeTests : IDisposable
         Assert.DoesNotContain(await RowsAsync(lease.Id), row => row.FrozenAt != null);
     }
 
+    [Theory]
+    [InlineData(BillingPeriod.Monthly, 30000)]
+    [InlineData(BillingPeriod.Quarterly, 90000)]
+    [InlineData(BillingPeriod.Yearly, 360000)]
+    public async Task Approve_ShouldFreezeSpaceRateMultipliedByBillingPeriodMonths(BillingPeriod period, decimal expected)
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        await SpaceTestSeed.AddRateAsync(
+            _context, space, await CategoryIdAsync(seed.TenantId), seed.RentChargeTypeId, 30000);
+        var lease = await DraftAsync(seed, [seed.SpaceId], [], billingPeriod: period);
+
+        await ApproveAsync(lease, seed);
+
+        var row = Assert.Single(await RentRowsAsync(lease.Id, seed.RentChargeTypeId));
+        Assert.Equal(LeaseRateSource.SpaceRate, row.Source);
+        Assert.Equal(expected, row.UnitValue);
+    }
+
+    [Fact]
+    public async Task Approve_ShouldFreezeGeneralRateMultipliedByBillingPeriodMonths()
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        await AddScheduleAsync(seed, FreezeYear, 10000);
+        var lease = await DraftAsync(seed, [seed.SpaceId], [], billingPeriod: BillingPeriod.Quarterly);
+
+        await ApproveAsync(lease, seed);
+
+        var row = Assert.Single(await RentRowsAsync(lease.Id, seed.RentChargeTypeId));
+        Assert.Equal(LeaseRateSource.GeneralRate, row.Source);
+        Assert.Equal(30000m, row.UnitValue);
+    }
+
+    [Fact]
+    public async Task Approve_ShouldKeepLeaseSpecificRateAsPeriodAmount()
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        await SpaceTestSeed.AddRateAsync(
+            _context, space, await CategoryIdAsync(seed.TenantId), seed.RentChargeTypeId, 30000);
+        var lease = await DraftAsync(
+            seed, [seed.SpaceId],
+            [new LeaseRateOverrideInput(seed.RentChargeTypeId, 90000, CalculationMethod.Fixed, 20)],
+            billingPeriod: BillingPeriod.Quarterly);
+
+        await ApproveAsync(lease, seed);
+
+        var row = Assert.Single(await RentRowsAsync(lease.Id, seed.RentChargeTypeId));
+        Assert.Equal(LeaseRateSource.LeaseSpecific, row.Source);
+        Assert.Equal(90000m, row.UnitValue);
+    }
+
     private async Task<Lease> DraftAsync(
         LeaseServiceTestHarness.Seed seed,
         int[] spaceIds,
         IReadOnlyCollection<LeaseRateOverrideInput> rates,
-        bool rentFree = false)
+        bool rentFree = false,
+        BillingPeriod billingPeriod = BillingPeriod.Monthly)
     {
         var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             spaceIds,
@@ -426,7 +479,8 @@ public class LeaseRateFreezeTests : IDisposable
             10,
             "Tarife dondurma testi",
             rates,
-            rentFree)));
+            rentFree,
+            BillingPeriod: billingPeriod)));
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();

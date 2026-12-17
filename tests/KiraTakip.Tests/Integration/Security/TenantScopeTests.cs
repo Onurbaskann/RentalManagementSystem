@@ -16,6 +16,10 @@ public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
     private TenantService Service(PermissionScopeContext scope)
         => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, null!, TestBusinessClock.Create());
 
+    private static SaveTenantInput NewTenantInput() => new(
+        null, "KRC-SCOPE", "Kapsam Kiracı", null, "1234567890", "Test VD", null,
+        "5551112233", "kapsam@test.local", "Adres", 1, 1, []);
+
     private Task<bool> IsDeletedAsync(int tenantId)
         => Ctx.Tenants.IgnoreQueryFilters().Where(tenant => tenant.Id == tenantId)
             .Select(tenant => tenant.IsDeleted).SingleAsync();
@@ -179,7 +183,7 @@ public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fi
         foreach (var scope in new[] { matrix.ScopeA(), matrix.ScopeNone() })
         {
             await ScopeAssert.RejectsAsync(
-                () => Service(scope).CreateAsync(null!), ErrorType.Forbidden, "Tenant.CreateRequiresGlobalAccess");
+                () => Service(scope).SaveAsync(NewTenantInput()), ErrorType.Forbidden, "Tenant.CreateRequiresGlobalAccess");
             await ScopeAssert.RejectsAsync(
                 () => Service(scope).GenerateTenantNoAsync(), ErrorType.Forbidden, "Tenant.CreateRequiresGlobalAccess");
         }

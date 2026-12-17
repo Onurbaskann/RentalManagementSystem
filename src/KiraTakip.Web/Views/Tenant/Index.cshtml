@@ -4,7 +4,7 @@
 @{
     ViewData["Title"] = "Kiracılar";
     var controllerName = nameof(KiraTakip.Web.Controllers.TenantController).Replace("Controller", "");
-    var createUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Create), controllerName)!;
+    var createUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Form), controllerName)!;
     var pagination = PaginationModel.FromPaged(Model.Tenants, "/Tenant", Model.Query.ToQueryDict());
 }
 
@@ -45,7 +45,7 @@
                 {
                     var activeLeaseCount = tenant.ActiveLeaseCount;
                     var detailsUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Details), controllerName, new { id = tenant.Id.ToHashId() })!;
-                    var editUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Edit), controllerName, new { id = tenant.Id.ToHashId() })!;
+                    var editUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Form), controllerName, new { id = tenant.Id.ToHashId() })!;
                     <tr data-href="@detailsUrl"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted text-xs">@tenant.TenantNo</td>

@@ -9,7 +9,8 @@ public record GetTenantDetailsInput(int TenantId);
 
 public record GetTenantProfileInput(int TenantId);
 
-public record CreateTenantInput(
+public record SaveTenantInput(
+    int? TenantId,
     string TenantNo,
     string Name,
     string? TradeRegistryNo,
@@ -30,21 +31,6 @@ public record TenantDocumentUploadInput(
     string FileName,
     string MimeType,
     byte[] Content);
-
-public record UpdateTenantInput(
-    int TenantId,
-    string TenantNo,
-    string Name,
-    string? TradeRegistryNo,
-    string? TaxNo,
-    string? TaxOffice,
-    string? MersisNo,
-    string Phone,
-    string Email,
-    string? Address,
-    int TenantCategoryId,
-    int? SectorId,
-    TenantType Type = TenantType.Tuzel);
 
 public record CreatedTenantDto(int TenantId, string DisplayName);
 

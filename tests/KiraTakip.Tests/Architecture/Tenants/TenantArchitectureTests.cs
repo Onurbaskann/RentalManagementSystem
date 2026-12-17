@@ -129,7 +129,7 @@ public class TenantArchitectureTests : IDisposable
         var service = CreateService(TestScopes.For(seed.FirstSpacePath));
         var newTenantNo = $"NEW-{Guid.NewGuid():N}"[..20];
 
-        await service.UpdateAsync(new UpdateTenantInput(
+        await service.SaveAsync(new SaveTenantInput(
             seed.FirstTenantId,
             newTenantNo,
             "Güncellenen Kiracı",
@@ -141,7 +141,8 @@ public class TenantArchitectureTests : IDisposable
             "updated@test.local",
             "Adres",
             seed.TenantCategoryId,
-            seed.SectorId));
+            seed.SectorId,
+            []));
 
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
@@ -157,18 +158,18 @@ public class TenantArchitectureTests : IDisposable
         var service = CreateService(TestScopes.For(seed.FirstSpacePath));
 
         var scopeException = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.UpdateAsync(BuildUpdateInput(
+            service.SaveAsync(BuildUpdateInput(
                 seed.SecondTenantId,
                 seed.FirstTaxNo,
                 seed)));
         var taxException = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            service.UpdateAsync(BuildUpdateInput(
+            service.SaveAsync(BuildUpdateInput(
                 seed.FirstTenantId,
                 seed.SecondTaxNo,
                 seed)));
 
         Assert.Equal(ErrorType.NotFound, scopeException.ErrorType);
-        Assert.Equal(nameof(UpdateTenantInput.TaxNo), taxException.Field);
+        Assert.Equal(nameof(SaveTenantInput.TaxNo), taxException.Field);
     }
 
     [Fact]
@@ -185,9 +186,9 @@ public class TenantArchitectureTests : IDisposable
         };
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
-            () => service.UpdateAsync(input));
+            () => service.SaveAsync(input));
 
-        Assert.Equal(nameof(UpdateTenantInput.TenantCategoryId), exception.Field);
+        Assert.Equal(nameof(SaveTenantInput.TenantCategoryId), exception.Field);
     }
 
     [Fact]
@@ -382,7 +383,7 @@ public class TenantArchitectureTests : IDisposable
             secondTaxNo);
     }
 
-    private static UpdateTenantInput BuildUpdateInput(
+    private static SaveTenantInput BuildUpdateInput(
         int tenantId,
         string taxNo,
         TenantSeed seed)
@@ -398,7 +399,8 @@ public class TenantArchitectureTests : IDisposable
             "updated@test.local",
             "Adres",
             seed.TenantCategoryId,
-            seed.SectorId);
+            seed.SectorId,
+            []);
 
     private sealed record TenantSeed(
         int FirstTenantId,
@@ -451,8 +453,9 @@ public class TenantTransactionTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tenantNo = $"IV-{suffix}";
 
-        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
-            new CreateTenantInput(
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.SaveAsync(
+            new SaveTenantInput(
+                null,
                 tenantNo,
                 $"Davet Kiracı {suffix}",
                 null,
@@ -505,8 +508,9 @@ public class TenantTransactionTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tenantNo = $"IP-{suffix}";
 
-        var exception = await Record.ExceptionAsync(() => service.CreateAsync(
-            new CreateTenantInput(
+        var exception = await Record.ExceptionAsync(() => service.SaveAsync(
+            new SaveTenantInput(
+                null,
                 tenantNo,
                 $"Davet İzinli Kiracı {suffix}",
                 null,
@@ -582,8 +586,9 @@ public class TenantTransactionTests
                 [1, 2, 3]))
             .ToList();
 
-        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(
-            new CreateTenantInput(
+        await Assert.ThrowsAsync<BusinessException>(() => service.SaveAsync(
+            new SaveTenantInput(
+                null,
                 tenantNo,
                 $"Rollback Kiracı {suffix}",
                 null,
@@ -653,8 +658,9 @@ public class TenantTransactionTests
             .Select(typeId => new TenantDocumentUploadInput(typeId, "belge.pdf", "application/pdf", [1, 2, 3]))
             .ToList();
 
-        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
-            new CreateTenantInput(
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.SaveAsync(
+            new SaveTenantInput(
+                null,
                 tenantNo,
                 $"Belge Türü Kiracı {suffix}",
                 null,
@@ -733,7 +739,8 @@ public class TenantTransactionTests
             new TestCurrentUserPermissions(),
             TestBusinessClock.Create());
         var tenantNo = $"K4-{suffix}";
-        var input = new CreateTenantInput(
+        var input = new SaveTenantInput(
+            null,
             tenantNo,
             $"Gerçek Kiracı {suffix}",
             null,
@@ -752,13 +759,13 @@ public class TenantTransactionTests
         {
             if (sendLegalOnlyDocument)
             {
-                var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(input));
+                var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.SaveAsync(input));
                 Assert.Equal("Tenant.InvalidDocumentType", exception.Code);
                 Assert.Equal($"dosya_{legalOnly.Id}", exception.Field);
             }
             else
             {
-                await service.CreateAsync(input);
+                await service.SaveAsync(input);
                 context.ChangeTracker.Clear();
                 Assert.True(await context.Tenants.IgnoreQueryFilters().AnyAsync(tenant => tenant.TenantNo == tenantNo));
             }

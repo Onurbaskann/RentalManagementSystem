@@ -237,7 +237,7 @@ public static class ServiceImporter
             {
                 var tenantNo = await service.GenerateTenantNoAsync();
                 var input = ServiceInputMapper.ToTenantInput(planned, tenantNo, categoryIds[planned.Category.Code], sectorId);
-                return await service.CreateAsync(input);
+                return await service.SaveAsync(input);
             }, ct);
 
             if (!ok)

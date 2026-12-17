@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Spaces;
@@ -366,6 +367,13 @@ public class LeaseApplicationRules(
             !LeaseSchedulePolicy.CanExtend(lease.EndDate, newEndDate),
             "Yeni bitiş tarihi mevcut bitiş tarihinden büyük olmalıdır.",
             "Lease.InvalidExtensionDate");
+        var periodMonths = (int)lease.BillingPeriod;
+        Guard.InvalidField(
+            periodMonths > 1
+                && newEndDate.Date != BillingPeriodPolicy.GetContainingPeriodEnd(lease.StartDate, periodMonths, newEndDate),
+            "NewEndDate",
+            "Yeni bitiş tarihi bir fatura döneminin son günü olmalıdır.",
+            LeaseErrorCodes.ExtensionEndNotPeriodEnd);
         var now = clock.Now;
         Guard.InvalidField(
             lease.Status == LeaseStatus.Ended && newEndDate.Date < now.Date,

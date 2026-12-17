@@ -12,8 +12,7 @@ public interface ITenantService
     Task<TenantDetailsDto> GetProfileAsync(GetTenantProfileInput input);
     /// <summary>Bağımsız kiracı kaydı yalnız global erişimli kullanıcıya açıktır.</summary>
     bool CanCreate();
-    Task<CreatedTenantDto> CreateAsync(CreateTenantInput input);
-    Task UpdateAsync(UpdateTenantInput input);
+    Task<CreatedTenantDto> SaveAsync(SaveTenantInput input);
     Task DeleteAsync(int id);
     Task<string> GenerateTenantNoAsync();
     Task<bool> IsInactiveAsync(CheckTenantInactiveInput input, CancellationToken ct = default);

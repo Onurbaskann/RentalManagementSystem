@@ -37,8 +37,8 @@
 <div class="max-w-[800px] mx-auto">
     <uni-page-header title="Yeni Kiracı Ekle" back-url="@indexUrl" back-text="Kiracılar" />
 
-    <form asp-action="@nameof(KiraTakip.Web.Controllers.TenantController.Create)" method="post" enctype="multipart/form-data"
-          asp-form-write-permission="@PermissionCatalog.Tenant.Create"
+    <form asp-action="@nameof(KiraTakip.Web.Controllers.TenantController.Save)" method="post" enctype="multipart/form-data"
+          asp-form-write-permission="@PermissionCatalog.Tenant.Save"
           x-data="kiraciFormData()"
           x-cloak>
         @Html.AntiForgeryToken()
@@ -166,7 +166,7 @@
 
         <uni-form-actions cancel-url="@indexUrl"
                           submit-text="Kaydet"
-                          permission="@PermissionCatalog.Tenant.Create" />
+                          permission="@PermissionCatalog.Tenant.Save" />
     </form>
 </div>
 

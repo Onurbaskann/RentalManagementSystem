@@ -64,7 +64,10 @@ public class TenantService(
 
     public bool CanCreate() => scopeReader.GlobalAccess;
 
-    public async Task<CreatedTenantDto> CreateAsync(CreateTenantInput input)
+    public Task<CreatedTenantDto> SaveAsync(SaveTenantInput input)
+        => input.TenantId.HasValue ? UpdateCoreAsync(input, input.TenantId.Value) : CreateCoreAsync(input);
+
+    private async Task<CreatedTenantDto> CreateCoreAsync(SaveTenantInput input)
     {
         EnsureCanCreate();
 
@@ -135,11 +138,11 @@ public class TenantService(
         return new CreatedTenantDto(tenant.Id, tenant.DisplayName);
     }
 
-    public async Task UpdateAsync(UpdateTenantInput input)
+    private async Task<CreatedTenantDto> UpdateCoreAsync(SaveTenantInput input, int tenantId)
     {
         var tenant = Guard.NotFound(
             await tenantRepository.GetForUpdateAsync(
-                input.TenantId,
+                tenantId,
                 scopeReader.SpaceScope),
             "Kiracı bulunamadı.",
             "Tenant.NotFound");
@@ -150,12 +153,12 @@ public class TenantService(
 
         var tenantNo = string.IsNullOrWhiteSpace(input.TenantNo) ? tenant.TenantNo : input.TenantNo;
         Guard.InvalidField(
-            await tenantRepository.TenantNoExistsAsync(tenantNo, input.TenantId),
+            await tenantRepository.TenantNoExistsAsync(tenantNo, tenantId),
             nameof(input.TenantNo),
             "Bu Kiracı No zaten kullanımda.",
             "Tenant.TenantNoConflict");
         Guard.InvalidField(
-            await tenantRepository.TaxNoExistsAsync(input.TaxNo!, input.TenantId),
+            await tenantRepository.TaxNoExistsAsync(input.TaxNo!, tenantId),
             nameof(input.TaxNo),
             $"Bu {TenantInputRules.IdentityNoLabel(input.Type)} zaten kullanımda.",
             "Tenant.TaxNoConflict");
@@ -178,6 +181,8 @@ public class TenantService(
 
         await tenantRepository.UpdateAsync(tenant);
         await SaveWithConflictRetryAsync(tenant, canRegenerateTenantNo: false);
+
+        return new CreatedTenantDto(tenant.Id, tenant.DisplayName);
     }
 
     public async Task DeleteAsync(int id)
@@ -255,7 +260,7 @@ public class TenantService(
         var tenantCategory = await categoryRepository.GetByIdAndTipiAsync(tenantCategoryId, CategoryType.Tenant);
         Guard.InvalidField(
             tenantCategory == null || !tenantCategory.IsActive,
-            nameof(CreateTenantInput.TenantCategoryId),
+            nameof(SaveTenantInput.TenantCategoryId),
             "Geçerli ve aktif bir kiracı kategorisi seçilmelidir.",
             "Tenant.InvalidCategory");
 
@@ -264,7 +269,7 @@ public class TenantService(
             : null;
         Guard.InvalidField(
             sector == null || !sector.IsActive,
-            nameof(CreateTenantInput.SectorId),
+            nameof(SaveTenantInput.SectorId),
             "Geçerli ve aktif bir sektör seçilmelidir.",
             "Tenant.InvalidSector");
     }

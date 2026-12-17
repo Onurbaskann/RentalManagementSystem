@@ -34,7 +34,7 @@ public class DocumentAccessPolicy(
         var allowedOwnerTypes = new List<DocumentOwnerType>();
 
         var tenantAllowed = canEdit
-            ? await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Edit, cancellationToken)
+            ? await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save, cancellationToken)
             : await permissionService.HasModuleAccessAsync(PermissionCatalog.Tenant.Module, cancellationToken);
         if (tenantAllowed)
             allowedOwnerTypes.Add(DocumentOwnerType.Tenant);

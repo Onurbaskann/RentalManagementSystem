@@ -21,8 +21,9 @@ public static class ServiceInputMapper
             SpacePlanner.UsageOf(node),
             node.Address is { } a ? new SpaceAddressInput(a.City, a.District, a.Neighborhood, a.Street) : null);
 
-    public static CreateTenantInput ToTenantInput(PlannedTenant tenant, string tenantNo, int categoryId, int sectorId)
+    public static SaveTenantInput ToTenantInput(PlannedTenant tenant, string tenantNo, int categoryId, int sectorId)
         => new(
+            TenantId: null,
             tenantNo,
             tenant.Name,
             TradeRegistryNo: null,
@@ -34,7 +35,8 @@ public static class ServiceInputMapper
             Address: ImportConstants.MissingMarker,
             categoryId,
             sectorId,
-            Documents: []);
+            Documents: [],
+            Type: TenantType.Tuzel);
 
     public static SpaceTypeInput ToSpaceTypeInput(SpaceTypeDef def, int sortOrder)
         => new(def.Code, def.Name, sortOrder, SpaceUsage.Rentable, DefaultAttributeIds: null);

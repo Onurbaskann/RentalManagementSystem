@@ -254,7 +254,7 @@
         }
 
         @{
-            var canAddKiraci = await PermissionService.HasPermissionAsync(PermissionCatalog.Tenant.Create);
+            var canAddKiraci = await PermissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save);
             var canAddSozlesme = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.Create);
             var canAddReservation = await PermissionService.HasPermissionAsync(PermissionCatalog.Reservation.Create);
             var canAddAlan = await PermissionService.HasPermissionAsync(PermissionCatalog.Space.Create);
@@ -267,7 +267,7 @@
             <div class="nav-group-label">Hızlı Ekle</div>
             @if (canAddKiraci)
             {
-                <a href="/Tenant/Create" class="nav-item nav-item-sub">
+                <a href="/Tenant/Form" class="nav-item nav-item-sub">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" /></svg>
                     <span class="nav-label">Kiracı Ekle</span>
                 </a>

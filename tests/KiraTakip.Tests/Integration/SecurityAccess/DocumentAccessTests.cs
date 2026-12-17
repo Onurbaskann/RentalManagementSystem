@@ -24,7 +24,7 @@ public sealed class DocumentAccessTests(DatabaseFixture fixture) : ScopeTestBase
     private static readonly string[] InternalViewAndModify =
     [
         PermissionCatalog.Tenant.Module, PermissionCatalog.Lease.Module, PermissionCatalog.Payment.Module,
-        PermissionCatalog.Tenant.Edit, PermissionCatalog.Lease.Edit, PermissionCatalog.Payment.UploadReceipt
+        PermissionCatalog.Tenant.Save, PermissionCatalog.Lease.Edit, PermissionCatalog.Payment.UploadReceipt
     ];
 
     private static readonly string[] InternalViewOnly =
