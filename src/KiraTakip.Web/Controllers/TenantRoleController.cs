@@ -14,16 +14,13 @@ namespace KiraTakip.Web.Controllers;
 [RequireKiraciId]
 [Route("Tenant/Roles")]
 public class TenantRoleController(
-    ICurrentUserContext currentUser,
     IRoleService roleService) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.TenantPortal.System.Role.Module)]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
     {
-        var tenantId = currentUser.TenantId!.Value;
-        var roles = await roleService.GetTenantRolesWithDetailsPagedAsync(
-            new GetTenantRolesWithDetailsInput(tenantId), query);
+        var roles = await roleService.GetTenantRolesWithDetailsPagedAsync(query);
         ViewBag.Query = query;
         return View(roles);
     }
@@ -49,16 +46,12 @@ public class TenantRoleController(
             return View(model);
         }
 
-        var tenantId = currentUser.TenantId!.Value;
-
         try
         {
             await roleService.CreateTenantRoleAsync(new CreateTenantRoleInput(
-                tenantId,
                 model.Name,
                 model.Description,
-                model.SelectedPermissions,
-                currentUser.UserId!));
+                model.SelectedPermissions));
 
             return RedirectToAction(nameof(Index));
         }
@@ -75,9 +68,7 @@ public class TenantRoleController(
     [Authorize(Policy = PermissionCatalog.TenantPortal.System.Role.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var tenantId = currentUser.TenantId!.Value;
-        var role = await roleService.GetTenantRoleForEditAsync(
-            new GetTenantRoleForEditInput(id, tenantId));
+        var role = await roleService.GetTenantRoleForEditAsync(new GetTenantRoleForEditInput(id));
         var model = new TenantRoleFormViewModel
         {
             Id = role.Id,
@@ -102,17 +93,13 @@ public class TenantRoleController(
             return View(model);
         }
 
-        var tenantId = currentUser.TenantId!.Value;
-
         try
         {
             await roleService.UpdateTenantRoleAsync(new UpdateTenantRoleInput(
                 id,
-                tenantId,
                 model.Name,
                 model.Description,
-                model.SelectedPermissions,
-                currentUser.UserId!));
+                model.SelectedPermissions));
 
             return RedirectToAction(nameof(Index));
         }
@@ -130,9 +117,7 @@ public class TenantRoleController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var tenantId = currentUser.TenantId!.Value;
-        await roleService.DeleteTenantRoleAsync(
-            new DeleteTenantRoleInput(id, tenantId, currentUser.UserId!));
+        await roleService.DeleteTenantRoleAsync(new DeleteTenantRoleInput(id));
 
         return RedirectToAction(nameof(Index));
     }

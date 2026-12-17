@@ -14,6 +14,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
     private const string TargetOutOfScope = "ADMIN_USER_TARGET_OUT_OF_SCOPE";
     private const string InvitationOutOfScope = "ADMIN_USER_INVITATION_OUT_OF_SCOPE";
     private const string AllSpacesForbidden = "ADMIN_USER_ALL_SPACES_FORBIDDEN";
+    private const string InvalidActor = "AdminUser.InvalidActor";
     private const string SelectedSpaceIds = "SelectedSpaceIds";
 
     private readonly RecordingInvitationService _invitations = new();
@@ -40,7 +41,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
     }
 
     private static UpdateAdminUserInput Update(ApplicationUser user, Role role, bool allSpaces, params int[] spaceIds)
-        => new(user.Id, "access-actor", "Yeni Ad", role.Id, allSpaces, spaceIds);
+        => new(user.Id, "Yeni Ad", role.Id, allSpaces, spaceIds);
 
     [Fact]
     public async Task ToggleActive_TargetSemanticallyWithinActor_ParentChildCombinationsSucceed()
@@ -60,10 +61,59 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
         {
             var target = await TargetAsync(role, false, spaceIds);
 
-            await service.ToggleActiveAsync(new ToggleAdminUserActiveInput(target.Id, "access-actor"));
+            await service.ToggleActiveAsync(new ToggleAdminUserActiveInput(target.Id));
 
             Assert.False((await StateAsync(target.Id)).IsActive);
         }
+    }
+
+    [Fact]
+    public async Task AdminActions_WithoutSessionUser_RejectedAndNothingWritten()
+    {
+        var matrix = await SeedAsync();
+        var role = await InternalRoleAsync();
+        var target = await TargetAsync(role, false, matrix.ChildA1.Id);
+        var service = AccessServices.Admin(Ctx, matrix.ScopeGlobal(), _invitations, new AccessUserContext(null));
+
+        await ScopeAssert.RejectsAsync(
+            () => service.ToggleActiveAsync(new ToggleAdminUserActiveInput(target.Id)),
+            ErrorType.Forbidden, InvalidActor);
+        await ScopeAssert.RejectsAsync(
+            () => service.UpdateAsync(Update(target, role, false, matrix.ChildA1.Id)),
+            ErrorType.Forbidden, InvalidActor);
+        await ScopeAssert.RejectsAsync(
+            () => service.GetEditDataAsync(new GetAdminUserEditDataInput(target.Id)),
+            ErrorType.Forbidden, InvalidActor);
+        await ScopeAssert.RejectsAsync(
+            () => service.SendInvitationAsync(new SendAdminUserInvitationInput(
+                $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, true, [])),
+            ErrorType.Forbidden, InvalidActor);
+        Assert.Empty(_invitations.Sent);
+
+        var state = await StateAsync(target.Id);
+        Assert.True(state.IsActive);
+        Assert.NotEqual("Yeni Ad", state.Name);
+    }
+
+    [Fact]
+    public async Task ToggleActive_SessionUserIsTarget_RejectedAndOtherUserStillAllowed()
+    {
+        var matrix = await SeedAsync();
+        var role = await InternalRoleAsync();
+        var self = await TargetAsync(role, false, matrix.ChildA1.Id);
+        var other = await TargetAsync(role, false, matrix.ChildA1.Id);
+        var service = AccessServices.Admin(Ctx, matrix.ScopeGlobal(), _invitations, new AccessUserContext(self.Id));
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(
+            () => service.ToggleActiveAsync(new ToggleAdminUserActiveInput(self.Id)));
+        Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
+        Assert.True((await StateAsync(self.Id)).IsActive);
+
+        await service.ToggleActiveAsync(new ToggleAdminUserActiveInput(other.Id));
+        Assert.False((await StateAsync(other.Id)).IsActive);
+
+        var data = await service.GetEditDataAsync(new GetAdminUserEditDataInput(self.Id));
+        Assert.True(data!.IsCurrentUser);
     }
 
     [Fact]
@@ -87,7 +137,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
             var target = await TargetAsync(role, allSpaces, spaces);
 
             await ScopeAssert.RejectsAsync(
-                () => Service(actor).ToggleActiveAsync(new ToggleAdminUserActiveInput(target.Id, "access-actor")),
+                () => Service(actor).ToggleActiveAsync(new ToggleAdminUserActiveInput(target.Id)),
                 ErrorType.Forbidden, TargetOutOfScope);
 
             Assert.True((await StateAsync(target.Id)).IsActive);
@@ -103,14 +153,14 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var global = await TargetAsync(role, true);
 
         await ScopeAssert.RejectsAsync(
-            () => Service(matrix.ScopeA1()).GetEditDataAsync(new GetAdminUserEditDataInput(wide.Id, "access-actor")),
+            () => Service(matrix.ScopeA1()).GetEditDataAsync(new GetAdminUserEditDataInput(wide.Id)),
             ErrorType.Forbidden, TargetOutOfScope);
         await ScopeAssert.RejectsAsync(
-            () => Service(matrix.ScopeA()).GetEditDataAsync(new GetAdminUserEditDataInput(global.Id, "access-actor")),
+            () => Service(matrix.ScopeA()).GetEditDataAsync(new GetAdminUserEditDataInput(global.Id)),
             ErrorType.Forbidden, TargetOutOfScope);
 
         var data = await Service(matrix.ScopeGlobal())
-            .GetEditDataAsync(new GetAdminUserEditDataInput(global.Id, "access-actor"));
+            .GetEditDataAsync(new GetAdminUserEditDataInput(global.Id));
         Assert.NotNull(data);
         Assert.True(data.HasAccessToAllSpaces);
     }
@@ -275,7 +325,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
                 () => service.CancelInvitationAsync(new CancelAdminUserInvitationInput(invitation.Id)),
                 ErrorType.Forbidden, InvitationOutOfScope);
             await ScopeAssert.RejectsAsync(
-                () => service.ResendInvitationAsync(new ResendAdminUserInvitationInput(invitation.Id, "access-actor")),
+                () => service.ResendInvitationAsync(new ResendAdminUserInvitationInput(invitation.Id)),
                 ErrorType.Forbidden, InvitationOutOfScope);
         }
 
@@ -298,7 +348,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var service = Service(matrix.ScopeA());
 
         await service.CancelInvitationAsync(new CancelAdminUserInvitationInput(inside.Id));
-        await service.ResendInvitationAsync(new ResendAdminUserInvitationInput(inside.Id, "access-actor"));
+        await service.ResendInvitationAsync(new ResendAdminUserInvitationInput(inside.Id));
 
         Assert.Equal([inside.Id], _invitations.Cancelled);
         Assert.Equal([inside.Id], _invitations.Resent);
@@ -323,7 +373,7 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var role = await InternalRoleAsync();
         var service = Service(matrix.ScopeA1());
         SendAdminUserInvitationInput Input(bool allSpaces, params int[] spaceIds)
-            => new($"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, "access-actor", allSpaces, spaceIds);
+            => new($"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, allSpaces, spaceIds);
 
         await ScopeAssert.RejectsAsync(
             () => service.SendInvitationAsync(Input(true)), ErrorType.Forbidden, AllSpacesForbidden);
@@ -351,12 +401,13 @@ public sealed class AdminUserScopeTests(DatabaseFixture fixture) : ScopeTestBase
         var role = await InternalRoleAsync();
 
         await Service(matrix.ScopeA()).SendInvitationAsync(new SendAdminUserInvitationInput(
-            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, "access-actor", false, [matrix.ChildA1.Id]));
+            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, false, [matrix.ChildA1.Id]));
         await Service(matrix.ScopeGlobal()).SendInvitationAsync(new SendAdminUserInvitationInput(
-            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, "access-actor", true, []));
+            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, true, []));
 
         Assert.Equal(2, _invitations.Sent.Count);
         Assert.Equal([matrix.ChildA1.Id], _invitations.Sent[0].SpaceIds);
+        Assert.Equal("access-actor", _invitations.Sent[0].InvitedByUserId);
         Assert.False(_invitations.Sent[0].HasAccessToAllSpaces);
         Assert.True(_invitations.Sent[1].HasAccessToAllSpaces);
         Assert.Null(_invitations.Sent[1].SpaceIds);

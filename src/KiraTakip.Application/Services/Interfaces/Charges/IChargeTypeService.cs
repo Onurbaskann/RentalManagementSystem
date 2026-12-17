@@ -7,7 +7,7 @@ public interface IChargeTypeService
 {
     Task<List<ChargeTypeListItemDto>> GetListAsync();
     Task<PagedResult<ChargeTypeListItemDto>> GetPagedListAsync(TableQuery query);
-    Task<KiraTakip.Models.Entities.ChargeType?> GetByIdAsync(GetChargeTypeByIdInput input);
+    Task<ChargeTypeEditDto?> GetByIdAsync(GetChargeTypeByIdInput input);
     Task<int> GetNextSortOrderAsync();
     Task<int> CreateAsync(CreateInput input);
     Task UpdateAsync(EditInput input);

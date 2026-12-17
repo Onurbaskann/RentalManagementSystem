@@ -12,26 +12,20 @@ public record GetRolePermissionsInput(int RoleId);
 
 public record SetRolePermissionsInput(int RoleId, IEnumerable<string> Permissions, string UpdatedBy);
 
-public record GetTenantRolesWithDetailsInput(int TenantId);
-
-public record GetTenantRoleForEditInput(int Id, int TenantId);
+public record GetTenantRoleForEditInput(int Id);
 
 public record CreateTenantRoleInput(
-    int TenantId,
     string Name,
     string? Description,
-    IReadOnlyCollection<string> SelectedPermissions,
-    string ActorUserId);
+    IReadOnlyCollection<string> SelectedPermissions);
 
 public record UpdateTenantRoleInput(
     int Id,
-    int TenantId,
     string Name,
     string? Description,
-    IReadOnlyCollection<string> SelectedPermissions,
-    string ActorUserId);
+    IReadOnlyCollection<string> SelectedPermissions);
 
-public record DeleteTenantRoleInput(int Id, int TenantId, string ActorUserId);
+public record DeleteTenantRoleInput(int Id);
 
 public record TenantRoleEditDto(
     int Id,

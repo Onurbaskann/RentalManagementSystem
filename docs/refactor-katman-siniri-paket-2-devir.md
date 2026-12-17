@@ -1,0 +1,29 @@
+# Paket 2 · Claude uygulama devri
+
+Çalışma dizini D:\Software\RentalManagementSystem\KiraTakip-alan, dal alan-hiyerarsisi. Faz A tamamlandı. Davet B–C ve parola fazı Claude’a devrediliyor.
+
+## Kaynaklar
+
+- Proje kuralları [CLAUDE.md](../CLAUDE.md) ve güncel durum [docs/PROGRESS.md](PROGRESS.md).
+- Onaylanan plan ve kabul tablosu [refactor-katman-siniri-paket-2-davet-parola.md](refactor-katman-siniri-paket-2-davet-parola.md).
+- Claude Ş2 kapanış denetimi C:\Users\onur.baskan\AppData\Local\Temp\kiratakip-codex-denetim\codex-paket-2-s2-kapanis-denetim-sonucu.md. Ş2 kararı Seçenek 1.
+- Onur’un son test kararı gereği her fazda yalnızca hedefli testler ve ServiceInputArchitectureTests çalıştırılacak. Tam paket koşulmayacak. Planın kapanışındaki tam paket maddesini bu karara göre raporla.
+
+## Faz A · Tamamlandı
+
+- CancelAsync ve ResendAsync tek DTO alıyor. Admin ve tenant wrapper ön okumaları tracking yapmıyor. Resend aktörü ICurrentUserContext üzerinden alınıyor. İptal ve resend aynı davet ID kilidini kullanıyor. Admin resend token yazımını mailden önce commit ediyor. Tenant resend dış transaction’a katılıyor ve mail hatasında token yazımını rollback ediyor.
+- LegacyServiceInputSignatures.txt geçici listesi 21 → 19. ServiceInputArchitectureTests, InvitationLifecyclePolicyTests, InvitationResendTransactionTests, AdminUserScopeTests, TenantUserScopeTests, TenantVisibilityTests ve AuditArchitectureTests birlikte **65/65 geçti**. Dört yeni resend vakası iki çağrı yolunda mail başarısını ve hatasını kapsıyor. İlk koşuda yeni testlerin operational policy kurulumu eksikti. Mevcut test provider’ı eklenince yeniden koşu yeşil geçti.
+- [InvitationService.cs](../src/KiraTakip.Application/Services/Identity/InvitationService.cs), [InvitationRepository.cs](../src/KiraTakip.Infrastructure/Persistence/Repositories/Identity/InvitationRepository.cs), [IdentityTokenLock.cs](../src/KiraTakip.Infrastructure/Persistence/Repositories/Identity/IdentityTokenLock.cs) ve [InvitationResendTransactionTests.cs](../tests/KiraTakip.Tests/Integration/Identity/InvitationResendTransactionTests.cs) başlangıç noktalarıdır. Davet B–C düzenlemesi uygulanmadı. İki serviste de ValidateAsync ve yazma komutlarının eski imzaları kaynakta teyit edildi.
+
+## Sıradaki uygulama
+
+1. **Davet B–C, 19 → 17.** ValidateInvitationInput ve AcceptInput üzerinden typed sonuçları uygula. Token hash’inden takipsiz, yalnız ID ön okuması yap. Faz A’daki ortak kilidi al, kaydı kilitten sonra taze yükle ve hash’i ordinal karşılaştır. Aynı scope’ta daha önce track edilmiş davet varsa EF’nin eski nesneyi döndürmesini engelle. Gerekirse bu taze yüklemeyi iptal ve resend yollarında da kullan ve Faz A testlerini hedefe ekle. Expired durumunu normal dönüşle commit et. Accept’te PasswordConfirm kontrolünü herhangi bir lifecycle yazımından ve Identity yazımından önce yap. Hata ModelState anahtarı PasswordConfirm ve mesajı “Şifreler eşleşmiyor.” olmalı. Rol, kapsam, kullanıcı, Accepted ve audit aynı transaction’da kalmalı. Cache invalidation commit sonrası, cookie oluşturma servis dönüşünden sonra çalışmalı. AccountController POST yalnız AcceptAsync çağırmalı. GET boş token için 400, reddedilen token için InviteError korunmalı. Başarılı sonuçta UserId ile kullanıcıyı yükle ve UserType yönlendirmesini koru.
+2. **Davet testleri.** RecordingInvitationService ve ilgili çağıranları geçir. RoleAssignmentSecurityTests, InvitationTransactionTests ve ScopeCacheAfterCommitTests gerçek ISecureTokenService ile fixture DB’ye kaydedilmiş davet token’ı kullansın. ConcurrencyTestHarness ve ayrı DI scope’larla çift kabul, kabul–iptal/resend yarışı ve eski token’ın yenilenmiş daveti Expired yapamaması senaryolarını kur. GET ve POST Expired commit’ini, eksik/farklı teyidi süresi dolmuş Pending kayıtla da doğrula. Rol/audit rollback’ini, cache invalidation ve MVC eşlemesini kabul tablosuna göre test et. ServiceInputArchitectureTests ve davet hedefleri yeşil olmadan parola fazına geçme.
+3. **Parola, 17 → 15.** ValidatePasswordResetInput ve ResetPasswordInput ile aynı ID ön okuma, kendi kilit anahtarı, taze yükleme ve hash protokolünü uygula. Expired normal dönüşle commit edilmeli. PasswordConfirm hatası davetle aynı anahtarı ve mesajı üretmeli. Identity reddi token’ı tüketmemeli. Başarıda parola, Used/UsedAt, security stamp ve audit aynı transaction’da yazılmalı. Stamp hata sonucunu açıkça kontrol et ve stamp/audit hatasında rollback’i doğrula. RequestAsync akışını koru. AccountController POST yalnız ResetPasswordAsync çağırmalı ve mevcut hata/success view davranışını sürdürmeli.
+4. **Parola testleri ve kapanış.** Aynı token ile iki ayrı scope kullanarak tek parola, tek Used yazımı ve tek audit doğrula. GET/POST Expired commit’i, eksik/farklı teyitte Pending kalması, Identity reddi ve stamp/audit rollback’i için regresyon yaz. Mimari ve parola hedeflerini çalıştır. Eski imzaları, MVC çağrılarını ve fake’leri tara. Planın sonuna “Uygulama doğrulaması” ekle. Fazları, 21 → 19 → 17 → 15 sayımlarını, hedefli test filtreleri ve sonuçlarını, kalan noktaları ve tam paketin Onur kararıyla koşulmadığını kaydet.
+
+## Çalışma sınırı
+
+- Worktree’de Paket 1 ve başka işlerden mevcut değişiklikler var. Başlangıçta git status ve ilgili diff’i kontrol et. Mevcut işi koru. Commit, migration, canlı DB erişimi, CLAUDE.md, appsettings*/.env veya docs/plan-desis-genisletme.md değişikliği kapsam dışı. DB testleri yalnız DBTeknoPark_Test üzerinde çalışır.
+- Hedefli testlerde standart çıktı klasörü kilitlenirse önceki başarılı koşunun kullandığı parametreler: --disable-build-servers -m:1 --artifacts-path tests/KiraTakip.Tests/bin/paket2-yali. NuGet restore tamamlandıysa --no-restore kullanılabilir.
+- Uygulama kapanışında D:\Vault\projects\UniTeknoPark\isler\2026-12-16-katman-siniri-paket-1-2-planlari.md ve aynı dizindeki İşler.md kaydını güncelle. Ardından py -3 D:\Vault\beyin.py sync çalıştır.

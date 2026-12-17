@@ -17,6 +17,6 @@ public interface ITenantUserService
     Task<InitialTenantInvitationResultDto> TrySendInitialRepresentativeInvitationAsync(
         SendInitialTenantRepresentativeInput input);
     Task<TenantUserEditDataDto> GetTenantUserForEditAsync(GetTenantUserForEditInput input);
-    Task<List<RoleLookupDto>> GetEditRoleOptionsAsync(int tenantId, int currentRoleId, string? actorUserId = null);
+    Task<List<RoleLookupDto>> GetEditRoleOptionsAsync(GetEditRoleOptionsInput input);
     Task EditTenantUserAsync(EditTenantUserInput input);
 }

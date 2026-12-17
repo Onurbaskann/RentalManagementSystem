@@ -19,7 +19,7 @@ public sealed class TenantVisibilityTests(DatabaseFixture fixture) : ScopeTestBa
     private readonly RecordingInvitationService _invitations = new();
 
     private TenantService Tenants(PermissionScopeContext scope)
-        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, TestBusinessClock.Create());
+        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, null!, TestBusinessClock.Create());
 
     private TenantUserService TenantUsers(PermissionScopeContext scope)
         => AccessServices.TenantUsers(Ctx, scope, new AccessUserContext(), _invitations);
@@ -84,27 +84,27 @@ public sealed class TenantVisibilityTests(DatabaseFixture fixture) : ScopeTestBa
             () => service.GetTenantUsersPageAsync(new GetTenantUsersPageInput(tenant.Id, new TableQuery { Size = 10 })),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
-            () => service.ToggleUserActiveAsync(new ToggleTenantUserActiveInput(tenant.Id, user.Id, "access-actor")),
+            () => service.ToggleUserActiveAsync(new ToggleTenantUserActiveInput(tenant.Id, user.Id)),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
-            () => service.GetTenantUserForEditAsync(new GetTenantUserForEditInput(tenant.Id, user.Id, "access-actor")),
+            () => service.GetTenantUserForEditAsync(new GetTenantUserForEditInput(tenant.Id, user.Id)),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
             () => service.EditTenantUserAsync(new EditTenantUserInput(
-                tenant.Id, user.Id, "Yeni Ad", role.Id, false, [matrix.ChildA1.Id], "access-actor")),
+                tenant.Id, user.Id, "Yeni Ad", role.Id, false, [matrix.ChildA1.Id])),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
             () => service.CancelInvitationAsync(new CancelTenantInvitationInput(tenant.Id, invitation.Id)),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
-            () => service.ResendInvitationAsync(new ResendTenantInvitationInput(tenant.Id, invitation.Id, "access-actor")),
+            () => service.ResendInvitationAsync(new ResendTenantInvitationInput(tenant.Id, invitation.Id)),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
-            () => service.GetInviteDataAsync(new GetInviteDataInput(tenant.Id, "access-actor")),
+            () => service.GetInviteDataAsync(new GetInviteDataInput(tenant.Id)),
             ErrorType.Forbidden, TenantOutOfScope);
         await ScopeAssert.RejectsAsync(
             () => service.SendInvitationAsync(new SendTenantInvitationInput(
-                tenant.Id, $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, "access-actor", [matrix.ChildA1.Id])),
+                tenant.Id, $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, [matrix.ChildA1.Id])),
             ErrorType.Forbidden, TenantOutOfScope);
 
         var stored = await Ctx.Users.AsNoTracking().Where(item => item.Id == user.Id)

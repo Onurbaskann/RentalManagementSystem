@@ -2,13 +2,7 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.TenantPanel;
 
-public record GetTenantPanelDashboardInput(
-    int TenantId,
-    string UserId,
-    DateTime Today,
-    bool CanViewLeases,
-    bool CanViewCharges,
-    bool CanViewPayments);
+public record GetTenantPanelDashboardInput(DateTime Today);
 
 public record GetTenantPanelChargeDataInput(
     int TenantId,

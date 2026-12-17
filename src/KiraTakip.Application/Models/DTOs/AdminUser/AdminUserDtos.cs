@@ -5,29 +5,27 @@ namespace KiraTakip.Models.Dtos.AdminUser;
 
 public record GetAdminUserIndexPageInput(TableQuery Query, bool TenantUsersTab);
 
-public record GetAdminUserEditDataInput(string UserId, string? CurrentUserId);
+public record GetAdminUserEditDataInput(string UserId);
 
 public record UpdateAdminUserInput(
     string UserId,
-    string? CurrentUserId,
     string FullName,
     int RoleId,
     bool HasAccessToAllSpaces,
     IReadOnlyList<int> SpaceIds);
 
-public record ToggleAdminUserActiveInput(string UserId, string? CurrentUserId);
+public record ToggleAdminUserActiveInput(string UserId);
 
 public record SendAdminUserInvitationInput(
     string Email,
     string? FullName,
     int RoleId,
-    string InvitedByUserId,
     bool HasAccessToAllSpaces,
     IReadOnlyList<int> SpaceIds);
 
 public record CancelAdminUserInvitationInput(int InvitationId);
 
-public record ResendAdminUserInvitationInput(int InvitationId, string ResentByUserId);
+public record ResendAdminUserInvitationInput(int InvitationId);
 
 public record AdminUserAccountDto(string Id, string? FullName, string? Email, bool IsActive);
 

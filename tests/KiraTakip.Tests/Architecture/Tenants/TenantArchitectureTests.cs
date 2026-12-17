@@ -1,4 +1,5 @@
 using Castle.DynamicProxy;
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Persistence;
@@ -264,7 +265,9 @@ public class TenantArchitectureTests : IDisposable
             CreateDocumentService(unitOfWork, scope),
             new SqlServerUniqueConstraintViolationDetector(),
             scope,
-            new PaymentTestUserContext(), TestBusinessClock.Create());
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
     }
 
     private DocumentService CreateDocumentService(IUnitOfWork unitOfWork, PermissionScopeContext scope)
@@ -441,7 +444,9 @@ public class TenantTransactionTests
                 unitOfWork, TestBusinessClock.Create()),
             new SqlServerUniqueConstraintViolationDetector(),
             TestScopes.Global(),
-            new PaymentTestUserContext(), TestBusinessClock.Create());
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tenantNo = $"IV-{suffix}";
@@ -460,10 +465,64 @@ public class TenantTransactionTests
                 category.Id,
                 null,
                 [],
-                InitialInvitationRequested: true,
-                CanInviteInitialRepresentative: false)));
+                InitialInvitationRequested: true)));
 
         Assert.Equal("InitialRepresentativeEmail", exception.Field);
+        context.ChangeTracker.Clear();
+        Assert.False(await context.Tenants
+            .IgnoreQueryFilters()
+            .AnyAsync(tenant => tenant.TenantNo == tenantNo));
+    }
+
+    [Fact]
+    public async Task Create_InitialInvitationPermissionComesFromPermissionReader()
+    {
+        await using var context = _fixture.CreateContext();
+        var category = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Tenant && item.IsActive);
+        var unitOfWork = new UnitOfWork(context);
+        var service = new TenantService(
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new CategoryRepository(context),
+            unitOfWork,
+            new DocumentService(
+                new DocumentRepository(context),
+                new DocumentContentRepository(context),
+                new DocumentTypeRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
+                new LeaseRepository(context, TestBusinessClock.Create()),
+                new PaymentAllocationRepository(context),
+                new PaymentTestDocumentAccessPolicy(),
+                TestScopes.Global(),
+                new PaymentTestUserContext(),
+                unitOfWork, TestBusinessClock.Create()),
+            new SqlServerUniqueConstraintViolationDetector(),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(PermissionCatalog.Tenant.InviteInitialRepresentative),
+            TestBusinessClock.Create());
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var tenantNo = $"IP-{suffix}";
+
+        var exception = await Record.ExceptionAsync(() => service.CreateAsync(
+            new CreateTenantInput(
+                tenantNo,
+                $"Davet İzinli Kiracı {suffix}",
+                null,
+                null,
+                null,
+                null,
+                "5551112233",
+                $"davet-izinli-{suffix}@test.local",
+                null,
+                category.Id,
+                null,
+                [new TenantDocumentUploadInput(int.MaxValue, "belge.pdf", "application/pdf", [1, 2, 3])],
+                InitialInvitationRequested: true)));
+
+        Assert.NotNull(exception);
+        Assert.False(exception is BusinessValidationException { Field: "InitialRepresentativeEmail" });
         context.ChangeTracker.Clear();
         Assert.False(await context.Tenants
             .IgnoreQueryFilters()
@@ -503,7 +562,9 @@ public class TenantTransactionTests
                 unitOfWork, TestBusinessClock.Create()),
             new SqlServerUniqueConstraintViolationDetector(),
             TestScopes.Global(),
-            new PaymentTestUserContext(), TestBusinessClock.Create());
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
         var interceptor = new TransactionInterceptor(
             context,
             NullLogger<TransactionInterceptor>.Instance);
@@ -540,5 +601,76 @@ public class TenantTransactionTests
         Assert.False(await context.Tenants
             .IgnoreQueryFilters()
             .AnyAsync(tenant => tenant.TenantNo == tenantNo));
+    }
+
+    [Theory]
+    [InlineData("foreign")]
+    [InlineData("duplicate")]
+    public async Task Create_RejectsUnknownOrDuplicateDocumentTypeBeforeCreatingTenant(string scenario)
+    {
+        await using var context = _fixture.CreateContext();
+        var category = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Tenant && item.IsActive);
+        var sector = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Sector && item.IsActive);
+        var requiredTypeIds = await context.DocumentTypes
+            .Where(item => item.TargetEntity == DocumentOwnerType.Tenant && item.Required && item.IsActive)
+            .Select(item => item.Id)
+            .ToListAsync();
+        Assert.NotEmpty(requiredTypeIds);
+        var leaseTypeId = await context.DocumentTypes
+            .Where(item => item.TargetEntity == DocumentOwnerType.Lease)
+            .Select(item => (int?)item.Id)
+            .FirstOrDefaultAsync() ?? int.MaxValue;
+        var offendingTypeId = scenario == "foreign" ? leaseTypeId : requiredTypeIds[0];
+
+        var unitOfWork = new UnitOfWork(context);
+        var service = new TenantService(
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new CategoryRepository(context),
+            unitOfWork,
+            new DocumentService(
+                new DocumentRepository(context),
+                new DocumentContentRepository(context),
+                new DocumentTypeRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
+                new LeaseRepository(context, TestBusinessClock.Create()),
+                new PaymentAllocationRepository(context),
+                new PaymentTestDocumentAccessPolicy(),
+                TestScopes.Global(),
+                new PaymentTestUserContext(),
+                unitOfWork, TestBusinessClock.Create()),
+            new SqlServerUniqueConstraintViolationDetector(),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var tenantNo = $"DT-{suffix}";
+        var documents = requiredTypeIds
+            .Append(offendingTypeId)
+            .Select(typeId => new TenantDocumentUploadInput(typeId, "belge.pdf", "application/pdf", [1, 2, 3]))
+            .ToList();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(
+            new CreateTenantInput(
+                tenantNo,
+                $"Belge Türü Kiracı {suffix}",
+                null,
+                $"{Random.Shared.Next(100000000, 999999999)}0",
+                "Test VD",
+                null,
+                "5551112233",
+                $"belge-turu-{suffix}@test.local",
+                "Adres",
+                category.Id,
+                sector.Id,
+                documents)));
+
+        Assert.Equal($"dosya_{offendingTypeId}", exception.Field);
+        Assert.Equal(scenario == "foreign" ? "Tenant.InvalidDocumentType" : "Tenant.DuplicateDocumentType", exception.Code);
+        context.ChangeTracker.Clear();
+        Assert.False(await context.Tenants.IgnoreQueryFilters().AnyAsync(tenant => tenant.TenantNo == tenantNo));
     }
 }

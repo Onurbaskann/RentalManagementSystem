@@ -42,8 +42,11 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
         return new Fixture(matrix, tenant, role, actors);
     }
 
-    private TenantUserService Service(PermissionScopeContext scope, ICurrentUserContext user)
-        => AccessServices.TenantUsers(Ctx, scope, user, _invitations);
+    private TenantUserService Service(
+        PermissionScopeContext scope,
+        ICurrentUserContext user,
+        ICurrentUserPermissions? permissions = null)
+        => AccessServices.TenantUsers(Ctx, scope, user, _invitations, permissions);
 
     private Task<ApplicationUser> TargetAsync(Fixture f, bool allSpaces, params int[] spaceIds)
         => AccessSeed.AddUserAsync(Ctx, f.Tenant.Id, allSpaces, isActive: false, f.Role, spaceIds);
@@ -63,7 +66,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
             .ToListAsync()).Order().ToList();
 
     private static EditTenantUserInput Edit(Fixture f, ApplicationUser user, bool allSpaces, params int[] spaceIds)
-        => new(f.Tenant.Id, user.Id, "Yeni Ad", f.Role.Id, allSpaces, spaceIds.ToList(), "access-actor");
+        => new(f.Tenant.Id, user.Id, "Yeni Ad", f.Role.Id, allSpaces, spaceIds.ToList());
 
     private static List<int[]> OutOfScopeAssignments(ScopeMatrix matrix) =>
     [
@@ -88,7 +91,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
             {
                 await ScopeAssert.RejectsAsync(
                     () => Service(scope, user).ToggleUserActiveAsync(
-                        new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id, "access-actor")),
+                        new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id)),
                     ErrorType.Forbidden, TargetOutOfScope);
                 Assert.False((await StateAsync(target.Id)).IsActive);
             }
@@ -105,10 +108,37 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
             var target = await TargetAsync(f, false, f.Matrix.ChildA1.Id);
 
             await Service(scope, user).ToggleUserActiveAsync(
-                new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id, "access-actor"));
+                new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id));
 
             Assert.True((await StateAsync(target.Id)).IsActive);
         }
+    }
+
+    [Fact]
+    public async Task TenantUserOperations_WithoutSessionUser_RejectedAndNothingWritten()
+    {
+        var f = await CreateAsync();
+        var target = await TargetAsync(f, false, f.Matrix.ChildA1.Id);
+        var service = Service(f.Matrix.ScopeGlobal(), new AccessUserContext(null));
+
+        await ScopeAssert.RejectsAsync(
+            () => service.ToggleUserActiveAsync(new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id)),
+            ErrorType.Forbidden, "TENANT_USER_INVALID_ACTOR");
+        await ScopeAssert.RejectsAsync(
+            () => service.EditTenantUserAsync(Edit(f, target, false, f.Matrix.ChildA1.Id)),
+            ErrorType.Forbidden, "TENANT_USER_INVALID_ACTOR");
+        await ScopeAssert.RejectsAsync(
+            () => service.GetTenantUserForEditAsync(new GetTenantUserForEditInput(f.Tenant.Id, target.Id)),
+            ErrorType.Forbidden, "TENANT_USER_INVALID_ACTOR");
+        await ScopeAssert.RejectsAsync(
+            () => service.SendInvitationAsync(new SendTenantInvitationInput(
+                f.Tenant.Id, $"davet-{Guid.NewGuid():N}@test.local", "Davetli", f.Role.Id, [f.Matrix.ChildA1.Id])),
+            ErrorType.Forbidden, "TENANT_USER_INVALID_ACTOR");
+
+        var state = await StateAsync(target.Id);
+        Assert.False(state.IsActive);
+        Assert.NotEqual("Yeni Ad", state.Name);
+        Assert.Empty(_invitations.Sent);
     }
 
     [Fact]
@@ -118,7 +148,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
         var target = await TargetAsync(f, false, f.Matrix.RootA.Id, f.Matrix.ChildA1.Id, f.Matrix.ChildA2.Id);
 
         await Service(f.Matrix.ScopeA(), new AccessUserContext()).ToggleUserActiveAsync(
-            new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id, "access-actor"));
+            new ToggleTenantUserActiveInput(f.Tenant.Id, target.Id));
 
         Assert.True((await StateAsync(target.Id)).IsActive);
     }
@@ -136,18 +166,18 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
                 var target = await TargetAsync(f, false, assignment);
                 await ScopeAssert.RejectsAsync(
                     () => Service(scope, user).GetTenantUserForEditAsync(
-                        new GetTenantUserForEditInput(f.Tenant.Id, target.Id, "access-actor")),
+                        new GetTenantUserForEditInput(f.Tenant.Id, target.Id)),
                     ErrorType.Forbidden, TargetOutOfScope);
             }
 
             var allSpaces = await TargetAsync(f, true);
             await ScopeAssert.RejectsAsync(
                 () => Service(scope, user).GetTenantUserForEditAsync(
-                    new GetTenantUserForEditInput(f.Tenant.Id, allSpaces.Id, "access-actor")),
+                    new GetTenantUserForEditInput(f.Tenant.Id, allSpaces.Id)),
                 ErrorType.Forbidden, TargetOutOfScope);
 
             var data = await Service(scope, user).GetTenantUserForEditAsync(
-                new GetTenantUserForEditInput(f.Tenant.Id, inside.Id, "access-actor"));
+                new GetTenantUserForEditInput(f.Tenant.Id, inside.Id));
             Assert.Equal(inside.Id, data.Id);
         }
     }
@@ -258,7 +288,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
                     ErrorType.Forbidden, InvitationOutOfScope);
                 await ScopeAssert.RejectsAsync(
                     () => Service(scope, user).ResendInvitationAsync(
-                        new ResendTenantInvitationInput(f.Tenant.Id, invitation.Id, "access-actor")),
+                        new ResendTenantInvitationInput(f.Tenant.Id, invitation.Id)),
                     ErrorType.Forbidden, InvitationOutOfScope);
             }
 
@@ -283,7 +313,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
 
         await Service(scope, user).CancelInvitationAsync(new CancelTenantInvitationInput(f.Tenant.Id, inside.Id));
         await Service(scope, user).ResendInvitationAsync(
-            new ResendTenantInvitationInput(f.Tenant.Id, inside.Id, "access-actor"));
+            new ResendTenantInvitationInput(f.Tenant.Id, inside.Id));
 
         Assert.Equal([inside.Id], _invitations.Cancelled);
         Assert.Equal([inside.Id], _invitations.Resent);
@@ -305,12 +335,12 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
             var outside = await TargetAsync(f, false, f.Matrix.RootB.Id);
             var invitation = await AccessSeed.AddInvitationAsync(Ctx, f.Matrix.UserId, f.Role, f.Tenant.Id, true);
 
-            await Service(scope, user).ToggleUserActiveAsync(new ToggleTenantUserActiveInput(f.Tenant.Id, wide.Id, "access-actor"));
+            await Service(scope, user).ToggleUserActiveAsync(new ToggleTenantUserActiveInput(f.Tenant.Id, wide.Id));
             await Service(scope, user).EditTenantUserAsync(Edit(f, outside, false, f.Matrix.RootB.Id));
             var data = await Service(scope, user).GetTenantUserForEditAsync(
-                new GetTenantUserForEditInput(f.Tenant.Id, wide.Id, "access-actor"));
+                new GetTenantUserForEditInput(f.Tenant.Id, wide.Id));
             await Service(scope, user).ResendInvitationAsync(
-                new ResendTenantInvitationInput(f.Tenant.Id, invitation.Id, "access-actor"));
+                new ResendTenantInvitationInput(f.Tenant.Id, invitation.Id));
 
             Assert.True((await StateAsync(wide.Id)).IsActive);
             Assert.Equal("Yeni Ad", (await StateAsync(outside.Id)).Name);
@@ -325,7 +355,7 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
         var f = await CreateAsync();
         var (_, scope, user) = f.NarrowA1Actors[0];
         SendTenantInvitationInput Input(List<int>? spaceIds)
-            => new(f.Tenant.Id, $"davet-{Guid.NewGuid():N}@test.local", "Davetli", f.Role.Id, "access-actor", spaceIds);
+            => new(f.Tenant.Id, $"davet-{Guid.NewGuid():N}@test.local", "Davetli", f.Role.Id, spaceIds);
 
         await ScopeAssert.RejectsAsync(
             () => Service(scope, user).SendInvitationAsync(Input(null)),
@@ -362,24 +392,24 @@ public sealed class TenantUserScopeTests(DatabaseFixture fixture) : ScopeTestBas
         }
 
         var input = new SendInitialTenantRepresentativeInput(
-            f.Tenant.Id, $"ilk-{Guid.NewGuid():N}@test.local", "İlk Temsilci", "access-actor",
-            CanInviteInitialRepresentative: true);
+            f.Tenant.Id, $"ilk-{Guid.NewGuid():N}@test.local", "İlk Temsilci");
+        var permitted = new TestCurrentUserPermissions(PermissionCatalog.Tenant.InviteInitialRepresentative);
 
         foreach (var (_, scope, user) in f.NarrowA1Actors)
         {
             await ScopeAssert.RejectsAsync(
-                () => Service(scope, user).TrySendInitialRepresentativeInvitationAsync(input),
+                () => Service(scope, user, permitted).TrySendInitialRepresentativeInvitationAsync(input),
                 ErrorType.Forbidden, "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
         }
         Assert.Empty(_invitations.Sent);
 
         await ScopeAssert.RejectsAsync(
             () => Service(f.Matrix.ScopeGlobal(), new AccessUserContext())
-                .TrySendInitialRepresentativeInvitationAsync(input with { CanInviteInitialRepresentative = false }),
+                .TrySendInitialRepresentativeInvitationAsync(input),
             ErrorType.Forbidden, "TENANT_INITIAL_INVITATION_NOT_PERMITTED");
         Assert.Empty(_invitations.Sent);
 
-        var result = await Service(f.Matrix.ScopeGlobal(), new AccessUserContext())
+        var result = await Service(f.Matrix.ScopeGlobal(), new AccessUserContext(), permitted)
             .TrySendInitialRepresentativeInvitationAsync(input);
 
         Assert.True(result.Sent);

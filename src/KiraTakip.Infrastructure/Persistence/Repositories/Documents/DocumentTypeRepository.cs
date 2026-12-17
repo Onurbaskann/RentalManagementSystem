@@ -1,4 +1,5 @@
 using KiraTakip.Models.Common;
+using KiraTakip.Models.Dtos.DocumentType;
 using KiraTakip.Data;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces.Documents;
@@ -8,12 +9,6 @@ namespace KiraTakip.Repositories.Documents;
 
 public class DocumentTypeRepository(ApplicationDbContext ctx) : RepositoryBase<DocumentType>(ctx), IDocumentTypeRepository
 {
-    public async Task<List<DocumentType>> GetListAsync()
-        => await _dbSet.AsNoTracking()
-            .Where(b => !b.IsDeleted)
-            .OrderBy(b => b.SortOrder).ThenBy(b => b.Name)
-            .ToListAsync();
-
     public async Task<int> GetMaxSiraAsync()
         => await _dbSet.AsNoTracking().MaxAsync(b => (int?)b.SortOrder) ?? 0;
 
@@ -28,7 +23,7 @@ public class DocumentTypeRepository(ApplicationDbContext ctx) : RepositoryBase<D
             .OrderBy(type => type.SortOrder)
             .ToListAsync();
 
-    public Task<PagedResult<DocumentType>> GetPagedListAsync(TableQuery tableQuery)
+    public Task<PagedResult<DocumentTypeDto>> GetPagedListAsync(TableQuery tableQuery)
     {
         var query = _dbSet.AsNoTracking().Where(type => !type.IsDeleted);
         if (!string.IsNullOrWhiteSpace(tableQuery.Q))
@@ -38,7 +33,9 @@ public class DocumentTypeRepository(ApplicationDbContext ctx) : RepositoryBase<D
         }
         return GetPagedResultAsync(
             query,
-            query.OrderBy(type => type.SortOrder).ThenBy(type => type.Name).ThenBy(type => type.Id),
+            query.OrderBy(type => type.SortOrder).ThenBy(type => type.Name).ThenBy(type => type.Id)
+                .Select(type => new DocumentTypeDto(type.Id, type.Name, type.Description, type.TargetEntity, type.Required,
+                    type.AllowedExtensions, type.MaxSizeMb, type.SortOrder, type.IsActive, type.IsSystem)),
             tableQuery);
     }
 }

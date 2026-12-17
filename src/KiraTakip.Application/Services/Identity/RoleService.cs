@@ -24,9 +24,25 @@ public class RoleService(
     ITenantUserService tenantUserService,
     IUserPermissionCacheInvalidator permissionCacheInvalidator,
     IUnitOfWork uow,
-    IBusinessClock clock
+    IBusinessClock clock,
+    ICurrentUserContext currentUserContext
 ) : IRoleService, ITransactionalService
 {
+    private (string ActorUserId, int TenantId) ResolveTenantActor()
+    {
+        var actorUserId = currentUserContext.UserId;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(actorUserId),
+            "Geçersiz işlem kullanıcısı.",
+            "TENANT_ROLE_INVALID_ACTOR");
+        var tenantId = currentUserContext.TenantId;
+        Guard.Forbidden(
+            !tenantId.HasValue,
+            "Kiracı bağlamı bulunamadı.",
+            "TENANT_ROLE_INVALID_TENANT");
+        return (actorUserId!, tenantId!.Value);
+    }
+
     public Task<List<Role>> GetInternalRolesAsync()
         => roleRepository.GetAllAsync(r => r.Scope == RoleScope.Internal && !r.IsDeleted,
                                 q => q.OrderBy(r => r.IsSystemRole ? 0 : 1).ThenBy(r => r.Name));
@@ -188,29 +204,30 @@ public class RoleService(
             AuditDetails.Serialize(new { updatedBy = input.UpdatedBy }));
     }
 
-    public Task<List<RoleListItemDto>> GetTenantRolesWithDetailsAsync(
-        GetTenantRolesWithDetailsInput input)
-        => roleRepository.GetTenantRolesWithDetailsAsync(input.TenantId);
+    public Task<List<RoleListItemDto>> GetTenantRolesWithDetailsAsync()
+        => roleRepository.GetTenantRolesWithDetailsAsync(ResolveTenantActor().TenantId);
 
-    public Task<PagedResult<RoleListItemDto>> GetTenantRolesWithDetailsPagedAsync(
-        GetTenantRolesWithDetailsInput input,
-        TableQuery query)
-        => roleRepository.GetTenantRolesWithDetailsPagedAsync(input.TenantId, query);
+    public Task<PagedResult<RoleListItemDto>> GetTenantRolesWithDetailsPagedAsync(TableQuery query)
+        => roleRepository.GetTenantRolesWithDetailsPagedAsync(ResolveTenantActor().TenantId, query);
 
     public async Task<TenantRoleEditDto> GetTenantRoleForEditAsync(
         GetTenantRoleForEditInput input)
-        => Guard.NotFound(
-            await roleRepository.GetTenantRoleForEditAsync(input.Id, input.TenantId),
+    {
+        var (_, tenantId) = ResolveTenantActor();
+        return Guard.NotFound(
+            await roleRepository.GetTenantRoleForEditAsync(input.Id, tenantId),
             "Rol bulunamadı.",
             "TENANT_ROLE_NOT_FOUND");
+    }
 
     public async Task CreateTenantRoleAsync(CreateTenantRoleInput input)
     {
+        var (actorUserId, tenantId) = ResolveTenantActor();
         RoleInputGuards.Ensure(input.Name, input.Description);
         EnsureValidTenantPermissions(input.SelectedPermissions);
 
         Guard.InvalidField(
-            await roleRepository.AnyAsync(r => r.TenantId == input.TenantId && r.Name == input.Name && !r.IsDeleted),
+            await roleRepository.AnyAsync(r => r.TenantId == tenantId && r.Name == input.Name && !r.IsDeleted),
             nameof(input.Name),
             $"'{input.Name}' adında bir rol zaten mevcut.",
             "TENANT_ROLE_NAME_CONFLICT");
@@ -220,10 +237,10 @@ public class RoleService(
             Name = input.Name,
             Description = input.Description,
             Scope = RoleScope.Tenant,
-            TenantId = input.TenantId,
+            TenantId = tenantId,
             IsSystemRole = false,
             IsActive = true,
-            CreatedBy = input.ActorUserId,
+            CreatedBy = actorUserId,
             CreatedAt = clock.Now
         };
         await roleRepository.AddAsync(role);
@@ -238,11 +255,12 @@ public class RoleService(
 
     public async Task UpdateTenantRoleAsync(UpdateTenantRoleInput input)
     {
+        var (actorUserId, tenantId) = ResolveTenantActor();
         RoleInputGuards.Ensure(input.Name, input.Description);
         EnsureValidTenantPermissions(input.SelectedPermissions);
 
         var role = Guard.NotFound(
-            await roleRepository.GetTenantOwnedByIdAsync(input.Id, input.TenantId),
+            await roleRepository.GetTenantOwnedByIdAsync(input.Id, tenantId),
             "Rol bulunamadı.",
             "TENANT_ROLE_NOT_FOUND");
 
@@ -253,7 +271,7 @@ public class RoleService(
 
         Guard.InvalidField(
             await roleRepository.AnyAsync(r =>
-                r.TenantId == input.TenantId &&
+                r.TenantId == tenantId &&
                 r.Name == input.Name &&
                 r.Id != input.Id &&
                 !r.IsDeleted),
@@ -263,7 +281,7 @@ public class RoleService(
 
         role.Name = input.Name;
         role.Description = input.Description;
-        role.UpdatedBy = input.ActorUserId;
+        role.UpdatedBy = actorUserId;
         role.UpdatedAt = clock.Now;
 
         await ReplaceRolePermissionsAsync(role.Id, input.SelectedPermissions);
@@ -278,8 +296,9 @@ public class RoleService(
 
     public async Task DeleteTenantRoleAsync(DeleteTenantRoleInput input)
     {
+        var (_, tenantId) = ResolveTenantActor();
         var role = Guard.NotFound(
-            await roleRepository.GetTenantOwnedByIdAsync(input.Id, input.TenantId),
+            await roleRepository.GetTenantOwnedByIdAsync(input.Id, tenantId),
             "Rol bulunamadı.",
             "TENANT_ROLE_NOT_FOUND");
 
@@ -290,7 +309,7 @@ public class RoleService(
 
         await tenantUserService.EnsureTenantManagerExistsAsync(
             new EnsureTenantManagerExistsInput(
-                input.TenantId,
+                tenantId,
                 ExcludedRoleId: input.Id));
 
         Guard.Conflict(

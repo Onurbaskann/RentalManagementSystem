@@ -85,7 +85,7 @@ public class LeaseGroupServiceTests : IDisposable
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
 
@@ -135,8 +135,7 @@ public class LeaseGroupServiceTests : IDisposable
                     [
                         new LeaseGroupMemberInput(null, tenantC, 30, _harness.Rates(seed)),
                         new LeaseGroupMemberInput(null, tenantB, 30, _harness.Rates(seed))
-                    ],
-                    seed.ApplicantId)));
+                    ])));
         var single = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateDraftAsync(seed, new DateTime(2031, 1, 1), new DateTime(2031, 12, 31)));
 
@@ -156,7 +155,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, version, null, seed.ReviewerId)));
+                new ApproveLeaseGroupInput(group.Id, version, null)));
 
         Assert.Equal("Lease.GroupRevisionRequested", exception.Code);
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.NotEqual(LeaseStatus.Active, lease.Status));
@@ -171,7 +170,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
 
         var leases = await LoadLeasesAsync(group.Id);
@@ -189,7 +188,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
 
         foreach (var lease in await LoadLeasesAsync(group.Id))
@@ -211,7 +210,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         await _harness.CreateGroupService(seed.ApplicantId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ApplicantId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
 
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Active, lease.Status));
@@ -224,7 +223,7 @@ public class LeaseGroupServiceTests : IDisposable
         var group = await CreateGroupAsync(seed, (seed.TenantId, 30), (tenantB, 30));
 
         await _harness.CreateGroupService(seed.ApplicantId).DeleteGroupDraftAsync(
-            new DeleteLeaseGroupDraftInput(group.Id, await VersionAsync(group.Id), "Vazgeçildi", seed.ApplicantId));
+            new DeleteLeaseGroupDraftInput(group.Id, await VersionAsync(group.Id), "Vazgeçildi"));
 
         Assert.Empty(await LoadLeasesAsync(group.Id));
         Assert.False(await _context.LeaseGroups.AnyAsync(item => item.Id == group.Id));
@@ -244,16 +243,16 @@ public class LeaseGroupServiceTests : IDisposable
 
         var approve = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ReviewerId).ApproveAsync(
-                new ApproveLeaseInput(lease.Id, null, lease.RowVersion, seed.ReviewerId)));
+                new ApproveLeaseInput(lease.Id, null, lease.RowVersion)));
         var update = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(
                 new UpdateLeaseDraftInput(
                     lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
                     DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
-                    lease.RowVersion, seed.ApplicantId)));
+                    lease.RowVersion)));
         var delete = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ReviewerId).DeleteDraftAsync(
-                new DeleteLeaseDraftInput(lease.Id, "Silme", lease.RowVersion, seed.ReviewerId)));
+                new DeleteLeaseDraftInput(lease.Id, "Silme", lease.RowVersion)));
 
         Assert.Equal("Lease.GroupOperationRequired", approve.Code);
         Assert.Equal("Lease.GroupOperationRequired", update.Code);
@@ -272,7 +271,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, version, null, seed.ReviewerId, decisions)));
+                new ApproveLeaseGroupInput(group.Id, version, null, decisions)));
 
         Assert.Equal("Lease.RequiredDocumentsMissing", exception.Code);
         _context.ChangeTracker.Clear();
@@ -297,7 +296,7 @@ public class LeaseGroupServiceTests : IDisposable
                 new ResubmitLeaseRevisionInput(
                     lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
                     DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
-                    "Düzeltildi", current.RowVersion, seed.ApplicantId)));
+                    "Düzeltildi", current.RowVersion)));
 
         Assert.Equal("Lease.GroupOperationRequired", exception.Code);
     }
@@ -310,7 +309,7 @@ public class LeaseGroupServiceTests : IDisposable
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
         var lease = (await LoadLeasesAsync(group.Id))[0];
@@ -319,7 +318,7 @@ public class LeaseGroupServiceTests : IDisposable
         var extend = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).ExtendAsync(
                 new ExtendLeaseInput(
-                    lease.Id, End.AddYears(1), false, 0, null, null, false, [])));
+                    lease.Id, End.AddYears(1), false, 0, null, null, [])));
         var terminate = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).TerminateAsync(
                 new TerminateLeaseInput(lease.Id, Start.AddMonths(3), "Test", null)));
@@ -335,8 +334,7 @@ public class LeaseGroupServiceTests : IDisposable
         var service = _harness.CreateGroupService(seed.ApplicantId);
         var input = new CreateLeaseGroupInput(seed.SpaceId, default, End, DueDateRuleType.FixedDayOfMonth,
             10, null, false,
-            [new(null, seed.TenantId, 30, _harness.Rates(seed)), new(null, tenantB, 30, _harness.Rates(seed))],
-            seed.ApplicantId);
+            [new(null, seed.TenantId, 30, _harness.Rates(seed)), new(null, tenantB, 30, _harness.Rates(seed))]);
 
         var create = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateGroupAsync(input));
         Assert.Equal("StartDate", create.Field);
@@ -392,7 +390,7 @@ public class LeaseGroupServiceTests : IDisposable
         await service.UpdateGroupAsync(UpdateInput(
             seed, group.Id, await VersionAsync(group.Id), (a.Id, seed.TenantId, 35), (b.Id, tenantB, 25)));
         await service.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-            group.Id, await VersionAsync(group.Id), "Düzeltildi", seed.ApplicantId));
+            group.Id, await VersionAsync(group.Id), "Düzeltildi"));
 
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Draft, lease.Status));
     }
@@ -408,8 +406,7 @@ public class LeaseGroupServiceTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
             .UpdateGroupAsync(UpdateInput(
-                seed, group.Id, await VersionAsync(group.Id), (a.Id, seed.TenantId, 35), (b.Id, tenantB, 25))
-                with { ActorUserId = seed.ReviewerId });
+                seed, group.Id, await VersionAsync(group.Id), (a.Id, seed.TenantId, 35), (b.Id, tenantB, 25)));
 
         var areas = await _context.LeaseAreas
             .Where(area => area.LeaseId == a.Id || area.LeaseId == b.Id)
@@ -430,8 +427,7 @@ public class LeaseGroupServiceTests : IDisposable
             _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.UpdateGroup)
                 .UpdateGroupAsync(UpdateInput(
                     seed, group.Id, version,
-                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))
-                    with { ActorUserId = seed.ReviewerId }));
+                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))));
 
         Assert.Equal("Lease.NotApplicationOwner", exception.Code);
     }
@@ -449,8 +445,7 @@ public class LeaseGroupServiceTests : IDisposable
             _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
                 .UpdateGroupAsync(UpdateInput(
                     seed, group.Id, version,
-                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))
-                    with { ActorUserId = seed.ReviewerId }));
+                    (leases[0].Id, leases[0].TenantId, 30), (leases[1].Id, leases[1].TenantId, 30))));
 
         Assert.Equal("Lease.NotApplicationOwner", exception.Code);
     }
@@ -467,7 +462,7 @@ public class LeaseGroupServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId, null, PermissionCatalog.Lease.ApproveGroup)
                 .ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-                    group.Id, version, "Gönder", seed.ReviewerId)));
+                    group.Id, version, "Gönder")));
 
         Assert.Equal("Lease.NotApplicationOwner", exception.Code);
     }
@@ -505,8 +500,7 @@ public class LeaseGroupServiceTests : IDisposable
                 "Paylaşımlı test",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(
-                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList(),
-                seed.ApplicantId));
+                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList()));
         // Test bağlamında CreatedBy "system" yazılır; sahiplik kontrolü için başvuru sahibine çevrilir.
         group.CreatedBy = seed.ApplicantId;
         foreach (var lease in await _context.Leases.Where(item => item.LeaseGroupId == group.Id).ToListAsync())
@@ -531,8 +525,7 @@ public class LeaseGroupServiceTests : IDisposable
             "Paylaşımlı test",
             false,
             rows.Select(row => new LeaseGroupMemberInput(
-                row.LeaseId, row.TenantId, row.Area, _harness.Rates(seed))).ToList(),
-            seed.ApplicantId);
+                row.LeaseId, row.TenantId, row.Area, _harness.Rates(seed))).ToList());
 
     private async Task<byte[]> VersionAsync(int groupId)
         => await _context.LeaseGroups.AsNoTracking()
@@ -559,8 +552,7 @@ public class LeaseGroupServiceTests : IDisposable
         await _harness.CreateService(seed.ReviewerId).RequestRevisionAsync(new RequestLeaseRevisionInput(
             lease.Id,
             "Düzeltin",
-            current.RowVersion,
-            seed.ReviewerId));
+            current.RowVersion));
         _context.ChangeTracker.Clear();
     }
 }

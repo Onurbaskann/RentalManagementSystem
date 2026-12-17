@@ -65,9 +65,9 @@ public sealed class RegenerationEngineTests : IDisposable
     {
         var harness = new LeaseServiceTestHarness(_ctx);
         var seed = await harness.SeedAsync(area: 50);
-        var lease = await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId], seed.TenantId, Jan, end, DueDateRuleType.FixedDayOfMonth, 10, "Test",
-            harness.Rates(seed), seed.ApplicantId));
+            harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
@@ -146,10 +146,12 @@ public sealed class RegenerationEngineTests : IDisposable
         await _ctx.SaveChangesAsync();
     }
 
+    private const string OverrideRate = KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate;
+
     private static RegenerateLeaseInput Regenerate(
         Lease lease, DateTime start, string? signature = null,
         IReadOnlyCollection<LeaseRateFreezeDecision>? decisions = null)
-        => new(lease.Id, start, decisions != null, [], decisions, signature);
+        => new(lease.Id, start, [], decisions, signature);
 
     private async Task<RegenerateLeaseInput> SignedAsync(
         KiraTakip.Services.Interfaces.Leases.ILeaseService service, Lease lease, DateTime start)
@@ -167,7 +169,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var oldFeb = await ChargeAtAsync(lease, Feb);
         await AddCardAsync(oldFeb, OnlinePaymentTransactionStatus.Failed, seed.ApplicantId);
 
-        var failedCardService = harness.CreateService(seed.ReviewerId);
+        var failedCardService = harness.CreateService(seed.ReviewerId, OverrideRate);
         await failedCardService.RegenerateAsync(await SignedAsync(failedCardService, lease, Jan));
 
         _ctx.ChangeTracker.Clear();
@@ -192,7 +194,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var oldJan = await ChargeAtAsync(lease, Jan);
         await AddCardAsync(oldMar, OnlinePaymentTransactionStatus.Pending, seed.ApplicantId);
 
-        var pendingService = harness.CreateService(seed.ReviewerId);
+        var pendingService = harness.CreateService(seed.ReviewerId, OverrideRate);
         await pendingService.RegenerateAsync(await SignedAsync(pendingService, lease, Jan));
 
         var current = await CurrentChargesAsync(lease);
@@ -207,7 +209,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
         var feb = await ChargeAtAsync(lease, Feb);
         await AddPaymentAsync(lease, feb, 100m, seed.ApplicantId);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
 
         await service.RegenerateAsync(await SignedAsync(service, lease, Jan));
 
@@ -233,7 +235,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
         var a = await ChargeAtAsync(lease, Feb);
         await AddCardAsync(a, OnlinePaymentTransactionStatus.Failed, seed.ApplicantId);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
 
         await service.RegenerateAsync(await SignedAsync(service, lease, Jan));
         var b = await ChargeAtAsync(lease, Feb);
@@ -273,7 +275,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var decisions = await ExtensionDecisions.ForRegenerationAsync(
             _ctx, lease.Id, new DateTime(2026, 6, 1), null,
             [new LeaseRateFreezeDecision(areaId, seed.RentChargeTypeId, false, CalculationMethod.Fixed, 450m, 20m)]);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
 
         var preview = await service.GetRegenerationPreviewAsync(
             new GetRegenerationPreviewInput(lease.Id, new DateTime(2026, 6, 15)));
@@ -319,7 +321,7 @@ public sealed class RegenerationEngineTests : IDisposable
             FrozenAt = Jan
         });
         await _ctx.SaveChangesAsync();
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
 
         var preview = await service.GetRegenerationPreviewAsync(
             new GetRegenerationPreviewInput(lease.Id, new DateTime(2026, 6, 15)));
@@ -336,11 +338,11 @@ public sealed class RegenerationEngineTests : IDisposable
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
 
-        var legacyService = harness.CreateService(seed.ReviewerId);
+        var legacyService = harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate);
         var legacySignature = (await legacyService.GetRegenerationPreviewAsync(
             new GetRegenerationPreviewInput(lease.Id, Jan))).ProtectedSignature;
         await legacyService.RegenerateAsync(new RegenerateLeaseInput(
-            lease.Id, Jan, true,
+            lease.Id, Jan,
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
             await ExtensionDecisions.ForRegenerationAsync(_ctx, lease.Id, Jan, [seed.RentChargeTypeId]),
             legacySignature));
@@ -363,7 +365,7 @@ public sealed class RegenerationEngineTests : IDisposable
             .Select(tenant => tenant.TenantCategoryId).SingleAsync();
         var treeRate = await SpaceTestSeed.AddRateAsync(
             _ctx, space, categoryId, seed.RentChargeTypeId, 1200m, CalculationMethod.Fixed);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate);
         var preview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Feb));
         var previewLine = Assert.Single(preview.Rates, rate => rate.ChargeTypeId == seed.RentChargeTypeId);
         Assert.Equal(1000m, previewLine.OldUnitValue);
@@ -372,7 +374,7 @@ public sealed class RegenerationEngineTests : IDisposable
         Assert.False(previewLine.NeedsDecision);
 
         await service.RegenerateAsync(new RegenerateLeaseInput(
-            lease.Id, Feb, true, [],
+            lease.Id, Feb, [],
             await ExtensionDecisions.ForRegenerationAsync(_ctx, lease.Id, Feb),
             preview.ProtectedSignature));
 
@@ -392,7 +394,7 @@ public sealed class RegenerationEngineTests : IDisposable
     public async Task Regenerate_WithNoTreeRate_ShouldRequireDecisionAndWriteNothing()
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate);
         var preview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Feb));
         var previewLine = Assert.Single(preview.Rates, rate => rate.ChargeTypeId == seed.RentChargeTypeId);
         Assert.True(previewLine.NeedsDecision);
@@ -400,7 +402,7 @@ public sealed class RegenerationEngineTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             service.RegenerateAsync(new RegenerateLeaseInput(
-                lease.Id, Feb, true, [], null, preview.ProtectedSignature)));
+                lease.Id, Feb, [], null, preview.ProtectedSignature)));
 
         Assert.Equal(LeaseErrorCodes.PositiveRentRateRequired, exception.Code);
         Assert.Single(await _ctx.SozlesmeTarifeler.AsNoTracking()
@@ -413,7 +415,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
         var before = await CurrentChargesAsync(lease);
 
-        var feb = harness.CreateService(seed.ReviewerId);
+        var feb = harness.CreateService(seed.ReviewerId, OverrideRate);
         await feb.RegenerateAsync(await SignedAsync(feb, lease, Feb));
 
         var current = await CurrentChargesAsync(lease);
@@ -501,7 +503,7 @@ public sealed class RegenerationEngineTests : IDisposable
         var repository = new ChargeLineItemRepository(_ctx);
         Assert.False(await repository.IsChargeCancelledAsync(oldFeb.LineItems.First().Id));
 
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
         await service.RegenerateAsync(await SignedAsync(service, lease, Jan));
 
         Assert.True(await repository.IsChargeCancelledAsync(oldFeb.LineItems.First().Id));
@@ -546,7 +548,7 @@ public sealed class RegenerationEngineTests : IDisposable
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 4, 30));
         var (aidat, areaId) = await AddFrozenAidatAsync(seed, lease, withTreeRate: false);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
         var janPreview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Jan));
         await service.RegenerateAsync(Regenerate(
             lease, Jan, janPreview.ProtectedSignature,
@@ -574,7 +576,7 @@ public sealed class RegenerationEngineTests : IDisposable
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 4, 30));
         var (aidat, areaId) = await AddFrozenAidatAsync(seed, lease, withTreeRate: true);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
         await service.RegenerateAsync(await SignedAsync(service, lease, Jan));
         var preview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Mar));
         var chargesBefore = (await CurrentChargesAsync(lease)).Select(charge => (charge.Id, charge.ExpectedAmount)).ToList();
@@ -586,9 +588,12 @@ public sealed class RegenerationEngineTests : IDisposable
 
         foreach (var canOverride in new[] { false, true })
         {
-            var exception = await Assert.ThrowsAsync<BusinessException>(() => service.RegenerateAsync(
+            var scopedService = harness.CreateService(
+                seed.ReviewerId,
+                canOverride ? [KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate] : []);
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => scopedService.RegenerateAsync(
                 new RegenerateLeaseInput(
-                    lease.Id, Mar, canOverride, [],
+                    lease.Id, Mar, [],
                     [new LeaseRateFreezeDecision(areaId, aidat.Id, true)], preview.ProtectedSignature)));
             Assert.Equal(LeaseErrorCodes.RatePreviewChanged, exception.Code);
         }

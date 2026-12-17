@@ -22,9 +22,11 @@ public sealed class ReservationInputRulesServiceTests(DatabaseFixture fixture) :
     private static readonly DateTime Start = new(2026, 10, 2, 10, 0, 0);
     private static readonly DateTime End = new(2026, 10, 2, 11, 0, 0);
 
-    private sealed class FakeUser : ICurrentUserContext
+    private sealed class FakeUser(string userId) : ICurrentUserContext
     {
-        public string? UserId => "rules-user";
+        public string? UserId => userId;
+        public string? DisplayName => "Kural Kullanıcı";
+        public string? EmailAddress => "rules@test.local";
         public UserType? UserType => KiraTakip.Models.Enums.UserType.Internal;
         public int? TenantId => null;
         public bool IsKiraciUser => false;
@@ -39,7 +41,8 @@ public sealed class ReservationInputRulesServiceTests(DatabaseFixture fixture) :
             new TenantRepository(Ctx, TestBusinessClock.Create()),
             ReservationBusinessRulesTestFactory.Create(scopeReader: scope),
             scope,
-            new FakeUser(),
+            new FakeUser(Ctx.Users.Select(user => user.Id).First()),
+            new TestCurrentUserPermissions(),
             new UnitOfWork(Ctx),
             new EfCoreConcurrencyViolationDetector(),
             new KiraTakip.Repositories.Spaces.SpaceLockRepository(Ctx));
@@ -74,7 +77,7 @@ public sealed class ReservationInputRulesServiceTests(DatabaseFixture fixture) :
 
     private static UpdateReservationInput UpdateInput(ScopeMatrix matrix, Reservation reservation, string? overrideReason)
         => new(reservation.Id, matrix.ChildA1.Id, matrix.A1.Tenant.Id, Start, End, "Yeni başlık", null, null, null, [],
-            reservation.RowVersion.ToArray(), matrix.UserId, "Kural Kullanıcı", "rules@test.local", false, overrideReason);
+            reservation.RowVersion.ToArray(), overrideReason);
 
     [Theory]
     [InlineData(451)]

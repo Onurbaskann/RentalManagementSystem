@@ -15,7 +15,7 @@ namespace KiraTakip.ExcelAktarim;
 
 /// <summary>
 /// Uygulamanın kendi DI modülleriyle (Web katmanı olmadan) servis sağlayıcısı kurar.
-/// Web'e ait tek eksik parçalar (geçerli kullanıcı, denetim bağlamı, belge erişim politikası) araç içinde karşılanır.
+/// Web'e ait tek eksik parçalar (geçerli kullanıcı, denetim bağlamı, belge erişim politikası, izin okuma) araç içinde karşılanır.
 /// </summary>
 public static class ImportServices
 {
@@ -29,6 +29,7 @@ public static class ImportServices
         services.AddScoped<ICurrentUserContext, ToolCurrentUser>();
         services.AddScoped<IAuditContext, ToolAuditContext>();
         services.AddScoped<IDocumentAccessPolicy, ToolDocumentAccessPolicy>();
+        services.AddScoped<ICurrentUserPermissions, ToolCurrentUserPermissions>();
 
         services.AddInfrastructureModule(configuration);
         services.AddRepositoryModule();
@@ -77,5 +78,11 @@ public static class ImportServices
     {
         public Task<DocumentAccessContext> GetAsync(DocumentOperation operation, CancellationToken cancellationToken = default)
             => throw new NotSupportedException("Aktarım aracı belge erişimi kullanmaz.");
+    }
+
+    private sealed class ToolCurrentUserPermissions : ICurrentUserPermissions
+    {
+        public Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
     }
 }

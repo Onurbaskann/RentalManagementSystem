@@ -43,12 +43,12 @@ public class PaymentController(
             new GetPaymentByIdInput(id));
         if (payment == null) return NotFound();
 
-        ViewBag.Documents = await documentService.GetListAsync(
+        var documents = await documentService.GetListAsync(
             new GetDocumentsInput(DocumentOwnerType.Payment, id));
-        ViewBag.DocumentTypes = await documentService.GetTypesAsync(
+        var documentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Payment));
 
-        return View(payment);
+        return View(new PaymentDetailsViewModel(payment, documents, documentTypes));
     }
 
     [HttpGet]

@@ -19,14 +19,14 @@ public class BilledAreaUiArchitectureTests
     }
 
     [Fact]
-    public void LeaseController_PassesBilledAreasAndPermissionToAllSingleLeaseWrites()
+    public void LeaseController_PassesBilledAreasToAllSingleLeaseWritesAndLeavesPermissionToService()
     {
         var controller = Read("Controllers", "LeaseController.cs");
 
         Assert.Equal(3, CountOccurrences(controller, "ToBilledAreaInputs(viewModel.BilledAreas)"));
-        Assert.Equal(2, CountOccurrences(controller, "canEditBilledArea));"));
+        Assert.DoesNotContain("canEditBilledArea", controller);
         Assert.DoesNotContain("viewModel.CanEditBilledArea));", controller);
-        Assert.Equal(5, CountOccurrences(controller, "HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea)"));
+        Assert.Equal(2, CountOccurrences(controller, "HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea)"));
         Assert.Contains("CanEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea)", controller);
         Assert.Contains("BilledArea = area.RentedArea", controller);
         Assert.Contains("SavedBilledAreas = draft.Areas", controller);

@@ -217,7 +217,6 @@ public class LeasePreAllocationDraftTests : IDisposable
                     new LeaseGroupMemberInput(null, seed.TenantId, 30, _harness.Rates(seed)),
                     new LeaseGroupMemberInput(null, tenantB, 30, _harness.Rates(seed))
                 ],
-                seed.ApplicantId,
                 [preA.Id],
                 true));
 
@@ -255,7 +254,6 @@ public class LeasePreAllocationDraftTests : IDisposable
                     new LeaseGroupMemberInput(null, seed.TenantId, 30, _harness.Rates(seed)),
                     new LeaseGroupMemberInput(null, tenantB, 30, _harness.Rates(seed))
                 ],
-                seed.ApplicantId,
                 [preB.Id],
                 false)));
 
@@ -277,7 +275,6 @@ public class LeasePreAllocationDraftTests : IDisposable
             10,
             "Ön tahsis testi",
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1000, CalculationMethod.Fixed, 20)],
-            seed.ApplicantId,
             false,
             shown,
             confirm);
@@ -288,8 +285,8 @@ public class LeasePreAllocationDraftTests : IDisposable
         int[]? shown = null,
         bool confirm = false)
     {
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
-            DraftInput(seed, spaceIds, shown, confirm));
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
+            DraftInput(seed, spaceIds, shown, confirm)));
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();

@@ -66,9 +66,9 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.Module)]
     public async Task<IActionResult> Edit(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
-        if (entity == null || entity.IsDeleted) return NotFound();
-        return View(ToFormVm(entity));
+        var documentType = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
+        if (documentType == null) return NotFound();
+        return View(ToFormVm(documentType));
     }
 
     [HttpPost("Edit/{id}")]
@@ -78,17 +78,7 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     {
         if (id != model.Id) return BadRequest();
 
-        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
-        if (entity == null || entity.IsDeleted) return NotFound();
-
-        if (entity.IsSystem)
-            model.TargetEntity = entity.TargetEntity;
-
-        if (!ModelState.IsValid)
-        {
-            model.IsSystem = entity.IsSystem;
-            return View(model);
-        }
+        if (!ModelState.IsValid) return await RedisplayEditAsync(id, model);
 
         try
         {
@@ -104,11 +94,14 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
                 model.IsActive
             ));
         }
+        catch (BusinessException exception) when (exception.ErrorType == ErrorType.NotFound)
+        {
+            return NotFound();
+        }
         catch (BusinessValidationException exception)
         {
             ModelState.AddModelError(exception.Field, exception.Message);
-            model.IsSystem = entity.IsSystem;
-            return View(model);
+            return await RedisplayEditAsync(id, model);
         }
 
         return RedirectToAction(nameof(Index));
@@ -119,10 +112,15 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.ToggleStatus)]
     public async Task<IActionResult> ToggleStatus(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
-        if (entity == null || entity.IsDeleted) return NotFound();
+        try
+        {
+            await documentTypeService.ToggleStatusAsync(new ToggleDocumentTypeStatusInput(id));
+        }
+        catch (BusinessException exception) when (exception.ErrorType == ErrorType.NotFound)
+        {
+            return NotFound();
+        }
 
-        await documentTypeService.ToggleStatusAsync(new ToggleDocumentTypeStatusInput(id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -131,14 +129,35 @@ public class AdminDocumentTypeController(IDocumentTypeService documentTypeServic
     [Authorize(Policy = PermissionCatalog.DocumentType.Delete)]
     public async Task<IActionResult> Delete(int id)
     {
-        var entity = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
-        if (entity == null || entity.IsDeleted) return NotFound();
+        try
+        {
+            await documentTypeService.DeleteAsync(new DeleteDocumentTypeInput(id));
+        }
+        catch (BusinessException exception) when (exception.ErrorType == ErrorType.NotFound)
+        {
+            return NotFound();
+        }
 
-        await documentTypeService.DeleteAsync(new DeleteDocumentTypeInput(id));
         return RedirectToAction(nameof(Index));
     }
 
-    private static DocumentTypeFormViewModel ToFormVm(DocumentType e) => new()
+    private async Task<IActionResult> RedisplayEditAsync(int id, DocumentTypeFormViewModel model)
+    {
+        var documentType = await documentTypeService.GetByIdAsync(new GetDocumentTypeByIdInput(id));
+        if (documentType == null) return NotFound();
+
+        model.IsSystem = documentType.IsSystem;
+        ModelState.SetModelValue(nameof(model.IsSystem), model.IsSystem, model.IsSystem.ToString());
+        if (model.IsSystem)
+        {
+            model.TargetEntity = documentType.TargetEntity;
+            ModelState.SetModelValue(nameof(model.TargetEntity), model.TargetEntity, model.TargetEntity.ToString());
+        }
+
+        return View(model);
+    }
+
+    private static DocumentTypeFormViewModel ToFormVm(DocumentTypeDto e) => new()
     {
         Id = e.Id,
         Name = e.Name,

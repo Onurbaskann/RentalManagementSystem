@@ -24,11 +24,8 @@ public class TenantReservationController(
     [HttpGet("")]
     public async Task<IActionResult> Index([FromQuery] TableQuery query)
     {
-        var tenantId = currentUserContext.TenantId!.Value;
         var list = await reservationService.GetTenantReservationsPageAsync(
-            new GetTenantReservationsPageInput(
-                tenantId,
-                query));
+            new GetTenantReservationsPageInput(query));
         ViewBag.Query = query;
         return View(list);
     }
@@ -60,7 +57,7 @@ public class TenantReservationController(
         try
         {
             await reservationService.CreateRequestAsync(
-                viewModel.ToInput(currentUserContext));
+                viewModel.ToInput(currentUserContext.TenantId!.Value));
             return RedirectToAction(nameof(Index));
         }
         catch (BusinessValidationException exception)
@@ -74,9 +71,7 @@ public class TenantReservationController(
     [HttpGet("Details/{id}")]
     public async Task<IActionResult> Details(int id)
         => View(await reservationService.GetTenantByIdAsync(
-            new GetTenantReservationByIdInput(
-                id,
-                currentUserContext.TenantId!.Value)));
+            new GetTenantReservationByIdInput(id)));
 
     [HttpPost("Cancel/{id}")]
     [Authorize(Policy = PermissionCatalog.TenantPortal.Reservation.Cancel)]
@@ -85,25 +80,18 @@ public class TenantReservationController(
     {
         if (!ModelState.IsValid)
             return View(nameof(Details), await reservationService.GetTenantByIdAsync(
-                new GetTenantReservationByIdInput(
-                    id,
-                    currentUserContext.TenantId!.Value)));
+                new GetTenantReservationByIdInput(id)));
 
         await reservationService.CancelTenantAsync(new CancelTenantReservationInput(
             id,
-            currentUserContext.TenantId!.Value,
-            viewModel.Reason,
-            currentUserContext.UserId!));
+            viewModel.Reason));
         return RedirectToAction(nameof(Index));
     }
 
     [HttpGet("Calendar")]
     public async Task<IActionResult> Calendar([FromQuery] ReservationCalendarQueryViewModel query)
-    {
-        var tenantId = currentUserContext.TenantId!.Value;
-        return View(await reservationService.GetTenantCalendarAsync(
-            query.ToTenantInput(tenantId)));
-    }
+        => View(await reservationService.GetTenantCalendarAsync(
+            query.ToTenantInput()));
 
     [HttpGet("Availability")]
     public async Task<IActionResult> Availability([FromQuery] ReservationAvailabilityQueryViewModel query)

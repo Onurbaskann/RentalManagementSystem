@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Financial;
@@ -25,6 +26,7 @@ public class ReservationService(
     IReservationBusinessRules reservationBusinessRules,
     IPermissionScopeReader scopeReader,
     ICurrentUserContext currentUserContext,
+    ICurrentUserPermissions currentUserPermissions,
     IUnitOfWork uow,
     IConcurrencyViolationDetector concurrencyDetector,
     ISpaceLockRepository lockRepository) : IReservationService, ITransactionalService
@@ -60,6 +62,30 @@ public class ReservationService(
             ? currentUserContext.TenantId.Value == tenantId
             : await tenantRepository.IsInScopeAsync(tenantId, Scope);
 
+    private string ResolveActorUserId()
+    {
+        var actorUserId = currentUserContext.UserId;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(actorUserId),
+            "İşlem yapan kullanıcı bilgisi doğrulanamadı.",
+            "RESERVATION_ACTOR_NOT_RESOLVED");
+        return actorUserId!;
+    }
+
+    private (string UserId, string DisplayName, string EmailAddress) ResolveActor()
+    {
+        var userId = ResolveActorUserId();
+        var email = currentUserContext.EmailAddress;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(email),
+            "İşlem yapan kullanıcı bilgisi doğrulanamadı.",
+            "RESERVATION_ACTOR_NOT_RESOLVED");
+        return (userId, currentUserContext.DisplayName ?? email!, email!);
+    }
+
+    private Task<bool> CanOverrideTimeRestrictionAsync()
+        => currentUserPermissions.HasPermissionAsync(PermissionCatalog.Reservation.OverrideTimeRestriction);
+
     public Task<List<ReservationListItemDto>> GetAllAsync()
         => reservationRepository.GetListAsync(Scope);
 
@@ -87,29 +113,40 @@ public class ReservationService(
         return space.Path;
     }
 
-    public async Task<List<ReservationListItemDto>> GetTenantReservationsAsync(
-        GetTenantReservationsInput input)
+    private int ResolveActorTenantId()
     {
+        var tenantId = currentUserContext.TenantId;
+        Guard.Forbidden(
+            !tenantId.HasValue,
+            "Kiracı bilgisi doğrulanamadı.",
+            "TENANT_RESERVATION_TENANT_NOT_RESOLVED");
+        return tenantId!.Value;
+    }
+
+    public async Task<List<ReservationListItemDto>> GetTenantReservationsAsync()
+    {
+        var tenantId = ResolveActorTenantId();
         Guard.NotFound(
-            await tenantRepository.GetDetailsAsync(input.TenantId),
+            await tenantRepository.GetDetailsAsync(tenantId),
             "Kiracı bulunamadı.",
             "TENANT_RESERVATION_TENANT_NOT_FOUND");
 
         return await reservationRepository.GetTenantListAsync(
-            input.TenantId,
+            tenantId,
             Scope);
     }
 
     public async Task<PagedResult<ReservationListItemDto>> GetTenantReservationsPageAsync(
         GetTenantReservationsPageInput input)
     {
+        var tenantId = ResolveActorTenantId();
         Guard.NotFound(
-            await tenantRepository.GetDetailsAsync(input.TenantId),
+            await tenantRepository.GetDetailsAsync(tenantId),
             "Kiracı bulunamadı.",
             "TENANT_RESERVATION_TENANT_NOT_FOUND");
 
         return await reservationRepository.GetTenantPagedListAsync(
-            input.TenantId,
+            tenantId,
             input.Query,
             Scope);
     }
@@ -128,11 +165,12 @@ public class ReservationService(
     public async Task<ReservationListItemDto> GetTenantByIdAsync(
         GetTenantReservationByIdInput input)
     {
+        var tenantId = ResolveActorTenantId();
         var reservation = Guard.NotFound(
             await reservationRepository.GetByIdAsync(input.ReservationId),
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
-        reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, input.TenantId);
+        reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, tenantId);
         reservationBusinessRules.EnsureAccessScope(reservation.SpacePath);
         return reservation;
     }
@@ -160,15 +198,16 @@ public class ReservationService(
     public async Task<TenantReservationCalendarResultDto> GetTenantCalendarAsync(
         GetTenantReservationCalendarInput input)
     {
+        var tenantId = ResolveActorTenantId();
         Guard.NotFound(
-            await tenantRepository.GetDetailsAsync(input.TenantId),
+            await tenantRepository.GetDetailsAsync(tenantId),
             "Kiracı bulunamadı.",
             "TENANT_RESERVATION_TENANT_NOT_FOUND");
 
         var (fromDate, toDate) = GetWeekRange(input.AnchorDate);
         var spaces = await GetCalendarSpacesAsync(input.SpaceId);
         var items = await reservationRepository.GetTenantCalendarItemsAsync(
-            input.TenantId,
+            tenantId,
             BuildCalendarQuery(fromDate, toDate, input.SpaceId));
 
         return new TenantReservationCalendarResultDto(
@@ -315,17 +354,13 @@ public class ReservationService(
     public async Task<int> CreateRequestAsync(CreateReservationRequestInput input)
     {
         reservationBusinessRules.EnsureScheduleIsValid(input.StartDate, input.EndDate);
-        Guard.Against(
-            string.IsNullOrWhiteSpace(input.RequestedByUserId)
-                || string.IsNullOrWhiteSpace(input.RequestedByEmailAddress),
-            "Talep sahibi kullanıcı bilgisi doğrulanamadı.",
-            "RESERVATION_REQUESTER_NOT_RESOLVED");
+        var requester = ResolveActor();
 
         var attendeeInputs = new List<ReservationAttendeePolicyInput>
         {
             new(
-                input.RequestedByDisplayName,
-                input.RequestedByEmailAddress,
+                requester.DisplayName,
+                requester.EmailAddress,
                 true)
         };
         attendeeInputs.AddRange(input.Attendees);
@@ -404,10 +439,10 @@ public class ReservationService(
             Description = input.Description?.Trim(),
             Notes = input.Notes?.Trim(),
             InternalNotes = input.InternalNotes?.Trim(),
-            RequestedByUserId = input.RequestedByUserId,
-            RequestedByDisplayNameSnapshot = input.RequestedByDisplayName.Trim(),
-            RequestedByEmailSnapshot = input.RequestedByEmailAddress.Trim(),
-            ApprovedByUserId = input.CreateAndApprove ? input.RequestedByUserId : null,
+            RequestedByUserId = requester.UserId,
+            RequestedByDisplayNameSnapshot = requester.DisplayName.Trim(),
+            RequestedByEmailSnapshot = requester.EmailAddress.Trim(),
+            ApprovedByUserId = input.CreateAndApprove ? requester.UserId : null,
             ApprovedAt = input.CreateAndApprove ? now : null,
             Attendees = attendeeInputs.Select(attendee => new ReservationAttendee
             {
@@ -427,6 +462,7 @@ public class ReservationService(
 
     public async Task CancelAsync(CancelReservationInput input)
     {
+        var actorUserId = ResolveActorUserId();
         Guard.Against(
             string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 450,
             "İptal nedeni zorunlu ve en fazla 450 karakter olmalıdır.",
@@ -442,13 +478,15 @@ public class ReservationService(
         reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
             reservation,
-            input.CanOverrideTimeRestriction);
+            await CanOverrideTimeRestrictionAsync());
 
-        await CancelCoreAsync(reservation, input.Reason.Trim(), input.ActorUserId);
+        await CancelCoreAsync(reservation, input.Reason.Trim(), actorUserId);
     }
 
     public async Task CancelTenantAsync(CancelTenantReservationInput input)
     {
+        var actorUserId = ResolveActorUserId();
+        var tenantId = ResolveActorTenantId();
         Guard.Against(
             string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 450,
             "İptal nedeni zorunlu ve en fazla 450 karakter olmalıdır.",
@@ -460,17 +498,18 @@ public class ReservationService(
             "Rezervasyon bulunamadı.",
             "RESERVATION_NOT_FOUND");
         EnsureLockedSpaceUnchanged(lockedSpaceId, reservation.SpaceId);
-        reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, input.TenantId);
+        reservationBusinessRules.EnsureTenantOwnership(reservation.TenantId, tenantId);
         reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureCancellationAllowed(
             reservation,
             canOverrideTimeRestriction: false);
 
-        await CancelCoreAsync(reservation, input.Reason.Trim(), input.ActorUserId);
+        await CancelCoreAsync(reservation, input.Reason.Trim(), actorUserId);
     }
 
     public async Task ApproveAsync(ApproveReservationInput input)
     {
+        var actorUserId = ResolveActorUserId();
         await LockReservationSpaceAsync(input.ReservationId);
 
         var reservation = Guard.NotFound(
@@ -496,13 +535,14 @@ public class ReservationService(
             "RESERVATION_APPROVAL_TIME_CONFLICT");
 
         reservation.Status = ReservationStatus.Confirmed;
-        reservation.ApprovedByUserId = input.ActorUserId;
+        reservation.ApprovedByUserId = actorUserId;
         reservation.ApprovedAt = reservationBusinessRules.GetCurrentTime();
         await SaveDecisionAsync();
     }
 
     public async Task RejectAsync(RejectReservationInput input)
     {
+        var actorUserId = ResolveActorUserId();
         Guard.Against(
             string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 450,
             "Ret gerekçesi zorunlu ve en fazla 450 karakter olmalıdır.",
@@ -521,7 +561,7 @@ public class ReservationService(
 
         reservation.Status = ReservationStatus.Rejected;
         reservation.RejectionReason = input.Reason.Trim();
-        reservation.RejectedByUserId = input.ActorUserId;
+        reservation.RejectedByUserId = actorUserId;
         reservation.RejectedAt = reservationBusinessRules.GetCurrentTime();
         await SaveDecisionAsync();
     }
@@ -534,11 +574,7 @@ public class ReservationService(
             $"İstisna gerekçesi en fazla {ReservationInputRules.OverrideReasonMaxLength} karakter olabilir.",
             "Reservation.OverrideReasonTooLong");
         reservationBusinessRules.EnsureScheduleIsValid(input.StartDate, input.EndDate);
-        Guard.Against(
-            string.IsNullOrWhiteSpace(input.ActorUserId)
-                || string.IsNullOrWhiteSpace(input.ActorEmailAddress),
-            "İşlem yapan kullanıcı bilgisi doğrulanamadı.",
-            "RESERVATION_ACTOR_NOT_RESOLVED");
+        var actor = ResolveActor();
 
         var currentSpaceId = await reservationRepository.GetSpaceIdAsync(input.ReservationId);
         Guard.Against(
@@ -563,7 +599,7 @@ public class ReservationService(
         reservationBusinessRules.EnsureAccessScope(reservation.Space.Path);
         reservationBusinessRules.EnsureModificationAllowed(
             reservation,
-            input.CanOverrideTimeRestriction,
+            await CanOverrideTimeRestrictionAsync(),
             input.OverrideReason);
 
         var targetSpace = Guard.NotFound(
@@ -586,8 +622,8 @@ public class ReservationService(
         var attendeeInputs = new List<ReservationAttendeePolicyInput>
         {
             new(
-                owner?.DisplayName ?? reservation.RequestedByDisplayNameSnapshot ?? input.ActorDisplayName,
-                owner?.EmailAddress ?? reservation.RequestedByEmailSnapshot ?? input.ActorEmailAddress,
+                owner?.DisplayName ?? reservation.RequestedByDisplayNameSnapshot ?? actor.DisplayName,
+                owner?.EmailAddress ?? reservation.RequestedByEmailSnapshot ?? actor.EmailAddress,
                 true)
         };
         attendeeInputs.AddRange(input.Attendees);

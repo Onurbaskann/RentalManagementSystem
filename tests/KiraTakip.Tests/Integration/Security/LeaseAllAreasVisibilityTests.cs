@@ -177,6 +177,7 @@ public sealed class LeaseAllAreasVisibilityTests(DatabaseFixture fixture) : Scop
             new UnitOfWork(Ctx),
             scope,
             new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
             new SpaceRepository(Ctx, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(Ctx, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
@@ -386,7 +387,7 @@ public sealed class LeaseAllAreasVisibilityTests(DatabaseFixture fixture) : Scop
         var service = LeaseSvc(matrix, matrix.ScopeA());
 
         await ScopeAssert.RejectsAsync(
-            () => service.ExtendAsync(new ExtendLeaseInput(multi.Lease.Id, new DateTime(2027, 6, 30), false, 0, null, null, false, [])),
+            () => service.ExtendAsync(new ExtendLeaseInput(multi.Lease.Id, new DateTime(2027, 6, 30), false, 0, null, null, [])),
             ErrorType.Forbidden, "Lease.OutOfScope");
         await ScopeAssert.RejectsAsync(
             () => service.TerminateAsync(new TerminateLeaseInput(multi.Lease.Id, new DateTime(2026, 6, 1), "Yetkisiz fesih", null)),

@@ -1,6 +1,7 @@
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Auditing;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Domain.Identity;
 using KiraTakip.Models.Dtos.PasswordReset;
@@ -28,6 +29,9 @@ public class PasswordResetService(
     IBusinessClock clock) : IPasswordResetService
 {
     private const string Purpose = "password-reset";
+    private const string InvalidLinkMessage = "Şifre sıfırlama linki geçersiz.";
+    private const string PasswordConfirmMismatchMessage = "Şifreler eşleşmiyor.";
+    private const string PasswordChangeFailedMessage = "Şifre değiştirilemedi. Lütfen tekrar deneyin.";
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(1);
     private const int RateLimitMaxRequests = 3;
     private static readonly TimeSpan RateLimitWindow = TimeSpan.FromMinutes(15);
@@ -74,53 +78,87 @@ public class PasswordResetService(
         return true;
     }
 
-    public async Task<(bool Success, string? Error, PasswordResetRequest? Talep)> ValidateAsync(string token, CancellationToken ct = default)
+    [Transactional]
+    public async Task<PasswordResetTokenCheckResult> ValidateAsync(ValidatePasswordResetInput input, CancellationToken ct = default)
     {
-        var hash = tokenService.ComputeHash(token);
-        var talep = await passwordResetRequestRepository.GetByTokenHashIgnoringFiltersAsync(hash, ct);
-
-        if (talep is null)
-            return (false, "Şifre sıfırlama linki geçersiz.", null);
-
-        var validationResult = PasswordResetLifecyclePolicy.Validate(talep.Status, talep.ExpiresAt, clock.Now);
-        if (validationResult == PasswordResetValidationResult.Used)
-            return (false, "Bu link daha önce kullanılmış.", null);
-
-        if (validationResult == PasswordResetValidationResult.Cancelled)
-            return (false, "Bu link iptal edilmiş.", null);
-
-        if (validationResult == PasswordResetValidationResult.Expired)
-        {
-            talep.Status = PasswordResetStatus.Expired;
-            await unitOfWork.SaveChangesAsync(ct);
-            return (false, "Şifre sıfırlama linkinin süresi dolmuş. Yeni talep oluşturun.", null);
-        }
-
-        if (!tokenService.TryValidate(token, talep.Id.ToString(), Purpose, out var reason))
-            return (false, reason ?? "Token doğrulanamadı.", null);
-
-        return (true, null, talep);
+        var resolution = await ResolveForMutationAsync(input.Token, ct);
+        return resolution.Request is not null
+            ? PasswordResetTokenCheckResult.Valid()
+            : PasswordResetTokenCheckResult.Rejected(resolution.Failure!.Value, resolution.Error!);
     }
 
     [Transactional]
-    public async Task<bool> ResetPasswordAsync(PasswordResetRequest request, ResetPasswordInput input, CancellationToken ct = default)
+    public async Task<ResetPasswordResult> ResetPasswordAsync(ResetPasswordInput input, CancellationToken ct = default)
     {
-        var talep = request;
+        Guard.InvalidField(
+            !string.Equals(input.PasswordConfirm, input.NewPassword, StringComparison.Ordinal),
+            nameof(input.PasswordConfirm),
+            PasswordConfirmMismatchMessage,
+            "PasswordReset.PasswordConfirmMismatch");
+
+        var resolution = await ResolveForMutationAsync(input.Token, ct);
+        if (resolution.Request is not { } talep)
+            return ResetPasswordResult.TokenRejected(resolution.Failure!.Value, resolution.Error!);
+
         var user = await userManager.FindByIdAsync(talep.UserId);
-        if (user is null) return false;
+        if (user is null)
+            return ResetPasswordResult.PasswordRejected(PasswordChangeFailedMessage);
 
         var identityToken = await userManager.GeneratePasswordResetTokenAsync(user);
         var result = await userManager.ResetPasswordAsync(user, identityToken, input.NewPassword);
-        if (!result.Succeeded) return false;
+        if (!result.Succeeded)
+            return ResetPasswordResult.PasswordRejected(PasswordChangeFailedMessage);
 
         talep.Status = PasswordResetStatus.Used;
         talep.UsedAt = clock.Now;
         await unitOfWork.SaveChangesAsync(ct);
 
-        await userManager.UpdateSecurityStampAsync(user);
+        var stampResult = await userManager.UpdateSecurityStampAsync(user);
+        Guard.Against(!stampResult.Succeeded, "Oturum güvenlik damgası yenilenemedi.");
+
         await auditService.LogAsync(AuditEventTypes.UserPasswordResetCompleted, AuditEntityTypes.PasswordResetRequest, talep.Id.ToString(),
             AuditDetails.Serialize(new { userId = user.Id }));
-        return true;
+        return ResetPasswordResult.Succeeded();
+    }
+
+    private async Task<TokenResolution> ResolveForMutationAsync(string? token, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return TokenResolution.Rejected(PasswordResetTokenFailure.MissingToken, InvalidLinkMessage);
+
+        var hash = tokenService.ComputeHash(token);
+        var requestId = await passwordResetRequestRepository.GetIdByTokenHashIgnoringFiltersAsync(hash, ct);
+        if (requestId is null)
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Invalid, InvalidLinkMessage);
+
+        await passwordResetRequestRepository.AcquireMutationLockAsync(requestId.Value, ct);
+        var talep = await passwordResetRequestRepository.GetFreshForMutationAsync(requestId.Value, ct);
+        if (talep is null || !string.Equals(talep.TokenHash, hash, StringComparison.Ordinal))
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Invalid, InvalidLinkMessage);
+
+        var validationResult = PasswordResetLifecyclePolicy.Validate(talep.Status, talep.ExpiresAt, clock.Now);
+        if (validationResult == PasswordResetValidationResult.Used)
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Used, "Bu link daha önce kullanılmış.");
+
+        if (validationResult == PasswordResetValidationResult.Cancelled)
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Cancelled, "Bu link iptal edilmiş.");
+
+        if (validationResult == PasswordResetValidationResult.Expired)
+        {
+            talep.Status = PasswordResetStatus.Expired;
+            await unitOfWork.SaveChangesAsync(ct);
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Expired, "Şifre sıfırlama linkinin süresi dolmuş. Yeni talep oluşturun.");
+        }
+
+        if (!tokenService.TryValidate(token, talep.Id.ToString(), Purpose, out var reason))
+            return TokenResolution.Rejected(PasswordResetTokenFailure.Invalid, reason ?? "Token doğrulanamadı.");
+
+        return new TokenResolution(talep, null, null);
+    }
+
+    private sealed record TokenResolution(PasswordResetRequest? Request, PasswordResetTokenFailure? Failure, string? Error)
+    {
+        public static TokenResolution Rejected(PasswordResetTokenFailure failure, string error) => new(null, failure, error);
     }
 
     private async Task MailGonderAsync(ApplicationUser user, string rawToken, CancellationToken ct)

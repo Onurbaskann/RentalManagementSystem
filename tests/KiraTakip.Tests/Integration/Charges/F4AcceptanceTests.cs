@@ -342,7 +342,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
         var decisions = await ApprovalDecisions.ForLeaseAsync(Ctx, lease.Id);
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() => harness.CreateService(seed.ReviewerId).ApproveAsync(
-            new ApproveLeaseInput(lease.Id, null, lease.RowVersion, seed.ReviewerId, decisions)));
+            new ApproveLeaseInput(lease.Id, null, lease.RowVersion, decisions)));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
         Assert.Equal(LeaseStatus.Draft, lease.Status);
@@ -372,7 +372,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
 
         var decisions = await ApprovalDecisions.ForLeaseAsync(Ctx, lease.Id);
         await harness.CreateService(seed.ReviewerId).ApproveAsync(
-            new ApproveLeaseInput(lease.Id, null, lease.RowVersion, seed.ReviewerId, decisions));
+            new ApproveLeaseInput(lease.Id, null, lease.RowVersion, decisions));
 
         Assert.Equal(LeaseStatus.Active, lease.Status);
         var areas = await Ctx.LeaseAreas.AsNoTracking().Where(area => area.LeaseId == lease.Id).ToListAsync();
@@ -392,7 +392,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             harness.CreateService(seed.ReviewerId).ExtendAsync(
-                new(lease.Id, NewEnd, false, 0, null, null, false, [], extensionDecisions.ToArray())));
+                new(lease.Id, NewEnd, false, 0, null, null, [], extensionDecisions.ToArray())));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
         Assert.Equal(End, (await Ctx.Leases.AsNoTracking().SingleAsync(item => item.Id == lease.Id)).EndDate);
@@ -400,9 +400,9 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
 
     private async Task<Lease> DraftAsync(LeaseServiceTestHarness harness, LeaseServiceTestHarness.Seed seed, Blocks blocks)
     {
-        var lease = await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [blocks.Ofis102.Id, blocks.Depo5.Id], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10,
-            "F4 kabul testi", harness.Rates(seed), seed.ApplicantId));
+            "F4 kabul testi", harness.Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;
         await Ctx.SaveChangesAsync();
         await Ctx.Entry(lease).ReloadAsync();

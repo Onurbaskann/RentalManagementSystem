@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Domain.Tenants;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -22,58 +23,70 @@ public class TenantPanelService(
     IChargeRepository chargeRepository,
     IChargeLineItemRepository chargeLineItemRepository,
     IPaymentAllocationRepository paymentAllocationRepository,
-    IPermissionScopeReader scopeReader) : ITenantPanelService
+    IPermissionScopeReader scopeReader,
+    ICurrentUserContext currentUserContext,
+    ICurrentUserPermissions currentUserPermissions) : ITenantPanelService
 {
     public async Task<TenantPanelDashboardDto> GetDashboardAsync(GetTenantPanelDashboardInput input)
     {
+        var userId = currentUserContext.UserId;
+        var tenantId = currentUserContext.TenantId;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(userId) || tenantId == null,
+            "Geçersiz işlem kullanıcısı.",
+            "TENANT_PANEL_INVALID_ACTOR");
+
+        var canViewLeases = await currentUserPermissions.HasPermissionAsync(PermissionCatalog.TenantPortal.Lease.Module);
+        var canViewCharges = await currentUserPermissions.HasPermissionAsync(PermissionCatalog.TenantPortal.Charge.Module);
+        var canViewPayments = await currentUserPermissions.HasPermissionAsync(PermissionCatalog.TenantPortal.Payment.Module);
         var scope = scopeReader.SpaceScope;
 
         var tenant = Guard.NotFound(
-            await tenantRepository.GetDetailsAsync(input.TenantId),
+            await tenantRepository.GetDetailsAsync(tenantId!.Value),
             "Kiracı bulunamadı.",
             "TENANT_PANEL_TENANT_NOT_FOUND");
 
         var user = Guard.NotFound(
             await applicationUserRepository.GetUserByIdAndTenantIdAsync(
-                input.UserId,
-                input.TenantId),
+                userId!,
+                tenantId.Value),
             "Kullanıcı bulunamadı.",
             "TENANT_PANEL_USER_NOT_FOUND");
 
-        var activeLeaseCount = input.CanViewLeases
+        var activeLeaseCount = canViewLeases
             ? await leaseRepository.CountActiveByTenantAsync(
-                input.TenantId,
+                tenantId.Value,
                 input.Today,
                 scope)
             : 0;
 
-        var chargeData = input.CanViewCharges || input.CanViewPayments
+        var chargeData = canViewCharges || canViewPayments
             ? await chargeRepository.GetTenantPanelDataAsync(
                 new GetTenantPanelChargeDataInput(
-                    input.TenantId,
+                    tenantId.Value,
                     input.Today,
-                    IncludeDebtData: input.CanViewCharges,
-                    IncludeMonthlyExpected: input.CanViewPayments),
+                    IncludeDebtData: canViewCharges,
+                    IncludeMonthlyExpected: canViewPayments),
                 scope)
             : new TenantPanelChargeDataDto(0m, 0, 0m, 0, 0m, [], [], []);
 
-        var debtTypeDistribution = input.CanViewCharges
+        var debtTypeDistribution = canViewCharges
             ? await chargeLineItemRepository.GetTenantDebtDistributionAsync(
-                input.TenantId,
+                tenantId.Value,
                 scope)
             : [];
 
-        var paymentData = input.CanViewPayments
+        var paymentData = canViewPayments
             ? await paymentAllocationRepository.GetTenantPanelDataAsync(
                 new GetTenantPanelPaymentDataInput(
-                    input.TenantId,
+                    tenantId.Value,
                     input.Today),
                 scope)
             : new TenantPanelPaymentDataDto([], []);
 
         var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");
         var monthlyCashFlow = new List<TenantPanelMonthlyCashFlowDto>();
-        if (input.CanViewPayments)
+        if (canViewPayments)
         {
             for (var monthOffset = 5; monthOffset >= 0; monthOffset--)
             {

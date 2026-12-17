@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using KiraTakip.Models.Dtos.Role;
+using KiraTakip.Tests.Integration.SecurityAccess;
 
 namespace KiraTakip.Tests;
 
@@ -78,21 +79,19 @@ public class TenantRoleArchitectureTests : IDisposable
     public async Task Service_RejectsForeignRoleAndInvalidPermission()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(seed.FirstTenantId);
 
         var foreignException = await Assert.ThrowsAsync<BusinessException>(() =>
             service.GetTenantRoleForEditAsync(
-                new GetTenantRoleForEditInput(seed.SecondTenantRoleId, seed.FirstTenantId)));
+                new GetTenantRoleForEditInput(seed.SecondTenantRoleId)));
         Assert.Equal("TENANT_ROLE_NOT_FOUND", foreignException.Code);
 
         var invalidPermissionException = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             service.UpdateTenantRoleAsync(new UpdateTenantRoleInput(
                 seed.FirstTenantRoleId,
-                seed.FirstTenantId,
                 "Güncel Rol",
                 null,
-                [PermissionCatalog.Role.Delete],
-                "tenant-role-test")));
+                [PermissionCatalog.Role.Delete])));
         Assert.Equal("TENANT_ROLE_INVALID_PERMISSION", invalidPermissionException.Code);
 
         var storedRole = await _context.Roller.AsNoTracking()
@@ -104,18 +103,16 @@ public class TenantRoleArchitectureTests : IDisposable
     public async Task Update_ReplacesPermissionsWithinOwnedTenantRole()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
+        var service = CreateService(seed.FirstTenantId);
 
         await service.UpdateTenantRoleAsync(new UpdateTenantRoleInput(
             seed.FirstTenantRoleId,
-            seed.FirstTenantId,
             "Güncel Rol",
             "Güncel açıklama",
             [
                 PermissionCatalog.TenantPortal.Lease.Module,
                 PermissionCatalog.TenantPortal.Charge.Module
-            ],
-            "tenant-role-test"));
+            ]));
 
         _context.ChangeTracker.Clear();
         var role = await _context.Roller.AsNoTracking()
@@ -132,7 +129,10 @@ public class TenantRoleArchitectureTests : IDisposable
         Assert.Contains(PermissionCatalog.TenantPortal.Charge.Module, permissions);
     }
 
-    private RoleService CreateService(IAuditService? auditService = null)
+    private RoleService CreateService(
+        int? tenantId,
+        string? actorUserId = "tenant-role-test",
+        IAuditService? auditService = null)
         => new(
             new RoleRepository(_context),
             new RolePermissionRepository(_context),
@@ -141,7 +141,70 @@ public class TenantRoleArchitectureTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context), TestBusinessClock.Create());
+            new UnitOfWork(_context), TestBusinessClock.Create(),
+            new AccessUserContext(actorUserId, tenantId));
+
+    [Fact]
+    public async Task Create_WithoutSessionUser_IsRejectedAndNothingIsWritten()
+    {
+        var seed = await SeedAsync();
+        var service = CreateService(seed.FirstTenantId, actorUserId: null);
+        var roleName = $"Oturumsuz Rol {Guid.NewGuid():N}";
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            service.CreateTenantRoleAsync(new CreateTenantRoleInput(
+                roleName,
+                null,
+                [PermissionCatalog.TenantPortal.Lease.Module])));
+
+        Assert.Equal("TENANT_ROLE_INVALID_ACTOR", exception.Code);
+        Assert.False(await _context.Roller.AsNoTracking().AnyAsync(role => role.Name == roleName));
+    }
+
+    [Fact]
+    public async Task Create_WithoutSessionTenant_IsRejectedAndNothingIsWritten()
+    {
+        var service = CreateService(null);
+        var roleName = $"Kiracisiz Rol {Guid.NewGuid():N}";
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            service.CreateTenantRoleAsync(new CreateTenantRoleInput(
+                roleName,
+                null,
+                [PermissionCatalog.TenantPortal.Lease.Module])));
+
+        Assert.Equal("TENANT_ROLE_INVALID_TENANT", exception.Code);
+        Assert.False(await _context.Roller.AsNoTracking().AnyAsync(role => role.Name == roleName));
+    }
+
+    [Fact]
+    public async Task Create_UsesSessionTenantForOwnership()
+    {
+        var seed = await SeedAsync();
+        var service = CreateService(seed.FirstTenantId);
+        var roleName = $"Oturum Rolü {Guid.NewGuid():N}";
+
+        await service.CreateTenantRoleAsync(new CreateTenantRoleInput(
+            roleName,
+            null,
+            [PermissionCatalog.TenantPortal.Lease.Module]));
+
+        var stored = await _context.Roller.AsNoTracking().SingleAsync(role => role.Name == roleName);
+        Assert.Equal(seed.FirstTenantId, stored.TenantId);
+    }
+
+    [Fact]
+    public async Task Delete_ForeignTenantRole_IsNotFoundForSessionTenant()
+    {
+        var seed = await SeedAsync();
+        var service = CreateService(seed.FirstTenantId);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            service.DeleteTenantRoleAsync(new DeleteTenantRoleInput(seed.SecondTenantRoleId)));
+
+        Assert.Equal("TENANT_ROLE_NOT_FOUND", exception.Code);
+        Assert.True(await _context.Roller.AsNoTracking().AnyAsync(role => role.Id == seed.SecondTenantRoleId));
+    }
 
     private async Task<TenantRoleSeed> SeedAsync()
     {
@@ -259,7 +322,8 @@ public class TenantRoleTransactionTests
                 new NoOpUserSecurityService(),
                 null!,
                 new NoOpUserPermissionCacheInvalidator(),
-                new UnitOfWork(context), TestBusinessClock.Create());
+                new UnitOfWork(context), TestBusinessClock.Create(),
+                new AccessUserContext("tenant-role-test", tenant.Id));
             var interceptor = new TransactionInterceptor(
                 context,
                 NullLogger<TransactionInterceptor>.Instance);
@@ -269,11 +333,9 @@ public class TenantRoleTransactionTests
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.CreateTenantRoleAsync(new CreateTenantRoleInput(
-                    tenant.Id,
                     roleName,
                     null,
-                    [PermissionCatalog.TenantPortal.Lease.Module],
-                    "tenant-role-test")));
+                    [PermissionCatalog.TenantPortal.Lease.Module])));
 
             context.ChangeTracker.Clear();
             Assert.False(await context.Roller.IgnoreQueryFilters()

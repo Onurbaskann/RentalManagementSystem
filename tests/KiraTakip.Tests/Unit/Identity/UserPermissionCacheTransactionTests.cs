@@ -1052,7 +1052,8 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             _invalidator,
-            uow, TestBusinessClock.Create());
+            uow, TestBusinessClock.Create(),
+            new KiraTakip.Tests.Integration.SecurityAccess.AccessUserContext());
 
         try
         {
@@ -1263,6 +1264,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(actor.Id),
+            new TestCurrentUserPermissions(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
@@ -1278,8 +1280,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
                 "Target User Updated",
                 role2.Id,
                 true,
-                [],
-                actor.Id));
+                []));
 
             // Before commit
             Assert.Empty(_cache.InvalidatedUsers);
@@ -1362,6 +1363,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
             new UnitOfWork(_context),
             TestScopes.Global(),
             new PaymentTestUserContext(actor.Id),
+            new TestCurrentUserPermissions(),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(_context, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());
@@ -1377,8 +1379,7 @@ public class UserPermissionCacheTransactionIntegrationTests : IDisposable
                 "Target User Same Role",
                 role1.Id,
                 true,
-                [],
-                actor.Id));
+                []));
 
             await tx.CommitAsync();
 

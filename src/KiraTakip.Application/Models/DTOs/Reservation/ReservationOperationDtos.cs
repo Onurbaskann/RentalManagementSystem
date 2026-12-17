@@ -6,8 +6,7 @@ public record GetReservationByIdInput(
     int ReservationId);
 
 public record GetTenantReservationByIdInput(
-    int ReservationId,
-    int TenantId);
+    int ReservationId);
 
 public record CalculateReservationInput(
     int SpaceId,
@@ -24,33 +23,24 @@ public record CreateReservationRequestInput(
     string? Notes,
     string? InternalNotes,
     IReadOnlyList<ReservationAttendeePolicyInput> Attendees,
-    bool CreateAndApprove,
-    string RequestedByUserId,
-    string RequestedByDisplayName,
-    string RequestedByEmailAddress);
+    bool CreateAndApprove);
 
 public record CancelReservationInput(
     int ReservationId,
-    string Reason,
-    bool CanOverrideTimeRestriction = false,
-    string? ActorUserId = null);
+    string Reason);
 
 public record CancelTenantReservationInput(
     int ReservationId,
-    int TenantId,
-    string Reason,
-    string ActorUserId = "");
+    string Reason);
 
 public record ApproveReservationInput(
     int ReservationId,
-    byte[] ExpectedRowVersion,
-    string ActorUserId);
+    byte[] ExpectedRowVersion);
 
 public record RejectReservationInput(
     int ReservationId,
     string Reason,
-    byte[] ExpectedRowVersion,
-    string ActorUserId);
+    byte[] ExpectedRowVersion);
 
 public record UpdateReservationInput(
     int ReservationId,
@@ -64,10 +54,6 @@ public record UpdateReservationInput(
     string? InternalNotes,
     IReadOnlyList<ReservationAttendeePolicyInput> Attendees,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
-    string ActorDisplayName,
-    string ActorEmailAddress,
-    bool CanOverrideTimeRestriction,
     string? OverrideReason);
 
 public record TransferReservationToChargeInput(

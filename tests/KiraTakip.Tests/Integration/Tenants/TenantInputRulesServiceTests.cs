@@ -58,7 +58,9 @@ public sealed class TenantInputRulesServiceTests : IDisposable
                 unitOfWork, TestBusinessClock.Create()),
             new SqlServerUniqueConstraintViolationDetector(),
             scope,
-            new PaymentTestUserContext(), TestBusinessClock.Create());
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
     }
 
     private sealed record Seed(int CategoryId, int SectorId, int IncompleteTenantId, string IncompleteTenantNo);

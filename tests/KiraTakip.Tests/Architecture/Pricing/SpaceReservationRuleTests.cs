@@ -87,6 +87,7 @@ public class SpaceReservationRuleTests : IDisposable
                        TestBusinessClock.Create()),
                    scope,
                    null!,
+                   null!,
                    new UnitOfWork(_context),
                    new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
                    new KiraTakip.Repositories.Spaces.SpaceLockRepository(_context));

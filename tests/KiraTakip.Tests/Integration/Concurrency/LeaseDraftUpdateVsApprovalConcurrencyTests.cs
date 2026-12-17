@@ -76,7 +76,7 @@ public class LeaseDraftUpdateVsApprovalConcurrencyTests(DatabaseFixture fixture)
             await using var ctx = fixture.CreateContext();
             var service = ConcurrencyTestHarness.Proxy<ILeaseService>(
                 ctx, new LeaseServiceTestHarness(ctx).CreateService(seed.ReviewerId));
-            await service.ApproveAsync(new ApproveLeaseInput(leaseId, "Onaylandı", rowVersion, seed.ReviewerId));
+            await service.ApproveAsync(new ApproveLeaseInput(leaseId, "Onaylandı", rowVersion));
         });
         Assert.False(approval.Succeeded);
         Assert.Equal("Lease.ConcurrencyConflict", approval.Code);
@@ -115,8 +115,7 @@ public class LeaseDraftUpdateVsApprovalConcurrencyTests(DatabaseFixture fixture)
             10,
             "Eşzamanlılık testi",
             harness.Rates(seed),
-            rowVersion,
-            seed.ApplicantId));
+            rowVersion));
     }
 
     /// <summary>Onayın DB etkisini taklit eder (durum + RowVersion); tahakkuk/belge üretmez, temizlik kapsamı dışına taşmaz.</summary>

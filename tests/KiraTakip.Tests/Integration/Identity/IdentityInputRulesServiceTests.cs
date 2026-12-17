@@ -39,14 +39,16 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
     private InvitationService InvitationService()
         => new(
             new InvitationRepository(_context), null!, null!, null!, null!, null!, null!, null!, null!, null!,
-            null!, null!, null!, null!, TestBusinessClock.Create());
+            null!, null!, null!, null!, TestBusinessClock.Create(), new DummyCurrentUserContext());
 
     private static AdminUserService AdminUserService()
-        => new(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        => new(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            new KiraTakip.Tests.Integration.SecurityAccess.AccessUserContext("u1"));
 
     private static TenantUserService TenantUserService()
         => new(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
-            null!, null!, null!, null!, null!, null!, TestBusinessClock.Create());
+            null!, null!, new KiraTakip.Tests.Integration.SecurityAccess.AccessUserContext("u1"), new TestCurrentUserPermissions(),
+            null!, null!, null!, TestBusinessClock.Create());
 
     private RoleService RoleService()
         => new(
@@ -57,7 +59,8 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
             new NoOpUserSecurityService(),
             null!,
             new NoOpUserPermissionCacheInvalidator(),
-            new UnitOfWork(_context), TestBusinessClock.Create());
+            new UnitOfWork(_context), TestBusinessClock.Create(),
+            new KiraTakip.Tests.Integration.SecurityAccess.AccessUserContext("u1", 1));
 
     public static TheoryData<string, string?, string, string> SendViolations => new()
     {
@@ -98,14 +101,14 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
     [MemberData(nameof(SendViolations))]
     public async Task AdminUserInvite_Violation_Rejected(string email, string? fullName, string code, string field)
         => await AssertRejectsAsync(
-            () => AdminUserService().SendInvitationAsync(new SendAdminUserInvitationInput(email, fullName, 1, "u1", true, [])),
+            () => AdminUserService().SendInvitationAsync(new SendAdminUserInvitationInput(email, fullName, 1, true, [])),
             code, field);
 
     [Theory]
     [MemberData(nameof(SendViolations))]
     public async Task TenantInvite_Violation_Rejected(string email, string? fullName, string code, string field)
         => await AssertRejectsAsync(
-            () => TenantUserService().SendInvitationAsync(new SendTenantInvitationInput(1, email, fullName, 1, "u1", null)),
+            () => TenantUserService().SendInvitationAsync(new SendTenantInvitationInput(1, email, fullName, 1, null)),
             code, field);
 
     [Fact]
@@ -116,9 +119,9 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
 
         await AssertPassesFieldChecksAsync(() => InvitationService().SendAsync(input));
         await AssertPassesFieldChecksAsync(() => AdminUserService().SendInvitationAsync(
-            new SendAdminUserInvitationInput(input.Email, input.FullName, 1, "u1", true, [])));
+            new SendAdminUserInvitationInput(input.Email, input.FullName, 1, true, [])));
         await AssertPassesFieldChecksAsync(() => TenantUserService().SendInvitationAsync(
-            new SendTenantInvitationInput(1, input.Email, input.FullName, 1, "u1", null)));
+            new SendTenantInvitationInput(1, input.Email, input.FullName, 1, null)));
     }
 
     [Theory]
@@ -126,20 +129,33 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
     [InlineData("   ", "Invitation.FullNameRequired")]
     public async Task InviteAccept_BlankFullName_Rejected(string fullName, string code)
         => await AssertRejectsAsync(
-            () => InvitationService().AcceptAsync(new Invitation(), new AcceptInput(fullName, "Abc123!x")),
+            () => InvitationService().AcceptAsync(new AcceptInput("token", fullName, "Abc123!x", "Abc123!x")),
             code, "FullName");
 
     [Fact]
     public async Task InviteAccept_FullNameAboveLimit_Rejected()
         => await AssertRejectsAsync(
             () => InvitationService().AcceptAsync(
-                new Invitation(), new AcceptInput(new string('a', InvitationInputRules.FullNameMaxLength + 1), "Abc123!x")),
+                new AcceptInput("token", new string('a', InvitationInputRules.FullNameMaxLength + 1), "Abc123!x", "Abc123!x")),
             "Invitation.FullNameTooLong", "FullName");
 
     [Fact]
     public async Task InviteAccept_FullNameAtLimit_PassesFieldChecks()
         => await AssertPassesFieldChecksAsync(() => InvitationService().AcceptAsync(
-            new Invitation(), new AcceptInput(new string('a', InvitationInputRules.FullNameMaxLength), "Abc123!x")));
+            new AcceptInput("token", new string('a', InvitationInputRules.FullNameMaxLength), "Abc123!x", "Abc123!x")));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Abc123!y")]
+    [InlineData("abc123!x")]
+    public async Task InviteAccept_PasswordConfirmMissingOrDifferent_Rejected(string passwordConfirm)
+    {
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => InvitationService().AcceptAsync(new AcceptInput("token", "Ad Soyad", "Abc123!x", passwordConfirm)));
+        Assert.Equal("Invitation.PasswordConfirmMismatch", exception.Code);
+        Assert.Equal("PasswordConfirm", exception.Field);
+        Assert.Equal("Şifreler eşleşmiyor.", exception.Message);
+    }
 
     public static TheoryData<string?, string?, string, string> RoleViolations => new()
     {
@@ -175,7 +191,7 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
         var before = await _context.Roller.IgnoreQueryFilters().CountAsync();
 
         await AssertRejectsAsync(
-            () => RoleService().CreateTenantRoleAsync(new CreateTenantRoleInput(1, name, description, [], "u1")), code, field);
+            () => RoleService().CreateTenantRoleAsync(new CreateTenantRoleInput(name, description, [])), code, field);
 
         _context.ChangeTracker.Clear();
         Assert.Equal(before, await _context.Roller.IgnoreQueryFilters().CountAsync());
@@ -185,7 +201,7 @@ public sealed class IdentityInputRulesServiceTests : IDisposable
     [MemberData(nameof(RoleViolations))]
     public async Task TenantRoleUpdate_Violation_Rejected(string name, string? description, string code, string field)
         => await AssertRejectsAsync(
-            () => RoleService().UpdateTenantRoleAsync(new UpdateTenantRoleInput(1, 1, name, description, [], "u1")), code, field);
+            () => RoleService().UpdateTenantRoleAsync(new UpdateTenantRoleInput(1, name, description, [])), code, field);
 
     [Fact]
     public async Task RoleCreate_LimitValues_Accepted()

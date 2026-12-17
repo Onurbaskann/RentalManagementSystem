@@ -78,7 +78,7 @@ internal sealed class LifecycleHost : IDisposable
     public ServiceProvider Provider { get; }
     public RecordingScopeCache Cache { get; }
 
-    public static LifecycleHost Create(DatabaseFixture fixture)
+    public static LifecycleHost Create(DatabaseFixture fixture, Action<IServiceCollection>? configure = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -106,6 +106,7 @@ internal sealed class LifecycleHost : IDisposable
                 sp.GetRequiredService<IServiceScopeFactory>())));
         services.Replace(ServiceDescriptor.Singleton<IPermissionScopeCache>(
             sp => sp.GetRequiredService<RecordingScopeCache>()));
+        configure?.Invoke(services);
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         return new LifecycleHost(provider, provider.GetRequiredService<RecordingScopeCache>());

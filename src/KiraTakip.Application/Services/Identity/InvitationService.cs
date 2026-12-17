@@ -32,9 +32,12 @@ public class InvitationService(
     IPermissionScopeCacheInvalidator permissionScopeCache,
     IOperationalPolicyProvider operationalPolicyProvider,
     ILogger<InvitationService> logger,
-    IBusinessClock clock) : IInvitationService
+    IBusinessClock clock,
+    ICurrentUserContext currentUser) : IInvitationService
 {
     private const string Purpose = "invite";
+    private const string InvalidLinkMessage = "Davet linki geçersiz.";
+    private const string PasswordConfirmMismatchMessage = "Şifreler eşleşmiyor.";
 
     public async Task<Invitation> SendAsync(SendInvitationInput input, CancellationToken ct = default)
     {
@@ -77,40 +80,28 @@ public class InvitationService(
         return invitation;
     }
 
-    public async Task<(bool Success, string? Error, Invitation? Invitation)> ValidateAsync(string token, CancellationToken ct = default)
+    [Transactional]
+    public async Task<InvitationTokenCheckResult> ValidateAsync(ValidateInvitationInput input, CancellationToken ct = default)
     {
-        var hash = tokenService.ComputeHash(token);
-        var invitation = await invitationRepository.GetByTokenHashIgnoringFiltersAsync(hash, ct);
-
-        if (invitation is null)
-            return (false, "Davet linki geçersiz.", null);
-
-        var validationResult = InvitationLifecyclePolicy.Validate(invitation.Status, invitation.ExpiresAt, clock.Now);
-        if (validationResult == InvitationValidationResult.Cancelled)
-            return (false, "Bu davet iptal edilmiş.", null);
-
-        if (validationResult == InvitationValidationResult.Accepted)
-            return (false, "Bu davet daha önce kullanılmış.", null);
-
-        if (validationResult == InvitationValidationResult.Expired)
-        {
-            invitation.Status = InvitationStatus.Expired;
-
-            await unitOfWork.SaveChangesAsync(ct);
-
-            return (false, "Davet linkinin süresi dolmuş. Yeni davet talep edin.", null);
-        }
-
-        if (!tokenService.TryValidate(token, invitation.Id.ToString(), Purpose, out var reason))
-            return (false, reason ?? "Token doğrulanamadı.", null);
-
-        return (true, null, invitation);
+        var resolution = await ResolveForMutationAsync(input.Token, ct);
+        return resolution.Invitation is { } invitation
+            ? InvitationTokenCheckResult.Valid(new InvitationPreview(invitation.Email, invitation.FullName))
+            : InvitationTokenCheckResult.Rejected(resolution.Failure!.Value, resolution.Error!);
     }
 
     [Transactional]
-    public async Task<ApplicationUser> AcceptAsync(Invitation invitation, AcceptInput input, CancellationToken ct = default)
+    public async Task<AcceptInvitationResult> AcceptAsync(AcceptInput input, CancellationToken ct = default)
     {
         InvitationInputGuards.EnsureAccept(input.FullName);
+        Guard.InvalidField(
+            !string.Equals(input.PasswordConfirm, input.Password, StringComparison.Ordinal),
+            nameof(input.PasswordConfirm),
+            PasswordConfirmMismatchMessage,
+            "Invitation.PasswordConfirmMismatch");
+
+        var resolution = await ResolveForMutationAsync(input.Token, ct);
+        if (resolution.Invitation is not { } invitation)
+            return AcceptInvitationResult.Rejected(resolution.Failure!.Value, resolution.Error!);
 
         var role = Guard.NotFound(
             await roleRepository.GetAsync(r => r.Id == invitation.RoleId && !r.IsDeleted && r.IsActive),
@@ -187,14 +178,56 @@ public class InvitationService(
 
         await auditService.LogAsync(AuditEventTypes.InviteAccepted, AuditEntityTypes.Invitation, invitation.Id.ToString(),
             AuditDetails.Serialize(new { userId = user.Id }));
-        return user;
+        return AcceptInvitationResult.Accepted(user.Id, user.UserType);
+    }
+
+    private async Task<TokenResolution> ResolveForMutationAsync(string? token, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return TokenResolution.Rejected(InvitationTokenFailure.MissingToken, InvalidLinkMessage);
+
+        var hash = tokenService.ComputeHash(token);
+        var invitationId = await invitationRepository.GetIdByTokenHashIgnoringFiltersAsync(hash, ct);
+        if (invitationId is null)
+            return TokenResolution.Rejected(InvitationTokenFailure.Invalid, InvalidLinkMessage);
+
+        await invitationRepository.AcquireMutationLockAsync(invitationId.Value, ct);
+        var invitation = await invitationRepository.GetFreshForMutationAsync(invitationId.Value, ignoreQueryFilters: true, ct);
+        if (invitation is null || !string.Equals(invitation.TokenHash, hash, StringComparison.Ordinal))
+            return TokenResolution.Rejected(InvitationTokenFailure.Invalid, InvalidLinkMessage);
+
+        var validationResult = InvitationLifecyclePolicy.Validate(invitation.Status, invitation.ExpiresAt, clock.Now);
+        if (validationResult == InvitationValidationResult.Cancelled)
+            return TokenResolution.Rejected(InvitationTokenFailure.Cancelled, "Bu davet iptal edilmiş.");
+
+        if (validationResult == InvitationValidationResult.Accepted)
+            return TokenResolution.Rejected(InvitationTokenFailure.AlreadyAccepted, "Bu davet daha önce kullanılmış.");
+
+        if (validationResult == InvitationValidationResult.Expired)
+        {
+            invitation.Status = InvitationStatus.Expired;
+            await unitOfWork.SaveChangesAsync(ct);
+            return TokenResolution.Rejected(InvitationTokenFailure.Expired, "Davet linkinin süresi dolmuş. Yeni davet talep edin.");
+        }
+
+        if (!tokenService.TryValidate(token, invitation.Id.ToString(), Purpose, out var reason))
+            return TokenResolution.Rejected(InvitationTokenFailure.Invalid, reason ?? "Token doğrulanamadı.");
+
+        return new TokenResolution(invitation, null, null);
+    }
+
+    private sealed record TokenResolution(Invitation? Invitation, InvitationTokenFailure? Failure, string? Error)
+    {
+        public static TokenResolution Rejected(InvitationTokenFailure failure, string error) => new(null, failure, error);
     }
 
     [Transactional]
-    public async Task CancelAsync(int invitationId, CancellationToken ct = default)
+    public async Task CancelAsync(CancelInvitationInput input, CancellationToken ct = default)
     {
+        var invitationId = input.InvitationId;
+        await invitationRepository.AcquireMutationLockAsync(invitationId, ct);
         var invitation = Guard.NotFound(
-            await invitationRepository.GetByIdAsync(invitationId),
+            await invitationRepository.GetFreshForMutationAsync(invitationId, ignoreQueryFilters: false, ct),
             "Davetiye bulunamadı.");
 
         Guard.Conflict(
@@ -207,10 +240,25 @@ public class InvitationService(
         await auditService.LogAsync(AuditEventTypes.InviteCancelled, AuditEntityTypes.Invitation, invitationId.ToString());
     }
 
-    public async Task ResendAsync(int invitationId, string invitedByUserId, CancellationToken ct = default)
+    public async Task ResendAsync(ResendInvitationInput input, CancellationToken ct = default)
     {
+        var invitedByUserId = currentUser.UserId;
+        Guard.Forbidden(string.IsNullOrWhiteSpace(invitedByUserId), "Davet gönderen kullanıcı belirlenemedi.");
+
+        var (invitation, rawToken) = await unitOfWork.ExecuteInTransactionAsync(
+            transactionCt => RenewTokenAsync(input.InvitationId, invitedByUserId!, transactionCt), ct);
+
+        await SendEmailAsync(invitation, rawToken, ct);
+        await auditService.LogAsync(AuditEventTypes.InviteResent, AuditEntityTypes.Invitation, invitation.Id.ToString(),
+            AuditDetails.Serialize(new { email = invitation.Email }));
+    }
+
+    private async Task<(Invitation Invitation, string RawToken)> RenewTokenAsync(
+        int invitationId, string invitedByUserId, CancellationToken ct)
+    {
+        await invitationRepository.AcquireMutationLockAsync(invitationId, ct);
         var invitation = Guard.NotFound(
-            await invitationRepository.GetByIdAsync(invitationId),
+            await invitationRepository.GetFreshForMutationAsync(invitationId, ignoreQueryFilters: false, ct),
             "Davetiye bulunamadı.");
 
         var resendEligibility = InvitationLifecyclePolicy.CheckResendEligibility(invitation.Status);
@@ -240,9 +288,7 @@ public class InvitationService(
 
         await unitOfWork.SaveChangesAsync(ct);
 
-        await SendEmailAsync(invitation, tokenResult.RawToken, ct);
-        await auditService.LogAsync(AuditEventTypes.InviteResent, AuditEntityTypes.Invitation, invitationId.ToString(),
-            AuditDetails.Serialize(new { email = invitation.Email }));
+        return (invitation, tokenResult.RawToken);
     }
 
     public async Task<List<Invitation>> GetPendingAsync(CancellationToken ct = default)

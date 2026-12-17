@@ -79,19 +79,16 @@ public class LeaseApprovalServiceTests : IDisposable
             new RequestLeaseRevisionInput(
                 lease.Id,
                 "   ",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.RequestRevisionAsync(
             new RequestLeaseRevisionInput(
                 lease.Id,
                 new string('x', 1001),
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await reviewer.RequestRevisionAsync(new RequestLeaseRevisionInput(
             lease.Id,
             "  Tarihleri düzeltin.  ",
-            lease.RowVersion,
-            seed.ReviewerId));
+            lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.RevisionRequested, lease.Status);
 
@@ -111,8 +108,7 @@ public class LeaseApprovalServiceTests : IDisposable
             "Güncellendi",
             Rates(seed),
             "Revizyon tamamlandı",
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
 
         Assert.Equal(LeaseStatus.Draft, lease.Status);
@@ -135,13 +131,11 @@ public class LeaseApprovalServiceTests : IDisposable
                 lease.DueDay,
                 lease.Description,
                 Rates(seed),
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await reviewer.RequestRevisionAsync(new RequestLeaseRevisionInput(
             lease.Id,
             "İkinci revizyon turu",
-            lease.RowVersion,
-            seed.ReviewerId));
+            lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
         await applicant.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
             lease.Id,
@@ -154,8 +148,7 @@ public class LeaseApprovalServiceTests : IDisposable
             lease.Description,
             Rates(seed),
             null,
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
         Assert.Equal(
             2,
             await _context.SozlesmeIncelemeGecmisleri.CountAsync(historyItem =>
@@ -262,8 +255,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new DeleteLeaseDraftInput(
                 lease.Id,
                 "Aktif kayıt silinemez",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
     }
 
     [Fact]
@@ -408,13 +400,11 @@ public class LeaseApprovalServiceTests : IDisposable
             new DeleteLeaseDraftInput(
                 lease.Id,
                 " ",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await reviewer.DeleteDraftAsync(new DeleteLeaseDraftInput(
             lease.Id,
             "  Başvuru mükerrer. ",
-            lease.RowVersion,
-            seed.ReviewerId));
+            lease.RowVersion));
 
         var deletedLease = await _context.Leases.IgnoreQueryFilters().SingleAsync(item => item.Id == lease.Id);
         Assert.True(deletedLease.IsDeleted);
@@ -440,20 +430,17 @@ public class LeaseApprovalServiceTests : IDisposable
             new RequestLeaseRevisionInput(
                 lease.Id,
                 "Düzeltin",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await Assert.ThrowsAsync<BusinessException>(() => outOfScopeReviewer.ApproveAsync(
             new ApproveLeaseInput(
                 lease.Id,
                 null,
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await Assert.ThrowsAsync<BusinessException>(() => outOfScopeReviewer.DeleteDraftAsync(
             new DeleteLeaseDraftInput(
                 lease.Id,
                 "Silinsin",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.ExtendAsync(new ExtendLeaseInput(
             lease.Id,
             lease.EndDate.AddMonths(1),
@@ -461,7 +448,6 @@ public class LeaseApprovalServiceTests : IDisposable
             0,
             null,
             null,
-            false,
             [])));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.TerminateAsync(new TerminateLeaseInput(
             lease.Id,
@@ -471,7 +457,6 @@ public class LeaseApprovalServiceTests : IDisposable
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.RegenerateAsync(new RegenerateLeaseInput(
             lease.Id,
             lease.StartDate,
-            false,
             [])));
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.UpdateDueDateAsync(
             new UpdateLeaseDueDateInput(
@@ -510,8 +495,7 @@ public class LeaseApprovalServiceTests : IDisposable
         await CreateService(seed.ApplicantId).RequestRevisionAsync(new RequestLeaseRevisionInput(
             lease.Id,
             "Kendi revizyonum",
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
 
         Assert.Equal(LeaseStatus.RevisionRequested, lease.Status);
@@ -526,8 +510,7 @@ public class LeaseApprovalServiceTests : IDisposable
         await CreateService(seed.ApplicantId).DeleteDraftAsync(new DeleteLeaseDraftInput(
             lease.Id,
             "Kendi başvurum silinsin",
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
 
         Assert.True(lease.IsDeleted);
     }
@@ -542,15 +525,13 @@ public class LeaseApprovalServiceTests : IDisposable
         await revisionAdmin.RequestRevisionAsync(new RequestLeaseRevisionInput(
             revisionLease.Id,
             "Süper admin revizyon kontrolü",
-            revisionLease.RowVersion,
-            revisionSeed.ApplicantId));
+            revisionLease.RowVersion));
         Assert.Equal(LeaseStatus.RevisionRequested, revisionLease.Status);
 
         await revisionAdmin.DeleteDraftAsync(new DeleteLeaseDraftInput(
             revisionLease.Id,
             "Süper admin silme kontrolü",
-            revisionLease.RowVersion,
-            revisionSeed.ApplicantId));
+            revisionLease.RowVersion));
         Assert.True(revisionLease.IsDeleted);
 
         var approvalSeed = await SeedAsync();
@@ -579,8 +560,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new RequestLeaseRevisionInput(
                 lease.Id,
                 "Düzeltin",
-                staleVersion,
-                seed.ReviewerId)));
+                staleVersion)));
 
         var conflict = new Lease
         {
@@ -661,8 +641,7 @@ public class LeaseApprovalServiceTests : IDisposable
             .DeleteDraftAsync(new DeleteLeaseDraftInput(
                 lease.Id,
                 "Silinsin",
-                lease.RowVersion,
-                seed.ReviewerId)));
+                lease.RowVersion)));
         Assert.False(lease.IsDeleted);
     }
 
@@ -797,7 +776,7 @@ public class LeaseApprovalServiceTests : IDisposable
 
     private static ExtendLeaseInput ExtendInput(
         int leaseId, DateTime newEnd, IReadOnlyList<LeaseRateFreezeDecision>? decisions = null)
-        => new(leaseId, newEnd, false, 0, null, null, decisions != null, [], decisions);
+        => new(leaseId, newEnd, false, 0, null, null, [], decisions);
 
     private async Task<ServiceSeed> SeedAsync()
     {
@@ -838,7 +817,7 @@ public class LeaseApprovalServiceTests : IDisposable
         DateTime? endDate = null)
     {
         var service = CreateService(seed.ApplicantId);
-        var lease = await service.CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = (await _context.Leases.FindAsync(await service.CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId],
             seed.TenantId,
             startDate ?? new DateTime(2026, 9, 1),
@@ -847,8 +826,7 @@ public class LeaseApprovalServiceTests : IDisposable
             10,
             "Test başvurusu",
             rates ?? Rates(seed),
-            seed.ApplicantId,
-            isRentFree));
+            isRentFree))))!;
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();
@@ -949,7 +927,8 @@ public class LeaseApprovalServiceTests : IDisposable
             TestBusinessClock.Create(),
             new PreAllocationRepository(_context, TestBusinessClock.Create()),
             new TestOperationalPolicyProvider(),
-            new TestLeaseApproverPolicy([]));
+            new TestLeaseApproverPolicy([]),
+            new TestCurrentUserPermissions(KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate));
     }
 
     private IChargeGenerationService CreateChargeGenerationService()
@@ -1058,7 +1037,6 @@ public class LeaseApprovalServiceTests : IDisposable
             lease.Id,
             "Onaylandı",
             lease.RowVersion,
-            actorUserId,
             await ApprovalDecisions.ForLeaseAsync(_context, lease.Id));
 
     private sealed record ServiceSeed(

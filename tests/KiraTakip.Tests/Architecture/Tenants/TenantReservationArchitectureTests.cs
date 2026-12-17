@@ -95,14 +95,14 @@ public class TenantReservationArchitectureTests : IDisposable
                 TestScopes.Global(),
                 TestBusinessClock.Create()),
             TestScopes.Global(),
+            new ReservationTestUserContext("tenant-user", tenantId: int.MaxValue),
             null!,
             null!,
             new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
             null!);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.GetTenantReservationsAsync(
-                new GetTenantReservationsInput(int.MaxValue)));
+            service.GetTenantReservationsAsync());
 
         Assert.Equal("TENANT_RESERVATION_TENANT_NOT_FOUND", exception.Code);
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);

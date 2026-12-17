@@ -2,6 +2,16 @@ using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Document;
 
+public sealed record DocumentDto(
+    int Id,
+    int OwnerId,
+    int DocumentTypeId,
+    string DocumentTypeName,
+    string FileName,
+    long FileSize,
+    string? Description,
+    DateTime CreatedAt);
+
 public record GetDocumentsInput(
     DocumentOwnerType OwnerType,
     int OwnerId);

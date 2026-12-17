@@ -1,4 +1,5 @@
-﻿using KiraTakip.Models.Dtos;
+﻿using KiraTakip.Models.Dtos.DocumentType;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Enums;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -26,5 +27,5 @@ public class CreateLeaseViewModel : ILeaseFormViewModel
     public List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; } = [];
     public List<TenantListItemDto> Tenants { get; set; } = [];
     public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
-    public List<DocumentType> DocumentTypes { get; set; } = [];
+    public List<DocumentTypeDto> DocumentTypes { get; set; } = [];
 }

@@ -145,9 +145,10 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
             var service = new ReservationService(
                 new ReservationRepository(rejectCtx), null!, null!, null!, null!,
                 ReservationBusinessRulesTestFactory.Create(DateTimeOffset.UtcNow, null, scope),
-                scope, null!, new UnitOfWork(rejectCtx), new EfCoreConcurrencyViolationDetector(),
+                scope, new ReservationTestUserContext(seed.UserId), new TestCurrentUserPermissions(),
+                new UnitOfWork(rejectCtx), new EfCoreConcurrencyViolationDetector(),
                 new SpaceLockRepository(rejectCtx));
-            var reject = service.RejectAsync(new RejectReservationInput(reservationId, "Sıra testi", rowVersion, seed.UserId));
+            var reject = service.RejectAsync(new RejectReservationInput(reservationId, "Sıra testi", rowVersion));
             Assert.False(await Task.WhenAny(reject, Task.Delay(BlockedProbe)) == reject);
 
             await using var probe = fixture.CreateContext();
@@ -181,7 +182,8 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
             new TenantRepository(ctx, TestBusinessClock.Create()),
             ReservationBusinessRulesTestFactory.Create(DateTimeOffset.UtcNow, null, scope),
             scope,
-            new InternalUserContext(),
+            new ReservationTestUserContext(seed.UserId, "Kilit Testi", "kilit@test.local"),
+            new TestCurrentUserPermissions(),
             new UnitOfWork(ctx),
             new EfCoreConcurrencyViolationDetector(),
             new SpaceLockRepository(ctx));
@@ -189,8 +191,7 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
         try
         {
             await service.CreateRequestAsync(new CreateReservationRequestInput(
-                seed.ChildId, seed.TenantId, begin, begin.AddHours(1), "Kilit testi", null, null, null, [], false,
-                seed.UserId, "Kilit Testi", "kilit@test.local"));
+                seed.ChildId, seed.TenantId, begin, begin.AddHours(1), "Kilit testi", null, null, null, [], false));
             await tx.CommitAsync();
             return Created;
         }
@@ -272,13 +273,4 @@ public class ReservationSpaceLockTests(DatabaseFixture fixture)
         int TenantId,
         int ChargeTypeId,
         string UserId);
-
-    private sealed class InternalUserContext : ICurrentUserContext
-    {
-        public string? UserId => "kilit-test";
-        public UserType? UserType => KiraTakip.Models.Enums.UserType.Internal;
-        public int? TenantId => null;
-        public bool IsKiraciUser => false;
-        public bool IsSuperAdmin => false;
-    }
 }

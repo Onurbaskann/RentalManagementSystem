@@ -179,7 +179,6 @@ internal sealed class ConcurrencyTestHarness(DatabaseFixture fixture)
             10,
             "Eşzamanlılık testi",
             harness.Rates(seed),
-            seed.ApplicantId,
             false,
             shownPreAllocationIds,
             confirmRemoval));

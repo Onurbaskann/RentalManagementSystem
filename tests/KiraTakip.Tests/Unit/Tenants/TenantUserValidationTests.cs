@@ -82,11 +82,10 @@ public class TenantUserValidationTests
             service.GetTenantUserForEditAsync(
                 new GetTenantUserForEditInput(
                     1,
-                    "current-user",
                     "current-user")));
         var toggleException = await Assert.ThrowsAsync<BusinessException>(() =>
             service.ToggleUserActiveAsync(
-                new ToggleTenantUserActiveInput(1, "current-user", "current-user")));
+                new ToggleTenantUserActiveInput(1, "current-user")));
 
         Assert.Equal("TENANT_USER_SELF_EDIT", editException.Code);
         Assert.Equal("TENANT_USER_SELF_DEACTIVATION", toggleException.Code);
@@ -191,6 +190,7 @@ public class TenantUserValidationTests
     {
         return new(null!, null!, null!, null!, null!, null!, null!,
                    null!, null!, null!, null!, null!, null!, null!, null!,
-                   null!, null!, null!, null!, null!, TestBusinessClock.Create());
+                   null!, new PaymentTestUserContext("current-user"), new TestCurrentUserPermissions(),
+                   null!, null!, null!, TestBusinessClock.Create());
     }
 }

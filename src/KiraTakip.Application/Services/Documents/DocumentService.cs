@@ -1,3 +1,4 @@
+using KiraTakip.Models.Dtos.DocumentType;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
@@ -28,7 +29,7 @@ public class DocumentService(
     IBusinessClock clock) : IDocumentService
 {
     // ── K / KT: kullanıcı kapsamlı girişler ──────────────────────────────
-    public async Task<List<Document>> GetListAsync(GetDocumentsInput input)
+    public async Task<List<DocumentDto>> GetListAsync(GetDocumentsInput input)
     {
         var access = await accessPolicy.GetAsync(DocumentOperation.View);
         var ownerContext = Guard.NotFound(
@@ -37,10 +38,10 @@ public class DocumentService(
             "Document.OwnerNotFound");
         await EnsureAccessAsync(input.OwnerType, input.OwnerId, ownerContext, access);
 
-        return await documentRepository.GetListAsync(input.OwnerType, input.OwnerId);
+        return (await documentRepository.GetListAsync(input.OwnerType, input.OwnerId)).Select(ToDto).ToList();
     }
 
-    public async Task<Dictionary<int, List<Document>>> GetListsAsync(
+    public async Task<Dictionary<int, List<DocumentDto>>> GetListsAsync(
         GetDocumentsForOwnersInput input)
     {
         if (input.OwnerIds.Count == 0) return [];
@@ -66,7 +67,7 @@ public class DocumentService(
             : await documentRepository.GetListAsync(input.OwnerType, visibleOwnerIds);
         return ownerIds.ToDictionary(
             ownerId => ownerId,
-            ownerId => documents.Where(document => document.OwnerId == ownerId).ToList());
+            ownerId => documents.Where(document => document.OwnerId == ownerId).Select(ToDto).ToList());
     }
 
     public async Task UploadAsync(UploadDocumentInput input)
@@ -167,8 +168,11 @@ public class DocumentService(
     }
 
     // ── G ────────────────────────────────────────────────────────────────
-    public Task<List<DocumentType>> GetTypesAsync(GetDocumentTypesInput input)
-        => documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly);
+    public async Task<List<DocumentTypeDto>> GetTypesAsync(GetDocumentTypesInput input)
+        => (await documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly))
+            .Select(type => new DocumentTypeDto(type.Id, type.Name, type.Description, type.TargetEntity, type.Required,
+                type.AllowedExtensions, type.MaxSizeMb, type.SortOrder, type.IsActive, type.IsSystem))
+            .ToList();
 
     // ── I: yeni kayıt belge çekirdeği ────────────────────────────────────
     // Yalnız aynı işlemde oluşturulan kaydın Id'siyle çağrılır (TenantService.CreateAsync, sözleşme taslağı oluşturma,
@@ -321,4 +325,14 @@ public class DocumentService(
 
         return scopeReader.AreAllSpacesInScope(ownerContext.SpacePaths);
     }
+
+    private static DocumentDto ToDto(Document document) => new(
+        document.Id,
+        document.OwnerId,
+        document.DocumentTypeId,
+        document.DocumentType?.Name ?? string.Empty,
+        document.FileName,
+        document.FileSize,
+        document.Description,
+        document.CreatedAt);
 }

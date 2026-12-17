@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
@@ -55,9 +56,9 @@ public sealed class LeaseExtensionTests : IDisposable
     {
         var seed = await _harness.SeedAsync(area: 50);
         var second = await _harness.AddSpaceAsync(seed, 80);
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId, second.Id], seed.TenantId, Jan, end, DueDateRuleType.FixedDayOfMonth, 10,
-            "Uzatma testi", _harness.Rates(seed), seed.ApplicantId));
+            "Uzatma testi", _harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
@@ -74,17 +75,21 @@ public sealed class LeaseExtensionTests : IDisposable
     private static ExtendLeaseInput Extend(
         Setup setup,
         DateTime newEnd,
-        bool canOverride = false,
         params LeaseRateFreezeDecision[] decisions)
-        => new(setup.Lease.Id, newEnd, false, 0, null, null, canOverride, [], decisions);
+        => new(setup.Lease.Id, newEnd, false, 0, null, null, [], decisions);
+
+    private LeaseService ReviewerService(Setup setup, bool canOverride)
+        => canOverride
+            ? _harness.CreateService(setup.Seed.ReviewerId, PermissionCatalog.Lease.OverrideRate)
+            : _harness.CreateService(setup.Seed.ReviewerId);
 
     private async Task ExtendWithDecisionsAsync(
         Setup setup, DateTime newEnd, bool canOverride = false, params LeaseRateFreezeDecision[] explicitDecisions)
     {
         var decisions = await ExtensionDecisions.ForLeaseAsync(
             _ctx, setup.Lease.Id, newEnd, null, explicitDecisions);
-        await _harness.CreateService(setup.Seed.ReviewerId)
-            .ExtendAsync(Extend(setup, newEnd, canOverride, decisions.ToArray()));
+        await ReviewerService(setup, canOverride)
+            .ExtendAsync(Extend(setup, newEnd, decisions.ToArray()));
     }
 
     private static LeaseRateFreezeDecision Specific(int areaId, int typeId, decimal value)
@@ -241,13 +246,13 @@ public sealed class LeaseExtensionTests : IDisposable
         _ctx.ChargeTypes.Add(aidat);
         await _ctx.SaveChangesAsync();
         await SpaceTestSeed.AddRateAsync(_ctx, setup.First, setup.CategoryId, aidat.Id, 100m, CalculationMethod.Fixed);
-        var service = _harness.CreateService(setup.Seed.ReviewerId);
 
         foreach (var canOverride in new[] { false, true })
         {
+            var service = ReviewerService(setup, canOverride);
             var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
                 service.ExtendAsync(Extend(
-                    setup, new DateTime(2026, 6, 30), canOverride: canOverride,
+                    setup, new DateTime(2026, 6, 30),
                     decisions: new LeaseRateFreezeDecision(setup.AreaA, aidat.Id, true))));
             Assert.Equal(LeaseErrorCodes.RatePreviewChanged, exception.Code);
         }
@@ -324,7 +329,7 @@ public sealed class LeaseExtensionTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(Extend(
-                setup, new DateTime(2026, 6, 30), canOverride: false,
+                setup, new DateTime(2026, 6, 30),
                 decisions: Specific(setup.AreaA, setup.Seed.RentChargeTypeId, 1700m))));
 
         Assert.Equal(LeaseErrorCodes.OverrideRateForbidden, exception.Code);
@@ -369,7 +374,7 @@ public sealed class LeaseExtensionTests : IDisposable
         Assert.DoesNotContain(decisions, decision => decision.ChargeTypeId == seed.RentChargeTypeId);
 
         await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, newEnd, false, 0, null, null, false, [], decisions.ToList()));
+            lease.Id, newEnd, false, 0, null, null, [], decisions.ToList()));
 
         _ctx.ChangeTracker.Clear();
         var rows = await _ctx.SozlesmeTarifeler.AsNoTracking()
@@ -410,8 +415,8 @@ public sealed class LeaseExtensionTests : IDisposable
         var setup = await ActiveMultiAreaLeaseAsync(MidMarch);
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(Extend(
-                setup, new DateTime(2026, 6, 30), canOverride: true,
+            ReviewerService(setup, canOverride: true).ExtendAsync(Extend(
+                setup, new DateTime(2026, 6, 30),
                 decisions: new LeaseRateFreezeDecision(setup.AreaA, setup.Seed.RentChargeTypeId, true))));
 
         Assert.Equal(LeaseErrorCodes.RentNotChargedForbidden, exception.Code);

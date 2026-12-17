@@ -42,9 +42,9 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
     {
         var seed = await _harness.SeedAsync(area: 50);
         var second = await _harness.AddSpaceAsync(seed, 80);
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId, second.Id], seed.TenantId, Jan, MidMarch, DueDateRuleType.FixedDayOfMonth, 10,
-            "Uzatma mağaza testi", _harness.Rates(seed), seed.ApplicantId));
+            "Uzatma mağaza testi", _harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
@@ -107,7 +107,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(
-                new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray())));
+                new(setup.Lease.Id, NewEnd, false, 0, null, null, [], decisions.ToArray())));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
         Assert.Equal(MidMarch, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
@@ -138,7 +138,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
 
         var preview = await service.GetExtensionPreviewAsync(new GetLeaseExtensionPreviewInput(setup.Lease.Id, NewEnd));
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
-        await service.ExtendAsync(new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
+        await service.ExtendAsync(new(setup.Lease.Id, NewEnd, false, 0, null, null, [], decisions.ToArray()));
 
         Assert.True(preview.StoreMessages == null || preview.StoreMessages.Count == 0);
         Assert.Equal(NewEnd, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
@@ -271,7 +271,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
             _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(
-                new(setup.Lease.Id, FarEnd, false, 0, null, null, false, [], decisions.ToArray())));
+                new(setup.Lease.Id, FarEnd, false, 0, null, null, [], decisions.ToArray())));
 
         Assert.Equal(LeaseErrorCodes.StoreMismatch, exception.Code);
         Assert.Equal(MidMarch, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
@@ -286,7 +286,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
 
         await _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(
-            new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
+            new(setup.Lease.Id, NewEnd, false, 0, null, null, [], decisions.ToArray()));
 
         Assert.Equal(NewEnd, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
     }
@@ -300,7 +300,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
 
         await _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(
-            new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
+            new(setup.Lease.Id, NewEnd, false, 0, null, null, [], decisions.ToArray()));
 
         Assert.Equal(NewEnd, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
     }
@@ -324,7 +324,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, setup.Lease.Id, NewEnd, null, []);
 
         await _harness.CreateService(setup.Seed.ReviewerId).ExtendAsync(
-            new(setup.Lease.Id, NewEnd, false, 0, null, null, false, [], decisions.ToArray()));
+            new(setup.Lease.Id, NewEnd, false, 0, null, null, [], decisions.ToArray()));
 
         Assert.Equal(NewEnd, (await _ctx.Leases.AsNoTracking().SingleAsync(l => l.Id == setup.Lease.Id)).EndDate);
     }

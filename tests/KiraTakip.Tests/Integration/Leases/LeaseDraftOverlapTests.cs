@@ -88,14 +88,13 @@ public class LeaseDraftOverlapTests : IDisposable
     private async Task ExtendAsync(LeaseServiceTestHarness.Seed seed, KiraTakip.Models.Entities.Lease active)
     {
         var newEnd = new DateTime(2027, 6, 30);
-        await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
+        await _harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendAsync(new ExtendLeaseInput(
             active.Id,
             newEnd,
             false,
             0,
             null,
             null,
-            true,
             [],
             await ExtensionDecisions.ForLeaseAsync(_context, active.Id, newEnd)));
     }

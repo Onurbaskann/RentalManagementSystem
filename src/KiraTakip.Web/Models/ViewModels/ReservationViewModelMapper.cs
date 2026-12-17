@@ -1,5 +1,4 @@
 ﻿using KiraTakip.Models.Dtos;
-using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Models.Dtos.Reservation;
 
 namespace KiraTakip.Web.Models.ViewModels;
@@ -15,7 +14,6 @@ public static class ReservationViewModelMapper
 
     public static CreateReservationRequestInput ToInput(
         this ReservationCreateViewModel viewModel,
-        ICurrentUserContext currentUser,
         bool createAndApprove)
         => MapCreate(
             viewModel.SpaceId!.Value,
@@ -27,15 +25,14 @@ public static class ReservationViewModelMapper
             viewModel.Notes,
             viewModel.InternalNotes,
             viewModel.Attendees,
-            createAndApprove,
-            currentUser);
+            createAndApprove);
 
     public static CreateReservationRequestInput ToInput(
         this TenantReservationCreateViewModel viewModel,
-        ICurrentUserContext currentUser)
+        int tenantId)
         => MapCreate(
             viewModel.SpaceId!.Value,
-            currentUser.TenantId!.Value,
+            tenantId,
             viewModel.StartDate,
             viewModel.EndDate,
             viewModel.Title!,
@@ -43,8 +40,7 @@ public static class ReservationViewModelMapper
             viewModel.Notes,
             null,
             viewModel.Attendees,
-            false,
-            currentUser);
+            false);
 
     private static CreateReservationRequestInput MapCreate(
         int spaceId,
@@ -56,8 +52,7 @@ public static class ReservationViewModelMapper
         string? notes,
         string? internalNotes,
         IReadOnlyList<ReservationAttendeeInputViewModel> attendees,
-        bool createAndApprove,
-        ICurrentUserContext currentUser)
+        bool createAndApprove)
         => new(
             spaceId,
             tenantId,
@@ -75,15 +70,10 @@ public static class ReservationViewModelMapper
                     attendee.EmailAddress,
                     false))
                 .ToList(),
-            createAndApprove,
-            currentUser.UserId!,
-            currentUser.DisplayName ?? currentUser.EmailAddress ?? "Kullanıcı",
-            currentUser.EmailAddress!);
+            createAndApprove);
 
     public static UpdateReservationInput ToInput(
-        this ReservationEditViewModel viewModel,
-        ICurrentUserContext currentUser,
-        bool canOverrideTimeRestriction)
+        this ReservationEditViewModel viewModel)
         => new(
             viewModel.Id,
             viewModel.SpaceId!.Value,
@@ -103,9 +93,5 @@ public static class ReservationViewModelMapper
                     false))
                 .ToList(),
             viewModel.RowVersion,
-            currentUser.UserId!,
-            currentUser.DisplayName ?? currentUser.EmailAddress ?? "Kullanıcı",
-            currentUser.EmailAddress!,
-            canOverrideTimeRestriction,
             viewModel.OverrideReason);
 }

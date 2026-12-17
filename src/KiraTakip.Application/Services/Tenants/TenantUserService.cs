@@ -45,6 +45,7 @@ public class TenantUserService(
     IUnitOfWork unitOfWork,
     IPermissionScopeReader scopeReader,
     ICurrentUserContext currentUserContext,
+    ICurrentUserPermissions currentUserPermissions,
     ISpaceRepository spaceRepository,
     ISpaceScopeService spaceScopeService,
     ILogger<TenantUserService> logger,
@@ -81,8 +82,9 @@ public class TenantUserService(
 
     public async Task ToggleUserActiveAsync(ToggleTenantUserActiveInput input)
     {
+        var actorUserId = RequireActorUserId();
         Guard.Forbidden(
-            input.UserId == input.CurrentUserId,
+            input.UserId == actorUserId,
             "Kendi hesabınızı pasif hale getiremezsiniz.",
             "TENANT_USER_SELF_DEACTIVATION");
 
@@ -124,7 +126,7 @@ public class TenantUserService(
             "TENANT_INVITATION_NOT_FOUND");
         await EnsureInvitationWithinActorScopeAsync(invitation);
 
-        await invitationService.CancelAsync(input.InvitationId);
+        await invitationService.CancelAsync(new CancelInvitationInput(input.InvitationId));
     }
 
     public async Task ResendInvitationAsync(ResendTenantInvitationInput input)
@@ -136,7 +138,7 @@ public class TenantUserService(
             "TENANT_INVITATION_NOT_FOUND");
         await EnsureInvitationWithinActorScopeAsync(invitation);
 
-        await invitationService.ResendAsync(input.InvitationId, input.ResentByUserId);
+        await invitationService.ResendAsync(new ResendInvitationInput(input.InvitationId));
     }
 
     public async Task<TenantInviteDataDto> GetInviteDataAsync(GetInviteDataInput input)
@@ -147,7 +149,7 @@ public class TenantUserService(
             "Kiracı bulunamadı.",
             "TENANT_USER_TENANT_NOT_FOUND");
         var roles = await roleRepository.GetActiveTenantRolesAsync(input.TenantId);
-        var canAssignSystemRole = await CanAssignSystemRoleAsync(input.ActorUserId, RoleAssignmentOperation.Invitation);
+        var canAssignSystemRole = await CanAssignSystemRoleAsync(currentUserContext.UserId, RoleAssignmentOperation.Invitation);
         var visibleRoles = roles
             .Where(role => canAssignSystemRole
                 || !role.IsSystemRole && role.Name != RoleNames.KiraciYoneticisi)
@@ -167,6 +169,7 @@ public class TenantUserService(
 
     public async Task SendInvitationAsync(SendTenantInvitationInput input)
     {
+        var actorUserId = RequireActorUserId();
         InvitationInputGuards.EnsureSend(input.Email, input.FullName);
         await EnsureTenantAccessAsync(input.TenantId);
         var tenant = Guard.NotFound(
@@ -183,7 +186,7 @@ public class TenantUserService(
 
         if (role.IsSystemRole || role.Name == RoleNames.KiraciYoneticisi)
         {
-            var canAssign = await CanAssignSystemRoleAsync(input.InvitedByUserId, RoleAssignmentOperation.Invitation);
+            var canAssign = await CanAssignSystemRoleAsync(actorUserId, RoleAssignmentOperation.Invitation);
             Guard.Forbidden(
                 !canAssign,
                 "Kiracı Yöneticisi rolü için davet gönderme yetkiniz bulunmamaktadır.",
@@ -231,7 +234,7 @@ public class TenantUserService(
             input.Email.Trim(),
             input.FullName?.Trim(),
             input.RoleId,
-            input.InvitedByUserId,
+            actorUserId,
             input.TenantId,
             HasAccessToAllSpaces: spaceIds.Count == 0,
             SpaceIds: spaceIds.Count == 0 ? null : spaceIds));
@@ -242,12 +245,13 @@ public class TenantUserService(
     {
         // Yalnız global yetkili kiracı oluşturma akışının iç adımı: sözleşmesiz kiracının ilk yetkilisini
         // yalnız global kullanıcı davet eder (E2).
+        var actorUserId = RequireActorUserId();
         Guard.Forbidden(
             !scopeReader.GlobalAccess,
             "İlk yetkili davetini yalnızca tüm alanlara erişimi olan kullanıcılar gönderebilir.",
             "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
         Guard.Forbidden(
-            !input.CanInviteInitialRepresentative,
+            !await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Tenant.InviteInitialRepresentative),
             "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
             "TENANT_INITIAL_INVITATION_NOT_PERMITTED");
 
@@ -267,7 +271,7 @@ public class TenantUserService(
                 input.Email,
                 input.FullName,
                 tenantManagerRole.Id,
-                input.InvitedByUserId,
+                actorUserId,
                 input.TenantId,
                 HasAccessToAllSpaces: true));
 
@@ -287,8 +291,9 @@ public class TenantUserService(
     public async Task<TenantUserEditDataDto> GetTenantUserForEditAsync(
         GetTenantUserForEditInput input)
     {
+        var actorUserId = RequireActorUserId();
         Guard.Forbidden(
-            input.UserId == input.CurrentUserId,
+            input.UserId == actorUserId,
             "Kendi hesabınızı bu ekrandan değiştiremezsiniz.",
             "TENANT_USER_SELF_EDIT");
 
@@ -298,7 +303,7 @@ public class TenantUserService(
             "Kullanıcı bulunamadı.",
             "TENANT_USER_NOT_FOUND");
         await EnsureUserWithinActorScopeAsync(user.Id, user.HasAccessToAllSpaces);
-        var roles = await GetEditRoleOptionsAsync(input.TenantId, user.RoleId, input.CurrentUserId);
+        var roles = await GetEditRoleOptionsAsync(new GetEditRoleOptionsInput(input.TenantId));
         var (leaseSpaces, reservableSpaces) = await GetAssignableSpacesAsync(
             input.TenantId,
             scopeReader.SpaceScope);
@@ -325,8 +330,9 @@ public class TenantUserService(
 
     public async Task EditTenantUserAsync(EditTenantUserInput input)
     {
+        var actorUserId = RequireActorUserId();
         Guard.Forbidden(
-            input.UserId == input.CurrentUserId,
+            input.UserId == actorUserId,
             "Kendi hesabınızı bu ekrandan değiştiremezsiniz.",
             "TENANT_USER_SELF_EDIT");
 
@@ -354,7 +360,7 @@ public class TenantUserService(
 
         if (changesSystemRole)
         {
-            var canAssign = await CanAssignSystemRoleAsync(input.CurrentUserId, RoleAssignmentOperation.UserEdit);
+            var canAssign = await CanAssignSystemRoleAsync(actorUserId, RoleAssignmentOperation.UserEdit);
             Guard.Forbidden(
                 !canAssign,
                 "Kiracı Yöneticisi rolünü değiştirmek için gerekli işlem yetkiniz bulunmamaktadır.",
@@ -411,7 +417,7 @@ public class TenantUserService(
             {
                 UserId = user.Id,
                 RoleId = input.RoleId,
-                CreatedBy = input.CurrentUserId
+                CreatedBy = actorUserId
             });
         }
 
@@ -456,19 +462,26 @@ public class TenantUserService(
         }
     }
 
-    public async Task<List<RoleLookupDto>> GetEditRoleOptionsAsync(
-        int tenantId,
-        int currentRoleId,
-        string? actorUserId = null)
+    public async Task<List<RoleLookupDto>> GetEditRoleOptionsAsync(GetEditRoleOptionsInput input)
     {
-        await EnsureTenantAccessAsync(tenantId);
-        var roles = await roleRepository.GetActiveTenantRolesAsync(tenantId);
-        var canAssignSystemRole = await CanAssignSystemRoleAsync(actorUserId, RoleAssignmentOperation.UserEdit);
+        await EnsureTenantAccessAsync(input.TenantId);
+        var roles = await roleRepository.GetActiveTenantRolesAsync(input.TenantId);
+        var canAssignSystemRole = await CanAssignSystemRoleAsync(currentUserContext.UserId, RoleAssignmentOperation.UserEdit);
         return roles
             .Where(role => canAssignSystemRole
                 || !role.IsSystemRole && role.Name != RoleNames.KiraciYoneticisi)
             .Select(role => new RoleLookupDto(role.Id, role.Name))
             .ToList();
+    }
+
+    private string RequireActorUserId()
+    {
+        var actorUserId = currentUserContext.UserId;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(actorUserId),
+            "Geçersiz işlem kullanıcısı.",
+            "TENANT_USER_INVALID_ACTOR");
+        return actorUserId!;
     }
 
     private async Task<bool> CanAssignSystemRoleAsync(string? actorUserId, RoleAssignmentOperation operation)

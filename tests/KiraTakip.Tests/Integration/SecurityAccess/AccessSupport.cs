@@ -61,21 +61,21 @@ internal sealed class RecordingInvitationService : IInvitationService
         return Task.FromResult(new Invitation { Email = input.Email });
     }
 
-    public Task<(bool Success, string? Error, Invitation? Invitation)> ValidateAsync(string token, CancellationToken ct = default)
+    public Task<InvitationTokenCheckResult> ValidateAsync(ValidateInvitationInput input, CancellationToken ct = default)
         => throw new NotSupportedException();
 
-    public Task<ApplicationUser> AcceptAsync(Invitation invitation, AcceptInput input, CancellationToken ct = default)
+    public Task<AcceptInvitationResult> AcceptAsync(AcceptInput input, CancellationToken ct = default)
         => throw new NotSupportedException();
 
-    public Task CancelAsync(int invitationId, CancellationToken ct = default)
+    public Task CancelAsync(CancelInvitationInput input, CancellationToken ct = default)
     {
-        Cancelled.Add(invitationId);
+        Cancelled.Add(input.InvitationId);
         return Task.CompletedTask;
     }
 
-    public Task ResendAsync(int invitationId, string invitedByUserId, CancellationToken ct = default)
+    public Task ResendAsync(ResendInvitationInput input, CancellationToken ct = default)
     {
-        Resent.Add(invitationId);
+        Resent.Add(input.InvitationId);
         return Task.CompletedTask;
     }
 
@@ -129,7 +129,8 @@ internal static class AccessServices
     public static AdminUserService Admin(
         ApplicationDbContext ctx,
         PermissionScopeContext scope,
-        RecordingInvitationService invitations)
+        RecordingInvitationService invitations,
+        ICurrentUserContext? user = null)
         => new(
             new ApplicationUserRepository(ctx),
             new RoleRepository(ctx),
@@ -145,13 +146,15 @@ internal static class AccessServices
             new NoOpAuditService(),
             new NoOpPermissionScopeCache(),
             scope,
-            new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())));
+            new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())),
+            user ?? new AccessUserContext());
 
     public static TenantUserService TenantUsers(
         ApplicationDbContext ctx,
         PermissionScopeContext scope,
         ICurrentUserContext user,
-        RecordingInvitationService invitations)
+        RecordingInvitationService invitations,
+        ICurrentUserPermissions? permissions = null)
         => new(
             new ApplicationUserRepository(ctx),
             new InvitationRepository(ctx),
@@ -170,6 +173,7 @@ internal static class AccessServices
             new UnitOfWork(ctx),
             scope,
             user,
+            permissions ?? new TestCurrentUserPermissions(),
             new SpaceRepository(ctx, TestBusinessClock.Create()),
             new SpaceScopeService(new SpaceRepository(ctx, TestBusinessClock.Create())),
             NullLogger<TenantUserService>.Instance, TestBusinessClock.Create());

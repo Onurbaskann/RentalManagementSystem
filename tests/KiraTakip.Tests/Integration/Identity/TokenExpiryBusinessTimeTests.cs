@@ -77,8 +77,8 @@ public class TokenExpiryBusinessTimeTests : IDisposable
         var stored = await _context.Set<PasswordResetRequest>().SingleAsync(r => r.UserId == user.Id);
         Assert.InRange(stored.ExpiresAt, _clock.Now.AddHours(1) - Tolerance, _clock.Now.AddHours(1) + Tolerance);
 
-        var (success, error, _) = await service.ValidateAsync(_renderer.ExtractToken());
-        Assert.True(success, error);
+        var check = await service.ValidateAsync(new ValidatePasswordResetInput(_renderer.ExtractToken()));
+        Assert.True(check.Success, check.Error);
     }
 
     [Fact]
@@ -114,7 +114,8 @@ public class TokenExpiryBusinessTimeTests : IDisposable
             new NoOpPermissionScopeCache(),
             policy,
             NullLogger<InvitationService>.Instance,
-            _clock);
+            _clock,
+            new DummyCurrentUserContext());
 
         var invitation = await service.SendAsync(new SendInvitationInput(
             $"invitee-{suffix}@example.com", "Invitee", role.Id, inviter.Id));
@@ -122,8 +123,8 @@ public class TokenExpiryBusinessTimeTests : IDisposable
         var expected = _clock.Now.AddDays(policy.Current.InvitationValidityDays);
         Assert.InRange(invitation.ExpiresAt, expected - Tolerance, expected + Tolerance);
 
-        var (success, error, _) = await service.ValidateAsync(_renderer.ExtractToken());
-        Assert.True(success, error);
+        var check = await service.ValidateAsync(new ValidateInvitationInput(_renderer.ExtractToken()));
+        Assert.True(check.Success, check.Error);
     }
 
     private sealed class NoOpMailService : IMailService

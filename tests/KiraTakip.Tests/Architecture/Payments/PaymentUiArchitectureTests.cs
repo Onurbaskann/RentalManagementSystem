@@ -53,8 +53,9 @@ public class PaymentUiArchitectureTests
         var view = File.ReadAllText(
             Path.Combine(RepoRoot, "Views", "Payment", "Details.cshtml"));
 
-        Assert.Contains("Model.ChargeTypeName", view);
-        Assert.Contains("Model.StoreName", view);
+        Assert.Contains("var payment = Model.Payment", view);
+        Assert.Contains("payment.ChargeTypeName", view);
+        Assert.Contains("payment.StoreName", view);
     }
 
     [Fact]

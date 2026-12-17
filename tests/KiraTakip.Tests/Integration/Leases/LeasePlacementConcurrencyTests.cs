@@ -99,8 +99,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
                     DueDateRuleType.FixedDayOfMonth,
                     10,
                     "Kilit testi",
-                    harness.Rates(seed),
-                    seed.ApplicantId)));
+                    harness.Rates(seed))));
             return ex.Code;
         });
         Assert.False(await Task.WhenAny(create, Task.Delay(BlockedProbe)) == create);
@@ -144,8 +143,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
             [
                 new LeaseGroupMemberInput(null, seed.TenantId, 30, harness.Rates(seed)),
                 new LeaseGroupMemberInput(null, tenantB, 30, harness.Rates(seed))
-            ],
-            seed.ApplicantId));
+            ]));
         await setup.LeaseGroups.Where(item => item.Id == group.Id)
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.CreatedBy, seed.ApplicantId));
         await setup.Leases.Where(lease => lease.LeaseGroupId == group.Id)
@@ -177,7 +175,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
             var service = Proxy<ILeaseGroupService>(
                 ctx, new LeaseServiceTestHarness(ctx).CreateGroupService(seed.ApplicantId));
             var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => service.ResubmitGroupAsync(
-                new ResubmitLeaseGroupInput(group.Id, groupVersion, null, seed.ApplicantId, [pre.Id], true)));
+                new ResubmitLeaseGroupInput(group.Id, groupVersion, null, [pre.Id], true)));
             return ex.Code;
         });
         Assert.False(await Task.WhenAny(resubmit, Task.Delay(BlockedProbe)) == resubmit);

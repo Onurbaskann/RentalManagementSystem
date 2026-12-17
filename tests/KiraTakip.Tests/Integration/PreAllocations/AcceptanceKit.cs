@@ -113,7 +113,6 @@ internal sealed class AcceptanceKit
             10,
             "Kabul testi",
             Harness.Rates(Seed),
-            Seed.ApplicantId,
             false,
             shown,
             confirm);
@@ -127,8 +126,9 @@ internal sealed class AcceptanceKit
         DateTime? end = null,
         LeaseServiceTestHarness? harness = null)
     {
-        var lease = await (harness ?? Harness).CreateService(Seed.ApplicantId)
-            .CreateDraftAsync(DraftInput(tenantId, spaceIds, shown, confirm, start, end));
+        var target = harness ?? Harness;
+        var lease = await target.LoadLeaseAsync(await target.CreateService(Seed.ApplicantId)
+            .CreateDraftAsync(DraftInput(tenantId, spaceIds, shown, confirm, start, end)));
         lease.CreatedBy = Seed.ApplicantId;
         await _ctx.SaveChangesAsync();
         await _ctx.Entry(lease).ReloadAsync();

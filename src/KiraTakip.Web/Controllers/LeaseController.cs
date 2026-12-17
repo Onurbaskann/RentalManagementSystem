@@ -1,3 +1,5 @@
+using KiraTakip.Web.Helpers;
+using KiraTakip.Models.Dtos.DocumentType;
 using KiraTakip.Authorization;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Leases;
@@ -190,10 +192,10 @@ public partial class LeaseController(
 
         if (!ModelState.IsValid) return View(viewModel);
 
-        Lease lease;
+        int leaseId;
         try
         {
-            lease = await leaseService.CreateDraftAsync(new CreateLeaseDraftInput(
+            leaseId = await leaseService.CreateDraftAsync(new CreateLeaseDraftInput(
                 viewModel.SpaceIds,
                 viewModel.TenantId,
                 viewModel.StartDate,
@@ -202,13 +204,11 @@ public partial class LeaseController(
                 viewModel.DueDay,
                 viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree),
-                CurrentActorUserId(),
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval,
-                await ReadDraftDocumentsAsync(viewModel.DocumentTypes),
-                ToBilledAreaInputs(viewModel.BilledAreas),
-                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea)));
+                await ReadDraftDocumentsAsync(),
+                ToBilledAreaInputs(viewModel.BilledAreas)));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -217,7 +217,7 @@ public partial class LeaseController(
             return View(viewModel);
         }
 
-        return RedirectToAction(nameof(Draft), new { id = lease.Id });
+        return RedirectToAction(nameof(Draft), new { id = leaseId });
     }
 
     [HttpGet]
@@ -280,7 +280,7 @@ public partial class LeaseController(
         model.Documents = documents.Select(document => new LeaseDraftDocumentViewModel(
             document.Id,
             document.DocumentTypeId,
-            document.DocumentType?.Name ?? string.Empty,
+            document.DocumentTypeName,
             document.FileName,
             document.FileSize,
             document.Description)).ToList();
@@ -302,7 +302,6 @@ public partial class LeaseController(
     public async Task<IActionResult> UpdateDraft(LeaseDraftViewModel viewModel)
     {
         if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
-        var canEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         try
         {
             await leaseService.UpdateDraftAsync(new UpdateLeaseDraftInput(
@@ -310,9 +309,9 @@ public partial class LeaseController(
                 viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
                 viewModel.DueDay, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
-                CurrentActorUserId(), viewModel.IsRentFree,
+                viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
-                ToBilledAreaInputs(viewModel.BilledAreas), canEditBilledArea));
+                ToBilledAreaInputs(viewModel.BilledAreas)));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -328,7 +327,6 @@ public partial class LeaseController(
     public async Task<IActionResult> ResubmitRevision(LeaseDraftViewModel viewModel)
     {
         if (!ModelState.IsValid) return await BuildDraftViewAsync(viewModel.LeaseId, viewModel);
-        var canEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         try
         {
             await leaseService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
@@ -336,9 +334,9 @@ public partial class LeaseController(
                 viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
                 viewModel.DueDay, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
-                CurrentActorUserId(), viewModel.IsRentFree,
+                viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
-                ToBilledAreaInputs(viewModel.BilledAreas), canEditBilledArea));
+                ToBilledAreaInputs(viewModel.BilledAreas)));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -358,7 +356,6 @@ public partial class LeaseController(
         {
             await leaseService.ApproveAsync(new ApproveLeaseInput(
                 viewModel.LeaseId, viewModel.Explanation, viewModel.RowVersion,
-                CurrentActorUserId(),
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
         }
         catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
@@ -412,8 +409,7 @@ public partial class LeaseController(
     {
         ThrowIfModelStateInvalid();
         await leaseService.RequestRevisionAsync(new RequestLeaseRevisionInput(
-            viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion,
-            CurrentActorUserId()));
+            viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion));
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
 
@@ -424,8 +420,7 @@ public partial class LeaseController(
     {
         ThrowIfModelStateInvalid();
         await leaseService.DeleteDraftAsync(new DeleteLeaseDraftInput(
-            viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion,
-            CurrentActorUserId()));
+            viewModel.LeaseId, viewModel.Reason.Trim(), viewModel.RowVersion));
         return RedirectToAction(nameof(Index));
     }
 
@@ -467,7 +462,6 @@ public partial class LeaseController(
                 viewModel.VatRate ?? 20,
                 viewModel.ApplyInflation ? viewModel.InflationRate : null,
                 viewModel.Description?.Trim(),
-                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions)));
         }
@@ -562,7 +556,6 @@ public partial class LeaseController(
             await leaseService.RegenerateAsync(new RegenerateLeaseInput(
                 id,
                 viewModel.StartDate,
-                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
                 LeaseRateDecisionMapper.ToDecisions(viewModel.RateDecisions),
                 viewModel.ProtectedSignature));
@@ -838,23 +831,8 @@ public partial class LeaseController(
         }
     }
 
-    private async Task<List<LeaseDraftDocumentUploadInput>> ReadDraftDocumentsAsync(
-        IEnumerable<DocumentType> documentTypes)
-    {
-        var uploads = new List<LeaseDraftDocumentUploadInput>();
-        foreach (var documentType in documentTypes)
-        {
-            var file = Request.Form.Files.GetFile($"dosya_{documentType.Id}");
-            if (file == null || file.Length == 0) continue;
-
-            using var memoryStream = new MemoryStream();
-            await file.CopyToAsync(memoryStream);
-            uploads.Add(new LeaseDraftDocumentUploadInput(
-                documentType.Id,
-                file.FileName,
-                file.ContentType,
-                memoryStream.ToArray()));
-        }
-        return uploads;
-    }
+    private async Task<List<LeaseDraftDocumentUploadInput>> ReadDraftDocumentsAsync()
+        => (await UploadedDocumentFiles.ReadAsync(Request))
+            .Select(file => new LeaseDraftDocumentUploadInput(file.DocumentTypeId, file.FileName, file.ContentType, file.Content))
+            .ToList();
 }

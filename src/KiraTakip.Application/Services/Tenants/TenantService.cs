@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Domain.Tenants;
 using KiraTakip.Infrastructure.Exceptions;
@@ -11,6 +12,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Models.Dtos.Tenant;
 using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Services.Documents;
 using KiraTakip.Services.Interfaces.Settings;
 
 namespace KiraTakip.Services.Tenants;
@@ -23,6 +25,7 @@ public class TenantService(
     IUniqueConstraintViolationDetector uniqueConstraintDetector,
     IPermissionScopeReader scopeReader,
     ICurrentUserContext currentUserContext,
+    ICurrentUserPermissions currentUserPermissions,
     IBusinessClock clock) : ITenantService, ITransactionalService
 {
     public Task<List<TenantListItemDto>> GetAllAsync()
@@ -66,7 +69,8 @@ public class TenantService(
         EnsureCanCreate();
 
         Guard.InvalidField(
-            input.InitialInvitationRequested && !input.CanInviteInitialRepresentative,
+            input.InitialInvitationRequested
+                && !await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Tenant.InviteInitialRepresentative),
             "InitialRepresentativeEmail",
             "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
             "Tenant.InitialInvitationNotPermitted");
@@ -264,15 +268,19 @@ public class TenantService(
     private async Task EnsureRequiredDocumentsAsync(
         IReadOnlyList<TenantDocumentUploadInput> documents)
     {
-        var requiredTypes = await documentService.GetTypesAsync(
-            new GetDocumentTypesInput(DocumentOwnerType.Tenant, RequiredOnly: true));
+        var tenantTypes = await documentService.GetTypesAsync(
+            new GetDocumentTypesInput(DocumentOwnerType.Tenant));
+        DocumentUploadTypeGuard.EnsureAllowed(
+            documents.Select(document => document.DocumentTypeId),
+            tenantTypes,
+            "Tenant");
         var uploadedTypeIds = documents.Select(document => document.DocumentTypeId).ToHashSet();
 
-        foreach (var documentType in requiredTypes)
+        foreach (var documentType in tenantTypes.Where(type => type.Required))
         {
             Guard.InvalidField(
                 !uploadedTypeIds.Contains(documentType.Id),
-                $"dosya_{documentType.Id}",
+                DocumentUploadTypeGuard.FieldName(documentType.Id),
                 $"'{documentType.Name}' belgesi zorunludur.",
                 "Tenant.RequiredDocument");
         }

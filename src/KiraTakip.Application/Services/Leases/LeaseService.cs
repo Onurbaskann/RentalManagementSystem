@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Pricing;
@@ -9,6 +10,7 @@ using KiraTakip.Models.Common;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Services.Documents;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -52,7 +54,8 @@ public class LeaseService(
     IBusinessClock clock,
     IPreAllocationRepository preAllocationRepository,
     IOperationalPolicyProvider operationalPolicyProvider,
-    ILeaseApproverPolicy approverPolicy) :ILeaseService, ITransactionalService
+    ILeaseApproverPolicy approverPolicy,
+    ICurrentUserPermissions currentUserPermissions) :ILeaseService, ITransactionalService
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
@@ -237,10 +240,14 @@ public class LeaseService(
         return reminders;
     }
 
-    public async Task<Lease> CreateDraftAsync(CreateLeaseDraftInput input)
+    public async Task<int> CreateDraftAsync(CreateLeaseDraftInput input)
     {
         LeaseInputGuards.EnsureDueDateRuleType(input.DueDateRuleType);
-        await EnsureActorAsync(input.ActorUserId);
+        DocumentUploadTypeGuard.EnsureAllowed(
+            (input.Documents ?? []).Select(document => document.DocumentTypeId),
+            await documentService.GetTypesAsync(new GetDocumentTypesInput(DocumentOwnerType.Lease)),
+            "Lease");
+        var actorUserId = await ResolveActorAsync();
         var validated = await rules.ValidateApplicationDataAsync(
             input.SpaceIds,
             input.TenantId,
@@ -250,7 +257,7 @@ public class LeaseService(
             input.RateOverrides,
             input.IsRentFree,
             billedAreas: new LeaseBilledAreaRequest(
-                input.BilledAreas, input.CanEditBilledArea, new Dictionary<int, decimal>()));
+                input.BilledAreas, await approverPolicy.CanEditBilledAreaAsync(), new Dictionary<int, decimal>()));
         var plan = await rules.PlaceAsync(new LeasePlacementRequest(
             validated.Select(item => item.Space).ToList(),
             [input.TenantId],
@@ -270,7 +277,7 @@ public class LeaseService(
             DueDateRuleType = input.DueDateRuleType,
             DueDay = input.DueDay,
             IsRentFree = input.IsRentFree,
-            CreatedBy = input.ActorUserId
+            CreatedBy = actorUserId
         };
         await leaseRepository.AddAsync(lease);
         await uow.SaveChangesAsync();
@@ -286,15 +293,15 @@ public class LeaseService(
             LeaseId = lease.Id,
             ActionType = LeaseReviewActionType.DraftCreated,
             ToStatus = LeaseStatus.Draft,
-            ActorUserId = input.ActorUserId,
+            ActorUserId = actorUserId,
             ActionDate = clock.Now
         });
-        await AddBilledAreaChangesAsync(lease, validated, new Dictionary<int, decimal>(), input.ActorUserId);
+        await AddBilledAreaChangesAsync(lease, validated, new Dictionary<int, decimal>(), actorUserId);
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
             plan,
             [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
-            input.ActorUserId);
+            actorUserId);
 
         foreach (var document in input.Documents ?? [])
         {
@@ -307,7 +314,7 @@ public class LeaseService(
                 document.Content));
         }
 
-        return lease;
+        return lease.Id;
     }
 
     public Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input)
@@ -325,9 +332,10 @@ public class LeaseService(
 
     public async Task UpdateDraftAsync(UpdateLeaseDraftInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             LeaseApplicationLifecycle.CanEditDraft,
             requireOwner: true,
@@ -348,26 +356,27 @@ public class LeaseService(
             input.ConfirmPreAllocationRemoval,
             LeaseApplicationLifecycle.CanEditDraft,
             input.BilledAreas,
-            input.CanEditBilledArea,
-            input.ActorUserId);
+            await approverPolicy.CanEditBilledAreaAsync(),
+            actorUserId);
         await AddReviewAsync(
             lease,
             LeaseReviewActionType.DraftUpdated,
             LeaseStatus.Draft,
             LeaseStatus.Draft,
-            input.ActorUserId);
+            actorUserId);
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
             plan,
             [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
-            input.ActorUserId);
+            actorUserId);
     }
 
     public async Task ResubmitRevisionAsync(ResubmitLeaseRevisionInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             requireOwner: true);
@@ -387,28 +396,29 @@ public class LeaseService(
             input.ConfirmPreAllocationRemoval,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             input.BilledAreas,
-            input.CanEditBilledArea,
-            input.ActorUserId);
+            await approverPolicy.CanEditBilledAreaAsync(),
+            actorUserId);
         lease.Status = LeaseStatus.Draft;
         await AddReviewAsync(
             lease,
             LeaseReviewActionType.Resubmitted,
             LeaseStatus.RevisionRequested,
             LeaseStatus.Draft,
-            input.ActorUserId,
+            actorUserId,
             NormalizeOptionalExplanation(input.Explanation));
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
             plan,
             [new LeasePlanTarget(input.TenantId, lease.Id, lease.LeaseNo)],
-            input.ActorUserId);
+            actorUserId);
     }
 
     public async Task RequestRevisionAsync(RequestLeaseRevisionInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.RevisionRequested),
             requireOwner: false);
@@ -419,17 +429,18 @@ public class LeaseService(
             LeaseReviewActionType.RevisionRequested,
             LeaseStatus.Draft,
             LeaseStatus.RevisionRequested,
-            input.ActorUserId,
+            actorUserId,
             explanation);
         await uow.SaveChangesAsync();
     }
 
     public async Task DeleteDraftAsync(DeleteLeaseDraftInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             LeaseApplicationLifecycle.CanDeleteApplication,
             requireOwner: false);
@@ -444,7 +455,7 @@ public class LeaseService(
             LeaseReviewActionType.Deleted,
             lease.Status,
             null,
-            input.ActorUserId,
+            actorUserId,
             explanation);
         await leaseRateRepository.SoftDeleteByLeaseIdAsync(lease.Id);
         await documentRepository.SoftDeleteByOwnerAsync(DocumentOwnerType.Lease, lease.Id);
@@ -455,17 +466,18 @@ public class LeaseService(
 
     public async Task ApproveAsync(ApproveLeaseInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = await GetApplicationForMutationAsync(
             input.LeaseId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Active),
             requireOwner: false);
         EnsureNotGrouped(lease);
         await rules.ActivateAsync(
             lease,
-            input.ActorUserId,
+            actorUserId,
             input.Explanation,
             input.RateDecisions);
         await uow.SaveChangesAsync();
@@ -506,7 +518,7 @@ public class LeaseService(
         var written = await rules.ApplyExtensionRatesAsync(
             lease,
             input.NewEndDate,
-            input.CanOverrideRate,
+            await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
             BuildExtensionDecisions(lease, input.RateDecisions, input.RateOverrides));
         if (written.Count > 0) await uow.SaveChangesAsync();
 
@@ -666,7 +678,7 @@ public class LeaseService(
         await rules.ApplyRegenerationRatesAsync(
             lease,
             new DateTime(input.StartDate.Year, input.StartDate.Month, 1),
-            input.CanOverrideRate,
+            await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
             BuildRegenerationDecisions(lease, input).ToList());
 
         await chargeGenerationService.RegenerateAsync(
@@ -993,7 +1005,6 @@ public class LeaseService(
         bool requireOwner,
         bool allowApprover = false)
     {
-        await EnsureActorAsync(actorUserId);
         var lease = Guard.NotFound(
             await leaseRepository.GetForDecisionAsync(leaseId, scopeReader.SpaceScope),
             "Sözleşme başvurusu bulunamadı veya yetki kapsamınızın dışında.",
@@ -1020,18 +1031,18 @@ public class LeaseService(
         return lease;
     }
 
-    private async Task EnsureActorAsync(string actorUserId)
+    private async Task<string> ResolveActorAsync()
     {
+        var actorUserId = currentUserContext.UserId;
         Guard.Forbidden(
-            string.IsNullOrWhiteSpace(actorUserId)
-                || (currentUserContext.UserId != null
-                    && currentUserContext.UserId != actorUserId),
+            string.IsNullOrWhiteSpace(actorUserId),
             "Geçersiz işlem kullanıcısı.",
             "Lease.InvalidActor");
         Guard.NotFound(
-            (await applicationUserRepository.GetByIdsAsync([actorUserId])).FirstOrDefault(),
+            (await applicationUserRepository.GetByIdsAsync([actorUserId!])).FirstOrDefault(),
             "İşlem kullanıcısı bulunamadı.",
             "Lease.ActorNotFound");
+        return actorUserId!;
     }
 
     private async Task<string> GenerateLeaseNoAsync()

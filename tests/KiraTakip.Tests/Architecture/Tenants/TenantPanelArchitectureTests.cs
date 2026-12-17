@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
@@ -11,6 +12,7 @@ using KiraTakip.Repositories.Payments;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Identity;
 using KiraTakip.Services.Tenants;
+using KiraTakip.Tests.Integration.SecurityAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using KiraTakip.Models.Dtos.TenantPanel;
@@ -86,16 +88,8 @@ public class TenantPanelArchitectureTests : IDisposable
     public async Task DashboardService_ShouldReturnOnlyAuthorizedModuleData()
     {
         var seed = await SeedAsync();
-        var service = CreateService();
-
-        var noModuleDashboard = await service.GetDashboardAsync(
-            new GetTenantPanelDashboardInput(
-                seed.TenantId,
-                seed.UserId,
-                Today,
-                CanViewLeases: false,
-                CanViewCharges: false,
-                CanViewPayments: false));
+        var noModuleDashboard = await CreateService(seed.UserId, seed.TenantId)
+            .GetDashboardAsync(new GetTenantPanelDashboardInput(Today));
 
         Assert.Equal(0, noModuleDashboard.ActiveLeaseCount);
         Assert.Equal(0m, noModuleDashboard.TotalOutstandingDebt);
@@ -104,14 +98,11 @@ public class TenantPanelArchitectureTests : IDisposable
         Assert.Empty(noModuleDashboard.UpcomingCharges);
         Assert.Empty(noModuleDashboard.RecentPayments);
 
-        var paymentOnlyDashboard = await service.GetDashboardAsync(
-            new GetTenantPanelDashboardInput(
-                seed.TenantId,
+        var paymentOnlyDashboard = await CreateService(
                 seed.UserId,
-                Today,
-                CanViewLeases: false,
-                CanViewCharges: false,
-                CanViewPayments: true));
+                seed.TenantId,
+                PermissionCatalog.TenantPortal.Payment.Module)
+            .GetDashboardAsync(new GetTenantPanelDashboardInput(Today));
 
         Assert.Equal(0m, paymentOnlyDashboard.TotalOutstandingDebt);
         Assert.Empty(paymentOnlyDashboard.DebtTypeDistribution);
@@ -123,25 +114,48 @@ public class TenantPanelArchitectureTests : IDisposable
     }
 
     [Fact]
+    public async Task DashboardService_ReadsViewPermissionsFromPermissionReader()
+    {
+        var seed = await SeedAsync();
+
+        var dashboard = await CreateService(
+                seed.UserId,
+                seed.TenantId,
+                PermissionCatalog.TenantPortal.Lease.Module,
+                PermissionCatalog.TenantPortal.Charge.Module)
+            .GetDashboardAsync(new GetTenantPanelDashboardInput(Today));
+
+        Assert.Equal(1, dashboard.ActiveLeaseCount);
+        Assert.Equal(250m, dashboard.TotalOutstandingDebt);
+        Assert.Empty(dashboard.MonthlyCashFlow);
+        Assert.Empty(dashboard.RecentPayments);
+    }
+
+    [Fact]
     public async Task DashboardService_ShouldGuardMissingTenant()
     {
-        var service = CreateService();
+        var service = CreateService("missing-user", int.MaxValue);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.GetDashboardAsync(
-                new GetTenantPanelDashboardInput(
-                    int.MaxValue,
-                    "missing-user",
-                    Today,
-                    CanViewLeases: false,
-                    CanViewCharges: false,
-                    CanViewPayments: false)));
+            service.GetDashboardAsync(new GetTenantPanelDashboardInput(Today)));
 
         Assert.Equal("TENANT_PANEL_TENANT_NOT_FOUND", exception.Code);
         Assert.Equal(ErrorType.NotFound, exception.ErrorType);
     }
 
-    private TenantPanelService CreateService()
+    [Fact]
+    public async Task DashboardService_RejectsWhenThereIsNoSessionUser()
+    {
+        var service = CreateService(null, null);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
+            service.GetDashboardAsync(new GetTenantPanelDashboardInput(Today)));
+
+        Assert.Equal("TENANT_PANEL_INVALID_ACTOR", exception.Code);
+        Assert.Equal(ErrorType.Forbidden, exception.ErrorType);
+    }
+
+    private TenantPanelService CreateService(string? userId, int? tenantId, params string[] permissions)
     {
         return new(new TenantRepository(_context, TestBusinessClock.Create()),
                    new ApplicationUserRepository(_context),
@@ -149,7 +163,9 @@ public class TenantPanelArchitectureTests : IDisposable
                    new ChargeRepository(_context),
                    new ChargeLineItemRepository(_context),
                    new PaymentAllocationRepository(_context),
-                   TestScopes.Global());
+                   TestScopes.Global(),
+                   new AccessUserContext(userId, tenantId),
+                   new TestCurrentUserPermissions(permissions));
     }
 
     [Fact]

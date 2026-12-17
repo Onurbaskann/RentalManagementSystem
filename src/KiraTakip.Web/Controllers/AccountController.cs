@@ -147,21 +147,18 @@ public class AccountController(
     [AllowAnonymous]
     public async Task<IActionResult> Invite(string token)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        var check = await invitationService.ValidateAsync(new ValidateInvitationInput(token));
+        if (check.Failure == InvitationTokenFailure.MissingToken)
             return BadRequest();
 
-        var (success, error, invitation) = await invitationService.ValidateAsync(token);
-        if (!success || invitation == null)
-        {
-            ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş davet bağlantısı.";
-            return View("InviteError");
-        }
+        if (!check.Success || check.Preview == null)
+            return InviteError(check.Error);
 
         var model = new InviteAcceptViewModel
         {
             Token = token,
-            Email = invitation.Email,
-            FullName = invitation.FullName ?? string.Empty
+            Email = check.Preview.Email,
+            FullName = check.Preview.FullName ?? string.Empty
         };
         return View(model);
     }
@@ -174,22 +171,14 @@ public class AccountController(
         if (!ModelState.IsValid)
             return View(model);
 
-        var (success, error, invitation) = await invitationService.ValidateAsync(model.Token);
-        if (!success || invitation == null)
-        {
-            ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş davet bağlantısı.";
-            return View("InviteError");
-        }
-
+        AcceptInvitationResult result;
         try
         {
-            var user = await invitationService.AcceptAsync(invitation, new AcceptInput(model.FullName, model.Password));
-            await signInManager.SignInAsync(user, isPersistent: false);
-            if (user.UserType == UserType.Tenant)
-                return RedirectToAction(nameof(TenantPanelController.Index), "TenantPanel");
-            return RedirectToAction(nameof(HomeController.Index), "Home");
+            result = await invitationService.AcceptAsync(
+                new AcceptInput(model.Token, model.FullName, model.Password, model.PasswordConfirm));
         }
-        catch (BusinessValidationException ex) when (ex.Field == nameof(InviteAcceptViewModel.FullName))
+        catch (BusinessValidationException ex) when (ex.Field is nameof(InviteAcceptViewModel.FullName)
+            or nameof(InviteAcceptViewModel.PasswordConfirm))
         {
             ModelState.AddModelError(ex.Field, ex.Message);
             return View(model);
@@ -199,6 +188,24 @@ public class AccountController(
             ModelState.AddModelError(string.Empty, ex.Message);
             return View(model);
         }
+
+        if (!result.Success || result.UserId == null)
+            return InviteError(result.Error);
+
+        var user = await userManager.FindByIdAsync(result.UserId);
+        if (user == null)
+            return InviteError("Hesabınız oluşturuldu ancak oturum açılamadı. Lütfen giriş yapın.");
+
+        await signInManager.SignInAsync(user, isPersistent: false);
+        if (result.UserType == UserType.Tenant)
+            return RedirectToAction(nameof(TenantPanelController.Index), "TenantPanel");
+        return RedirectToAction(nameof(HomeController.Index), "Home");
+    }
+
+    private ViewResult InviteError(string? error)
+    {
+        ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş davet bağlantısı.";
+        return View("InviteError");
     }
 
     [HttpGet]
@@ -227,15 +234,12 @@ public class AccountController(
     [AllowAnonymous]
     public async Task<IActionResult> ResetPassword(string token)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        var check = await passwordResetService.ValidateAsync(new ValidatePasswordResetInput(token));
+        if (check.Failure == PasswordResetTokenFailure.MissingToken)
             return BadRequest();
 
-        var (success, error, _) = await passwordResetService.ValidateAsync(token);
-        if (!success)
-        {
-            ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş bağlantı.";
-            return View("ResetPasswordError");
-        }
+        if (!check.Success)
+            return ResetPasswordError(check.Error);
 
         return View(new ResetPasswordViewModel { Token = token });
     }
@@ -248,21 +252,34 @@ public class AccountController(
         if (!ModelState.IsValid)
             return View(model);
 
-        var (success, error, resetRequest) = await passwordResetService.ValidateAsync(model.Token);
-        if (!success || resetRequest == null)
+        ResetPasswordResult result;
+        try
         {
-            ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş bağlantı.";
-            return View("ResetPasswordError");
+            result = await passwordResetService.ResetPasswordAsync(
+                new ResetPasswordInput(model.Token, model.Password, model.PasswordConfirm));
+        }
+        catch (BusinessValidationException ex) when (ex.Field == nameof(ResetPasswordViewModel.PasswordConfirm))
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return View(model);
         }
 
-        var changed = await passwordResetService.ResetPasswordAsync(resetRequest, new ResetPasswordInput(model.Password));
-        if (!changed)
+        if (result.Outcome == ResetPasswordOutcome.TokenRejected)
+            return ResetPasswordError(result.Error);
+
+        if (!result.Success)
         {
-            ModelState.AddModelError(string.Empty, "Şifre değiştirilemedi. Lütfen tekrar deneyin.");
+            ModelState.AddModelError(string.Empty, result.Error ?? "Şifre değiştirilemedi. Lütfen tekrar deneyin.");
             return View(model);
         }
 
         ViewBag.IsSuccess = true;
         return View(model);
+    }
+
+    private ViewResult ResetPasswordError(string? error)
+    {
+        ViewBag.ErrorMessage = error ?? "Geçersiz veya süresi dolmuş bağlantı.";
+        return View("ResetPasswordError");
     }
 }

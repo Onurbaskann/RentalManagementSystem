@@ -28,7 +28,7 @@ public record TenantInvitationListItemDto(
     DateTime SentAt,
     DateTime ExpiresAt);
 
-public record ToggleTenantUserActiveInput(int TenantId, string UserId, string CurrentUserId);
+public record ToggleTenantUserActiveInput(int TenantId, string UserId);
 
 public record EnsureTenantManagerExistsInput(
     int TenantId,
@@ -36,8 +36,9 @@ public record EnsureTenantManagerExistsInput(
     int? ExcludedRoleId = null);
 
 public record CancelTenantInvitationInput(int TenantId, int InvitationId);
-public record ResendTenantInvitationInput(int TenantId, int InvitationId, string ResentByUserId);
-public record GetInviteDataInput(int TenantId, string? ActorUserId = null);
+public record ResendTenantInvitationInput(int TenantId, int InvitationId);
+public record GetInviteDataInput(int TenantId);
+public record GetEditRoleOptionsInput(int TenantId);
 
 public record TenantInviteDataDto(
     string TenantDisplayName,
@@ -53,15 +54,12 @@ public record SendTenantInvitationInput(
     string Email,
     string? FullName,
     int RoleId,
-    string InvitedByUserId,
     List<int>? SpaceIds);
 
 public record SendInitialTenantRepresentativeInput(
     int TenantId,
     string Email,
-    string? FullName,
-    string InvitedByUserId,
-    bool CanInviteInitialRepresentative);
+    string? FullName);
 
 public record InitialTenantInvitationResultDto(bool Sent, string? Error);
 
@@ -76,8 +74,7 @@ public record TenantUserEditCoreDto(
 
 public record GetTenantUserForEditInput(
     int TenantId,
-    string UserId,
-    string CurrentUserId);
+    string UserId);
 
 public record TenantUserEditDataDto(
     string Id,
@@ -99,5 +96,4 @@ public record EditTenantUserInput(
     string FullName,
     int RoleId,
     bool HasAccessToAllSpaces,
-    List<int> SpaceIds,
-    string CurrentUserId);
+    List<int> SpaceIds);

@@ -1,9 +1,10 @@
-@model KiraTakip.Models.Dtos.PaymentDetailDto
+@model KiraTakip.Web.Models.ViewModels.PaymentDetailsViewModel
 @using KiraTakip.Domain.Payments
 @using KiraTakip.Models.Entities
 @using KiraTakip.Models.Enums
 @{
-    ViewData["Title"] = $"Ödeme {Model.PaymentNo}";
+    var payment = Model.Payment;
+    ViewData["Title"] = $"Ödeme {payment.PaymentNo}";
     ViewData["UseCentralFeedback"] = true;
     bool canApprove = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.Approve);
     bool canReject = await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.Reject);
@@ -11,29 +12,29 @@
     var onlinePaymentEnabled = OperationalPolicy.Current.OnlinePaymentEnabled;
     bool canMatch = onlinePaymentEnabled && await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.MatchBankTransaction);
     bool canRemoveMatch = onlinePaymentEnabled && await PermissionService.HasPermissionAsync(PermissionCatalog.Payment.RemovePaymentMatch);
-    bool pending = Model.Status == PaymentStatus.PendingApproval;
-    var documents = (ViewBag.Documents as List<Document>) ?? [];
-    var documentTypes = (ViewBag.DocumentTypes as List<DocumentType>) ?? [];
+    bool pending = payment.Status == PaymentStatus.PendingApproval;
+    var documents = Model.Documents;
+    var documentTypes = Model.DocumentTypes;
 
-    string statusClass = Model.Status switch
+    string statusClass = payment.Status switch
     {
         PaymentStatus.Approved => "badge-kirali",
         PaymentStatus.Rejected => "badge-gecmis",
         _ => "badge-surek"
     };
-    string statusLabel = Model.Status switch
+    string statusLabel = payment.Status switch
     {
         PaymentStatus.Approved => "Onaylandı",
         PaymentStatus.Rejected => "Reddedildi",
         _ => "Onay Bekliyor"
     };
-    string statusTooltip = Model.Status switch
+    string statusTooltip = payment.Status switch
     {
         PaymentStatus.Approved => "Ödeme onaylandı; tahakkuk kapandı.",
         PaymentStatus.Rejected => "Ödeme reddedildi; tahakkuk açık kalır.",
         _ => "Onay yetkisi olan kullanıcı bekleniyor."
     };
-    string channelLabel = Model.PaymentChannel switch
+    string channelLabel = payment.PaymentChannel switch
     {
         PaymentChannel.BankTransfer => "Havale",
         PaymentChannel.Eft => "EFT",
@@ -43,15 +44,15 @@
     var docModel = new KiraTakip.Web.Models.ViewModels.DocumentPanelViewModel
     {
         OwnerType = DocumentOwnerType.Payment,
-        OwnerId = Model.Id,
+        OwnerId = payment.Id,
         DocumentTypes = documentTypes,
         Documents = documents,
         CanEdit = canUpload
     };
 }
 
-<uni-page-header title="@Model.PaymentNo"
-                 subtitle="@($"{Model.TenantDisplayName} — {Model.ChargePeriodStart:MMMM yyyy}")"
+<uni-page-header title="@payment.PaymentNo"
+                 subtitle="@($"{payment.TenantDisplayName} — {payment.ChargePeriodStart:MMMM yyyy}")"
                  back-url="/Payment"
                  back-text="Ödemeler">
     <span class="badge @statusClass text-xs px-3.5 py-1.5" data-tip="@statusTooltip">@statusLabel</span>
@@ -67,11 +68,11 @@
             <div class="grid grid-cols-2 gap-x-4 gap-y-6">
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Tutar</div>
-                    <div class="text-2xl font-bold text-slate-900 tabular-nums">@Model.Amount.Tl()</div>
+                    <div class="text-2xl font-bold text-slate-900 tabular-nums">@payment.Amount.Tl()</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Ödeme Tarihi</div>
-                    <div class="text-base font-bold text-slate-700 tabular-nums">@Model.PaymentDate.Tarih()</div>
+                    <div class="text-base font-bold text-slate-700 tabular-nums">@payment.PaymentDate.Tarih()</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Kanal</div>
@@ -79,47 +80,47 @@
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Giriş Tarihi</div>
-                    <div class="text-[14px] font-medium text-slate-500 tabular-nums">@Model.EntryDate.ToString("dd.MM.yyyy HH:mm")</div>
+                    <div class="text-[14px] font-medium text-slate-500 tabular-nums">@payment.EntryDate.ToString("dd.MM.yyyy HH:mm")</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Giriş Yapan</div>
-                    <div class="text-[14px] font-medium text-slate-600">@(Model.CreatedByUserDisplayName ?? "—")</div>
+                    <div class="text-[14px] font-medium text-slate-600">@(payment.CreatedByUserDisplayName ?? "—")</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Tahakkuk Kalemi</div>
-                    <div class="text-[14px] font-bold text-slate-700">@Model.ChargeTypeName</div>
-                    <div class="text-[12px] text-slate-500">@Model.ChargeLineItemDescription</div>
+                    <div class="text-[14px] font-bold text-slate-700">@payment.ChargeTypeName</div>
+                    <div class="text-[12px] text-slate-500">@payment.ChargeLineItemDescription</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-400 font-bold mb-1">Hedef Mağaza</div>
                     <div class="text-[14px] font-bold text-slate-700"
                          title="Ödeme oluşturulurken çözülen mağaza hesabı; sonraki yönlendirme değişiklikleri bu kaydı etkilemez.">
-                        @(Model.StoreAccountId.HasValue ? Model.StoreName : "–")
+                        @(payment.StoreAccountId.HasValue ? payment.StoreName : "–")
                     </div>
-                    @if (Model.StoreAccountId.HasValue)
+                    @if (payment.StoreAccountId.HasValue)
                     {
-                        <div class="text-[12px] text-slate-500">@Model.StoreProviderCode / @Model.StoreCurrency</div>
+                        <div class="text-[12px] text-slate-500">@payment.StoreProviderCode / @payment.StoreCurrency</div>
                     }
                 </div>
-                @if (Model.Status == PaymentStatus.Approved)
+                @if (payment.Status == PaymentStatus.Approved)
                 {
                     <div>
                         <div class="text-[10px] text-slate-400 font-bold mb-1">Onaylayan</div>
-                        <div class="text-[14px] font-bold text-success">@(Model.ApprovedByUserDisplayName ?? "—")</div>
+                        <div class="text-[14px] font-bold text-success">@(payment.ApprovedByUserDisplayName ?? "—")</div>
                     </div>
                 }
             </div>
-            @if (!string.IsNullOrEmpty(Model.Description))
+            @if (!string.IsNullOrEmpty(payment.Description))
             {
                 <div class="mt-6 pt-5 border-t border-slate-100">
                     <div class="text-[10px] text-slate-400 font-bold mb-2">Açıklama</div>
-                    <div class="text-[13.5px] text-slate-600 leading-relaxed bg-surface p-3 rounded-lg border border-[var(--color-border)]">@Model.Description</div>
+                    <div class="text-[13.5px] text-slate-600 leading-relaxed bg-surface p-3 rounded-lg border border-[var(--color-border)]">@payment.Description</div>
                 </div>
             }
-            @if (Model.Status == PaymentStatus.Rejected && !string.IsNullOrEmpty(Model.RejectionReason))
+            @if (payment.Status == PaymentStatus.Rejected && !string.IsNullOrEmpty(payment.RejectionReason))
             {
                 <uni-alert variant="danger" title="Red Nedeni" class="mt-5">
-                    @Model.RejectionReason
+                    @payment.RejectionReason
                 </uni-alert>
             }
         </div>
@@ -134,7 +135,7 @@
                 <div class="flex gap-3 flex-wrap">
                     @if (canApprove)
                     {
-                        <form method="post" action="/Payment/Approve/@Model.Id.ToHashId()"
+                        <form method="post" action="/Payment/Approve/@payment.Id.ToHashId()"
                               data-confirm="Bu ödemeyi onaylamak istediğinize emin misiniz?">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="btn btn-primary px-8">
@@ -156,7 +157,7 @@
                     <div x-show="showRedForm" x-cloak x-transition class="mt-5 pt-5 border-t border-slate-100">
                         <form method="post" action="/Payment/Reject">
                             @Html.AntiForgeryToken()
-                            <input type="hidden" name="PaymentId" value="@Model.Id" />
+                            <input type="hidden" name="PaymentId" value="@payment.Id" />
                             <div class="form-group mb-4">
                                 <label class="form-label">Red Nedeni <span class="text-danger">*</span></label>
                                 <textarea name="Reason" maxlength="@PaymentInputRules.RejectionReasonMaxLength" class="form-control" rows="3" placeholder="Neden reddedildiğini açıklayın…"></textarea>
@@ -177,23 +178,23 @@
             <uni-document-panel model="@docModel" />
         </div>
 
-        @if (onlinePaymentEnabled || Model.BankMatches.Any())
+        @if (onlinePaymentEnabled || payment.BankMatches.Any())
         {
             <div class="card p-5">
                 <div class="flex items-center justify-between mb-4">
                     <div class="text-[15px] font-bold text-slate-800 flex items-center gap-2">
                         <span class="w-1.5 h-4 bg-success rounded-full"></span>
-                        Banka Eşleşmeleri (@Model.BankMatches.Count)
+                        Banka Eşleşmeleri (@payment.BankMatches.Count)
                     </div>
                     @if (canMatch)
                     {
-                        <a href="/BankTransaction/SelectForPayment/@Model.Id.ToHashId()" class="link-more">+ Yeni Eşleşme</a>
+                        <a href="/BankTransaction/SelectForPayment/@payment.Id.ToHashId()" class="link-more">+ Yeni Eşleşme</a>
                     }
                 </div>
-                @if (Model.BankMatches.Any())
+                @if (payment.BankMatches.Any())
                 {
                     <div class="flex flex-col gap-2.5">
-                        @foreach (var match in Model.BankMatches)
+                        @foreach (var match in payment.BankMatches)
                         {
                             <div class="p-3 bg-surface border border-[var(--color-border)] rounded-lg">
                                 <div class="flex items-center justify-between mb-1.5 tabular-nums">

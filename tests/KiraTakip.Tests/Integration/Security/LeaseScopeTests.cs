@@ -196,7 +196,7 @@ public sealed class LeaseScopeTests(DatabaseFixture fixture) : ScopeTestBase(fix
 
     private static CreateLeaseDraftInput DraftInput(ScopeMatrix matrix, int spaceId, int tenantId)
         => new([spaceId], tenantId, new DateTime(2027, 1, 1), new DateTime(2027, 12, 31),
-            DueDateRuleType.FixedDayOfMonth, 10, "Kapsam testi", [], matrix.UserId);
+            DueDateRuleType.FixedDayOfMonth, 10, "Kapsam testi", []);
 
     [Fact]
     public async Task NumericPrefixScope_HidesPrefixRootLeases()

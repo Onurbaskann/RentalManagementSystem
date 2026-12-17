@@ -10,4 +10,7 @@ public class LeaseApproverPolicy(ICurrentUserPermissionService permissionService
 
     public Task<bool> CanApproveGroupAsync(CancellationToken cancellationToken = default)
         => permissionService.HasPermissionAsync(PermissionCatalog.Lease.ApproveGroup, cancellationToken);
+
+    public Task<bool> CanEditBilledAreaAsync(CancellationToken cancellationToken = default)
+        => permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea, cancellationToken);
 }

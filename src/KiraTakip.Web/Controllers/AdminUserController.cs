@@ -14,8 +14,7 @@ namespace KiraTakip.Web.Controllers;
 [Authorize(Policy = PermissionCatalog.User.Module)]
 [Route("Admin/Users")]
 public class AdminUserController(
-    IAdminUserService adminUserService,
-    ICurrentUserContext currentUserContext) : Controller
+    IAdminUserService adminUserService) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(string? tab, [FromQuery] TableQuery query)
@@ -60,7 +59,7 @@ public class AdminUserController(
     [HttpGet("Edit/{id}")]
     public async Task<IActionResult> Edit(string id)
     {
-        var data = await adminUserService.GetEditDataAsync(new GetAdminUserEditDataInput(id, currentUserContext.UserId));
+        var data = await adminUserService.GetEditDataAsync(new GetAdminUserEditDataInput(id));
         if (data == null) return NotFound();
 
         return View(ToEditViewModel(data));
@@ -71,7 +70,7 @@ public class AdminUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(string id, AdminUserEditViewModel model)
     {
-        var data = await adminUserService.GetEditDataAsync(new GetAdminUserEditDataInput(id, currentUserContext.UserId));
+        var data = await adminUserService.GetEditDataAsync(new GetAdminUserEditDataInput(id));
         if (data == null) return NotFound();
 
         model.Id = data.Id;
@@ -89,7 +88,6 @@ public class AdminUserController(
         {
             await adminUserService.UpdateAsync(new UpdateAdminUserInput(
                 id,
-                currentUserContext.UserId,
                 model.FullName,
                 model.RoleId,
                 model.HasAccessToAllSpaces,
@@ -110,8 +108,7 @@ public class AdminUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleActive(string id)
     {
-        await adminUserService.ToggleActiveAsync(
-            new ToggleAdminUserActiveInput(id, currentUserContext.UserId));
+        await adminUserService.ToggleActiveAsync(new ToggleAdminUserActiveInput(id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -135,14 +132,12 @@ public class AdminUserController(
             return View(model);
         }
 
-        var currentUserId = currentUserContext.UserId!;
         try
         {
             await adminUserService.SendInvitationAsync(new SendAdminUserInvitationInput(
                 model.Email,
                 model.FullName,
                 model.RoleId,
-                currentUserId,
                 model.HasAccessToAllSpaces,
                 model.SelectedSpaceIds ?? []));
         }
@@ -170,8 +165,7 @@ public class AdminUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResendInvitation(int id)
     {
-        var currentUserId = currentUserContext.UserId!;
-        await adminUserService.ResendInvitationAsync(new ResendAdminUserInvitationInput(id, currentUserId));
+        await adminUserService.ResendInvitationAsync(new ResendAdminUserInvitationInput(id));
         return RedirectToAction(nameof(Index));
     }
 

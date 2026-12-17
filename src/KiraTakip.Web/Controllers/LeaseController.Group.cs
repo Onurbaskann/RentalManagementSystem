@@ -70,7 +70,6 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId(),
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval));
             return RedirectToAction(nameof(Group), new { id = group.Id });
@@ -187,7 +186,6 @@ public partial class LeaseController
                 viewModel.Description,
                 viewModel.IsRentFree,
                 BuildGroupMemberInputs(viewModel),
-                CurrentActorUserId(),
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval));
             return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
@@ -209,7 +207,7 @@ public partial class LeaseController
         try
         {
             await leaseGroupService.ResubmitGroupAsync(new ResubmitLeaseGroupInput(
-                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId()));
+                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim()));
         }
         catch (BusinessException exception) when (
             exception.Code is LeaseErrorCodes.PreAllocationListChanged or LeaseErrorCodes.PreAllocationRemovalNotConfirmed)
@@ -227,7 +225,7 @@ public partial class LeaseController
     {
         ThrowIfModelStateInvalid();
         await leaseGroupService.DeleteGroupDraftAsync(new DeleteLeaseGroupDraftInput(
-            viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation.Trim(), CurrentActorUserId()));
+            viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation.Trim()));
         return RedirectToAction(nameof(Index));
     }
 
@@ -240,7 +238,7 @@ public partial class LeaseController
         try
         {
             await leaseGroupService.ApproveGroupAsync(new ApproveLeaseGroupInput(
-                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(), CurrentActorUserId(),
+                viewModel.GroupId, viewModel.RowVersion, viewModel.Explanation?.Trim(),
                 LeaseRateDecisionMapper.ToDecisionsByLease(viewModel.RateDecisions)));
         }
         catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
@@ -267,9 +265,7 @@ public partial class LeaseController
                 viewModel.VatRate ?? 20,
                 viewModel.ApplyInflation ? viewModel.InflationRate : null,
                 viewModel.Description?.Trim(),
-                await permissionService.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate),
                 [],
-                CurrentActorUserId(),
                 LeaseRateDecisionMapper.ToDecisionsByLease(viewModel.RateDecisions)));
         }
         catch (BusinessException exception) when (exception.Code == LeaseErrorCodes.RatePreviewChanged)
@@ -315,8 +311,7 @@ public partial class LeaseController
             viewModel.RowVersion,
             viewModel.TerminationDate,
             viewModel.TerminationReason,
-            viewModel.Description?.Trim(),
-            CurrentActorUserId()));
+            viewModel.Description?.Trim()));
         SetRetainedChargesWarning(retained);
         TempData["Success"] = "Grup feshedildi.";
         return RedirectToAction(nameof(Group), new { id = viewModel.GroupId });
@@ -391,7 +386,6 @@ public partial class LeaseController
                         member.Area,
                         BuildRateOverrideInputs(member.LeaseLineItems, viewModel.IsRentFree)))
                     .ToList(),
-                CurrentActorUserId(),
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval));
             SetRetainedChargesWarning(restructured.Retained);

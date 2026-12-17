@@ -417,7 +417,7 @@ public class LeaseRateFreezeTests : IDisposable
         IReadOnlyCollection<LeaseRateOverrideInput> rates,
         bool rentFree = false)
     {
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             spaceIds,
             seed.TenantId,
             Start,
@@ -426,8 +426,7 @@ public class LeaseRateFreezeTests : IDisposable
             10,
             "Tarife dondurma testi",
             rates,
-            seed.ApplicantId,
-            rentFree));
+            rentFree)));
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();
@@ -442,7 +441,7 @@ public class LeaseRateFreezeTests : IDisposable
         bool completeMissing = true)
         => await _harness.CreateService(seed.ReviewerId).ApproveAsync(
             new ApproveLeaseInput(
-                lease.Id, null, lease.RowVersion, seed.ReviewerId,
+                lease.Id, null, lease.RowVersion,
                 completeMissing
                     ? await ApprovalDecisions.ForLeaseAsync(_context, lease.Id, decisions)
                     : decisions));

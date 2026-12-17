@@ -1,3 +1,4 @@
+using KiraTakip.Web.Helpers;
 using KiraTakip.Authorization;
 using KiraTakip.Web.Extensions;
 using KiraTakip.Web.Authorization;
@@ -29,7 +30,6 @@ public class TenantController(
     ITenantUserService tenantUserService,
     ITenantCategoryService tenantCategoryService,
     ISectorService sectorService,
-    ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService) : Controller
 {
     [HttpGet("")]
@@ -93,24 +93,16 @@ public class TenantController(
     public async Task<IActionResult> Create(TenantFormViewModel viewModel)
     {
         viewModel.CanInviteInitialRepresentative = await CanInviteInitialRepresentativeAsync();
-        await PopulateDocumentTypesAsync(viewModel);
 
         if (!ModelState.IsValid)
         {
-            await PopulateCategoryAndSectorOptionsAsync(viewModel);
+            await PopulateTenantFormOptionsAsync(viewModel);
             return View(viewModel);
         }
 
-        var documents = new List<TenantDocumentUploadInput>();
-        foreach (var documentType in viewModel.DocumentTypes)
-        {
-            var file = Request.Form.Files.GetFile($"dosya_{documentType.Id}");
-            if (file == null || file.Length == 0) continue;
-
-            using var stream = new MemoryStream();
-            await file.CopyToAsync(stream);
-            documents.Add(new TenantDocumentUploadInput(documentType.Id, file.FileName, file.ContentType, stream.ToArray()));
-        }
+        var documents = (await UploadedDocumentFiles.ReadAsync(Request))
+            .Select(file => new TenantDocumentUploadInput(file.DocumentTypeId, file.FileName, file.ContentType, file.Content))
+            .ToList();
 
         CreatedTenantDto result;
         try
@@ -138,9 +130,7 @@ public class TenantController(
                 new SendInitialTenantRepresentativeInput(
                     result.TenantId,
                     viewModel.InitialRepresentativeEmail,
-                    viewModel.InitialRepresentativeFullName,
-                    currentUserContext.UserId!,
-                    viewModel.CanInviteInitialRepresentative));
+                    viewModel.InitialRepresentativeFullName));
 
             if (!invitationResult.Sent)
             {
@@ -254,8 +244,7 @@ public class TenantController(
             viewModel.TenantCategoryId!.Value,
             viewModel.SectorId,
             documents,
-            InitialInvitationRequested: !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail),
-            CanInviteInitialRepresentative: viewModel.CanInviteInitialRepresentative);
+            InitialInvitationRequested: !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail));
 
     private static UpdateTenantInput ToUpdateInput(
         int id,

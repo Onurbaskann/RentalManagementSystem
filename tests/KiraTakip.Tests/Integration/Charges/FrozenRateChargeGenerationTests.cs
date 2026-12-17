@@ -383,9 +383,9 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
     {
         var harness = new LeaseServiceTestHarness(_ctx);
         var seed = await harness.SeedAsync(area: 50);
-        var lease = await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId], seed.TenantId, Jan, end, DueDateRuleType.FixedDayOfMonth, 10, "Test",
-            harness.Rates(seed), seed.ApplicantId));
+            harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
@@ -398,8 +398,8 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 15));
 
-        await harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null, true,
+        await harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendAsync(new ExtendLeaseInput(
+            lease.Id, new DateTime(2026, 6, 30), false, 0, null, null,
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
             await ExtensionDecisions.ForLeaseAsync(
                 _ctx, lease.Id, new DateTime(2026, 6, 30), [seed.RentChargeTypeId])));
@@ -423,6 +423,24 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
         Assert.All(
             charges.Where(c => c.PeriodStart < new DateTime(2026, 3, 1)),
             c => Assert.Equal(1000m, c.ExpectedAmount));
+    }
+
+    [Fact]
+    public async Task Extend_RateOverrideWithoutPermissionFromReader_ShouldBeRejectedAndWriteNothing()
+    {
+        var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 15));
+        var rowsBefore = await _ctx.SozlesmeTarifeler.AsNoTracking().CountAsync(r => r.LeaseId == lease.Id);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(async () =>
+            await harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
+                lease.Id, new DateTime(2026, 6, 30), false, 0, null, null,
+                [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
+                await ExtensionDecisions.ForLeaseAsync(
+                    _ctx, lease.Id, new DateTime(2026, 6, 30), [seed.RentChargeTypeId]))));
+
+        Assert.Equal(LeaseErrorCodes.OverrideRateForbidden, exception.Code);
+        _ctx.ChangeTracker.Clear();
+        Assert.Equal(rowsBefore, await _ctx.SozlesmeTarifeler.AsNoTracking().CountAsync(r => r.LeaseId == lease.Id));
     }
 
     [Fact]

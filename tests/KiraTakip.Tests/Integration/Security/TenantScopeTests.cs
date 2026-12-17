@@ -14,7 +14,7 @@ namespace KiraTakip.Tests.Integration.Security;
 public sealed class TenantScopeTests(DatabaseFixture fixture) : ScopeTestBase(fixture)
 {
     private TenantService Service(PermissionScopeContext scope)
-        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, TestBusinessClock.Create());
+        => new(new TenantRepository(Ctx, TestBusinessClock.Create()), null!, null!, null!, null!, scope, null!, null!, TestBusinessClock.Create());
 
     private Task<bool> IsDeletedAsync(int tenantId)
         => Ctx.Tenants.IgnoreQueryFilters().Where(tenant => tenant.Id == tenantId)

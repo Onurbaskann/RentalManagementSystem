@@ -263,7 +263,6 @@ public class LeaseOccupancyAcceptanceTests : IDisposable
                     new LeaseGroupMemberInput(null, seed.TenantId, 30, harness.Rates(seed)),
                     new LeaseGroupMemberInput(null, tenantB, 30, harness.Rates(seed))
                 ],
-                seed.ApplicantId,
                 [item.Id],
                 true)));
 

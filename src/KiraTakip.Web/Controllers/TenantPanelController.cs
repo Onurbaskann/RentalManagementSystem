@@ -17,7 +17,6 @@ namespace KiraTakip.Web.Controllers;
 [RequireKiraciId]
 [Route("Tenant/Panel")]
 public class TenantPanelController(
-    ICurrentUserContext currentUserContext,
     ITenantPanelService tenantPanelService,
     ICurrentUserPermissionService permissionService,
     IBusinessClock clock) : Controller
@@ -25,7 +24,6 @@ public class TenantPanelController(
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
-        var tenantId = currentUserContext.TenantId!.Value;
         var today = clock.Today;
         var canViewLeases = await permissionService.HasModuleAccessAsync(PermissionCatalog.TenantPortal.Lease.Module);
         var canViewCharges = await permissionService.HasModuleAccessAsync(PermissionCatalog.TenantPortal.Charge.Module);
@@ -33,13 +31,7 @@ public class TenantPanelController(
         var canViewReservations = await permissionService.HasModuleAccessAsync(
             PermissionCatalog.TenantPortal.Reservation.Module);
         var dashboard = await tenantPanelService.GetDashboardAsync(
-            new GetTenantPanelDashboardInput(
-                tenantId,
-                currentUserContext.UserId ?? string.Empty,
-                today,
-                canViewLeases,
-                canViewCharges,
-                canViewPayments));
+            new GetTenantPanelDashboardInput(today));
 
         var userRole = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Invite)
             ? "Firma Yetkilisi"

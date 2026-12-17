@@ -44,13 +44,12 @@ public sealed class RegenerationPaymentRaceTests(DatabaseFixture fixture)
             await using (var setup = fixture.CreateContext())
             {
                 var leaseHarness = new LeaseServiceTestHarness(setup);
-                var lease = await ConcurrencyTestHarness.Proxy<ILeaseService>(
+                leaseId = await ConcurrencyTestHarness.Proxy<ILeaseService>(
                         setup, leaseHarness.CreateService(seed.ApplicantId))
                     .CreateDraftAsync(new CreateLeaseDraftInput(
                         [seed.SpaceId], seed.TenantId, Start, new DateTime(2030, 3, 31),
                         DueDateRuleType.FixedDayOfMonth, 10, "Yarış testi",
-                        leaseHarness.Rates(seed), seed.ApplicantId));
-                leaseId = lease.Id;
+                        leaseHarness.Rates(seed)));
                 await setup.Leases.Where(item => item.Id == leaseId)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, LeaseStatus.Active));
                 setup.ChangeTracker.Clear();

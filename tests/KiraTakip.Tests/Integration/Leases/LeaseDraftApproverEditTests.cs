@@ -73,7 +73,7 @@ public class LeaseDraftApproverEditTests : IDisposable
         var seed = await _harness.SeedAsync();
         var lease = await _harness.CreateDraftAsync(seed, Start, End);
         await _harness.CreateService(seed.ReviewerId).RequestRevisionAsync(new RequestLeaseRevisionInput(
-            lease.Id, "Düzeltin", lease.RowVersion, seed.ReviewerId));
+            lease.Id, "Düzeltin", lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
         var approverService = _harness.CreateService(seed.ReviewerId, PermissionCatalog.Lease.Approve);
 
@@ -83,7 +83,7 @@ public class LeaseDraftApproverEditTests : IDisposable
             approverService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
                 lease.Id, [seed.SpaceId], seed.TenantId, Start, End,
                 DueDateRuleType.FixedDayOfMonth, 10, "Revizyonda", _harness.Rates(seed),
-                "Gönder", lease.RowVersion, seed.ReviewerId)));
+                "Gönder", lease.RowVersion)));
 
         Assert.Equal("Lease.InvalidDraftStatus", update.Code);
         Assert.Equal("Lease.NotApplicationOwner", resubmit.Code);
@@ -114,6 +114,5 @@ public class LeaseDraftApproverEditTests : IDisposable
             10,
             description,
             _harness.Rates(seed),
-            lease.RowVersion,
-            actorUserId);
+            lease.RowVersion);
 }

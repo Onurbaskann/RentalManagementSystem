@@ -21,8 +21,7 @@ public record CreateTenantInput(
     int TenantCategoryId,
     int? SectorId,
     IReadOnlyList<TenantDocumentUploadInput> Documents,
-    bool InitialInvitationRequested = false,
-    bool CanInviteInitialRepresentative = false);
+    bool InitialInvitationRequested = false);
 
 public record TenantDocumentUploadInput(
     int DocumentTypeId,

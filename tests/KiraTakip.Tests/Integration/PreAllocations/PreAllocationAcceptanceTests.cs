@@ -136,7 +136,7 @@ public class PreAllocationAcceptanceTests : IDisposable
 
         // Taslak silinirse o alana gerekirse yeniden ön tahsis yapılır (K24)
         await k.Harness.CreateService(k.Seed.ApplicantId).DeleteDraftAsync(
-            new DeleteLeaseDraftInput(lease.Id, "Ret", lease.RowVersion, k.Seed.ApplicantId));
+            new DeleteLeaseDraftInput(lease.Id, "Ret", lease.RowVersion));
         Assert.Equal(PreAllocationStatus.Removed, (await k.LoadPreAsync(pre)).Status);
         var again = await k.CreatePreAsync(o102.Id, tenantA.Id);
         Assert.Equal(PreAllocationStatus.Active, (await k.LoadPreAsync(again)).Status);
@@ -189,7 +189,7 @@ public class PreAllocationAcceptanceTests : IDisposable
         Assert.Equal(PreAllocationStatus.Removed, (await k.LoadPreAsync(onOpenOffice)).Status);
 
         await k.Harness.CreateService(k.Seed.ApplicantId).DeleteDraftAsync(
-            new DeleteLeaseDraftInput(lease.Id, "Ret", lease.RowVersion, k.Seed.ApplicantId));
+            new DeleteLeaseDraftInput(lease.Id, "Ret", lease.RowVersion));
 
         Assert.Equal(PreAllocationStatus.Converted, (await k.LoadPreAsync(onOffice)).Status);
         Assert.Equal(PreAllocationStatus.Removed, (await k.LoadPreAsync(onOpenOffice)).Status);
@@ -329,7 +329,6 @@ public class PreAllocationAcceptanceTests : IDisposable
             "Güncel",
             k.Harness.Rates(k.Seed),
             lease.RowVersion,
-            k.Seed.ApplicantId,
             false,
             shown2,
             true);

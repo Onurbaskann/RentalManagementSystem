@@ -18,7 +18,6 @@ namespace KiraTakip.Web.Controllers;
 [Route("Reservation")]
 public class ReservationController(
     IReservationService reservationService,
-    ICurrentUserContext currentUserContext,
     ICurrentUserPermissionService permissionService,
     IBusinessClock clock) : Controller
 {
@@ -70,8 +69,7 @@ public class ReservationController(
 
         await reservationService.ApproveAsync(new ApproveReservationInput(
             id,
-            viewModel.RowVersion,
-            currentUserContext.UserId!));
+            viewModel.RowVersion));
         return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
     }
 
@@ -87,8 +85,7 @@ public class ReservationController(
         await reservationService.RejectAsync(new RejectReservationInput(
             id,
             viewModel.Reason!,
-            viewModel.RowVersion,
-            currentUserContext.UserId!));
+            viewModel.RowVersion));
         return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
     }
 
@@ -155,9 +152,7 @@ public class ReservationController(
 
         try
         {
-            await reservationService.UpdateAsync(viewModel.ToInput(
-                currentUserContext,
-                await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.OverrideTimeRestriction)));
+            await reservationService.UpdateAsync(viewModel.ToInput());
             return RedirectToAction(nameof(Details), new { id = id.ToHashId() });
         }
         catch (BusinessValidationException exception)
@@ -185,9 +180,7 @@ public class ReservationController(
             var createAndApprove = viewModel.CreateAndApprove
                 && await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.Approve);
             await reservationService.CreateRequestAsync(
-                viewModel.ToInput(
-                    currentUserContext,
-                    createAndApprove));
+                viewModel.ToInput(createAndApprove));
 
             return RedirectToAction(nameof(Index));
         }
@@ -211,9 +204,7 @@ public class ReservationController(
 
         await reservationService.CancelAsync(new CancelReservationInput(
             id,
-            viewModel.Reason,
-            await permissionService.HasPermissionAsync(PermissionCatalog.Reservation.OverrideTimeRestriction),
-            currentUserContext.UserId));
+            viewModel.Reason));
 
         return RedirectToAction(nameof(Index));
     }

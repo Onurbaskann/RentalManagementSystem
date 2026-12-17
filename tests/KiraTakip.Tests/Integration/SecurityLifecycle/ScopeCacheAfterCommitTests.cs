@@ -10,6 +10,7 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Spaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace KiraTakip.Tests.Integration.SecurityLifecycle;
 
@@ -20,11 +21,21 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
     private readonly LifecycleHost _host;
     private readonly LifecycleTrash _trash = new();
     private readonly string _suffix = LifecycleData.NewSuffix();
+    private readonly SessionUser _sessionUser = new();
 
     public ScopeCacheAfterCommitTests(DatabaseFixture fixture)
     {
         _fixture = fixture;
-        _host = LifecycleHost.Create(fixture);
+        _host = LifecycleHost.Create(fixture, services =>
+            services.Replace(ServiceDescriptor.Singleton<ICurrentUserContext>(_sessionUser)));
+    }
+
+    private sealed class SessionUser : ICurrentUserContext
+    {
+        public string? UserId { get; set; }
+        public UserType? UserType => Models.Enums.UserType.Internal;
+        public int? TenantId => null;
+        public bool IsKiraciUser => false;
     }
 
     public Task InitializeAsync() => _trash.MarkAsync(_fixture);
@@ -238,6 +249,7 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
         var space = await LifecycleData.AddRootSpaceAsync(_fixture, _trash, $"Admin Kapsam Alanı {_suffix}");
         var target = await CachedGlobalUserAsync("target");
 
+        _sessionUser.UserId = actor.Id;
         using var scope = _host.NewScope(actor.Id);
         var ctx = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var admin = scope.ServiceProvider.GetRequiredService<IAdminUserService>();
@@ -245,7 +257,7 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
         await using (var tx = await ctx.Database.BeginTransactionAsync())
         {
             await admin.UpdateAsync(new UpdateAdminUserInput(
-                target.User.Id, actor.Id, "Güncel Ad", role.Id, false, [space.Id]));
+                target.User.Id, "Güncel Ad", role.Id, false, [space.Id]));
 
             Assert.DoesNotContain(target.User.Id, _host.Cache.Invalidated);
             Assert.Same(target.Cached, await _host.Cache.GetAsync(target.User.Id));
@@ -270,6 +282,7 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
         _trash.UserEmails.Add(email);
 
         int invitationId;
+        string rawToken;
         await using (var seed = _fixture.CreateContext())
         {
             var invitation = new Invitation
@@ -289,18 +302,26 @@ public class ScopeCacheAfterCommitTests : IAsyncLifetime
             await seed.SaveChangesAsync();
             invitationId = invitation.Id;
             _trash.InvitationIds.Add(invitationId);
+
+            using var tokenScope = _host.NewScope();
+            var token = tokenScope.ServiceProvider.GetRequiredService<ISecureTokenService>()
+                .Generate(invitationId.ToString(), "invite", TimeSpan.FromDays(1));
+            invitation.TokenHash = token.TokenHash;
+            invitation.ExpiresAt = TestBusinessClock.Create().ToBusinessTime(token.ExpiresAt);
+            await seed.SaveChangesAsync();
+            rawToken = token.RawToken;
         }
 
         using var scope = _host.NewScope();
         var ctx = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var service = scope.ServiceProvider.GetRequiredService<IInvitationService>();
-        var tracked = await ctx.Davetiyeler.SingleAsync(i => i.Id == invitationId);
 
         string createdUserId;
         await using (var tx = await ctx.Database.BeginTransactionAsync())
         {
-            var user = await service.AcceptAsync(tracked, new AcceptInput("Davet Kabul", "Test1234!aA"));
-            createdUserId = user.Id;
+            var result = await service.AcceptAsync(new AcceptInput(rawToken, "Davet Kabul", "Test1234!aA", "Test1234!aA"));
+            Assert.True(result.Success, result.Error);
+            createdUserId = result.UserId!;
             _trash.UserIds.Add(createdUserId);
 
             Assert.DoesNotContain(createdUserId, _host.Cache.Invalidated);

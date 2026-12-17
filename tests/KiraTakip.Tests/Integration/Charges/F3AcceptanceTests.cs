@@ -153,9 +153,9 @@ public sealed class F3AcceptanceTests : IDisposable
     {
         var harness = new LeaseServiceTestHarness(_ctx);
         var seed = await harness.SeedAsync(area: 50);
-        var lease = await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [seed.SpaceId], seed.TenantId, Jan, new DateTime(2026, 3, 31), DueDateRuleType.FixedDayOfMonth, 10, "Test",
-            harness.Rates(seed), seed.ApplicantId));
+            harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
@@ -196,11 +196,11 @@ public sealed class F3AcceptanceTests : IDisposable
         var decisions = await ExtensionDecisions.ForRegenerationAsync(
             _ctx, lease.Id, Feb, null,
             [new LeaseRateFreezeDecision(areaId, seed.RentChargeTypeId, false, CalculationMethod.Fixed, 1500m, 20m)]);
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate);
         var preview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Feb));
 
         await service.RegenerateAsync(new RegenerateLeaseInput(
-            lease.Id, Feb, true, [], decisions, preview.ProtectedSignature));
+            lease.Id, Feb, [], decisions, preview.ProtectedSignature));
 
         _ctx.ChangeTracker.Clear();
         var newFeb = await _ctx.Charges.AsNoTracking()

@@ -15,8 +15,8 @@ public interface IRoleService
     Task DeleteRoleAsync(DeleteRoleInput input);
     Task<List<string>> GetRolePermissionsAsync(GetRolePermissionsInput input);
     Task SetRolePermissionsAsync(SetRolePermissionsInput input);
-    Task<List<RoleListItemDto>> GetTenantRolesWithDetailsAsync(GetTenantRolesWithDetailsInput input);
-    Task<PagedResult<RoleListItemDto>> GetTenantRolesWithDetailsPagedAsync(GetTenantRolesWithDetailsInput input, TableQuery query);
+    Task<List<RoleListItemDto>> GetTenantRolesWithDetailsAsync();
+    Task<PagedResult<RoleListItemDto>> GetTenantRolesWithDetailsPagedAsync(TableQuery query);
     Task<TenantRoleEditDto> GetTenantRoleForEditAsync(GetTenantRoleForEditInput input);
     Task CreateTenantRoleAsync(CreateTenantRoleInput input);
     Task UpdateTenantRoleAsync(UpdateTenantRoleInput input);

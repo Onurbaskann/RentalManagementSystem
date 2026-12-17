@@ -17,14 +17,12 @@ namespace KiraTakip.Web.Controllers;
 [Route("Admin/Tenants/{tenantId}/Users")]
 public class AdminTenantUserController(
     ITenantUserService tenantUserService,
-    UserManager<ApplicationUser> userManager,
     ICurrentUserPermissionService permissionService
 ) : Controller
 {
     private async Task PopulateRolesAndUnitsAsync(TenantInvitationFormViewModel model, int tenantId)
     {
-        var actorUserId = userManager.GetUserId(User);
-        var data = await tenantUserService.GetInviteDataAsync(new GetInviteDataInput(tenantId, actorUserId));
+        var data = await tenantUserService.GetInviteDataAsync(new GetInviteDataInput(tenantId));
         model.Roles = data.Roles.Select(r => new RoleOptionViewModel { Id = r.Id, Name = r.Name }).ToList();
         model.Spaces = data.Spaces;
         model.CanGrantAllSpaces = data.CanGrantAllSpaces;
@@ -86,12 +84,10 @@ public class AdminTenantUserController(
     [Authorize(Policy = PermissionCatalog.User.Module)]
     public async Task<IActionResult> Edit(int tenantId, string id)
     {
-        var currentUserId = userManager.GetUserId(User)!;
         var data = await tenantUserService.GetTenantUserForEditAsync(
             new GetTenantUserForEditInput(
                 tenantId,
-                id,
-                currentUserId));
+                id));
         await PopulateEditContextAsync(tenantId);
         return View(ToEditViewModel(data));
     }
@@ -105,10 +101,9 @@ public class AdminTenantUserController(
         TenantUserEditViewModel model)
     {
         model.Id = id;
-        var currentUserId = userManager.GetUserId(User)!;
         if (!ModelState.IsValid)
         {
-            await PopulateEditOptionsAsync(model, tenantId, id, currentUserId);
+            await PopulateEditOptionsAsync(model, tenantId, id);
             return View(model);
         }
 
@@ -120,13 +115,12 @@ public class AdminTenantUserController(
                 model.FullName,
                 model.RoleId,
                 model.HasAccessToAllSpaces,
-                model.SpaceIds,
-                currentUserId));
+                model.SpaceIds));
         }
         catch (BusinessValidationException exception)
         {
             ModelState.AddModelError(exception.Field, exception.Message);
-            await PopulateEditOptionsAsync(model, tenantId, id, currentUserId);
+            await PopulateEditOptionsAsync(model, tenantId, id);
             return View(model);
         }
 
@@ -138,9 +132,8 @@ public class AdminTenantUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleActive(int tenantId, string id)
     {
-        var currentUserId = userManager.GetUserId(User)!;
         await tenantUserService.ToggleUserActiveAsync(
-            new ToggleTenantUserActiveInput(tenantId, id, currentUserId));
+            new ToggleTenantUserActiveInput(tenantId, id));
         return RedirectToAction(nameof(Index), new { tenantId });
     }
 
@@ -158,8 +151,7 @@ public class AdminTenantUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResendInvitation(int tenantId, int id)
     {
-        var currentUserId = userManager.GetUserId(User)!;
-        await tenantUserService.ResendInvitationAsync(new ResendTenantInvitationInput(tenantId, id, currentUserId));
+        await tenantUserService.ResendInvitationAsync(new ResendTenantInvitationInput(tenantId, id));
         return RedirectToAction(nameof(Index), new { tenantId });
     }
 
@@ -191,7 +183,6 @@ public class AdminTenantUserController(
             return View("Invite", model);
         }
 
-        var currentUserId = userManager.GetUserId(User)!;
         var unitIds = model.SpaceIds.Count > 0 ? model.SpaceIds : null;
 
         try
@@ -201,7 +192,6 @@ public class AdminTenantUserController(
                 model.Email,
                 model.FullName ?? string.Empty,
                 model.RoleId,
-                currentUserId,
                 unitIds
             ));
         }
@@ -219,14 +209,12 @@ public class AdminTenantUserController(
     private async Task PopulateEditOptionsAsync(
         TenantUserEditViewModel model,
         int tenantId,
-        string userId,
-        string currentUserId)
+        string userId)
     {
         var data = await tenantUserService.GetTenantUserForEditAsync(
             new GetTenantUserForEditInput(
                 tenantId,
-                userId,
-                currentUserId));
+                userId));
         model.Email = data.Email;
         model.IsActive = data.IsActive;
         model.Roles = data.Roles
@@ -241,8 +229,7 @@ public class AdminTenantUserController(
 
     private async Task PopulateEditContextAsync(int tenantId)
     {
-        var actorUserId = userManager.GetUserId(User);
-        var data = await tenantUserService.GetInviteDataAsync(new GetInviteDataInput(tenantId, actorUserId));
+        var data = await tenantUserService.GetInviteDataAsync(new GetInviteDataInput(tenantId));
         ViewBag.TenantId = tenantId;
         ViewBag.TenantName = data.TenantDisplayName;
     }

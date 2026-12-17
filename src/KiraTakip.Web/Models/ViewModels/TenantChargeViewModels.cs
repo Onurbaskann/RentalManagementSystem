@@ -1,4 +1,5 @@
-﻿using KiraTakip.Models.Dtos;
+﻿using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Models.Dtos.Charge;
 using KiraTakip.Models.Dtos.Lease;
@@ -23,7 +24,7 @@ public class TenantChargeIndexViewModel
 public class TenantChargeDetailsViewModel
 {
     public ChargeDetailDto Charge { get; set; } = null!;
-    public Dictionary<int, List<Document>> PaymentDocuments { get; set; } = [];
+    public Dictionary<int, List<DocumentDto>> PaymentDocuments { get; set; } = [];
     public bool CanReportPayment { get; set; }
     public bool CanStartOnlinePayment { get; set; }
 }

@@ -93,7 +93,6 @@ public class TenantUserController(
                 model.Email,
                 model.FullName,
                 model.RoleId,
-                currentUser.UserId!,
                 model.SpaceIds.Count > 0 ? model.SpaceIds : null));
         }
         catch (BusinessValidationException exception)
@@ -121,10 +120,7 @@ public class TenantUserController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResendInvite(int id)
     {
-        await tenantUserService.ResendInvitationAsync(new ResendTenantInvitationInput(
-            currentUser.TenantId!.Value,
-            id,
-            currentUser.UserId!));
+        await tenantUserService.ResendInvitationAsync(new ResendTenantInvitationInput(currentUser.TenantId!.Value, id));
         return RedirectToAction(nameof(Index));
     }
 
@@ -135,8 +131,7 @@ public class TenantUserController(
         var data = await tenantUserService.GetTenantUserForEditAsync(
             new GetTenantUserForEditInput(
                 currentUser.TenantId!.Value,
-                id,
-                currentUser.UserId!));
+                id));
 
         return View(ToEditViewModel(data));
     }
@@ -161,8 +156,7 @@ public class TenantUserController(
                 model.FullName,
                 model.RoleId,
                 model.HasAccessToAllSpaces,
-                model.SpaceIds,
-                currentUser.UserId!));
+                model.SpaceIds));
         }
         catch (BusinessValidationException exception)
         {
@@ -182,15 +176,14 @@ public class TenantUserController(
         await tenantUserService.ToggleUserActiveAsync(
             new ToggleTenantUserActiveInput(
                 currentUser.TenantId!.Value,
-                id,
-                currentUser.UserId!));
+                id));
         return RedirectToAction(nameof(Index));
     }
 
     private async Task PopulateInviteOptionsAsync(TenantInvitationFormViewModel model)
     {
         var data = await tenantUserService.GetInviteDataAsync(
-            new GetInviteDataInput(currentUser.TenantId!.Value, currentUser.UserId));
+            new GetInviteDataInput(currentUser.TenantId!.Value));
         model.Roles = data.Roles
             .Select(role => new RoleOptionViewModel { Id = role.Id, Name = role.Name })
             .ToList();
@@ -204,8 +197,7 @@ public class TenantUserController(
         var data = await tenantUserService.GetTenantUserForEditAsync(
             new GetTenantUserForEditInput(
                 currentUser.TenantId!.Value,
-                userId,
-                currentUser.UserId!));
+                userId));
         model.Email = data.Email;
         model.IsActive = data.IsActive;
         model.Roles = data.Roles

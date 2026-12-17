@@ -85,7 +85,9 @@ public class TenantProfileArchitectureTests : IDisposable
                    null!,
                    null!,
                    TestScopes.Global(),
-                   _currentUser, TestBusinessClock.Create());
+                   _currentUser,
+                   new TestCurrentUserPermissions(),
+                   TestBusinessClock.Create());
     }
 
     private async Task<TenantProfileSeed> SeedAsync()

@@ -59,7 +59,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ApplicantId).ResubmitGroupAsync(
-                new ResubmitLeaseGroupInput(group.Id, stale, "Düzeltildi", seed.ApplicantId)));
+                new ResubmitLeaseGroupInput(group.Id, stale, "Düzeltildi")));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -75,7 +75,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ApplicantId).DeleteGroupDraftAsync(
-                new DeleteLeaseGroupDraftInput(group.Id, stale, "Vazgeçildi", seed.ApplicantId)));
+                new DeleteLeaseGroupDraftInput(group.Id, stale, "Vazgeçildi")));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -93,7 +93,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, stale, null, seed.ReviewerId)));
+                new ApproveLeaseGroupInput(group.Id, stale, null)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -110,8 +110,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, stale, End.AddYears(1), false, 0, null, null, false, [],
-                    seed.ReviewerId)));
+                    group.Id, stale, End.AddYears(1), false, 0, null, null, [])));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -128,7 +127,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).TerminateGroupAsync(
                 new TerminateLeaseGroupInput(
-                    group.Id, stale, TerminationDate, "Test fesih", null, seed.ReviewerId)));
+                    group.Id, stale, TerminationDate, "Test fesih", null)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -159,8 +158,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
                     [
                         new LeaseGroupMemberInput(null, seed.TenantId, 35, _harness.Rates(seed)),
                         new LeaseGroupMemberInput(null, tenantB, 25, _harness.Rates(seed))
-                    ],
-                    seed.ReviewerId)));
+                    ])));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -184,7 +182,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, openedVersion, null, seed.ReviewerId)));
+                new ApproveLeaseGroupInput(group.Id, openedVersion, null)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -192,7 +190,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, currentVersion, null, seed.ReviewerId,
+                group.Id, currentVersion, null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
 
@@ -207,7 +205,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
-                new ApproveLeaseGroupInput(group.Id, [], null, seed.ReviewerId)));
+                new ApproveLeaseGroupInput(group.Id, [], null)));
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
     }
@@ -233,10 +231,9 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var group = await CreateActiveGroupAsync(seed, tenantB);
         var before = await VersionAsync(group.Id);
 
-        await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+        await _harness.CreateGroupService(seed.ReviewerId, null, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendGroupAsync(
             new ExtendLeaseGroupInput(
-                group.Id, before, End.AddYears(1), false, 0, null, null, true, [],
-                seed.ReviewerId,
+                group.Id, before, End.AddYears(1), false, 0, null, null, [],
                 await ExtensionDecisions.ForGroupAsync(_context, group.Id, End.AddYears(1))));
         _context.ChangeTracker.Clear();
 
@@ -251,10 +248,9 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var stale = await VersionAsync(group.Id);
         var member = (await LoadLeasesAsync(group.Id)).First();
 
-        await _harness.CreateService(seed.ReviewerId).RegenerateAsync(new RegenerateLeaseInput(
+        await _harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).RegenerateAsync(new RegenerateLeaseInput(
             member.Id,
             Start,
-            CanOverrideRate: true,
             [],
             await ExtensionDecisions.ForRegenerationAsync(_context, member.Id, Start),
             string.Empty));
@@ -263,11 +259,10 @@ public class LeaseGroupConcurrencyTests : IDisposable
 
         var oldRates = new[] { new LeaseRateOverrideInput(seed.RentChargeTypeId, 100, CalculationMethod.Fixed, 20) };
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+            _harness.CreateGroupService(seed.ReviewerId, null, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, stale, End.AddYears(1), false, 0, null, null, true,
-                    [new ExtendLeaseGroupMemberInput(member.Id, oldRates)],
-                    seed.ReviewerId)));
+                    group.Id, stale, End.AddYears(1), false, 0, null, null,
+                    [new ExtendLeaseGroupMemberInput(member.Id, oldRates)])));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(LeaseErrorCodes.GroupConcurrencyConflict, exception.Code);
@@ -309,8 +304,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
                 [
                     new LeaseGroupMemberInput(null, seed.TenantId, 30, _harness.Rates(seed)),
                     new LeaseGroupMemberInput(null, tenantB, 30, _harness.Rates(seed))
-                ],
-                seed.ApplicantId));
+                ]));
         group.CreatedBy = seed.ApplicantId;
         foreach (var lease in await _context.Leases.Where(item => item.LeaseGroupId == group.Id).ToListAsync())
             lease.CreatedBy = seed.ApplicantId;
@@ -325,7 +319,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         await AddDocumentsAsync(group.Id);
         await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                group.Id, await VersionAsync(group.Id), null, seed.ReviewerId,
+                group.Id, await VersionAsync(group.Id), null,
                 await ApprovalDecisions.ForGroupAsync(_context, group.Id)));
         _context.ChangeTracker.Clear();
         Assert.All(await LoadLeasesAsync(group.Id), lease => Assert.Equal(LeaseStatus.Active, lease.Status));
@@ -357,8 +351,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
             10,
             "Paylaşımlı test",
             false,
-            leases.Select(lease => new LeaseGroupMemberInput(lease.Id, lease.TenantId, 30, rates)).ToList(),
-            seed.ApplicantId);
+            leases.Select(lease => new LeaseGroupMemberInput(lease.Id, lease.TenantId, 30, rates)).ToList());
     }
 
     private async Task<byte[]> VersionAsync(int groupId)

@@ -13,7 +13,6 @@ public record GetReservationCalendarInput(
     int? SpaceId);
 
 public record GetTenantReservationCalendarInput(
-    int TenantId,
     DateTime? AnchorDate,
     int? SpaceId);
 

@@ -16,6 +16,7 @@ public class ServiceInputArchitectureTests
         "Documents.IRazorViewToStringRenderer",
         "Identity.IApplicationUserManager",
         "Identity.ICurrentUserContext",
+        "Identity.ICurrentUserPermissions",
         "Identity.IPermissionScopeCache",
         "Identity.IPermissionScopeCacheInvalidator",
         "Identity.IPermissionScopeInitializer",

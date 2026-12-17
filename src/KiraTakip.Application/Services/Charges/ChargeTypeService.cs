@@ -26,7 +26,13 @@ public class ChargeTypeService(
     public Task<PagedResult<ChargeTypeListItemDto>> GetPagedListAsync(TableQuery query)
         => chargeTypeRepository.GetPagedListAsync(query);
 
-    public Task<ChargeType?> GetByIdAsync(GetChargeTypeByIdInput input) => chargeTypeRepository.GetByIdAsync(input.ChargeTypeId);
+    public async Task<ChargeTypeEditDto?> GetByIdAsync(GetChargeTypeByIdInput input)
+    {
+        var entity = await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId);
+        return entity is null
+            ? null
+            : new ChargeTypeEditDto(entity.Id, entity.Name, entity.Behavior, entity.SortOrder, entity.IsActive, entity.IsSystem);
+    }
 
     public async Task<int> GetNextSortOrderAsync() => (await chargeTypeRepository.GetMaxSortOrderAsync()) + 1;
 
@@ -85,8 +91,9 @@ public class ChargeTypeService(
             ActiveReservationRuleMessage,
             "CHARGE_TYPE_USED_BY_ACTIVE_RESERVATION_RULE");
 
+        var behavior = entity.IsSystem ? entity.Behavior : input.Behavior;
         Guard.Conflict(
-            entity.Behavior != input.Behavior
+            entity.Behavior != behavior
                 && await chargeTypeRepository.IsChargeTypeUsedAsync(id),
             "Bu borç tipi rezervasyon kuralı, rezervasyon veya tahakkuk kaleminde kullanıldığı için davranışı değiştirilemez.",
             "CHARGE_TYPE_BEHAVIOR_CHANGE_FORBIDDEN");
@@ -103,7 +110,7 @@ public class ChargeTypeService(
         entity.Name = input.Name;
         if (!entity.IsSystem)
             entity.Code = code;
-        entity.Behavior = input.Behavior;
+        entity.Behavior = behavior;
         entity.SortOrder = input.SortOrder;
         entity.IsActive = input.IsActive;
         // entity.IsSystem hiç değiştirilmez
@@ -163,8 +170,9 @@ public class ChargeTypeService(
 
     public async Task ChangeSortOrderAsync(ChangeChargeTypeSortOrderInput input)
     {
-        var entity = await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId);
-        if (entity == null) return;
+        var entity = Guard.NotFound(
+            await chargeTypeRepository.GetByIdAsync(input.ChargeTypeId),
+            $"Borç tipi {input.ChargeTypeId} bulunamadı.");
 
         Guard.InvalidField(
             !ChargeTypeInputRules.IsValidSortOrder(input.NewSortOrder),

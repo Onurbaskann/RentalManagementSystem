@@ -42,10 +42,9 @@ public class LeaseGroupLifecycleTests : IDisposable
         var newEnd = End.AddYears(1);
         var version = await VersionAsync(group.Id);
 
-        await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+        await _harness.CreateGroupService(seed.ReviewerId, null, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendGroupAsync(
             new ExtendLeaseGroupInput(
-                group.Id, version, newEnd, false, 0, null, "Grup uzatıldı", true, [],
-                seed.ReviewerId,
+                group.Id, version, newEnd, false, 0, null, "Grup uzatıldı", [],
                 await ExtensionDecisions.ForGroupAsync(_context, group.Id, newEnd)));
         _context.ChangeTracker.Clear();
 
@@ -83,8 +82,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var version = await VersionAsync(group.Id);
         await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
             new ExtendLeaseGroupInput(
-                group.Id, version, newEnd, false, 0, null, null, false, [],
-                seed.ReviewerId,
+                group.Id, version, newEnd, false, 0, null, null, [],
                 await ExtensionDecisions.ForGroupAsync(_context, group.Id, newEnd)));
         _context.ChangeTracker.Clear();
 
@@ -126,8 +124,8 @@ public class LeaseGroupLifecycleTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, version, End.AddYears(1), false, 0, null, null, false, [],
-                    seed.ReviewerId, decisions)));
+                    group.Id, version, End.AddYears(1), false, 0, null, null, [],
+                    decisions)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal(KiraTakip.Services.Leases.LeaseErrorCodes.OverrideRateForbidden, exception.Code);
@@ -157,10 +155,10 @@ public class LeaseGroupLifecycleTests : IDisposable
             [members[1].Id] = await ExtensionDecisions.ForLeaseAsync(_context, members[1].Id, newEnd)
         };
 
-        await _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
+        await _harness.CreateGroupService(seed.ReviewerId, null, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendGroupAsync(
             new ExtendLeaseGroupInput(
-                group.Id, version, End.AddYears(1), false, 0, null, null, true, [],
-                seed.ReviewerId, decisions));
+                group.Id, version, End.AddYears(1), false, 0, null, null, [],
+                decisions));
         _context.ChangeTracker.Clear();
 
         var effective = new DateTime(2031, 1, 1);
@@ -217,8 +215,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, version, End, false, 0, null, null, false, [],
-                    seed.ReviewerId)));
+                    group.Id, version, End, false, 0, null, null, [])));
 
         Assert.Equal("Lease.InvalidExtensionDate", exception.Code);
     }
@@ -236,8 +233,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId).ExtendGroupAsync(
                 new ExtendLeaseGroupInput(
-                    group.Id, version, End.AddYears(1), false, 0, null, null, false, [],
-                    seed.ReviewerId)));
+                    group.Id, version, End.AddYears(1), false, 0, null, null, [])));
         _context.ChangeTracker.Clear();
 
         Assert.Equal("Lease.SpaceAreaChanged", exception.Code);
@@ -253,8 +249,7 @@ public class LeaseGroupLifecycleTests : IDisposable
 
         await _harness.CreateGroupService(seed.ReviewerId).TerminateGroupAsync(
             new TerminateLeaseGroupInput(
-                group.Id, version, TerminationDate, "Test fesih", null,
-                seed.ReviewerId));
+                group.Id, version, TerminationDate, "Test fesih", null));
         _context.ChangeTracker.Clear();
 
         var leases = await LoadLeasesAsync(group.Id);
@@ -378,7 +373,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         await _harness.AddAllRequiredDocumentsAsync(other.Id);
         await _harness.CreateService(seed.ReviewerId).ApproveAsync(
             new ApproveLeaseInput(
-                other.Id, null, other.RowVersion, seed.ReviewerId,
+                other.Id, null, other.RowVersion,
                 await ApprovalDecisions.ForLeaseAsync(_context, other.Id)));
         _context.ChangeTracker.Clear();
         Assert.True(await _context.Charges.AnyAsync(charge =>
@@ -413,7 +408,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateGroupService(seed.ReviewerId, deposits).ApproveGroupAsync(
                 new ApproveLeaseGroupInput(
-                    newGroup.Id, version, null, seed.ReviewerId)));
+                    newGroup.Id, version, null)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal("LeaseGroup.PreviousDepositNotRefunded", exception.Code);
@@ -432,7 +427,7 @@ public class LeaseGroupLifecycleTests : IDisposable
         var extend = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).ExtendAsync(
                 new ExtendLeaseInput(
-                    lease.Id, End.AddYears(1), false, 0, null, null, false, [])));
+                    lease.Id, End.AddYears(1), false, 0, null, null, [])));
         var terminate = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ApplicantId).TerminateAsync(
                 new TerminateLeaseInput(lease.Id, TerminationDate, "Test", null)));
@@ -472,8 +467,7 @@ public class LeaseGroupLifecycleTests : IDisposable
                 "Paylaşımlı test",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(
-                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList(),
-                seed.ApplicantId));
+                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList()));
         _context.ChangeTracker.Clear();
         await AddDocumentsAsync(await LoadLeasesAsync(group.Id));
         await ApproveAsync(seed, group.Id);
@@ -485,7 +479,7 @@ public class LeaseGroupLifecycleTests : IDisposable
     private async Task ApproveAsync(LeaseServiceTestHarness.Seed seed, int groupId)
         => await _harness.CreateGroupService(seed.ReviewerId).ApproveGroupAsync(
             new ApproveLeaseGroupInput(
-                groupId, await VersionAsync(groupId), null, seed.ReviewerId,
+                groupId, await VersionAsync(groupId), null,
                 await ApprovalDecisions.ForGroupAsync(_context, groupId)));
 
     private async Task<byte[]> VersionAsync(int groupId)
@@ -528,8 +522,7 @@ public class LeaseGroupLifecycleTests : IDisposable
                 "Yeni dağılım",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(
-                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList(),
-                seed.ReviewerId));
+                    null, share.TenantId, share.Area, _harness.Rates(seed))).ToList()));
 
     private async Task MarkChargesPaidAsync(int groupId)
     {

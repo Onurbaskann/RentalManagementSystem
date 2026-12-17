@@ -69,8 +69,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             10,
             "Güncel",
             _harness.Rates(seed),
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
 
         var areas = await _context.LeaseAreas.AsNoTracking()
             .Where(area => area.LeaseId == lease.Id)
@@ -103,8 +102,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
                 10,
                 "Güncel",
                 _harness.Rates(seed),
-                lease.RowVersion,
-                seed.ApplicantId)));
+                lease.RowVersion)));
         _context.ChangeTracker.Clear();
 
         Assert.Equal("Lease.FrozenRateAreaRemoval", exception.Code);
@@ -122,7 +120,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
         var second = await _harness.AddSpaceAsync(seed, 30);
         var lease = await CreateDraftAsync(seed, [seed.SpaceId]);
         await _harness.CreateService(seed.ReviewerId).RequestRevisionAsync(new RequestLeaseRevisionInput(
-            lease.Id, "Alan ekleyin", lease.RowVersion, seed.ReviewerId));
+            lease.Id, "Alan ekleyin", lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
 
         await _harness.CreateService(seed.ApplicantId).ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
@@ -136,8 +134,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             "Güncel",
             _harness.Rates(seed),
             "Tamamlandı",
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
 
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.Draft, lease.Status);
@@ -263,8 +260,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             10,
             "Güncel",
             _harness.Rates(seed),
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
 
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(End.AddDays(-1), lease.EndDate);
@@ -280,7 +276,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
 
         await _harness.CreateService(seed.ReviewerId).ApproveAsync(
             new ApproveLeaseInput(
-                lease.Id, null, lease.RowVersion, seed.ReviewerId,
+                lease.Id, null, lease.RowVersion,
                 await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
         await _context.Entry(lease).ReloadAsync();
@@ -301,7 +297,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
 
         await _harness.CreateService(seed.ReviewerId).ApproveAsync(
             new ApproveLeaseInput(
-                lease.Id, null, lease.RowVersion, seed.ReviewerId,
+                lease.Id, null, lease.RowVersion,
                 await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
         await _context.Entry(lease).ReloadAsync();
@@ -346,7 +342,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
         DateTime? start = null,
         DateTime? end = null)
     {
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             spaceIds,
             seed.TenantId,
             start ?? Start,
@@ -354,8 +350,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             DueDateRuleType.FixedDayOfMonth,
             10,
             "Çok alanlı test",
-            _harness.Rates(seed),
-            seed.ApplicantId));
+            _harness.Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();

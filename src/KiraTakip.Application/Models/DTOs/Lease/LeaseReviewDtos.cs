@@ -70,13 +70,11 @@ public sealed record CreateLeaseDraftInput(
     int DueDay,
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
-    string ActorUserId,
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
     IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
-    bool CanEditBilledArea = false);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
 
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
@@ -89,12 +87,10 @@ public sealed record UpdateLeaseDraftInput(
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
-    bool CanEditBilledArea = false);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
 
 public sealed record ResubmitLeaseRevisionInput(
     int LeaseId,
@@ -108,28 +104,23 @@ public sealed record ResubmitLeaseRevisionInput(
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     string? Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
-    bool CanEditBilledArea = false);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
 
 public sealed record RequestLeaseRevisionInput(
     int LeaseId,
     string Explanation,
-    byte[] ExpectedRowVersion,
-    string ActorUserId);
+    byte[] ExpectedRowVersion);
 
 public sealed record ApproveLeaseInput(
     int LeaseId,
     string? Explanation,
     byte[] ExpectedRowVersion,
-    string ActorUserId,
     IReadOnlyList<LeaseRateFreezeDecision>? RateDecisions = null);
 
 public sealed record DeleteLeaseDraftInput(
     int LeaseId,
     string Explanation,
-    byte[] ExpectedRowVersion,
-    string ActorUserId);
+    byte[] ExpectedRowVersion);

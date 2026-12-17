@@ -1,4 +1,6 @@
-﻿using KiraTakip.Models.Dtos;
+﻿using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Models.Dtos.DocumentType;
+using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Web.Models.ViewModels;
@@ -18,6 +20,6 @@ public class TenantLeaseDetailsViewModel
     public DateTime? CurrentLineItemPeriod { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal EffectiveVatRate { get; set; }
-    public List<Document> Documents { get; set; } = [];
-    public List<DocumentType> DocumentTypes { get; set; } = [];
+    public List<DocumentDto> Documents { get; set; } = [];
+    public List<DocumentTypeDto> DocumentTypes { get; set; } = [];
 }

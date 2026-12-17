@@ -86,6 +86,7 @@ public class ChargeArchitectureTests : IDisposable
                                       ReservationBusinessRulesTestFactory.Create(),
                                       TestScopes.Global(),
                                       new TestUserContext(),
+                                      new TestCurrentUserPermissions(),
                                       new UnitOfWork(_ctx),
                                       new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
                                       new KiraTakip.Repositories.Spaces.SpaceLockRepository(_ctx));

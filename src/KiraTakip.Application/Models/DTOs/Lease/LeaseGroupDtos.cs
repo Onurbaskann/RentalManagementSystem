@@ -27,7 +27,6 @@ public sealed record CreateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false);
 
@@ -41,7 +40,6 @@ public sealed record UpdateLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false);
 
@@ -49,22 +47,19 @@ public sealed record ResubmitLeaseGroupInput(
     int GroupId,
     byte[] ExpectedRowVersion,
     string? Explanation,
-    string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false);
 
 public sealed record DeleteLeaseGroupDraftInput(
     int GroupId,
     byte[] ExpectedRowVersion,
-    string Explanation,
-    string ActorUserId);
+    string Explanation);
 
 /// <summary>RateDecisions: üye sözleşme Id'si → eksik tarife kararları.</summary>
 public sealed record ApproveLeaseGroupInput(
     int GroupId,
     byte[] ExpectedRowVersion,
     string? Explanation,
-    string ActorUserId,
     IReadOnlyDictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>? RateDecisions = null);
 
 /// <summary>Uzatmada sözleşme başına tarife satırları (A2). Listelenmeyen sözleşme için boş kabul edilir.</summary>
@@ -80,17 +75,14 @@ public sealed record ExtendLeaseGroupInput(
     decimal VatRate,
     decimal? InflationRate,
     string? Description,
-    bool CanOverrideRate,
     IReadOnlyCollection<ExtendLeaseGroupMemberInput> Members,
-    string ActorUserId,
     IReadOnlyDictionary<int, IReadOnlyList<LeaseRateFreezeDecision>>? RateDecisions = null);
 public sealed record TerminateLeaseGroupInput(
     int GroupId,
     byte[] ExpectedRowVersion,
     DateTime TerminationDate,
     string TerminationReason,
-    string? Description,
-    string ActorUserId);
+    string? Description);
 
 /// <summary>Eski grup feshedilir, yeni grup (PreviousGroupId = GroupId) Draft açılır. Members satırlarında LeaseId null olmalıdır.</summary>
 public sealed record RestructureLeaseGroupInput(
@@ -106,7 +98,6 @@ public sealed record RestructureLeaseGroupInput(
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
-    string ActorUserId,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false);
 

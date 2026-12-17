@@ -16,6 +16,7 @@ using DocEdit = KiraTakip.Models.Dtos.DocumentType.EditInput;
 using KiraTakip.Models.Dtos.Sector;
 using KiraTakip.Models.Dtos.Store;
 using KiraTakip.Models.Dtos.TenantCategory;
+using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories;
 using KiraTakip.Repositories.Catalog;
@@ -279,6 +280,97 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         Assert.Equal(name, (await _context.ChargeTypes.SingleAsync(c => c.Id == id)).Name);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ChargeType_Update_AppliesBehaviorProtection(bool isSystem, bool isUsed)
+    {
+        var service = NewChargeTypeService();
+        var originalName = Unique("B");
+        var id = await service.CreateAsync(new ChargeCreate(originalName, ChargeTypeBehavior.ReservationSpecific, 1));
+        var entity = await _context.ChargeTypes.SingleAsync(type => type.Id == id);
+        var originalCode = entity.Code;
+        entity.IsSystem = isSystem;
+        entity.IsActive = true;
+        if (isUsed)
+        {
+            var space = await SpaceTestSeed.AddRootAsync(_context, Unique("Alan"));
+            _context.RezervasyonTarifeler.Add(new ReservationRateOverride
+            {
+                SpaceId = space.Id,
+                ChargeTypeId = id,
+                BillingPeriodMinutes = 60,
+                PeriodRate = 10m
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        var edit = new ChargeEdit(id, Unique("G"), ChargeTypeBehavior.UserManual, 2, true);
+
+        if (isUsed && !isSystem)
+        {
+            var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(edit));
+            Assert.Equal(ErrorType.Conflict, exception.ErrorType);
+            Assert.Equal("CHARGE_TYPE_BEHAVIOR_CHANGE_FORBIDDEN", exception.Code);
+        }
+        else
+        {
+            await service.UpdateAsync(edit);
+        }
+
+        var saved = await _context.ChargeTypes.AsNoTracking().SingleAsync(type => type.Id == id);
+        if (isUsed && !isSystem)
+        {
+            Assert.Equal(originalName, saved.Name);
+            Assert.Equal(originalCode, saved.Code);
+            Assert.Equal(1, saved.SortOrder);
+            Assert.Equal(ChargeTypeBehavior.ReservationSpecific, saved.Behavior);
+        }
+        else
+        {
+            Assert.Equal(edit.Name, saved.Name);
+            Assert.Equal(edit.SortOrder, saved.SortOrder);
+            Assert.Equal(isSystem ? ChargeTypeBehavior.ReservationSpecific : edit.Behavior, saved.Behavior);
+            if (isSystem)
+                Assert.Equal(originalCode, saved.Code);
+        }
+    }
+
+    [Fact]
+    public async Task ChargeType_ChangeSortOrder_MissingRecord_ReturnsNotFoundError()
+    {
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => NewChargeTypeService()
+            .ChangeSortOrderAsync(new ChangeChargeTypeSortOrderInput(int.MaxValue, 2)));
+
+        Assert.Equal(ErrorType.NotFound, exception.ErrorType);
+    }
+
+    [Fact]
+    public async Task ChargeType_GetById_ReturnsFormFieldsWithoutEntity()
+    {
+        var service = NewChargeTypeService();
+        var name = Unique("B");
+        var id = await service.CreateAsync(new ChargeCreate(name, ChargeTypeBehavior.UserManual, 4));
+
+        var dto = await service.GetByIdAsync(new GetChargeTypeByIdInput(id));
+
+        Assert.Equal(new ChargeTypeEditDto(id, name, ChargeTypeBehavior.UserManual, 4, false, false), dto);
+        Assert.Null(await service.GetByIdAsync(new GetChargeTypeByIdInput(int.MaxValue)));
+    }
+
+    [Fact]
+    public async Task ChargeType_Update_MissingRecord_ReturnsNotFoundError()
+    {
+        var edit = new ChargeEdit(int.MaxValue, Unique("B"), ChargeTypeBehavior.UserManual, 1, true);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => NewChargeTypeService().UpdateAsync(edit));
+
+        Assert.Equal(ErrorType.NotFound, exception.ErrorType);
+    }
+
     // ---- Z8: DocumentType ----
 
     private static DocCreate DocInput(
@@ -291,6 +383,64 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
 
     private static Task CreateDocType(DocumentTypeService service, DocCreate input)
         => service.CreateAsync(input);
+
+    [Theory]
+    [InlineData(true, DocumentOwnerType.Tenant)]
+    [InlineData(false, DocumentOwnerType.Payment)]
+    public async Task DocumentType_Update_AppliesTargetProtection(bool isSystem, DocumentOwnerType expectedTarget)
+    {
+        var service = NewDocumentTypeService();
+        var create = DocInput();
+        await service.CreateAsync(create);
+        var entity = await _context.DocumentTypes.SingleAsync(type => type.Name == create.Name);
+        entity.IsSystem = isSystem;
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        var edit = new DocEdit(entity.Id, Unique("D"), "Yeni açıklama", DocumentOwnerType.Payment, true, "pdf", 6, 2, true);
+
+        await service.UpdateAsync(edit);
+
+        var saved = await _context.DocumentTypes.AsNoTracking().SingleAsync(type => type.Id == entity.Id);
+        Assert.Equal(expectedTarget, saved.TargetEntity);
+        Assert.Equal(edit.Name, saved.Name);
+        Assert.Equal(edit.Description, saved.Description);
+        Assert.True(saved.Required);
+        Assert.Equal(edit.SortOrder, saved.SortOrder);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DocumentType_Update_MissingOrDeletedRecord_ReturnsNotFoundError(bool isDeleted)
+    {
+        var (service, id) = await MissingOrDeletedDocumentTypeAsync(isDeleted);
+        var edit = new DocEdit(id, Unique("D"), null, DocumentOwnerType.Payment, false, "pdf", 5, 1, true);
+
+        var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(edit));
+
+        Assert.Equal(ErrorType.NotFound, exception.ErrorType);
+        Assert.Null(await service.GetByIdAsync(new GetDocumentTypeByIdInput(id)));
+        var toggle = await Assert.ThrowsAsync<BusinessException>(() => service.ToggleStatusAsync(new ToggleDocumentTypeStatusInput(id)));
+        Assert.Equal(ErrorType.NotFound, toggle.ErrorType);
+        var delete = await Assert.ThrowsAsync<BusinessException>(() => service.DeleteAsync(new DeleteDocumentTypeInput(id)));
+        Assert.Equal(ErrorType.NotFound, delete.ErrorType);
+    }
+
+    private async Task<(DocumentTypeService Service, int Id)> MissingOrDeletedDocumentTypeAsync(bool isDeleted)
+    {
+        var service = NewDocumentTypeService();
+        var id = int.MaxValue;
+        if (isDeleted)
+        {
+            var create = DocInput();
+            await service.CreateAsync(create);
+            id = await _context.DocumentTypes.Where(type => type.Name == create.Name).Select(type => type.Id).SingleAsync();
+            await service.DeleteAsync(new DeleteDocumentTypeInput(id));
+            _context.ChangeTracker.Clear();
+        }
+
+        return (service, id);
+    }
 
     [Theory]
     [InlineData("", "DocumentType.NameRequired", "Name")]

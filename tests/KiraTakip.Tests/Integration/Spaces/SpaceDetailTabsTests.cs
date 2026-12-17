@@ -42,7 +42,7 @@ public sealed class SpaceDetailTabsTests(DatabaseFixture fixture) : ScopeTestBas
 
     private ReservationService Reservations(PermissionScopeContext scope)
         => new(new ReservationRepository(Ctx), null!, null!, null!, null!,
-            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!, null!);
+            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!, null!, null!);
 
     private static TableQuery Query(int page = 1, int size = 10) => new() { Page = page, Size = size };
 

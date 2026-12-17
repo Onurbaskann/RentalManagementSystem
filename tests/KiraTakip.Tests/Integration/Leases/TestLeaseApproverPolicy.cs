@@ -10,4 +10,7 @@ internal sealed class TestLeaseApproverPolicy(IReadOnlyCollection<string> permis
 
     public Task<bool> CanApproveGroupAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(permissions.Contains(PermissionCatalog.Lease.ApproveGroup));
+
+    public Task<bool> CanEditBilledAreaAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(permissions.Contains(PermissionCatalog.Lease.EditBilledArea));
 }

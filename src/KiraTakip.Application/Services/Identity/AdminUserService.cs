@@ -31,8 +31,19 @@ public class AdminUserService(
     IAuditService auditService,
     IPermissionScopeCacheInvalidator scopeCache,
     IPermissionScopeReader scopeReader,
-    ISpaceScopeService spaceScopeService) : IAdminUserService
+    ISpaceScopeService spaceScopeService,
+    ICurrentUserContext currentUserContext) : IAdminUserService
 {
+    private string ResolveActor()
+    {
+        var actorUserId = currentUserContext.UserId;
+        Guard.Forbidden(
+            string.IsNullOrWhiteSpace(actorUserId),
+            "Geçersiz işlem kullanıcısı.",
+            "AdminUser.InvalidActor");
+        return actorUserId!;
+    }
+
     public async Task<AdminUserIndexDto> GetIndexAsync()
     {
         var internalUsers = await userRepository.GetInternalAdminUsersAsync();
@@ -106,6 +117,7 @@ public class AdminUserService(
 
     public async Task<AdminUserEditDataDto?> GetEditDataAsync(GetAdminUserEditDataInput input)
     {
+        var actorUserId = ResolveActor();
         var user = await userManager.FindByIdAsync(input.UserId);
         if (!IsManagedInternalUser(user)) return null;
         var managedUser = user!;
@@ -126,7 +138,7 @@ public class AdminUserService(
             managedUser.Email ?? string.Empty,
             roleId,
             managedUser.IsActive,
-            managedUser.Id == input.CurrentUserId,
+            managedUser.Id == actorUserId,
             managedUser.HasAccessToAllSpaces,
             selectedSpaceIds,
             options,
@@ -136,6 +148,7 @@ public class AdminUserService(
     [Transactional]
     public async Task UpdateAsync(UpdateAdminUserInput input)
     {
+        var actorUserId = ResolveActor();
         var user = await userManager.FindByIdAsync(input.UserId);
         user = Guard.NotFound(
             IsManagedInternalUser(user) ? user : null,
@@ -148,7 +161,7 @@ public class AdminUserService(
 
         var currentRoleId = await userRoleRepository.GetFirstRoleIdAsync(user.Id) ?? 0;
         Guard.Forbidden(
-            user.Id == input.CurrentUserId && currentRoleId != input.RoleId,
+            user.Id == actorUserId && currentRoleId != input.RoleId,
             "Kendi rolünüzü değiştiremezsiniz.",
             nameof(input.RoleId));
 
@@ -161,7 +174,7 @@ public class AdminUserService(
             previousSpaceIds);
 
         await userRoleService.RemoveAllRolesAsync(user.Id);
-        await userRoleService.AddRoleByRolIdAsync(user.Id, input.RoleId, input.CurrentUserId);
+        await userRoleService.AddRoleByRolIdAsync(user.Id, input.RoleId, actorUserId);
         await permissionService.SetUserPermissionsAsync(user.Id, Array.Empty<string>());
 
         user.AdSoyad = input.FullName;
@@ -174,13 +187,14 @@ public class AdminUserService(
     [Transactional]
     public async Task ToggleActiveAsync(ToggleAdminUserActiveInput input)
     {
+        var actorUserId = ResolveActor();
         var user = await userManager.FindByIdAsync(input.UserId);
         user = Guard.NotFound(
             IsManagedInternalUser(user) ? user : null,
             "Kullanıcı bulunamadı.");
 
         Guard.Forbidden(
-            user.Id == input.CurrentUserId,
+            user.Id == actorUserId,
             "Kendi hesabınızı pasif hale getiremezsiniz.");
         await EnsureTargetWithinActorScopeAsync(
             user,
@@ -198,6 +212,7 @@ public class AdminUserService(
 
     public async Task SendInvitationAsync(SendAdminUserInvitationInput input)
     {
+        var actorUserId = ResolveActor();
         InvitationInputGuards.EnsureSend(input.Email, input.FullName);
 
         var existingUser = await userManager.FindByEmailAsync(input.Email);
@@ -221,7 +236,7 @@ public class AdminUserService(
             input.Email,
             input.FullName,
             input.RoleId,
-            input.InvitedByUserId,
+            actorUserId,
             HasAccessToAllSpaces: input.HasAccessToAllSpaces,
             SpaceIds: spaceIds));
     }
@@ -233,7 +248,7 @@ public class AdminUserService(
             "Davetiye bulunamadı.");
         await EnsureInvitationWithinActorScopeAsync(invitation);
 
-        await invitationService.CancelAsync(input.InvitationId);
+        await invitationService.CancelAsync(new CancelInvitationInput(input.InvitationId));
     }
 
     public async Task ResendInvitationAsync(ResendAdminUserInvitationInput input)
@@ -243,7 +258,7 @@ public class AdminUserService(
             "Davetiye bulunamadı.");
         await EnsureInvitationWithinActorScopeAsync(invitation);
 
-        await invitationService.ResendAsync(input.InvitationId, input.ResentByUserId);
+        await invitationService.ResendAsync(new ResendInvitationInput(input.InvitationId));
     }
 
     private async Task<List<SpaceOptionDto>> GetAssignableSpacesAsync()

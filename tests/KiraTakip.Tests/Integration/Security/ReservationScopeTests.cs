@@ -22,9 +22,11 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
     private static readonly DateTime Start = new(2026, 10, 2, 10, 0, 0);
     private static readonly DateTime End = new(2026, 10, 2, 11, 0, 0);
 
-    private sealed class FakeUser(int? tenantId) : ICurrentUserContext
+    private sealed class FakeUser(int? tenantId, string userId) : ICurrentUserContext
     {
-        public string? UserId => "scope-user";
+        public string? UserId => userId;
+        public string? DisplayName => "Kapsam Kullanıcı";
+        public string? EmailAddress => "scope@test.local";
         public UserType? UserType => tenantId.HasValue
             ? KiraTakip.Models.Enums.UserType.Tenant
             : KiraTakip.Models.Enums.UserType.Internal;
@@ -41,14 +43,15 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
             new TenantRepository(Ctx, TestBusinessClock.Create()),
             ReservationBusinessRulesTestFactory.Create(scopeReader: scope),
             scope,
-            new FakeUser(portalTenantId),
+            new FakeUser(portalTenantId, Ctx.Users.Select(user => user.Id).First()),
+            new TestCurrentUserPermissions(),
             new UnitOfWork(Ctx),
             new EfCoreConcurrencyViolationDetector(),
             new KiraTakip.Repositories.Spaces.SpaceLockRepository(Ctx));
 
     private ReservationService ReadService(PermissionScopeContext scope)
         => new(new ReservationRepository(Ctx), null!, null!, null!, null!,
-            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!, null!);
+            ReservationBusinessRulesTestFactory.Create(scopeReader: scope), scope, null!, null!, null!, null!, null!);
 
     private async Task<ScopeMatrix> SeedReservableAsync()
     {
@@ -66,12 +69,11 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
     }
 
     private static CreateReservationRequestInput CreateInput(ScopeMatrix matrix, int tenantId)
-        => new(matrix.ChildA1.Id, tenantId, Start, End, "Toplantı", null, null, null, [], false,
-            matrix.UserId, "Kapsam Kullanıcı", "scope@test.local");
+        => new(matrix.ChildA1.Id, tenantId, Start, End, "Toplantı", null, null, null, [], false);
 
     private static UpdateReservationInput UpdateInput(ScopeMatrix matrix, Reservation reservation, int tenantId, string title)
         => new(reservation.Id, matrix.ChildA1.Id, tenantId, Start, End, title, null, null, null, [],
-            reservation.RowVersion.ToArray(), matrix.UserId, "Kapsam Kullanıcı", "scope@test.local", false, null);
+            reservation.RowVersion.ToArray(), null);
 
     private Task<int> CountAsync(int spaceId)
         => Ctx.Reservations.CountAsync(reservation => reservation.SpaceId == spaceId);
@@ -343,15 +345,13 @@ public sealed class ReservationScopeTests(DatabaseFixture fixture) : ScopeTestBa
     public async Task GetTenantById_PortalWithOtherTenantId_IsRejected()
     {
         var matrix = await SeedAsync();
-        var service = ReadService(matrix.ScopeGlobal());
-
-        var own = await service.GetTenantByIdAsync(
-            new GetTenantReservationByIdInput(matrix.A1.Reservation.Id, matrix.A1.Tenant.Id));
+        var own = await Service(matrix.ScopeGlobal(), matrix.A1.Tenant.Id).GetTenantByIdAsync(
+            new GetTenantReservationByIdInput(matrix.A1.Reservation.Id));
         Assert.Equal(matrix.A1.Reservation.Id, own.Id);
 
         await ScopeAssert.RejectsAsync(
-            () => service.GetTenantByIdAsync(
-                new GetTenantReservationByIdInput(matrix.A1.Reservation.Id, matrix.A2.Tenant.Id)),
+            () => Service(matrix.ScopeGlobal(), matrix.A2.Tenant.Id).GetTenantByIdAsync(
+                new GetTenantReservationByIdInput(matrix.A1.Reservation.Id)),
             ErrorType.Forbidden, "RESERVATION_TENANT_SCOPE_VIOLATION");
     }
 

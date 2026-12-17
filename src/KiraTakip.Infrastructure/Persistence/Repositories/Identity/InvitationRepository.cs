@@ -43,15 +43,30 @@ public class InvitationRepository(ApplicationDbContext ctx) : RepositoryBase<Inv
         int id,
         int tenantId,
         CancellationToken ct = default)
-        => _dbSet.FirstOrDefaultAsync(
+        => _dbSet.AsNoTracking().FirstOrDefaultAsync(
             invitation => invitation.Id == id && invitation.TenantId == tenantId,
             ct);
     public Task<Invitation?> GetInternalByIdAsync(int id, CancellationToken ct = default)
-        => _dbSet.IgnoreQueryFilters()
+        => _dbSet.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(invitation => invitation.Id == id && invitation.TenantId == null, ct);
 
-    public Task<Invitation?> GetByTokenHashIgnoringFiltersAsync(string tokenHash, CancellationToken ct = default)
-        => _dbSet.IgnoreQueryFilters().FirstOrDefaultAsync(invitation => invitation.TokenHash == tokenHash, ct);
+    public Task AcquireMutationLockAsync(int id, CancellationToken ct = default)
+        => IdentityTokenLock.AcquireAsync(_ctx, $"KiraTakip.Identity.Invitation.{id}", ct);
+
+    public Task<int?> GetIdByTokenHashIgnoringFiltersAsync(string tokenHash, CancellationToken ct = default)
+        => _dbSet.IgnoreQueryFilters().AsNoTracking()
+            .Where(invitation => invitation.TokenHash == tokenHash)
+            .Select(invitation => (int?)invitation.Id)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<Invitation?> GetFreshForMutationAsync(int id, bool ignoreQueryFilters, CancellationToken ct = default)
+    {
+        foreach (var tracked in _dbSet.Local.Where(invitation => invitation.Id == id).ToList())
+            _ctx.Entry(tracked).State = EntityState.Detached;
+
+        var query = ignoreQueryFilters ? _dbSet.IgnoreQueryFilters() : _dbSet;
+        return await query.FirstOrDefaultAsync(invitation => invitation.Id == id, ct);
+    }
 
     public Task<List<Invitation>> GetPendingInternalAsync(CancellationToken ct = default)
         => _dbSet

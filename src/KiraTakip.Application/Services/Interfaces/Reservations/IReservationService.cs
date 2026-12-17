@@ -12,7 +12,7 @@ public interface IReservationService
     /// <summary>Alanın kendisi ve alt ağacındaki rezervasyonlar (tüm durumlar, sayfalı); hedef alan kapsamda değilse Forbidden, yoksa NotFound.</summary>
     Task<PagedResult<ReservationListItemDto>> GetSpaceReservationsPageAsync(GetSpaceReservationsPageInput input);
     Task<int> GetSpaceReservationCountAsync(GetSpaceReservationCountInput input);
-    Task<List<ReservationListItemDto>> GetTenantReservationsAsync(GetTenantReservationsInput input);
+    Task<List<ReservationListItemDto>> GetTenantReservationsAsync();
     Task<PagedResult<ReservationListItemDto>> GetTenantReservationsPageAsync(GetTenantReservationsPageInput input);
     Task<ReservationListItemDto> GetByIdAsync(GetReservationByIdInput input);
     Task<ReservationListItemDto> GetTenantByIdAsync(GetTenantReservationByIdInput input);

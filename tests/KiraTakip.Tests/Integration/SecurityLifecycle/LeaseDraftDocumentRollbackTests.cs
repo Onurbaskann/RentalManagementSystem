@@ -80,20 +80,8 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
         _trash.TenantIds.Add(seed.TenantId);
         _trash.SpaceIds.Add(seed.SpaceId);
         _trash.SpaceTypeIds.Add(await ctx.Spaces.Where(s => s.Id == seed.SpaceId).Select(s => s.SpaceTypeId).SingleAsync());
-        var suffix = LifecycleData.NewSuffix();
-        var documentType = new DocumentType
-        {
-            Code = $"LCDOC_{suffix}",
-            Name = $"Yaşam Döngüsü Belgesi {suffix}",
-            TargetEntity = DocumentOwnerType.Lease,
-            Required = false,
-            AllowedExtensions = "pdf",
-            MaxSizeMb = 5,
-            IsActive = true
-        };
-        ctx.DocumentTypes.Add(documentType);
-        await ctx.SaveChangesAsync();
-        _trash.DocumentTypeIds.Add(documentType.Id);
+        var documentType = await AddLeaseDocumentTypeAsync(ctx, "A");
+        var secondDocumentType = await AddLeaseDocumentTypeAsync(ctx, "B");
 
         var service = new ProxyGenerator().CreateInterfaceProxyWithTarget<ILeaseService>(
             harness.CreateService(seed.ApplicantId),
@@ -107,11 +95,10 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
             10,
             "Belge hatası testi",
             harness.Rates(seed),
-            seed.ApplicantId,
             Documents:
             [
                 new LeaseDraftDocumentUploadInput(documentType.Id, "birinci.pdf", "application/pdf", [1, 2, 3]),
-                new LeaseDraftDocumentUploadInput(documentType.Id, "ikinci.exe", "application/octet-stream", [4, 5, 6])
+                new LeaseDraftDocumentUploadInput(secondDocumentType.Id, "ikinci.exe", "application/octet-stream", [4, 5, 6])
             ]);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.CreateDraftAsync(input));
@@ -124,5 +111,67 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
         Assert.False(await verify.Belgeler.IgnoreQueryFilters().AnyAsync(d => d.DocumentTypeId == documentType.Id));
         Assert.False(await verify.SozlesmeIncelemeGecmisleri.IgnoreQueryFilters()
             .AnyAsync(h => h.ActorUserId == seed.ApplicantId));
+    }
+
+    [Theory]
+    [InlineData("foreign")]
+    [InlineData("duplicate")]
+    public async Task CreateDraft_UnknownOrDuplicateDocumentType_RejectedBeforeDraft(string scenario)
+    {
+        await using var ctx = _fixture.CreateContext();
+        var harness = new LeaseServiceTestHarness(ctx);
+        var seed = await harness.SeedAsync();
+        _trash.UserIds.AddRange([seed.ApplicantId, seed.ReviewerId]);
+        _trash.TenantIds.Add(seed.TenantId);
+        _trash.SpaceIds.Add(seed.SpaceId);
+        _trash.SpaceTypeIds.Add(await ctx.Spaces.Where(s => s.Id == seed.SpaceId).Select(s => s.SpaceTypeId).SingleAsync());
+        var documentType = await AddLeaseDocumentTypeAsync(ctx, "D");
+        var tenantTypeId = await ctx.DocumentTypes
+            .Where(type => type.TargetEntity == DocumentOwnerType.Tenant)
+            .Select(type => (int?)type.Id)
+            .FirstOrDefaultAsync() ?? int.MaxValue;
+        var offendingTypeId = scenario == "foreign" ? tenantTypeId : documentType.Id;
+
+        var service = harness.CreateService(seed.ApplicantId);
+        var input = new CreateLeaseDraftInput(
+            [seed.SpaceId],
+            seed.TenantId,
+            new DateTime(2026, 1, 1),
+            new DateTime(2026, 12, 31),
+            DueDateRuleType.FixedDayOfMonth,
+            10,
+            "Belge türü testi",
+            harness.Rates(seed),
+            Documents:
+            [
+                new LeaseDraftDocumentUploadInput(documentType.Id, "birinci.pdf", "application/pdf", [1, 2, 3]),
+                new LeaseDraftDocumentUploadInput(offendingTypeId, "ikinci.pdf", "application/pdf", [4, 5, 6])
+            ]);
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateDraftAsync(input));
+
+        Assert.Equal($"dosya_{offendingTypeId}", exception.Field);
+        Assert.Equal(scenario == "foreign" ? "Lease.InvalidDocumentType" : "Lease.DuplicateDocumentType", exception.Code);
+        await using var verify = _fixture.CreateContext();
+        Assert.False(await verify.Leases.IgnoreQueryFilters().AnyAsync(l => l.TenantId == seed.TenantId));
+    }
+
+    private async Task<DocumentType> AddLeaseDocumentTypeAsync(ApplicationDbContext ctx, string label)
+    {
+        var suffix = LifecycleData.NewSuffix();
+        var documentType = new DocumentType
+        {
+            Code = $"LCDOC_{label}_{suffix}",
+            Name = $"Yaşam Döngüsü Belgesi {label} {suffix}",
+            TargetEntity = DocumentOwnerType.Lease,
+            Required = false,
+            AllowedExtensions = "pdf",
+            MaxSizeMb = 5,
+            IsActive = true
+        };
+        ctx.DocumentTypes.Add(documentType);
+        await ctx.SaveChangesAsync();
+        _trash.DocumentTypeIds.Add(documentType.Id);
+        return documentType;
     }
 }

@@ -6,7 +6,9 @@
 
 **DESİS verisi için sistem genişletme — PLANLAMA (2026-12-14)** · [Plan ve kararlar](plan-desis-genisletme.md). Kod değişikliği yok. Faz 1 Kiracı türü (gerçek/tüzel) kararları tamam (T1–T27, R1–R16; denetim ONAY); Faz 2 Alan araştırması tamam (A1–A14, AR1–AR12; denetim ONAY), kararlar soruluyor.
 
-**Kod standardı Faz 2 Raporlama ve Ana Sayfa (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-raporlama-ana-sayfa.md#uygulama-doğrulaması). Sekiz imza tek DTO alıyor. Geçici liste 21 kayıt. Hedefli koşular 70/70, 17/17 ve 92/92 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız tam koşu 2993/2993. Commit bekliyor.
+**Kod standardı Faz 2 Davet ve Parola (2026-12-14)** · [Paket planı](refactor-kod-standardi-faz2-davet-parola.md). Altı imza planlandı. Geçici liste hedefi 15 kayıt. Claude plan denetimi ve Onur’un uygulama onayı bekleniyor.
+
+**Kod standardı Faz 2 Raporlama ve Ana Sayfa (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-raporlama-ana-sayfa.md#uygulama-doğrulaması). Sekiz imza tek DTO alıyor. Geçici liste 21 kayıt. Hedefli koşular 70/70, 17/17 ve 92/92 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız tam koşu 2993/2993. Paket `d5160d6` ile commit edildi.
 
 **Kod standardı Faz 2 Tahakkuk ve Katalog (2026-12-14)** · [Paket kaydı ve test sonuçları](refactor-kod-standardi-faz2-tahakkuk-katalog.md#uygulama-doğrulaması). Dokuz servis imzası tek DTO’ya geçti. Geçici liste 29 kayıt. Hedefli koşular 71/71, 130/130 ve 173/173 geçti. Claude uygulama denetimi 2026-12-14 ONAY, bağımsız koşu 345/345. Paket `1dcd198` ile commit edildi.
 

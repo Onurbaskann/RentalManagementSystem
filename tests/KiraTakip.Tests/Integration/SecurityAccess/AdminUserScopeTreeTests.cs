@@ -74,7 +74,7 @@ public sealed class AdminUserScopeTreeTests(DatabaseFixture fixture) : ScopeTest
         var target = await AccessSeed.AddUserAsync(Ctx, null, false, isActive: true, role, [matrix.ChildA1.Id]);
 
         await Service(matrix.ScopeA()).UpdateAsync(new UpdateAdminUserInput(
-            target.Id, "access-actor", "Yeni Ad", role.Id, false, [matrix.RootA.Id, matrix.ChildA1.Id]));
+            target.Id, "Yeni Ad", role.Id, false, [matrix.RootA.Id, matrix.ChildA1.Id]));
 
         Assert.Equal(new[] { matrix.RootA.Id, matrix.ChildA1.Id }.Order().ToList(), await ScopeIdsAsync(target.Id));
     }
@@ -86,7 +86,7 @@ public sealed class AdminUserScopeTreeTests(DatabaseFixture fixture) : ScopeTest
         var role = await InternalRoleAsync();
 
         await Service(matrix.ScopeA()).SendInvitationAsync(new SendAdminUserInvitationInput(
-            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, "access-actor", false,
+            $"davet-{Guid.NewGuid():N}@test.local", "Davetli", role.Id, false,
             [matrix.RootA.Id, matrix.ChildA1.Id]));
 
         var sent = Assert.Single(_invitations.Sent);
@@ -107,15 +107,15 @@ public sealed class AdminUserScopeTreeTests(DatabaseFixture fixture) : ScopeTest
             Ctx, null, false, isActive: true, role, [matrix.ChildA1.Id]);
         var narrow = Service(matrix.ScopeA1());
 
-        var data = await narrow.GetEditDataAsync(new GetAdminUserEditDataInput(withPreserved.Id, "access-actor"));
+        var data = await narrow.GetEditDataAsync(new GetAdminUserEditDataInput(withPreserved.Id));
         Assert.Equal(1, data!.PreservedAssignmentCount);
         Assert.DoesNotContain(data.Options.Spaces, space => space.Id == deleted.Id);
 
-        var clean = await narrow.GetEditDataAsync(new GetAdminUserEditDataInput(withoutPreserved.Id, "access-actor"));
+        var clean = await narrow.GetEditDataAsync(new GetAdminUserEditDataInput(withoutPreserved.Id));
         Assert.Equal(0, clean!.PreservedAssignmentCount);
 
         var global = await Service(matrix.ScopeGlobal())
-            .GetEditDataAsync(new GetAdminUserEditDataInput(withPreserved.Id, "access-actor"));
+            .GetEditDataAsync(new GetAdminUserEditDataInput(withPreserved.Id));
         Assert.Equal(0, global!.PreservedAssignmentCount);
     }
 

@@ -88,7 +88,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
         int? spaceId = null,
         int? tenantId = null)
     {
-        var lease = await CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await LoadLeaseAsync(await CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
             [spaceId ?? seed.SpaceId],
             tenantId ?? seed.TenantId,
             startDate,
@@ -96,13 +96,15 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             DueDateRuleType.FixedDayOfMonth,
             10,
             "Test başvurusu",
-            Rates(seed),
-            seed.ApplicantId));
+            Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;
         await context.SaveChangesAsync();
         await context.Entry(lease).ReloadAsync();
         return lease;
     }
+
+    public async Task<Lease> LoadLeaseAsync(int leaseId)
+        => (await context.Leases.FindAsync(leaseId))!;
 
     public async Task AddAllRequiredDocumentsAsync(int leaseId)
     {
@@ -178,7 +180,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             TestBusinessClock.Create(),
             new PreAllocationRepository(context, TestBusinessClock.Create()),
             new TestOperationalPolicyProvider(),
-            new TestLeaseApproverPolicy(actorPermissions));
+            new TestLeaseApproverPolicy(actorPermissions),
+            new TestCurrentUserPermissions(actorPermissions));
     }
 
     private DocumentService CreateDocumentService(string actorUserId)
@@ -291,7 +294,8 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             _scopeContext,
             new UnitOfWork(context),
             TestBusinessClock.Create(),
-            new TestLeaseApproverPolicy(actorPermissions));
+            new TestLeaseApproverPolicy(actorPermissions),
+            new TestCurrentUserPermissions(actorPermissions));
     }
 
     private static ApplicationUser CreateUser(string userName, string displayName) => new()

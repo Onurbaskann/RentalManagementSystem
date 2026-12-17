@@ -172,7 +172,8 @@ public class PermissionCachePhase4IntegrationTests : IDisposable
                 sp.GetRequiredService<IUserSecurityService>(),
                 null!,
                 sp.GetRequiredService<IUserPermissionCacheInvalidator>(),
-                sp.GetRequiredService<IUnitOfWork>(), TestBusinessClock.Create());
+                sp.GetRequiredService<IUnitOfWork>(), TestBusinessClock.Create(),
+                new KiraTakip.Tests.Integration.SecurityAccess.AccessUserContext());
             var txInterceptor = sp.GetRequiredService<TransactionInterceptor>();
             return new ProxyGenerator().CreateInterfaceProxyWithTarget<IRoleService>(target, txInterceptor.ToInterceptor());
         });

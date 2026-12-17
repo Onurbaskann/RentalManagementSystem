@@ -190,15 +190,6 @@ public sealed class AsamaBReadModelTests(DatabaseFixture fixture) : ScopeTestBas
         Assert.Equal(expected, byId!.SpaceNamePath);
     }
 
-    // Belge listeleri entity olarak taşınıyor; genel entity temizliği paketinde DTO'ya geçecek. Liste yalnız küçülür.
-    private static readonly HashSet<string> PendingEntityProperties =
-    [
-        "LeaseDetailsViewModel.Documents",
-        "LeaseDetailsViewModel.DocumentTypes",
-        "TenantLeaseDetailsViewModel.Documents",
-        "TenantLeaseDetailsViewModel.DocumentTypes"
-    ];
-
     [Fact]
     public void LeaseDetailReadModels_DoNotExposeEntities()
     {
@@ -218,9 +209,7 @@ public sealed class AsamaBReadModelTests(DatabaseFixture fixture) : ScopeTestBas
             .Select(pair => $"{pair.model.Name}.{pair.property.Name}")
             .ToList();
 
-        Assert.True(
-            offending.ToHashSet().SetEquals(PendingEntityProperties),
-            $"Beklenen: {string.Join(", ", PendingEntityProperties.Order())} · Bulunan: {string.Join(", ", offending.Order())}");
+        Assert.Empty(offending);
     }
 
     private static IEnumerable<Type> ReferencedTypes(Type type)

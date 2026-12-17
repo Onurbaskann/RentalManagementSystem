@@ -13,12 +13,7 @@ public class DocumentTypeService(
     IDocumentTypeRepository documentTypeRepository,
     IUnitOfWork uow) : IDocumentTypeService
 {
-    public async Task<List<DocumentType>> GetListAsync()
-    {
-        return await documentTypeRepository.GetListAsync();
-    }
-
-    public Task<PagedResult<DocumentType>> GetPagedListAsync(TableQuery query)
+    public Task<PagedResult<DocumentTypeDto>> GetPagedListAsync(TableQuery query)
         => documentTypeRepository.GetPagedListAsync(query);
 
     public async Task<int> GetMaxSortOrderAsync()
@@ -57,9 +52,13 @@ public class DocumentTypeService(
         await uow.SaveChangesAsync();
     }
 
-    public async Task<DocumentType?> GetByIdAsync(GetDocumentTypeByIdInput input)
+    public async Task<DocumentTypeDto?> GetByIdAsync(GetDocumentTypeByIdInput input)
     {
-        return await documentTypeRepository.GetByIdAsync(input.DocumentTypeId);
+        var entity = await documentTypeRepository.GetByIdAsync(input.DocumentTypeId);
+        return entity is null || entity.IsDeleted
+            ? null
+            : new DocumentTypeDto(entity.Id, entity.Name, entity.Description, entity.TargetEntity, entity.Required,
+                entity.AllowedExtensions, entity.MaxSizeMb, entity.SortOrder, entity.IsActive, entity.IsSystem);
     }
 
     public async Task UpdateAsync(EditInput input)

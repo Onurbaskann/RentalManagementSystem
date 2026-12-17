@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.Lease;
@@ -46,7 +47,7 @@ public class LeaseBilledAreaTests : IDisposable
         IReadOnlyList<LeaseSpaceAreaInput>? billed,
         bool canEdit)
     {
-        var lease = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+        var lease = await _harness.LoadLeaseAsync(await Service(seed.ApplicantId, canEdit).CreateDraftAsync(new CreateLeaseDraftInput(
             spaceIds,
             seed.TenantId,
             Start,
@@ -55,9 +56,7 @@ public class LeaseBilledAreaTests : IDisposable
             10,
             "Test",
             _harness.Rates(seed),
-            seed.ApplicantId,
-            BilledAreas: billed,
-            CanEditBilledArea: canEdit));
+            BilledAreas: billed)));
         lease.CreatedBy = seed.ApplicantId;
         await _context.SaveChangesAsync();
         await _context.Entry(lease).ReloadAsync();
@@ -72,7 +71,7 @@ public class LeaseBilledAreaTests : IDisposable
         bool canEdit)
     {
         await _context.Entry(lease).ReloadAsync();
-        await _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(new UpdateLeaseDraftInput(
+        await Service(seed.ApplicantId, canEdit).UpdateDraftAsync(new UpdateLeaseDraftInput(
             lease.Id,
             spaceIds,
             seed.TenantId,
@@ -83,10 +82,13 @@ public class LeaseBilledAreaTests : IDisposable
             "Güncel",
             _harness.Rates(seed),
             lease.RowVersion,
-            seed.ApplicantId,
-            BilledAreas: billed,
-            CanEditBilledArea: canEdit));
+            BilledAreas: billed));
     }
+
+    private LeaseService Service(string actorUserId, bool canEdit)
+        => canEdit
+            ? _harness.CreateService(actorUserId, PermissionCatalog.Lease.EditBilledArea)
+            : _harness.CreateService(actorUserId);
 
     private async Task<Dictionary<int, decimal>> RentedAreasAsync(int leaseId)
         => await _context.LeaseAreas.AsNoTracking()
@@ -184,7 +186,7 @@ public class LeaseBilledAreaTests : IDisposable
         var seed = await _harness.SeedAsync(area: 50);
         var lease = await CreateAsync(seed, [seed.SpaceId], [new(seed.SpaceId, 40m)], canEdit: true);
         await _harness.CreateService(seed.ReviewerId).RequestRevisionAsync(new RequestLeaseRevisionInput(
-            lease.Id, "Gözden geçirin", lease.RowVersion, seed.ReviewerId));
+            lease.Id, "Gözden geçirin", lease.RowVersion));
         await _context.Entry(lease).ReloadAsync();
 
         await _harness.CreateService(seed.ApplicantId).ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
@@ -198,8 +200,7 @@ public class LeaseBilledAreaTests : IDisposable
             "Güncel",
             _harness.Rates(seed),
             "Tamamlandı",
-            lease.RowVersion,
-            seed.ApplicantId));
+            lease.RowVersion));
 
         await _context.Entry(lease).ReloadAsync();
         Assert.Equal(LeaseStatus.Draft, lease.Status);
@@ -303,7 +304,6 @@ public class LeaseBilledAreaTests : IDisposable
             lease.Id,
             "Onaylandı",
             lease.RowVersion,
-            seed.ReviewerId,
             await ApprovalDecisions.ForLeaseAsync(_context, lease.Id)));
 
         _context.ChangeTracker.Clear();
@@ -312,7 +312,7 @@ public class LeaseBilledAreaTests : IDisposable
         Assert.Equal(50m, area.SnapshotArea);
 
         var reloaded = await _context.Leases.AsNoTracking().SingleAsync(item => item.Id == lease.Id);
-        var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => _harness.CreateService(seed.ApplicantId)
+        var ex = await Assert.ThrowsAnyAsync<BusinessException>(() => Service(seed.ApplicantId, canEdit: true)
             .UpdateDraftAsync(new UpdateLeaseDraftInput(
                 lease.Id,
                 [seed.SpaceId],
@@ -324,9 +324,7 @@ public class LeaseBilledAreaTests : IDisposable
                 "Aktif",
                 _harness.Rates(seed),
                 reloaded.RowVersion,
-                seed.ApplicantId,
-                BilledAreas: [new(seed.SpaceId, 10m)],
-                CanEditBilledArea: true)));
+                BilledAreas: [new(seed.SpaceId, 10m)])));
         Assert.Contains(ex.Code, new[] { "Lease.DraftNotFound", "Lease.InvalidDraftStatus" });
         _context.ChangeTracker.Clear();
         Assert.Equal(40m, (await RentedAreasAsync(lease.Id))[seed.SpaceId]);
@@ -342,8 +340,8 @@ public class LeaseBilledAreaTests : IDisposable
         await LeaseRateFreezing.FreezeAsync(_context, lease.Id);
         var newEnd = new DateTime(2031, 6, 30);
 
-        await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
-            lease.Id, newEnd, false, 0, null, null, true,
+        await _harness.CreateService(seed.ReviewerId, KiraTakip.Authorization.PermissionCatalog.Lease.OverrideRate).ExtendAsync(new ExtendLeaseInput(
+            lease.Id, newEnd, false, 0, null, null,
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, 1500, CalculationMethod.Fixed, 20)],
             await ExtensionDecisions.ForLeaseAsync(_context, lease.Id, newEnd, [seed.RentChargeTypeId])));
 

@@ -109,7 +109,8 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
                 null!, null!, null!, null!,
                 ReservationBusinessRulesTestFactory.Create(scopeReader: scopeReader),
                 scopeReader,
-                null!,
+                new ReservationTestUserContext(actorId),
+                new TestCurrentUserPermissions(),
                 new UnitOfWork(context),
                 new KiraTakip.Infrastructure.Persistence.EfCoreConcurrencyViolationDetector(),
                 new KiraTakip.Repositories.Spaces.SpaceLockRepository(context));
@@ -117,8 +118,7 @@ public class ReservationConcurrentDecisionTests(DatabaseFixture fixture)
             {
                 await service.ApproveAsync(new ApproveReservationInput(
                     reservationId,
-                    rowVersion,
-                    actorId));
+                    rowVersion));
                 await transaction.CommitAsync();
                 return "approved";
             }

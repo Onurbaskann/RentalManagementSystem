@@ -11,8 +11,8 @@ public class ReservationCalendarQueryViewModel
     public GetReservationCalendarInput ToInternalInput()
         => new(Date, SpaceId);
 
-    public GetTenantReservationCalendarInput ToTenantInput(int tenantId)
-        => new(tenantId, Date, SpaceId);
+    public GetTenantReservationCalendarInput ToTenantInput()
+        => new(Date, SpaceId);
 }
 
 public class ReservationAvailabilityQueryViewModel

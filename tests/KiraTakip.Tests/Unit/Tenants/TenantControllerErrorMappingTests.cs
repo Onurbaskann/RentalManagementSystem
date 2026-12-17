@@ -65,7 +65,6 @@ public class TenantControllerErrorMappingTests
             Stub<ITenantUserService>(),
             Stub<ITenantCategoryService>(),
             Stub<ISectorService>(),
-            Stub<ICurrentUserContext>(),
             Stub<ICurrentUserPermissionService>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }

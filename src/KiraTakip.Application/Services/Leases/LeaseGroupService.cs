@@ -1,3 +1,4 @@
+using KiraTakip.Authorization;
 using KiraTakip.Data;
 using KiraTakip.Models;
 using KiraTakip.Models.Common;
@@ -38,11 +39,12 @@ public class LeaseGroupService(
     IPermissionScopeReader scopeReader,
     IUnitOfWork uow,
     IBusinessClock clock,
-    ILeaseApproverPolicy approverPolicy) : ILeaseGroupService, ITransactionalService
+    ILeaseApproverPolicy approverPolicy,
+    ICurrentUserPermissions currentUserPermissions) : ILeaseGroupService, ITransactionalService
 {
     public async Task<LeaseGroup> CreateGroupAsync(CreateLeaseGroupInput input)
     {
-        await EnsureActorAsync(input.ActorUserId);
+        var actorUserId = await ResolveActorAsync();
         var space = await ValidateGroupAsync(
             input.SpaceId,
             input.StartDate,
@@ -61,12 +63,13 @@ public class LeaseGroupService(
             input.ConfirmPreAllocationRemoval,
             IsGroupFlow: true));
 
-        return await CreateValidatedGroupAsync(plan.Spaces[0], input, previousGroupId: null, plan);
+        return await CreateValidatedGroupAsync(plan.Spaces[0], input, actorUserId, previousGroupId: null, plan);
     }
 
     private async Task<LeaseGroup> CreateValidatedGroupAsync(
         LeaseSpaceContextDto space,
         CreateLeaseGroupInput input,
+        string actorUserId,
         int? previousGroupId,
         LeasePlacementPlan plan)
     {
@@ -88,20 +91,21 @@ public class LeaseGroupService(
                 input.DueDay,
                 input.Description,
                 input.IsRentFree,
-                input.ActorUserId,
+                actorUserId,
                 usedLeaseNos);
             targets.Add(new LeasePlanTarget(created.TenantId, created.Id, created.LeaseNo));
         }
         await uow.SaveChangesAsync();
-        await rules.ApplyPreAllocationPlanAsync(plan, targets, input.ActorUserId);
+        await rules.ApplyPreAllocationPlanAsync(plan, targets, actorUserId);
         return group;
     }
 
     public async Task UpdateGroupAsync(UpdateLeaseGroupInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         var group = await GetGroupForMutationAsync(
             input.GroupId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true,
@@ -140,7 +144,7 @@ public class LeaseGroupService(
                 LeaseReviewActionType.Deleted,
                 removed.Status,
                 null,
-                input.ActorUserId,
+                actorUserId,
                 "Grup düzenlemesiyle gruptan çıkarıldı.");
             await SoftDeleteLeaseAsync(removed);
         }
@@ -160,7 +164,7 @@ public class LeaseGroupService(
                     input.DueDay,
                     input.Description,
                     input.IsRentFree,
-                    input.ActorUserId,
+                    actorUserId,
                     usedLeaseNos);
                 targets.Add(new LeasePlanTarget(created.TenantId, created.Id, created.LeaseNo));
                 continue;
@@ -185,18 +189,19 @@ public class LeaseGroupService(
                 LeaseReviewActionType.DraftUpdated,
                 lease.Status,
                 lease.Status,
-                input.ActorUserId);
+                actorUserId);
             targets.Add(new LeasePlanTarget(lease.TenantId, lease.Id, lease.LeaseNo));
         }
         await uow.SaveChangesAsync();
-        await rules.ApplyPreAllocationPlanAsync(plan, targets, input.ActorUserId);
+        await rules.ApplyPreAllocationPlanAsync(plan, targets, actorUserId);
     }
 
     public async Task ResubmitGroupAsync(ResubmitLeaseGroupInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         var group = await GetGroupForMutationAsync(
             input.GroupId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: true);
@@ -231,22 +236,23 @@ public class LeaseGroupService(
                 LeaseReviewActionType.Resubmitted,
                 LeaseStatus.RevisionRequested,
                 LeaseStatus.Draft,
-                input.ActorUserId,
+                actorUserId,
                 explanation);
         }
         await uow.SaveChangesAsync();
         await rules.ApplyPreAllocationPlanAsync(
             plan,
             group.Leases.Select(lease => new LeasePlanTarget(lease.TenantId, lease.Id, lease.LeaseNo)).ToList(),
-            input.ActorUserId);
+            actorUserId);
     }
 
     public async Task DeleteGroupDraftAsync(DeleteLeaseGroupDraftInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
             input.GroupId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             LeaseApplicationLifecycle.CanDeleteApplication,
             requireOwner: false);
@@ -264,7 +270,7 @@ public class LeaseGroupService(
                 LeaseReviewActionType.Deleted,
                 lease.Status,
                 null,
-                input.ActorUserId,
+                actorUserId,
                 explanation);
             await SoftDeleteLeaseAsync(lease);
         }
@@ -275,10 +281,11 @@ public class LeaseGroupService(
 
     public async Task ApproveGroupAsync(ApproveLeaseGroupInput input)
     {
+        var actorUserId = await ResolveActorAsync();
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
             input.GroupId,
-            input.ActorUserId,
+            actorUserId,
             input.ExpectedRowVersion,
             status => status is LeaseStatus.Draft or LeaseStatus.RevisionRequested,
             requireOwner: false);
@@ -293,7 +300,7 @@ public class LeaseGroupService(
         {
             await rules.ActivateAsync(
                 lease,
-                input.ActorUserId,
+                actorUserId,
                 input.Explanation,
                 input.RateDecisions?.GetValueOrDefault(lease.Id));
         }
@@ -345,9 +352,10 @@ public class LeaseGroupService(
     {
         LeaseInputGuards.EnsureInflationRate(input.InflationRate);
         LeaseInputGuards.EnsureActivityDescription(input.Description);
+        var actorUserId = await ResolveActorAsync();
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
+            input.GroupId, actorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
         await EnsureGroupUnchangedAsync(group);
         EnsureGroupLeasesCan(
             group,
@@ -379,6 +387,7 @@ public class LeaseGroupService(
                 decisionInputs.TryGetValue(lease.Id, out var decisions) ? decisions : null,
                 RatesOf(lease));
 
+        var canOverrideRate = await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Lease.OverrideRate);
         var leases = await LoadLeasesWithActivityLogAsync(group);
         foreach (var lease in leases)
             await rules.EnsureExtensionAllowedAsync(
@@ -393,7 +402,7 @@ public class LeaseGroupService(
             var oldAmount = await statisticsService.GetMonthlyAmountAsync(
                 new GetLeaseMonthlyAmountAtMonthInput(LeaseAmountContextMapper.FromLease(lease), lease.EndDate.Date));
             var written = await rules.ApplyExtensionRatesAsync(
-                lease, input.NewEndDate, input.CanOverrideRate, DecisionsOf(lease));
+                lease, input.NewEndDate, canOverrideRate, DecisionsOf(lease));
             if (written.Count > 0) await uow.SaveChangesAsync();
             var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
                 LeaseAmountContextMapper.FromLease(lease),
@@ -433,9 +442,10 @@ public class LeaseGroupService(
         LeaseInputGuards.EnsureTerminationReason(
             input.TerminationReason, LeaseErrorCodes.GroupTerminationReasonRequired);
         LeaseInputGuards.EnsureActivityDescription(input.Description);
+        var actorUserId = await ResolveActorAsync();
         await LockGroupRootsAsync(input.GroupId);
         var group = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
+            input.GroupId, actorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
         await EnsureGroupUnchangedAsync(group);
         EnsureGroupLeasesCan(
             group,
@@ -458,8 +468,9 @@ public class LeaseGroupService(
             input.TerminationReason, LeaseErrorCodes.GroupTerminationReasonRequired);
         LeaseInputGuards.EnsureActivityDescription(
             input.TerminationDescription, nameof(input.TerminationDescription));
+        var actorUserId = await ResolveActorAsync();
         var oldGroup = await GetGroupForMutationAsync(
-            input.GroupId, input.ActorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
+            input.GroupId, actorUserId, input.ExpectedRowVersion, _ => true, requireOwner: false);
         EnsureGroupLeasesCan(
             oldGroup,
             LeaseLifecycle.CanTerminate,
@@ -479,7 +490,6 @@ public class LeaseGroupService(
             input.Description,
             input.IsRentFree,
             input.Members,
-            input.ActorUserId,
             input.ShownPreAllocationIds,
             input.ConfirmPreAllocationRemoval);
         var space = await ValidateGroupAsync(
@@ -508,7 +518,7 @@ public class LeaseGroupService(
         TerminateLeases(
             leases, input.TerminationDate, input.TerminationReason, input.TerminationDescription);
         await uow.SaveChangesAsync();
-        var newGroup = await CreateValidatedGroupAsync(space, createInput, oldGroup.Id, plan);
+        var newGroup = await CreateValidatedGroupAsync(space, createInput, actorUserId, oldGroup.Id, plan);
         var retained = new List<RetainedChargeDto>();
         foreach (var lease in leases)
             retained.AddRange(await chargeGenerationService.CancelFutureChargesAsync(
@@ -760,7 +770,6 @@ public class LeaseGroupService(
         bool requireOwner,
         bool allowApprover = false)
     {
-        await EnsureActorAsync(actorUserId);
         var group = Guard.NotFound(
             await groupRepository.GetForMutationAsync(groupId, scopeReader.SpaceScope),
             "Sözleşme grubu bulunamadı veya yetki kapsamınızın dışında.",
@@ -787,17 +796,17 @@ public class LeaseGroupService(
         return group;
     }
 
-    private async Task EnsureActorAsync(string actorUserId)
+    private async Task<string> ResolveActorAsync()
     {
+        var actorUserId = currentUserContext.UserId;
         Guard.Forbidden(
-            string.IsNullOrWhiteSpace(actorUserId)
-                || (currentUserContext.UserId != null
-                    && currentUserContext.UserId != actorUserId),
+            string.IsNullOrWhiteSpace(actorUserId),
             "Geçersiz işlem kullanıcısı.",
             "Lease.InvalidActor");
         Guard.NotFound(
-            (await applicationUserRepository.GetByIdsAsync([actorUserId])).FirstOrDefault(),
+            (await applicationUserRepository.GetByIdsAsync([actorUserId!])).FirstOrDefault(),
             "İşlem kullanıcısı bulunamadı.",
             "Lease.ActorNotFound");
+        return actorUserId!;
     }
 }
