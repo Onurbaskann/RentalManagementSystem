@@ -31,6 +31,7 @@
     var hasAnyParamAccess = await PermissionService.HasModuleAccessAsync(PermissionCatalog.Parameter.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.SpaceType.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.SpaceAttribute.Module) ||
+                            await PermissionService.HasModuleAccessAsync(PermissionCatalog.ReferenceRate.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.TenantCategory.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.Sector.Module) ||
                             await PermissionService.HasModuleAccessAsync(PermissionCatalog.ChargeType.Module) ||
@@ -178,6 +179,13 @@
                 <a href="/Admin/SpaceAttribute" class="nav-item nav-item-sub @(currentController == "AdminSpaceAttribute" ? "nav-item-active" : "")">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
                     <span class="nav-label">Alan Özellikleri</span>
+                </a>
+            }
+            @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.ReferenceRate.Module))
+            {
+                <a href="/Admin/ReferenceRate" class="nav-item nav-item-sub @(currentController == "AdminReferenceRate" ? "nav-item-active" : "")">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>
+                    <span class="nav-label">Oranlar</span>
                 </a>
             }
             @if (await PermissionService.HasModuleAccessAsync(PermissionCatalog.TenantCategory.Module))

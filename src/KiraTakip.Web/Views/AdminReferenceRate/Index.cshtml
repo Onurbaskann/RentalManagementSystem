@@ -1,0 +1,63 @@
+@model ReferenceRateIndexViewModel
+@using KiraTakip.Models.Enums
+@{
+    ViewData["Title"] = "Oranlar";
+    ViewData["UseCentralFeedback"] = true;
+    var types = new[] { ReferenceRateType.Kdv, ReferenceRateType.TufeOrtalama12 };
+    var newType = Model.RateType ?? ReferenceRateType.TufeOrtalama12;
+}
+
+<uni-page-header title="Oranlar" subtitle="@($"{Model.Items.Count} kayıt")">
+    <a href="/Admin/ReferenceRate/Form?type=@((int)newType)" asp-permission="@PermissionCatalog.ReferenceRate.Save" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Yeni Oran
+    </a>
+</uni-page-header>
+
+<div class="flex gap-2 mb-4">
+    <a href="/Admin/ReferenceRate" class="btn btn-sm @(Model.RateType == null ? "btn-primary" : "btn-secondary")">Tümü</a>
+    @foreach (var type in types)
+    {
+        <a href="/Admin/ReferenceRate?type=@((int)type)" class="btn btn-sm @(Model.RateType == type ? "btn-primary" : "btn-secondary")">@ReferenceRateDisplay.Type(type)</a>
+    }
+</div>
+
+<div class="card p-0 overflow-hidden">
+    <div class="table-wrapper">
+        <table class="w-full">
+            <thead>
+                <tr>
+                    <th>Oran</th>
+                    <th>Dönem</th>
+                    <th class="w-32 text-right">Değer</th>
+                    <th class="w-40"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rate in Model.Items)
+                {
+                    <tr>
+                        <td class="font-medium text-slate-700">@ReferenceRateDisplay.Type(rate.RateType)</td>
+                        <td class="text-muted tabular-nums">@ReferenceRateDisplay.Period(rate.Year, rate.Month)</td>
+                        <td class="text-right tabular-nums">@(rate.RateType == ReferenceRateType.Kdv ? "%" : "")@rate.Value.ToString("0.####")</td>
+                        <td class="flex gap-1.5 justify-end">
+                            <uni-icon-btn href="/Admin/ReferenceRate/Form?id=@rate.Id.ToHashId()" tip="Düzenle">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></svg>
+                            </uni-icon-btn>
+                            <form asp-permission="@PermissionCatalog.ReferenceRate.Delete" method="post" action="/Admin/ReferenceRate/Delete/@rate.Id.ToHashId()"
+                                  data-confirm="@($"{ReferenceRateDisplay.Type(rate.RateType)} {ReferenceRateDisplay.Period(rate.Year, rate.Month)} oranı silinsin mi?")"
+                                  class="inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-danger">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any())
+                {
+                    <uni-empty-state colspan="4" message="Henüz oran tanımlanmamış." />
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

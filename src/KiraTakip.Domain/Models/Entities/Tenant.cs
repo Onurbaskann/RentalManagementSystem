@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using KiraTakip.Domain.Auditing;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Entities;
 
@@ -11,6 +12,9 @@ public class Tenant : BaseEntity
 
     [Column("SektorId")]
     public int? SectorId { get; set; }
+
+    [Column("KiraciTuru")]
+    public TenantType Type { get; set; } = TenantType.Tuzel;
 
     [Column("KiraciNo")]
     public string TenantNo { get; set; } = string.Empty;

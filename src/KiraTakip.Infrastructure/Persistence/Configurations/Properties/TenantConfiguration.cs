@@ -1,6 +1,7 @@
 using KiraTakip.Data.Configurations;
 using KiraTakip.Domain.Tenants;
 using KiraTakip.Models;
+using KiraTakip.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,6 +11,10 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> entity)
     {
+        entity.Property(k => k.Type)
+              .IsRequired()
+              .HasDefaultValue(TenantType.Tuzel)
+              .HasComment(EnumComment.For<TenantType>());
         entity.Property(k => k.TenantNo).HasMaxLength(TenantInputRules.TenantNoMaxLength);
         entity.HasIndex(k => k.TenantNo)
               .IsUnique()

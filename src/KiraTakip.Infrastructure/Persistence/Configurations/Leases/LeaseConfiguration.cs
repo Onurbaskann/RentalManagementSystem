@@ -16,6 +16,11 @@ internal sealed class LeaseConfiguration : IEntityTypeConfiguration<Lease>
               .HasDatabaseName("UX_Sozlesmeler_SozlesmeNo_Silinmemis")
               .HasFilter("[IsDeleted] = 0");
         entity.Property(s => s.Status).HasComment(EnumComment.For<LeaseStatus>());
+        entity.Property(s => s.BillingPeriod)
+              .HasDefaultValue(BillingPeriod.Monthly)
+              .HasComment(EnumComment.For<BillingPeriod>());
+        entity.Property(s => s.IsTufeIncreaseEnabled).HasDefaultValue(false);
+        entity.Property(s => s.PerformanceBondAmount).HasPrecision(18, 2);
         entity.HasOne(s => s.Tenant)
               .WithMany()
               .OnDelete(DeleteBehavior.Restrict);
@@ -26,6 +31,7 @@ internal sealed class LeaseConfiguration : IEntityTypeConfiguration<Lease>
         {
             t.HasCheckConstraint("CK_Sozlesmeler_TarihSirasi", "[BitisTarihi] > [BaslangicTarihi]");
             t.HasCheckConstraint("CK_Sozlesmeler_VadeGunu", "[VadeGunu] BETWEEN 1 AND 31");
+            t.HasCheckConstraint("CK_Sozlesmeler_FaturalamaDonemi", "[FaturalamaDonemi] IN (1,3,12)");
         });
     }
 }

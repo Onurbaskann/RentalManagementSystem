@@ -1,8 +1,11 @@
+using KiraTakip.Models.Enums;
+
 namespace KiraTakip.Models.Dtos;
 
 public class TenantDetailsDto
 {
     public int Id { get; set; }
+    public TenantType Type { get; set; }
     public int TenantCategoryId { get; set; }
     public string? TenantCategoryName { get; set; }
     public int? SectorId { get; set; }

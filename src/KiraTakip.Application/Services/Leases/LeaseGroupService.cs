@@ -733,6 +733,7 @@ public class LeaseGroupService(
             DueDateRuleType = dueDateRuleType,
             DueDay = dueDay,
             IsRentFree = isRentFree,
+            BillingPeriod = BillingPeriod.Monthly,
             CreatedBy = actorUserId
         };
         await leaseRepository.AddAsync(lease);

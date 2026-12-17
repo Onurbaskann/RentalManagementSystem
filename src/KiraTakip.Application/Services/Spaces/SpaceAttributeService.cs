@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Spaces;
 using System.Globalization;
 using KiraTakip.Data;
@@ -143,11 +144,10 @@ public class SpaceAttributeService(
         {
             case AttributeDataType.Number:
                 Guard.InvalidField(
-                    !decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var number),
+                    !FlexibleDecimalParser.TryParse(raw, out var number),
                     ValuesField,
                     $"\"{definition.Name}\" için geçerli bir sayı girin.");
-                return decimal.Parse(raw, NumberStyles.Number, CultureInfo.InvariantCulture)
-                    .ToString(CultureInfo.InvariantCulture);
+                return number.ToString(CultureInfo.InvariantCulture);
             case AttributeDataType.Boolean:
                 Guard.InvalidField(
                     !bool.TryParse(raw, out var flag),

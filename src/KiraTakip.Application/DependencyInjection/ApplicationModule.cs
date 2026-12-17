@@ -99,6 +99,7 @@ public static class ApplicationModule
         services.AddScoped<ILeaseRateFreezeService, LeaseRateFreezeService>();
         services.AddScoped<IRateHierarchyService, RateHierarchyService>();
         services.AddScoped<IRateScheduleService, RateScheduleService>();
+        services.AddScoped<IReferenceRateService, ReferenceRateService>();
 
         // Payments
         services.AddScoped<IPaymentService, PaymentService>();

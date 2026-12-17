@@ -49,6 +49,14 @@ public static class PermissionCatalog
         public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(ToggleStatus, "Aktif/Pasif")];
     }
 
+    public static class ReferenceRate
+    {
+        public const string Module = "Internal.ReferenceRate";
+        public const string Save   = "Internal.ReferenceRate.Save";
+        public const string Delete = "Internal.ReferenceRate.Delete";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Save, "Kaydet"), new(Delete, "Sil")];
+    }
+
     public static class SpaceAttribute
     {
         public const string Module       = "Internal.SpaceAttribute";
@@ -358,6 +366,7 @@ public static class PermissionCatalog
         new(Parameter.Module,              "Sistem Ayarları",                  Parameter.ActionDefinitions, "Parametreler"),
         new(SpaceType.Module,              "Alan Türü",                  SpaceType.ActionDefinitions, "Parametreler"),
         new(SpaceAttribute.Module,         "Alan Özelliği",              SpaceAttribute.ActionDefinitions, "Parametreler"),
+        new(ReferenceRate.Module,          "Oranlar",                    ReferenceRate.ActionDefinitions, "Parametreler"),
         new(TenantCategory.Module,         "Kiracı Kategorisi",          TenantCategory.ActionDefinitions, "Parametreler"),
         new(Sector.Module,                 "Sektör",                     Sector.ActionDefinitions, "Parametreler"),
         new(DocumentType.Module,              "Belge Türü",              DocumentType.ActionDefinitions),
@@ -414,6 +423,7 @@ public static class PermissionCatalog
         Parameter.Module, Parameter.Edit,
         SpaceType.Module, SpaceType.Create, SpaceType.Edit, SpaceType.ToggleStatus,
         SpaceAttribute.Module, SpaceAttribute.Create, SpaceAttribute.Edit, SpaceAttribute.ToggleStatus,
+        ReferenceRate.Module, ReferenceRate.Save, ReferenceRate.Delete,
         TenantCategory.Module, TenantCategory.Create, TenantCategory.Edit, TenantCategory.ToggleStatus,
         Sector.Module, Sector.Create, Sector.Edit, Sector.ToggleStatus,
         DocumentType.Module, DocumentType.Create, DocumentType.Edit, DocumentType.Delete, DocumentType.ToggleStatus,

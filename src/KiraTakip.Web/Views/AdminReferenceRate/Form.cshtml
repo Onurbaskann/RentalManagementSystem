@@ -1,0 +1,87 @@
+@model ReferenceRateFormViewModel
+@using KiraTakip.Models.Enums
+@using KiraTakip.Domain.Pricing
+@{
+    var isEdit = Model.Id != null;
+    ViewData["Title"] = isEdit ? "Oranı Düzenle" : "Yeni Oran";
+    ViewData["UseCentralFeedback"] = true;
+    var permission = PermissionCatalog.ReferenceRate.Save;
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    var valueText = ViewData.ModelState["Value"] is { Errors.Count: > 0, AttemptedValue: { } attempted }
+        ? attempted
+        : Model.Value.ToString("0.####", invariant);
+}
+
+<div class="max-w-[600px] mx-auto">
+    <uni-page-header title="@(isEdit ? "Oranı Düzenle" : "Yeni Oran")" back-url="/Admin/ReferenceRate" back-text="Oranlar" />
+
+    <div class="card">
+        <form method="post" action="/Admin/ReferenceRate/Save" asp-form-write-permission="@permission"
+              x-data="{ type: '@((int)Model.RateType)' }">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Id" value="@Model.Id.ToHashId()" />
+
+            <div class="form-group">
+                <label class="form-label">Oran Türü <span class="text-danger">*</span></label>
+                @if (isEdit)
+                {
+                    <input type="hidden" name="RateType" value="@((int)Model.RateType)" />
+                    <div class="form-control bg-slate-100 text-slate-500">@ReferenceRateDisplay.Type(Model.RateType)</div>
+                }
+                else
+                {
+                    <select name="RateType" x-model="type" class="form-control">
+                        @foreach (var type in new[] { ReferenceRateType.Kdv, ReferenceRateType.TufeOrtalama12 })
+                        {
+                            <option value="@((int)type)" selected="@(type == Model.RateType)">@ReferenceRateDisplay.Type(type)</option>
+                        }
+                    </select>
+                }
+                @Html.ValidationMessage(nameof(ReferenceRateFormViewModel.RateType), null, new { @class = "form-error" })
+            </div>
+
+            <div x-show="type === '@((int)ReferenceRateType.TufeOrtalama12)'">
+                <div class="form-group">
+                    <label class="form-label">Yıl <span class="text-danger">*</span></label>
+                    @if (isEdit)
+                    {
+                        <input type="hidden" name="Year" value="@Model.Year" />
+                        <div class="form-control bg-slate-100 text-slate-500 tabular-nums">@Model.Year</div>
+                    }
+                    else
+                    {
+                        <input name="Year" type="number" value="@Model.Year" min="@RateScheduleInputRules.YearMin" max="@RateScheduleInputRules.YearMax" class="form-control w-32 tabular-nums" x-bind:disabled="type !== '@((int)ReferenceRateType.TufeOrtalama12)'" />
+                    }
+                    @Html.ValidationMessage(nameof(ReferenceRateFormViewModel.Year), null, new { @class = "form-error" })
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ay <span class="text-danger">*</span></label>
+                    @if (isEdit)
+                    {
+                        <input type="hidden" name="Month" value="@Model.Month" />
+                        <div class="form-control bg-slate-100 text-slate-500">@ReferenceRateDisplay.Period(Model.Year, Model.Month)</div>
+                    }
+                    else
+                    {
+                        <select name="Month" class="form-control w-48" x-bind:disabled="type !== '@((int)ReferenceRateType.TufeOrtalama12)'">
+                            <option value="">Seçiniz</option>
+                            @for (var m = 1; m <= ReferenceRateInputRules.MonthMax; m++)
+                            {
+                                <option value="@m" selected="@(Model.Month == m)">@ReferenceRateDisplay.Months[m - 1]</option>
+                            }
+                        </select>
+                    }
+                    @Html.ValidationMessage(nameof(ReferenceRateFormViewModel.Month), null, new { @class = "form-error" })
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Değer <span x-show="type === '@((int)ReferenceRateType.Kdv)'">(%)</span> <span class="text-danger">*</span></label>
+                <input name="Value" type="text" inputmode="decimal" value="@valueText" class="form-control w-40 tabular-nums" required />
+                @Html.ValidationMessage(nameof(ReferenceRateFormViewModel.Value), null, new { @class = "form-error" })
+            </div>
+
+            <uni-form-actions cancel-url="/Admin/ReferenceRate" submit-text="Kaydet" permission="@permission" />
+        </form>
+    </div>
+</div>

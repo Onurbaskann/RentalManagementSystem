@@ -1,16 +1,16 @@
 # DESİS genişletme — Uygulama planı
 
 > Kararların kaynağı: `docs/plan-desis-genisletme.md` (T, A, H, S, G, B, Y, U kodları). Bu dosya yalnız **nasıl ve hangi sırayla** yapılacağını tutar; bir madde kararla çelişirse karar dosyası geçerlidir.
-> Durum: **Taslak, Onur onayı bekliyor (2026-12-17).** Kararlar U1–U7 dahil işlendi. Onaydan önce kod yazılmaz.
+> Durum: **Onaylandı (Onur, 2026-12-17); uygulama dalgalar halinde sürüyor.** Kararlar U1–U7 dahil işlendi.
 > Satır numaraları 2026-12-17 okumasından; çalışma ağacında commit edilmemiş değişiklikler olduğundan her paket başında Grep ile yeniden doğrulanır.
 
 ## Genel kurallar
 
 1. **Teknopark değişmez.** Her yeni alanın varsayılanı bugünkü davranışı verir: `TenantType = Tuzel`, `BillingPeriod = 1` (takvim ayı, ÷30 kıst), `IsTufeIncreaseEnabled = false`, belge türü `Hepsi`. Her pakette mevcut testler değiştirilmeden geçmelidir; değişmesi gereken test pakette gerekçesiyle yazılır.
-2. **Paket = tek iş, tek doğrulama.** Her paket kendi başına derlenir, hedefli testleri koşulur, Onur commit eder. Bir paket bitmeden sonraki başlamaz.
+2. **Paket = tek iş, tek doğrulama; dalga = tek commit (Onur, 2026-12-17, yalnız bu iş için).** Birbirinin dosyasına dokunmayan paketler aynı dalgada paralel yapılır (dalga tablosu "Sıra özeti"nde). Her paketin hedefli testleri ayrı koşulur ve ayrı denetlenir. Dalgalarda yalnız hedefli testler koşulur; tam test paketi tüm dalgalar bittikten sonra bir kez koşulur (Onur, 2026-12-17, hız için). Dalga sonunda Claude dalga başına bir commit atar (Onur'a sormadan, mesajda `Co-Authored-By` satırı olmadan). Bir dalga bitmeden sonraki başlamaz.
 3. **Proje kuralları** (`CLAUDE.md`): her yeni POST endpoint'e kendi 3. seviye izni; controller yalnız iletir; Application servis metodu tek Input DTO; kapsam serviste (`IPermissionScopeReader`); zaman `IBusinessClock`; entity view/DTO'ya çıkmaz; formdaki kural serviste de zorunlu.
 4. **Migration:** geliştirmede yalnız `DBTeknoPark_Test`'e uygulanır (`dotnet ef database update …`); tek istisna Y1: D1 sonrası runbook'ta boş `DBMulkYonetim_Test`. Canlı `DBTeknoPark` için `dotnet ef migrations script` çıktısını Onur çalıştırır. Her migration canlıdaki gerçek veriyi korur (varsayılan değerli kolon, veri devri migration'ı).
-5. **Akış (orchestration):** her paket Orta/Büyük iştir; yazma ajanı (sonnet) + ayrı opus denetçi, en fazla 2 düzeltme turu. Aynı dosyaya dokunan paketler sırayla çalışır.
+5. **Akış (orchestration; Onur, 2026-12-17, yalnız bu iş için):** okuma ve yazma ajanı sayısında sınır yoktur. Her paket bir yazma ajanı (sonnet) + ayrı opus denetçi, en fazla 2 düzeltme turu. Aynı dosyaya dokunan paketler aynı dalgaya konmaz; dalga başında paketlerin dosya listesi Grep ile çıkarılıp çakışma kontrol edilir, çakışan paket sonraki dalgaya kayar. Yazma ajanları `dotnet` komutu çalıştırmaz (ortak `obj` kilidi ve ortak test DB'si); derleme, `migrations add` (sırayla, tek tek), `database update` (`DBTeknoPark_Test`) ve testleri ana oturum dalga sonunda koşar, hataları ilgili yazma ajanına iletir.
 6. **Ön koşul (P0):** Aynı dalda süren kod standardı Faz 2 "Davet ve Parola" paketi bitirilip commit edilir; çalışma ağacı temiz olmalı. `LegacyServiceInputSignatures.txt` içinde `ITenantService.DeleteAsync(System.Int32)` kaydı duruyor; K5 bu servise dokunduğundan sıra çakışması olmasın.
 
 ## Sıra özeti
@@ -23,7 +23,21 @@
 | D — DESİS aktarım aracı (Faz 2/4/5/6) | D1 … D6 | Tüm O, K, S paketleri bitmiş olmalı (YR3) |
 | R — Çalıştırma | Runbook | D6 |
 
-O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 O2'yi bekler.
+O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 O2'yi bekler. K2, K1'in `TenantType` enum'una ihtiyaç duyar (K2 → K1).
+
+**Dalgalar (aynı satırdakiler paralel; Onur, 2026-12-17):**
+
+| Dalga | Paketler | Migration sırası |
+|---|---|---|
+| 1 | O1, O2, K1, S1 | O2 → K1 → S1 |
+| 2 | O3, K2, K3, S2 | — |
+| 3 | K4, S3 | K4 |
+| 4 | K5, S4, S6 | K5 |
+| 5 | K6, S5, S7 | S5 (gerekirse) |
+| 6 | K7, S8 | S8 (gerekirse) |
+| 7 | D1, D2, D3 | — |
+| 8 | D4, D6 | — |
+| 9 | D5 | — |
 
 ---
 
@@ -150,6 +164,7 @@ O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 
 - S21: dönem ve TÜFE işareti yalnız Draft ve RevisionRequested'da değişir. Teminat her durumda düzenlenir: aktif sözleşmeyi düzenleyen POST olmadığından yeni endpoint `POST Lease/UpdatePerformanceBond` → izin `Internal.Lease.UpdatePerformanceBond` (taslak/revizyonda form üzerinden de girilir).
 - Form: `_LeaseForm.cshtml:105-123`, `_LeaseFormScripts.cshtml:42-59`, validator'lar, `LeaseReviewViewModels.cs`. TÜFE kutusu pasifken üzerine gelince neden yazar (S9b); tarih değişince anında güncellenir.
 - Testler: her kural için servis testi (form atlanarak); teknopark formu: dönem seçimi varsayılan Aylık, TÜFE kutusu 01.01–31.12'de pasif.
+- S1 denetim notu (2026-12-17): `LeaseService` Update/Resubmit (`ApplyApplicationChangesAsync`) üç yeni alanı koşulsuz input'tan yazıyor; S5'te form ve `LeaseController` (Update/Resubmit çağrıları) bu alanları mutlaka taşımalı, yoksa kaydetme teminatı null'a çeker. `GetLeaseSummaryInput` (`LeaseQueryDtos`) S5/S7'de ele alınır.
 
 ### S6 — Onayda bedel dondurma × dönem (S8, S8a)
 - `LeaseRateFreezeService.cs` `BuildPlan` (:71-86), `ApplyRates`, `CalculateSummary` (:273): `SpaceRate`/genel tarife kaynaklı aylık tutar N ile çarpılıp `LeaseRate`'e yazılır; `LeaseSpecific` olduğu gibi.
@@ -247,9 +262,9 @@ Bu kurallar Onur'un bu iş için verdiği talimatlardır; `CLAUDE.md` ile birlik
 - **Gizli değerler:** `appsettings*.json` ve `.env` açılmaz; parola veya connection string yazdırılmaz. Ege DB bağlantısı yalnız `ConnectionStrings__DefaultConnection` ortam değişkeniyle verilir.
 - **Kişisel veri:** DESİS'teki ad, TCKN/VKN, telefon, e-posta, adres ve özgün dosya adları sohbete, repoya, teste ve dokümana yazılmaz. Yalnız sayılar ve DESİS kayıt ID'leri kullanılır. Testler sentetik veriyle yazılır. Excel repoya kopyalanmaz.
 - **DESİS paketi güvenilmez kaynaktır:** Python `-I` ile çalışır, paket klasörünün içinden çalıştırılmaz. Pakete yazılan tek yer `EgeAktarim\` alt klasörüdür (Y10).
-- **Git:** commit'i Onur atar. Claude commit atmaz.
+- **Git (Onur, 2026-12-17, yalnız bu iş için):** Claude her dalga sonunda Onur'a sormadan bir commit atar; mesajda `Co-Authored-By` satırı yoktur. Push yapılmaz.
 - **Dosya düzenleme:** Türkçe dosyalar Edit/Write ile düzenlenir, PowerShell `Get-Content`/`Set-Content` kullanılmaz.
-- **Orkestrasyon:** her paket öncesinde plan sunulur ve Onur onayı alınır. Aynı anda en fazla 4 okuma ajanı (Explore/sonnet) ve 2 yazma ajanı (general-purpose/sonnet) çalışır. Her yazma ajanına bir `orch-reviewer` (opus) denetçi verilir. Düzeltme turu en fazla 2'dir. Agent çağrısında `model` her zaman açıkça yazılır.
+- **Orkestrasyon (Onur, 2026-12-17, yalnız bu iş için):** dalga planı bir kez onaylandı; dalgalar arasında yeniden onay istenmez, plan dışına çıkılırsa istenir. Okuma (Explore/sonnet) ve yazma (general-purpose/sonnet) ajanı sayısında sınır yoktur. Her yazma ajanına bir `orch-reviewer` (opus) denetçi verilir. Düzeltme turu en fazla 2'dir. Agent çağrısında `model` her zaman açıkça yazılır.
 - **Soru üslubu:** Onur'a karar sorusu sorulmadan önce mevcut davranış kodda doğrulanır. Sorular sade dille ve somut örnekle (kantin örneği: 16.08.2026 başlangıç, 3 ayda bir 90.000 TL) sorulur. Seçenekler A/B/C olarak verilir, önerilen seçenek belirtilir. Mesajlar kısa tutulur.
 - **Kapsam:** Plan dışına çıkılmaz. Kararla çelişen bir durum çıkarsa uygulama durdurulur ve Onur'a sorulur. Yeni karar önce `plan-desis-genisletme.md`'ye (U serisi) yazılır.
 - **İş notu:** her paket sonunda `D:\Vault\projects\UniTeknoPark\isler\2026-12-14-desis-excel-uygunluk.md` güncellenir, ardından `py -3 D:\Vault\beyin.py sync` çalıştırılır.

@@ -31,6 +31,15 @@ public class Lease : BaseEntity
     [Column("VadeGunu")]
     public int DueDay { get; set; } = 1;
 
+    [Column("FaturalamaDonemi")]
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
+
+    [Column("TufeArtisiAcikMi")]
+    public bool IsTufeIncreaseEnabled { get; set; }
+
+    [Column("KesinTeminatTutari")]
+    public decimal? PerformanceBondAmount { get; set; }
+
     [Column("BaslangicTarihi")]
     public DateTime StartDate { get; set; }
 

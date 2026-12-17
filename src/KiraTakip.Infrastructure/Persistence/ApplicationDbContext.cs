@@ -123,6 +123,7 @@ public class ApplicationDbContext(
 
     public DbSet<Space> Spaces { get; set; }
     public DbSet<SpaceType> SpaceTypes { get; set; }
+    public DbSet<ReferenceRate> ReferenceRates { get; set; }
     public DbSet<SpaceAddress> SpaceAddresses { get; set; }
     public DbSet<SpaceHistory> SpaceHistories { get; set; }
     public DbSet<SpaceAttributeDefinition> SpaceAttributeDefinitions { get; set; }

@@ -277,6 +277,9 @@ public class LeaseService(
             DueDateRuleType = input.DueDateRuleType,
             DueDay = input.DueDay,
             IsRentFree = input.IsRentFree,
+            BillingPeriod = input.BillingPeriod,
+            IsTufeIncreaseEnabled = input.IsTufeIncreaseEnabled,
+            PerformanceBondAmount = input.PerformanceBondAmount,
             CreatedBy = actorUserId
         };
         await leaseRepository.AddAsync(lease);
@@ -341,7 +344,7 @@ public class LeaseService(
             requireOwner: true,
             allowApprover: true);
         EnsureNotGrouped(lease);
-        var plan = await ApplyApplicationChangesAsync(
+        var plan = await ApplyApplicationChangesAsync(new ApplyApplicationChangesInput(
             lease,
             input.SpaceIds,
             input.TenantId,
@@ -352,12 +355,15 @@ public class LeaseService(
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
+            input.BillingPeriod,
+            input.IsTufeIncreaseEnabled,
+            input.PerformanceBondAmount,
             input.ShownPreAllocationIds,
             input.ConfirmPreAllocationRemoval,
             LeaseApplicationLifecycle.CanEditDraft,
             input.BilledAreas,
             await approverPolicy.CanEditBilledAreaAsync(),
-            actorUserId);
+            actorUserId));
         await AddReviewAsync(
             lease,
             LeaseReviewActionType.DraftUpdated,
@@ -381,7 +387,7 @@ public class LeaseService(
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             requireOwner: true);
         EnsureNotGrouped(lease);
-        var plan = await ApplyApplicationChangesAsync(
+        var plan = await ApplyApplicationChangesAsync(new ApplyApplicationChangesInput(
             lease,
             input.SpaceIds,
             input.TenantId,
@@ -392,12 +398,15 @@ public class LeaseService(
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
+            input.BillingPeriod,
+            input.IsTufeIncreaseEnabled,
+            input.PerformanceBondAmount,
             input.ShownPreAllocationIds,
             input.ConfirmPreAllocationRemoval,
             status => LeaseApplicationLifecycle.CanTransition(status, LeaseStatus.Draft),
             input.BilledAreas,
             await approverPolicy.CanEditBilledAreaAsync(),
-            actorUserId);
+            actorUserId));
         lease.Status = LeaseStatus.Draft;
         await AddReviewAsync(
             lease,
@@ -870,24 +879,45 @@ public class LeaseService(
         => await rules.AcquireRootLocksAsync(
             await leaseRepository.GetSpacePathsByLeaseAsync(leaseId, scopeReader.SpaceScope));
 
-    private async Task<LeasePlacementPlan> ApplyApplicationChangesAsync(
-        Lease lease,
-        IReadOnlyList<int> spaceIds,
-        int tenantId,
-        DateTime startDate,
-        DateTime endDate,
-        DueDateRuleType dueDateRuleType,
-        int dueDay,
-        string? description,
-        IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
-        bool isRentFree,
-        IReadOnlyList<int>? shownPreAllocationIds,
-        bool confirmPreAllocationRemoval,
-        Func<LeaseStatus, bool> canProceed,
-        IReadOnlyList<LeaseSpaceAreaInput>? billedAreas,
-        bool canEditBilledArea,
-        string actorUserId)
+    private sealed record ApplyApplicationChangesInput(
+        Lease Lease,
+        IReadOnlyList<int> SpaceIds,
+        int TenantId,
+        DateTime StartDate,
+        DateTime EndDate,
+        DueDateRuleType DueDateRuleType,
+        int DueDay,
+        string? Description,
+        IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
+        bool IsRentFree,
+        BillingPeriod BillingPeriod,
+        bool IsTufeIncreaseEnabled,
+        decimal? PerformanceBondAmount,
+        IReadOnlyList<int>? ShownPreAllocationIds,
+        bool ConfirmPreAllocationRemoval,
+        Func<LeaseStatus, bool> CanProceed,
+        IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas,
+        bool CanEditBilledArea,
+        string ActorUserId);
+
+    private async Task<LeasePlacementPlan> ApplyApplicationChangesAsync(ApplyApplicationChangesInput input)
     {
+        var lease = input.Lease;
+        var spaceIds = input.SpaceIds;
+        var tenantId = input.TenantId;
+        var startDate = input.StartDate;
+        var endDate = input.EndDate;
+        var dueDateRuleType = input.DueDateRuleType;
+        var dueDay = input.DueDay;
+        var description = input.Description;
+        var rateOverrides = input.RateOverrides;
+        var isRentFree = input.IsRentFree;
+        var shownPreAllocationIds = input.ShownPreAllocationIds;
+        var confirmPreAllocationRemoval = input.ConfirmPreAllocationRemoval;
+        var canProceed = input.CanProceed;
+        var billedAreas = input.BilledAreas;
+        var canEditBilledArea = input.CanEditBilledArea;
+        var actorUserId = input.ActorUserId;
         LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         var currentPaths = await leaseRepository.GetSpacePathsByLeaseAsync(lease.Id, scopeReader.SpaceScope);
         var storedAreas = lease.Areas.ToDictionary(area => area.SpaceId, area => area.RentedArea);
@@ -920,6 +950,9 @@ public class LeaseService(
         lease.DueDay = dueDay;
         lease.Description = description;
         lease.IsRentFree = isRentFree;
+        lease.BillingPeriod = input.BillingPeriod;
+        lease.IsTufeIncreaseEnabled = input.IsTufeIncreaseEnabled;
+        lease.PerformanceBondAmount = input.PerformanceBondAmount;
         await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, ToAreaRows(plan, validated));
         await leaseRateRepository.ReplaceAsync(
             lease.Id,

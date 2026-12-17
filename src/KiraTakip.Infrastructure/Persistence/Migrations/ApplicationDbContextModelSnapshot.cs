@@ -1093,6 +1093,13 @@ namespace KiraTakip.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("BillingPeriod")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("FaturalamaDonemi")
+                        .HasComment("Monthly=1, Quarterly=3, Yearly=12");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1131,6 +1138,12 @@ namespace KiraTakip.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("BedelsizMi");
 
+                    b.Property<bool>("IsTufeIncreaseEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("TufeArtisiAcikMi");
+
                     b.Property<int?>("LeaseGroupId")
                         .HasColumnType("int")
                         .HasColumnName("SozlesmeGrubuId");
@@ -1140,6 +1153,11 @@ namespace KiraTakip.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("SozlesmeNo");
+
+                    b.Property<decimal?>("PerformanceBondAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("KesinTeminatTutari");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1189,6 +1207,8 @@ namespace KiraTakip.Migrations
 
                     b.ToTable("Sozlesmeler", t =>
                         {
+                            t.HasCheckConstraint("CK_Sozlesmeler_FaturalamaDonemi", "[FaturalamaDonemi] IN (1,3,12)");
+
                             t.HasCheckConstraint("CK_Sozlesmeler_TarihSirasi", "[BitisTarihi] > [BaslangicTarihi]");
 
                             t.HasCheckConstraint("CK_Sozlesmeler_VadeGunu", "[VadeGunu] BETWEEN 1 AND 31");
@@ -2335,6 +2355,75 @@ namespace KiraTakip.Migrations
                     b.ToTable("GenelTarifeler", t =>
                         {
                             t.HasCheckConstraint("CK_GenelTarifeler_Degerler", "[BirimDeger] >= 0 AND [KdvOrani] BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("KiraTakip.Models.Entities.ReferenceRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("Aktif");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Month")
+                        .HasColumnType("int")
+                        .HasColumnName("Ay")
+                        .HasComment("TÜFE oranının ayı (1-12); KDV için boş.");
+
+                    b.Property<int>("RateType")
+                        .HasColumnType("int")
+                        .HasColumnName("OranTuru")
+                        .HasComment("Kdv=1, TufeOrtalama12=2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)")
+                        .HasColumnName("Deger")
+                        .HasComment("Oran değeri; KDV için yüzde (0-100).");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("int")
+                        .HasColumnName("Yil")
+                        .HasComment("TÜFE oranının yılı; KDV için boş.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RateType")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Oranlar_Kdv")
+                        .HasFilter("[OranTuru] = 1 AND [IsDeleted] = 0");
+
+                    b.HasIndex("RateType", "Year", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Oranlar_Tur_Yil_Ay")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Oranlar", t =>
+                        {
+                            t.HasCheckConstraint("CK_Oranlar_Kdv", "[OranTuru] <> 1 OR ([Yil] IS NULL AND [Ay] IS NULL AND [Deger] >= 0 AND [Deger] <= 100)");
+
+                            t.HasCheckConstraint("CK_Oranlar_Tufe", "[OranTuru] <> 2 OR ([Yil] IS NOT NULL AND [Ay] IS NOT NULL AND [Ay] >= 1 AND [Ay] <= 12)");
                         });
                 });
 
@@ -3578,6 +3667,13 @@ namespace KiraTakip.Migrations
                     b.Property<string>("TradeRegistryNo")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("TicaretSicilNo");
+
+                    b.Property<int>("Type")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("KiraciTuru")
+                        .HasComment("Tuzel=1, Gercek=2");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");

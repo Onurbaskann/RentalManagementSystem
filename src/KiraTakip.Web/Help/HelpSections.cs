@@ -51,7 +51,7 @@ public static class HelpSections
         Add("yonetim-rezervasyon", "Reservation");
         Add("yonetim-yetki", "AdminUser", "AdminTenantUser", "AdminRole", "AdminAuditLog");
         Add("yonetim-parametre", "AdminSpaceType", "AdminSpaceAttribute", "AdminTenantCategory", "AdminSector", "AdminChargeType", "AdminStore",
-            "AdminPaymentStoreRouting", "AdminDocumentType", "AdminSystemSetting", "AdminRate");
+            "AdminPaymentStoreRouting", "AdminDocumentType", "AdminSystemSetting", "AdminRate", "AdminReferenceRate");
         Add("tarife-hiyerarsisi", "AdminReservationRateRule");
         Add("kiraci-panel", "TenantPanel");
         Add("kiraci-sozlesme-borc", "TenantLease", "TenantCharge");

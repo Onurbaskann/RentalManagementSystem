@@ -22,6 +22,9 @@ public class LeaseDetailDto
     public string? TerminationReason { get; set; }
     public bool IsVatApplied { get; set; }
     public bool IsRentFree { get; set; }
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
+    public bool IsTufeIncreaseEnabled { get; set; }
+    public decimal? PerformanceBondAmount { get; set; }
     public DueDateRuleType DueDateRuleType { get; set; }
     public int DueDay { get; set; }
     public List<LeaseActivityLogDto> ActivityLog { get; set; } = [];

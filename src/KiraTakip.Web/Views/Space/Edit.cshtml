@@ -95,6 +95,10 @@
                             <div class="sm:col-span-2 section-label@(i == 0 ? " mt-1" : " mt-3")">@(recommended ? "Önerilen Özellikler" : "Diğer Özellikler")</div>
                         }
                         var current = Model.AttributeValues.GetValueOrDefault(attr.Id) ?? string.Empty;
+                        if (attr.DataType == AttributeDataType.Number && KiraTakip.Domain.Common.FlexibleDecimalParser.TryParse(current, out var currentNumber))
+                        {
+                            current = currentNumber.ToString(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+                        }
                         <div class="form-group">
                             <label class="form-label">@attr.Name</label>
                             <input type="hidden" name="Values[@i].AttributeDefinitionId" value="@attr.Id.ToHashId()" />

@@ -1,4 +1,4 @@
-using KiraTakip.Web.ModelBinding;
+using KiraTakip.Domain.Common;
 
 namespace KiraTakip.Tests;
 
@@ -18,10 +18,10 @@ public class InvariantDecimalParsingTests
     [InlineData("3872", 3872)]
     [InlineData("-38,72", -38.72)]
     [InlineData(",72", 0.72)]
-    public void TryParseFlexibleDecimal_ShouldTreatLastSeparatorAsDecimalPoint(
+    public void TryParse_ShouldTreatLastSeparatorAsDecimalPoint(
         string input, decimal expected)
     {
-        var success = InvariantDecimalModelBinder.TryParseFlexibleDecimal(input, out var value);
+        var success = FlexibleDecimalParser.TryParse(input, out var value);
 
         Assert.True(success);
         Assert.Equal(expected, value);
@@ -31,9 +31,9 @@ public class InvariantDecimalParsingTests
     [InlineData("")]
     [InlineData("abc")]
     [InlineData("12,3a")]
-    public void TryParseFlexibleDecimal_ShouldFail_ForInvalidInput(string input)
+    public void TryParse_ShouldFail_ForInvalidInput(string input)
     {
-        var success = InvariantDecimalModelBinder.TryParseFlexibleDecimal(input, out _);
+        var success = FlexibleDecimalParser.TryParse(input, out _);
 
         Assert.False(success);
     }

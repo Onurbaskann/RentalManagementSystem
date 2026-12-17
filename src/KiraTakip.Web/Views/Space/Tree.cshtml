@@ -437,6 +437,10 @@
                         @foreach (var attr in attributesWithValue)
                         {
                             var value = Model.AttributeValues[attr.Id];
+                            if (attr.DataType == AttributeDataType.Number && KiraTakip.Domain.Common.FlexibleDecimalParser.TryParse(value, out var numberValue))
+                            {
+                                value = numberValue.ToString(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+                            }
                             <div>
                                 <dt class="text-xs text-muted">@attr.Name</dt>
                                 <dd class="text-slate-700">@(attr.DataType == AttributeDataType.Boolean ? (value == bool.TrueString ? "Evet" : "Hayır") : value)</dd>

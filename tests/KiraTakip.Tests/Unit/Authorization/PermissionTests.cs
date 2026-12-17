@@ -205,6 +205,23 @@ public class PermissionTests
     }
 
     [Fact]
+    public void PermissionCatalog_ReferenceRate_HasOwnWritePermissionsInParameterGroup()
+    {
+        var module = Assert.Single(
+            PermissionCatalog.AllModules,
+            m => m.Path == PermissionCatalog.ReferenceRate.Module);
+
+        Assert.Equal("Internal.ReferenceRate.Save", PermissionCatalog.ReferenceRate.Save);
+        Assert.Equal("Internal.ReferenceRate.Delete", PermissionCatalog.ReferenceRate.Delete);
+        Assert.Contains(PermissionCatalog.ReferenceRate.Save, module.Actions);
+        Assert.Contains(PermissionCatalog.ReferenceRate.Delete, module.Actions);
+        Assert.Contains(PermissionCatalog.ReferenceRate.Module, PermissionCatalog.InternalAll);
+        Assert.Contains(PermissionCatalog.ReferenceRate.Save, PermissionCatalog.InternalAll);
+        Assert.Contains(PermissionCatalog.ReferenceRate.Delete, PermissionCatalog.InternalAll);
+        Assert.DoesNotContain(PermissionCatalog.ReferenceRate.Save, PermissionCatalog.TenantAll);
+    }
+
+    [Fact]
     public void PermissionCatalog_EditBilledArea_IsInternalOnlyWithDisplayName()
     {
         var leaseModule = Assert.Single(

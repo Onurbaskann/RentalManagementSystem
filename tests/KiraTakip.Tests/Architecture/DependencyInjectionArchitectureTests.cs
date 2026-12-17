@@ -86,6 +86,7 @@ public class DependencyInjectionArchitectureTests
     [InlineData(typeof(IRateResolverService), typeof(RateResolverService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IRateHierarchyService), typeof(RateHierarchyService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IRateScheduleService), typeof(RateScheduleService), ServiceLifetime.Scoped)]
+    [InlineData(typeof(IReferenceRateService), typeof(ReferenceRateService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IPaymentService), typeof(PaymentService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IStoreService), typeof(StoreService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IPaymentStoreRoutingService), typeof(PaymentStoreRoutingService), ServiceLifetime.Scoped)]

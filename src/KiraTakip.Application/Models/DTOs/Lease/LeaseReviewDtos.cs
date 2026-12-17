@@ -35,6 +35,9 @@ public sealed class LeaseDraftEditDto
     public int DueDay { get; init; }
     public string? Description { get; init; }
     public bool IsRentFree { get; init; }
+    public BillingPeriod BillingPeriod { get; init; } = BillingPeriod.Monthly;
+    public bool IsTufeIncreaseEnabled { get; init; }
+    public decimal? PerformanceBondAmount { get; init; }
     public LeaseStatus Status { get; init; }
     public byte[] RowVersion { get; init; } = [];
     public string OwnerUserId { get; init; } = string.Empty;
@@ -74,7 +77,10 @@ public sealed record CreateLeaseDraftInput(
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
     IReadOnlyList<LeaseDraftDocumentUploadInput>? Documents = null,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly,
+    bool IsTufeIncreaseEnabled = false,
+    decimal? PerformanceBondAmount = null);
 
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
@@ -90,7 +96,10 @@ public sealed record UpdateLeaseDraftInput(
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly,
+    bool IsTufeIncreaseEnabled = false,
+    decimal? PerformanceBondAmount = null);
 
 public sealed record ResubmitLeaseRevisionInput(
     int LeaseId,
@@ -107,7 +116,10 @@ public sealed record ResubmitLeaseRevisionInput(
     bool IsRentFree = false,
     IReadOnlyList<int>? ShownPreAllocationIds = null,
     bool ConfirmPreAllocationRemoval = false,
-    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null);
+    IReadOnlyList<LeaseSpaceAreaInput>? BilledAreas = null,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly,
+    bool IsTufeIncreaseEnabled = false,
+    decimal? PerformanceBondAmount = null);
 
 public sealed record RequestLeaseRevisionInput(
     int LeaseId,

@@ -26,6 +26,7 @@ public class TenantRepository(ApplicationDbContext context, IBusinessClock clock
             .Select(tenant => new TenantListItemDto
             {
                 Id = tenant.Id,
+                Type = tenant.Type,
                 TenantNo = tenant.TenantNo,
                 DisplayName = tenant.Name,
                 TaxNo = tenant.TaxNo,
@@ -69,6 +70,7 @@ public class TenantRepository(ApplicationDbContext context, IBusinessClock clock
             .Select(tenant => new TenantListItemDto
             {
                 Id = tenant.Id,
+                Type = tenant.Type,
                 TenantNo = tenant.TenantNo,
                 DisplayName = tenant.Name,
                 TaxNo = tenant.TaxNo,
@@ -112,6 +114,7 @@ public class TenantRepository(ApplicationDbContext context, IBusinessClock clock
             .Select(tenant => new TenantDetailsDto
             {
                 Id = tenant.Id,
+                Type = tenant.Type,
                 TenantCategoryId = tenant.TenantCategoryId,
                 TenantCategoryName = tenant.TenantCategory != null ? tenant.TenantCategory.Name : null,
                 SectorId = tenant.SectorId,
