@@ -80,8 +80,12 @@ public class LeaseRateFreezeService(
 
                 var resolved = await spaceRateResolver.ResolveForFreezeAsync(
                     new ResolveSpaceRateForFreezeInput(area.SpaceId, tenant.TenantCategoryId, type.Id, input.FreezeYear));
+                var periodNonRent = input.Lease.BillingPeriod != BillingPeriod.Monthly
+                    && !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
                 lines.Add(resolved == null
                     ? CreateLine(area, type, input.Lease.IsRentFree, null, null, null, null, null, null, null)
+                    : periodNonRent
+                    ? CreateLine(area, type, input.Lease.IsRentFree, LeaseRateSource.NotCharged, null, null, null, null, null, null)
                     : CreateLine(area, type, input.Lease.IsRentFree, resolved.Source,
                         resolved.CalculationMethod, ToPeriodAmount(resolved.UnitValue, input.Lease), resolved.KdvRate,
                         resolved.SourceSpaceId, resolved.SourceSpaceRateId, resolved.SourceRateScheduleId));

@@ -7,6 +7,8 @@ public interface IChargeGenerationService
 {
     Task GenerateForLeaseAsync(GenerateLeaseChargesInput input);
     Task RegenerateAsync(RegenerateLeaseChargesInput input);
+    // I: çağıran sözleşmeyi yetkilendirmiştir. Dönemin tahakkuku ödenmiş/korunmuşsa güncel bedelle fark kadar Manual tahakkuk açar; aynı açıklama+dönem tekrar açılmaz.
+    Task OpenRateDifferenceAsync(OpenRateDifferenceInput input);
     // I: kapsam çağıranda (LeaseService). Kilit almaz; yalnız okur.
     Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input);
     // Ödemesi/bekleyen kartı olan ay iptal edilmez; iptal edilmeyenler döner.

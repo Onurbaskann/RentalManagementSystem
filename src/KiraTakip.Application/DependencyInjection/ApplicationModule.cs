@@ -74,6 +74,7 @@ public static class ApplicationModule
         // Leases
         services.AddScoped<ILeaseApplicationRules, LeaseApplicationRules>();
         services.AddScoped<ILeaseService, LeaseService>();
+        services.AddScoped<ILeaseTufeIncreaseService, LeaseTufeIncreaseService>();
         services.AddScoped<ILeaseGroupService, LeaseGroupService>();
         services.AddScoped<IDepositRefundStatusService, DummyDepositRefundStatusService>();
 

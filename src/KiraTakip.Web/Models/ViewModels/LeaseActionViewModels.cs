@@ -14,6 +14,14 @@ public class UpdateLeasePerformanceBondViewModel
     public decimal? PerformanceBondAmount { get; set; }
 }
 
+public class ApplyTufeIncreaseViewModel
+{
+    public DateTime AnniversaryDate { get; set; }
+
+    [System.ComponentModel.DataAnnotations.DisplayFormat(ConvertEmptyStringToNull = false)]
+    public string? ProtectedSignature { get; set; }
+}
+
 public class RegenerateLeaseViewModel
 {
     public DateTime StartDate { get; set; }

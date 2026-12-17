@@ -55,33 +55,7 @@ public class ChargeGenerationService(
             $"Sözleşme {input.LeaseId} için alan bulunamadı.",
             "Lease.SpaceNotFound");
 
-        var areas = leaseWithAreas.Areas.ToDictionary(area => area.Id);
-        var spaceAreas = new Dictionary<int, decimal>();
-        foreach (var spaceId in areas.Values.Select(area => area.SpaceId).Distinct())
-        {
-            var space = Guard.NotFound(
-                await spaceRepository.GetNoTrackingAsync(spaceId),
-                "Alan bulunamadı.",
-                "Space.NotFound");
-            spaceAreas[spaceId] = space.Area;
-        }
-
-        var rates = (await leaseRateRepository.GetFrozenForLeaseAsync(input.LeaseId))
-            .Where(rate => areas.ContainsKey(rate.LeaseAreaId))
-            .ToList();
-        var rateRows = rates
-            .Select(rate => new LeaseRateRow(rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
-            .ToList();
-        var ratesById = rates.ToDictionary(rate => rate.Id);
-        var keys = rates
-            .Select(rate => new RateKey(rate.LeaseAreaId, rate.ChargeTypeId))
-            .Distinct()
-            .OrderBy(key => key.LeaseAreaId)
-            .ThenBy(key => key.ChargeTypeId)
-            .ToList();
-        var chargeTypeIds = keys.Select(key => key.ChargeTypeId).Distinct().ToList();
-        var chargeTypes = (await chargeTypeRepository.GetAllAsync(type => chargeTypeIds.Contains(type.Id)))
-            .ToDictionary(type => type.Id);
+        var context = await LoadPricingContextAsync(leaseWithAreas);
 
         var usedChargeNos = (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
 
@@ -116,50 +90,7 @@ public class ChargeGenerationService(
                 }
             }
 
-            var proRata = ChargeProrationPolicy.CalculatePeriodMultiplier(
-                periodStartDate,
-                lease.StartDate,
-                lease.EndDate,
-                periodMonths);
-            var details = new List<ChargeDetailResult>();
-
-            foreach (var key in keys)
-            {
-                var behavior = chargeTypes[key.ChargeTypeId].Behavior;
-                var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                    rateRows,
-                    key.LeaseAreaId,
-                    key.ChargeTypeId,
-                    periodStartDate,
-                    behavior,
-                    lease.StartDate,
-                    (int)lease.BillingPeriod);
-                if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
-
-                var rate = ratesById[selection.Row!.Id];
-                var area = areas[rate.LeaseAreaId];
-                var method = rate.CalculationMethod!.Value;
-                var unitArea = spaceAreas[area.SpaceId];
-                var multiplierBase = FrozenRateAmountPolicy.Multiplier(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
-                var baseAmount = FrozenRateAmountPolicy.BaseAmount(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
-                var lineItemProRata = ChargeProrationPolicy.ResolveLineItemMultiplier(behavior, proRata);
-                var calculation = ChargeAmountPolicy.Calculate(baseAmount, lineItemProRata, rate.KdvRate!.Value);
-
-                details.Add(new ChargeDetailResult(
-                    rate.LeaseAreaId,
-                    rate.ChargeTypeId,
-                    rate.Id,
-                    method,
-                    rate.UnitValue.Value,
-                    ChargeAmountPolicy.CalculateLineItemMultiplier(multiplierBase, lineItemProRata),
-                    rate.KdvRate.Value,
-                    calculation.Amount,
-                    calculation.VatAmount));
-            }
-
-            var lineItems = ChargeCompositionPolicy.Compose(details)
-                .Select(line => CreateLineItem(line, chargeTypes[line.ChargeTypeId], ratesById))
-                .ToList();
+            var lineItems = BuildLineItems(context, lease, periodStartDate);
 
             if (lineItems.Count == 0) continue;
             var totalAmount = lineItems.Sum(lineItem => lineItem.TotalAmount);
@@ -174,7 +105,7 @@ public class ChargeGenerationService(
                 if (staleCharge.Status is ChargeStatus.Paid or ChargeStatus.PartiallyPaid
                     || candidate.Class == ChargeRegenerationClass.Protected)
                 {
-                    await AddExtensionDifferenceAsync(lease, staleCharge, periodStartDate, periodEnd, lineItems, usedChargeNos);
+                    await AddDifferenceChargeAsync(lease, staleCharge, periodStartDate, periodEnd, lineItems, usedChargeNos, ExtensionDifferenceDescription);
                     continue;
                 }
 
@@ -223,18 +154,140 @@ public class ChargeGenerationService(
 
     private sealed record ShortDetail(int ChargeTypeId, int LeaseAreaId, decimal Amount, decimal KdvAmount);
 
-    private async Task AddExtensionDifferenceAsync(
+    private sealed record PricingContext(
+        IReadOnlyDictionary<int, LeaseArea> Areas,
+        IReadOnlyDictionary<int, decimal> SpaceAreas,
+        IReadOnlyList<LeaseRateRow> RateRows,
+        IReadOnlyDictionary<int, LeaseRate> RatesById,
+        IReadOnlyList<RateKey> Keys,
+        IReadOnlyDictionary<int, ChargeType> ChargeTypes);
+
+    private async Task<PricingContext> LoadPricingContextAsync(Lease leaseWithAreas)
+    {
+        var areas = leaseWithAreas.Areas.ToDictionary(area => area.Id);
+        var spaceAreas = new Dictionary<int, decimal>();
+        foreach (var spaceId in areas.Values.Select(area => area.SpaceId).Distinct())
+        {
+            var space = Guard.NotFound(
+                await spaceRepository.GetNoTrackingAsync(spaceId),
+                "Alan bulunamadı.",
+                "Space.NotFound");
+            spaceAreas[spaceId] = space.Area;
+        }
+
+        var rates = (await leaseRateRepository.GetFrozenForLeaseAsync(leaseWithAreas.Id))
+            .Where(rate => areas.ContainsKey(rate.LeaseAreaId))
+            .ToList();
+        var keys = rates
+            .Select(rate => new RateKey(rate.LeaseAreaId, rate.ChargeTypeId))
+            .Distinct()
+            .OrderBy(key => key.LeaseAreaId)
+            .ThenBy(key => key.ChargeTypeId)
+            .ToList();
+        var chargeTypeIds = keys.Select(key => key.ChargeTypeId).Distinct().ToList();
+        var chargeTypes = (await chargeTypeRepository.GetAllAsync(type => chargeTypeIds.Contains(type.Id)))
+            .ToDictionary(type => type.Id);
+
+        return new PricingContext(areas, spaceAreas, ToRateRows(rates), rates.ToDictionary(rate => rate.Id), keys, chargeTypes);
+    }
+
+    private static List<ChargeLineItem> BuildLineItems(PricingContext context, Lease lease, DateTime periodStartDate)
+    {
+        var periodMonths = (int)lease.BillingPeriod;
+        var proRata = ChargeProrationPolicy.CalculatePeriodMultiplier(
+            periodStartDate,
+            lease.StartDate,
+            lease.EndDate,
+            periodMonths);
+        var details = new List<ChargeDetailResult>();
+
+        foreach (var key in context.Keys)
+        {
+            var behavior = context.ChargeTypes[key.ChargeTypeId].Behavior;
+            var selection = LeaseRateSelectionPolicy.SelectForMonth(
+                context.RateRows,
+                key.LeaseAreaId,
+                key.ChargeTypeId,
+                periodStartDate,
+                behavior,
+                lease.StartDate,
+                periodMonths);
+            if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
+
+            var rate = context.RatesById[selection.Row!.Id];
+            var area = context.Areas[rate.LeaseAreaId];
+            var method = rate.CalculationMethod!.Value;
+            var unitArea = context.SpaceAreas[area.SpaceId];
+            var multiplierBase = FrozenRateAmountPolicy.Multiplier(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
+            var baseAmount = FrozenRateAmountPolicy.BaseAmount(rate, unitArea, area.RentedArea, lease.LeaseGroupId != null);
+            var lineItemProRata = ChargeProrationPolicy.ResolveLineItemMultiplier(behavior, proRata);
+            var calculation = ChargeAmountPolicy.Calculate(baseAmount, lineItemProRata, rate.KdvRate!.Value);
+
+            details.Add(new ChargeDetailResult(
+                rate.LeaseAreaId,
+                rate.ChargeTypeId,
+                rate.Id,
+                method,
+                rate.UnitValue.Value,
+                ChargeAmountPolicy.CalculateLineItemMultiplier(multiplierBase, lineItemProRata),
+                rate.KdvRate.Value,
+                calculation.Amount,
+                calculation.VatAmount));
+        }
+
+        return ChargeCompositionPolicy.Compose(details)
+            .Select(line => CreateLineItem(line, context.ChargeTypes[line.ChargeTypeId], context.RatesById))
+            .ToList();
+    }
+
+    public async Task OpenRateDifferenceAsync(OpenRateDifferenceInput input)
+    {
+        var lease = Guard.NotFound(
+            await leaseRepository.GetWithAreasAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
+            "Lease.NotFound");
+        Guard.Conflict(
+            !LeaseLifecycle.CanGenerateCharges(lease.Status),
+            "Yalnız aktif sözleşme için tahakkuk üretilebilir.",
+            "Lease.NotActive");
+
+        var periodMonths = (int)lease.BillingPeriod;
+        var periodStart = input.PeriodStart.Date;
+        var periodEnd = ChargePeriodPolicy.GetPeriodEnd(periodStart, lease.StartDate, lease.EndDate, periodMonths);
+        var existing = (await chargeRepository.GetAllAsync(charge => charge.LeaseId == input.LeaseId
+                && charge.PeriodStart == periodStart
+                && charge.SourceType == ChargeSourceType.Lease
+                && !charge.IsReplacedByRegeneration
+                && charge.Status != ChargeStatus.Cancelled))
+            .FirstOrDefault();
+        if (existing == null) return;
+
+        var candidate = (await LockAndClassifyAsync(input.LeaseId, periodStart))
+            .FirstOrDefault(item => item.Candidate.ChargeId == existing.Id);
+        if (existing.Status is not (ChargeStatus.Paid or ChargeStatus.PartiallyPaid)
+            && candidate?.Class != ChargeRegenerationClass.Protected)
+            return;
+
+        var context = await LoadPricingContextAsync(lease);
+        var usedChargeNos = (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
+        await AddDifferenceChargeAsync(
+            lease, existing, periodStart, periodEnd, BuildLineItems(context, lease, periodStart), usedChargeNos, input.Description);
+        await uow.SaveChangesAsync();
+    }
+
+    private async Task AddDifferenceChargeAsync(
         Lease lease,
         Charge paidShortCharge,
         DateTime periodStartDate,
         DateTime periodEnd,
         IReadOnlyList<ChargeLineItem> fullLineItems,
-        HashSet<string> usedChargeNos)
+        HashSet<string> usedChargeNos,
+        string description)
     {
         var alreadyOpened = await chargeRepository.AnyAsync(t => t.LeaseId == lease.Id
             && t.SourceType == ChargeSourceType.Manual
             && t.PeriodStart == periodStartDate
-            && t.LineItems.Any(item => item.Description == ExtensionDifferenceDescription));
+            && t.LineItems.Any(item => item.Description == description));
         if (alreadyOpened) return;
 
         var shortDetails = (await chargeRepository.GetAllAsync(
@@ -275,7 +328,7 @@ public class ChargeGenerationService(
             lines.Add(new ChargeLineItem
             {
                 ChargeTypeId = fullLine.ChargeTypeId,
-                Description = ExtensionDifferenceDescription,
+                Description = description,
                 CalculationMethod = CalculationMethod.Fixed,
                 UnitValue = lineAmount,
                 Multiplier = 1m,

@@ -13,7 +13,7 @@ public class LeaseDefaultLineItemsPermissionTests
 {
     private static LeaseController Controller(params string[] granted)
         => new(
-            EmptyLeaseService.Create(), null!, null!, null!, null!, null!, null!, null!, null!,
+            EmptyLeaseService.Create(), null!, null!, null!, null!, null!, null!, null!, null!, null!,
             new AccessPermissionService(granted), null!, TestBusinessClock.Create());
 
     private static GetDefaultLeaseLineItemsViewModel Query()

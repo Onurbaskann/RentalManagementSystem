@@ -137,6 +137,7 @@ public record RegenerateLeaseChargesInput(
     int LeaseId,
     DateTime StartDate,
     string? ProtectedSignature = null);
+public record OpenRateDifferenceInput(int LeaseId, DateTime PeriodStart, string Description);
 public record CancelFutureLeaseChargesInput(int LeaseId, DateTime TerminationDate);
 public record RecalculateLeaseDueDatesInput(int LeaseId);
 public record ComposeLeaseLineItemsInput(

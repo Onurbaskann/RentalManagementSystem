@@ -317,6 +317,7 @@
                 }
             </div>
             @await Html.PartialAsync("_PerformanceBondForm", s)
+            @if (Model.TufeIncrease != null) { @await Html.PartialAsync("_TufeIncreaseCard", Model.TufeIncrease) }
         </div>
 
         <!-- Tahakkuk Sağlığı -->

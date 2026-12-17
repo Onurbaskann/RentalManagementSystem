@@ -47,6 +47,10 @@ public static class LeaseErrorCodes
     public const string BillingPeriodNonRentChargeForbidden = "Lease.BillingPeriodNonRentChargeForbidden";
     public const string GroupBillingPeriodMustBeMonthly = "LeaseGroup.BillingPeriodMustBeMonthly";
     public const string TufeIncreaseNotAllowed = "Lease.TufeIncreaseNotAllowed";
+    public const string TufeIncreaseNotPending = "Lease.TufeIncreaseNotPending";
+    public const string TufeRateMissing = "Lease.TufeRateMissing";
+    public const string TufeIncreaseRateRowExists = "Lease.TufeIncreaseRateRowExists";
+    public const string TufeIncreaseNoLines = "Lease.TufeIncreaseNoLines";
     public const string BillingTermsLocked = "Lease.BillingTermsLocked";
     public const string DueDateLockedForPeriod = "Lease.DueDateLockedForPeriod";
     public const string PerformanceBondNegative = "Lease.PerformanceBondNegative";

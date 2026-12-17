@@ -66,6 +66,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             "gecmis" => query.Where(s => s.Status == LeaseStatus.Ended),
             "feshedildi" => query.Where(s => s.Status == LeaseStatus.Terminated),
             "onaybekliyor" => query.Where(s => s.Status == LeaseStatus.Draft),
+            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date)),
             "revizyon" => query.Where(s => s.Status == LeaseStatus.RevisionRequested),
             "tum" => query,
             _ => query
@@ -109,6 +110,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             "gecmis" => query.Where(lease => lease.Status == LeaseStatus.Ended),
             "feshedildi" => query.Where(lease => lease.Status == LeaseStatus.Terminated),
             "onaybekliyor" => query.Where(lease => lease.Status == LeaseStatus.Draft),
+            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date)),
             "revizyon" => query.Where(lease => lease.Status == LeaseStatus.RevisionRequested),
             _ => query.Where(lease => lease.Status != LeaseStatus.Terminated)
         };
@@ -387,6 +389,38 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                     && lease.EndDate >= currentTime),
                 scope)
             .CountAsync();
+
+    private static System.Linq.Expressions.Expression<Func<Lease, bool>> PendingTufeIncrease(DateTime today)
+        => lease => lease.Status == LeaseStatus.Active
+            && lease.IsTufeIncreaseEnabled
+            && lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1) <= today
+            && lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1) <= lease.EndDate
+            && (lease.BillingPeriod != BillingPeriod.Monthly
+                || lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Day == 1
+                || lease.EndDate.Year * 12 + lease.EndDate.Month
+                    > lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Year * 12
+                        + lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Month);
+
+    public async Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope)
+    {
+        var rows = await ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today)), scope)
+            .OrderBy(lease => lease.LeaseNo)
+            .Select(lease => new
+            {
+                lease.Id,
+                lease.LeaseNo,
+                TenantName = lease.Tenant.Name,
+                lease.StartDate,
+                Applied = lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease)
+            })
+            .ToListAsync();
+        return rows
+            .Select(row => new PendingTufeIncreaseDto(row.Id, row.LeaseNo, row.TenantName, row.StartDate.AddYears(row.Applied + 1)))
+            .ToList();
+    }
+
+    public Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope)
+        => ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today)), scope).CountAsync();
 
     public Task<int> GetTerminatedCountAsync(SpaceAccessScope scope)
         => ApplyScope(

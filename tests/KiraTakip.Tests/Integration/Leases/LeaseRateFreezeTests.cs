@@ -4,6 +4,7 @@ using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
+using KiraTakip.Repositories.Charges;
 using KiraTakip.Services.Leases;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -462,6 +463,56 @@ public class LeaseRateFreezeTests : IDisposable
         Assert.Equal(LeaseRateSource.LeaseSpecific, row.Source);
         Assert.Equal(90000m, row.UnitValue);
     }
+
+    [Theory]
+    [InlineData(BillingPeriod.Monthly, LeaseRateSource.SpaceRate)]
+    [InlineData(BillingPeriod.Quarterly, LeaseRateSource.NotCharged)]
+    [InlineData(BillingPeriod.Yearly, LeaseRateSource.NotCharged)]
+    public async Task Approve_ShouldAutoNotChargeNonRentSpaceRateOnlyWhenPeriodAboveMonthly(
+        BillingPeriod period, LeaseRateSource expectedSource)
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        var categoryId = await CategoryIdAsync(seed.TenantId);
+        await SpaceTestSeed.AddRateAsync(_context, space, categoryId, seed.RentChargeTypeId, 30000);
+        var nonRent = await NonRentTypeAsync();
+        await SpaceTestSeed.AddRateAsync(_context, space, categoryId, nonRent.Id, 500);
+        var lease = await DraftAsync(seed, [seed.SpaceId], [], billingPeriod: period);
+
+        await ApproveAsync(lease, seed);
+
+        var rows = await RowsAsync(lease.Id);
+        var rent = Assert.Single(rows, row => row.ChargeTypeId == seed.RentChargeTypeId);
+        Assert.Equal(LeaseRateSource.SpaceRate, rent.Source);
+        var other = Assert.Single(rows, row => row.ChargeTypeId == nonRent.Id);
+        Assert.Equal(expectedSource, other.Source);
+        Assert.Equal(expectedSource == LeaseRateSource.NotCharged ? null : (decimal?)500m, other.UnitValue);
+        Assert.Equal(expectedSource == LeaseRateSource.NotCharged, other.CalculationMethod == null);
+    }
+
+    [Fact]
+    public async Task ApprovalPreview_Quarterly_ShouldShowNonRentSpaceRateAsNotCharged()
+    {
+        var seed = await _harness.SeedAsync(area: 50);
+        var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        var categoryId = await CategoryIdAsync(seed.TenantId);
+        await SpaceTestSeed.AddRateAsync(_context, space, categoryId, seed.RentChargeTypeId, 30000);
+        var nonRent = await NonRentTypeAsync();
+        await SpaceTestSeed.AddRateAsync(_context, space, categoryId, nonRent.Id, 500);
+        var lease = await DraftAsync(seed, [seed.SpaceId], [], billingPeriod: BillingPeriod.Quarterly);
+
+        var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
+
+        var line = Assert.Single(preview.Plan.Lines, item => item.ChargeTypeId == nonRent.Id);
+        Assert.Equal(LeaseRateSource.NotCharged, line.Source);
+        Assert.False(line.IsMissing);
+        Assert.Equal(90000m, preview.MonthlyRentAmount);
+        Assert.Equal(90000m, preview.MonthlyTotalAmount);
+    }
+
+    private async Task<ChargeType> NonRentTypeAsync()
+        => (await new ChargeTypeRepository(_context).GetActiveGenerationTypesAsync())
+            .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
 
     private async Task<Lease> DraftAsync(
         LeaseServiceTestHarness.Seed seed,

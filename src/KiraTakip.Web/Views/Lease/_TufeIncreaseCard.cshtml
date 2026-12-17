@@ -1,0 +1,56 @@
+@model KiraTakip.Models.Dtos.Lease.LeaseTufeIncreasePreviewDto
+@using System.Globalization
+@using KiraTakip.Authorization
+@using KiraTakip.Web.Extensions
+@{
+    bool canApply = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.ApplyTufeIncrease);
+    var trCulture = new CultureInfo("tr-TR");
+}
+<div class="card mt-6" id="tufe-increase">
+    <h3 class="text-sm font-bold text-slate-800 mb-1">TÜFE Artışı Bekliyor</h3>
+    <p class="text-sm text-slate-600 mb-3">
+        Yıldönümü @Model.AnniversaryDate.ToString("dd.MM.yyyy"), yeni bedel @Model.EffectiveFrom.ToString("dd.MM.yyyy") tarihinden geçerli.
+        Referans: @Model.ReferenceLabel 12 aylık ortalama TÜFE
+        @if (Model.Rate is { } rate)
+        {
+            <span class="font-semibold tabular-nums">%@rate.ToString("0.####", trCulture)</span>
+        }
+    </p>
+    @if (Model.MissingRateMessage != null)
+    {
+        <uni-alert variant="warning" class="mb-3">@Model.MissingRateMessage</uni-alert>
+    }
+    @if (Model.Lines.Count > 0)
+    {
+        <table class="w-full text-sm mb-3">
+            <thead>
+                <tr class="text-left text-slate-500">
+                    <th class="py-1">Alan</th>
+                    <th class="py-1">Kalem</th>
+                    <th class="py-1 text-right">Mevcut</th>
+                    <th class="py-1 text-right">Yeni</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in Model.Lines)
+                {
+                    <tr>
+                        <td class="py-1">@line.SpacePath</td>
+                        <td class="py-1">@line.ChargeTypeName</td>
+                        <td class="py-1 text-right tabular-nums">@line.OldUnitValue.ToString("N2", trCulture) ₺</td>
+                        <td class="py-1 text-right tabular-nums">@(line.NewUnitValue is { } next ? next.ToString("N2", trCulture) + " ₺" : "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    @if (canApply)
+    {
+        <form method="post" action="/Lease/ApplyTufeIncrease/@Model.LeaseId.ToHashId()">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="AnniversaryDate" value="@Model.AnniversaryDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="ProtectedSignature" value="@Model.ProtectedSignature" />
+            <button type="submit" class="btn btn-primary" disabled="@(!Model.CanApply)">TÜFE Artışını Uygula</button>
+        </form>
+    }
+</div>

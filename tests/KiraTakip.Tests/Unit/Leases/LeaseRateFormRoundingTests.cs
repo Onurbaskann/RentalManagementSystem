@@ -25,7 +25,7 @@ public class LeaseRateFormRoundingTests
     public async Task GetDefaultLineItems_RoundsFourDecimalRateToTwo_AndAcceptedByRateRule()
     {
         var controller = new LeaseController(
-            FourDecimalLeaseService.Create(), null!, null!, null!, null!, null!, null!, null!, null!,
+            FourDecimalLeaseService.Create(), null!, null!, null!, null!, null!, null!, null!, null!, null!,
             new AccessPermissionService([PermissionCatalog.Lease.Create]), null!, TestBusinessClock.Create());
 
         var result = await controller.GetDefaultLineItems(

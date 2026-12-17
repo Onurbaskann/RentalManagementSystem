@@ -3123,6 +3123,7 @@ public class SeedDataService(
             PermissionCatalog.Lease.UpdateDueDate,
             PermissionCatalog.Lease.EditBilledArea,
             PermissionCatalog.Lease.UpdatePerformanceBond,
+            PermissionCatalog.Lease.ApplyTufeIncrease,
             PermissionCatalog.Lease.Extend,
             PermissionCatalog.Lease.Terminate,
             PermissionCatalog.Lease.Approve,

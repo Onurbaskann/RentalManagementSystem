@@ -29,4 +29,5 @@ public class LeaseDetailsViewModel
     public int UnpaidChargeCount { get; set; }
     public List<DocumentDto> Documents { get; set; } = [];
     public List<DocumentTypeDto> DocumentTypes { get; set; } = [];
+    public KiraTakip.Models.Dtos.Lease.LeaseTufeIncreasePreviewDto? TufeIncrease { get; set; }
 }

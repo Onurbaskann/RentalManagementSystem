@@ -230,6 +230,34 @@
         </div>
         }
     </div>
+
+    @if (hasPaymentAccess)
+    {
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
+            <div class="card lg:col-span-2">
+                <div class="stat-rail-label">Aylık kira toplamı</div>
+                <div class="stat-rail-value" data-countup="@Model.TotalMonthlyRevenue.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-decimals="2" data-suffix=" ₺">0</div>
+                <div class="stat-rail-sub">Aylık sözleşmeler</div>
+                @if (Model.QuarterlyRentTotal > 0 || Model.YearlyRentTotal > 0)
+                {
+                    <div class="mt-3 pt-2 border-t border-[var(--color-border)] space-y-1 text-[11px] text-slate-600 tabular-nums">
+                        @if (Model.QuarterlyRentTotal > 0)
+                        {
+                            <div class="flex items-center justify-between"><span>3 aylık sözleşmeler (dönem tutarı)</span><span class="font-semibold">@Model.QuarterlyRentTotal.ToString("N2", turkishCulture) ₺</span></div>
+                        }
+                        @if (Model.YearlyRentTotal > 0)
+                        {
+                            <div class="flex items-center justify-between"><span>Yıllık sözleşmeler (dönem tutarı)</span><span class="font-semibold">@Model.YearlyRentTotal.ToString("N2", turkishCulture) ₺</span></div>
+                        }
+                    </div>
+                }
+                <div class="mt-2 pt-2 border-t border-[var(--color-border)] flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Yıllık tahmin</span>
+                    <span class="font-semibold text-slate-700 tabular-nums">@Model.ProjectedAnnualRevenue.ToString("N2", turkishCulture) ₺</span>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 

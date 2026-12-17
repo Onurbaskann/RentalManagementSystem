@@ -380,6 +380,41 @@ public sealed class LeaseBillingTermsTests : IDisposable
     }
 
     [Fact]
+    public async Task Extension_Quarterly_NonRentSpaceRate_AutoNotCharged()
+    {
+        var (seed, id) = await QuarterlyDraftAsync();
+        var draft = await _ctx.Leases.SingleAsync(item => item.Id == id);
+        draft.Status = LeaseStatus.Active;
+        await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, id);
+        var nonRent = (await new ChargeTypeRepository(_ctx).GetActiveGenerationTypesAsync())
+            .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
+        var space = await _ctx.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        var categoryId = await _ctx.Tenants.Where(tenant => tenant.Id == seed.TenantId)
+            .Select(tenant => tenant.TenantCategoryId).SingleAsync();
+        await SpaceTestSeed.AddRateAsync(_ctx, space, categoryId, nonRent.Id, 500);
+        var lease = await _ctx.Leases.Include(item => item.Areas).SingleAsync(item => item.Id == id);
+        var newEnd = new DateTime(2031, 3, 31);
+        var service = _harness.CreateFreezeService();
+
+        var preview = await service.GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEnd));
+        var line = Assert.Single(preview.Lines, item => item.Current.ChargeTypeId == nonRent.Id);
+        Assert.Equal(LeaseRateSource.NotCharged, line.Current.Source);
+        Assert.False(line.NeedsDecision);
+
+        var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, id, newEnd);
+        await service.ApplyExtensionAsync(new ApplyLeaseRateExtensionInput(lease, newEnd, decisions, true));
+        await _ctx.SaveChangesAsync();
+
+        var extended = await _ctx.SozlesmeTarifeler.AsNoTracking()
+            .Where(rate => rate.LeaseId == id && rate.ChargeTypeId == nonRent.Id && rate.EffectiveFrom > Start)
+            .ToListAsync();
+        var row = Assert.Single(extended);
+        Assert.Equal(LeaseRateSource.NotCharged, row.Source);
+        Assert.Null(row.UnitValue);
+    }
+
+    [Fact]
     public async Task Approval_Monthly_NonRentChargedDecision_Allowed()
     {
         var seed = await _harness.SeedAsync();

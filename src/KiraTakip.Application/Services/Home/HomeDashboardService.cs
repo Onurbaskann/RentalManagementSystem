@@ -250,7 +250,6 @@ public class HomeDashboardService(
 
             // Kartın üst tutarı çizelgenin son (en güncel ay) noktasıyla birebir aynı olsun (varsayılan: Tümü + 6 Ay)
             var latestRevenueTrend = viewModel.RevenueTrendAll.Months6.FirstOrDefault();
-            viewModel.TotalMonthlyRevenue = latestRevenueTrend?.Amount ?? 0m;
             viewModel.MonthlyRevenueCollectionRate = latestRevenueTrend?.CollectionRatePercent ?? 0m;
 
             // Tahsilat oranı — son 30 gün vade dolan tahakkuklar

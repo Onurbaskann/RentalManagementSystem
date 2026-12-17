@@ -1059,6 +1059,9 @@ public class LeaseApprovalServiceTests : IDisposable
         public Task RegenerateAsync(RegenerateLeaseChargesInput input)
             => inner.RegenerateAsync(input);
 
+        public Task OpenRateDifferenceAsync(OpenRateDifferenceInput input)
+            => inner.OpenRateDifferenceAsync(input);
+
         public Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input)
             => inner.GetRegenerationPreviewAsync(input);
 

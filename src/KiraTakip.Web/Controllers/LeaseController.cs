@@ -36,6 +36,7 @@ namespace KiraTakip.Web.Controllers;
 [Authorize]
 public partial class LeaseController(
     ILeaseService leaseService,
+    ILeaseTufeIncreaseService tufeIncreaseService,
     ILeaseGroupService leaseGroupService,
     ITenantService tenantService,
     IStatisticsService statisticsService,
@@ -135,6 +136,8 @@ public partial class LeaseController(
             new GetDocumentsInput(DocumentOwnerType.Lease, id));
         viewModel.DocumentTypes = await documentService.GetTypesAsync(
             new GetDocumentTypesInput(DocumentOwnerType.Lease));
+
+        viewModel.TufeIncrease = await tufeIncreaseService.GetPreviewAsync(new GetLeaseTufeIncreaseInput(id));
 
         var manualChargeSummary = await chargeService.GetManualLeaseChargeSummaryAsync(
             new GetManualLeaseChargeSummaryInput(id));
@@ -545,6 +548,29 @@ public partial class LeaseController(
         await leaseService.UpdatePerformanceBondAsync(new UpdateLeasePerformanceBondInput(
             id,
             viewModel.PerformanceBondAmount));
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCatalog.Lease.ApplyTufeIncrease)]
+    public async Task<IActionResult> ApplyTufeIncrease(int id, ApplyTufeIncreaseViewModel viewModel)
+    {
+        ThrowIfModelStateInvalid();
+
+        try
+        {
+            await tufeIncreaseService.ApplyAsync(new ApplyLeaseTufeIncreaseInput(
+                id,
+                viewModel.AnniversaryDate,
+                viewModel.ProtectedSignature));
+        }
+        catch (BusinessException exception)
+            when (exception.Code is LeaseErrorCodes.RegenerationPreviewChanged)
+        {
+            TempData["Error"] = LifecyclePreviewChangedMessage;
+        }
 
         return RedirectToAction(nameof(Details), new { id });
     }

@@ -33,6 +33,9 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     Task<List<SpaceActiveTenantRow>> GetActiveTenantRowsAsync(IReadOnlyCollection<int> spaceIds, SpaceAccessScope scope);
     Task<int> CountActiveByTenantAsync(int tenantId, DateTime currentTime, SpaceAccessScope scope);
     Task<int> GetTerminatedCountAsync(SpaceAccessScope scope);
+    /// <summary>Aktif, TÜFE işaretli, sıradaki yıldönümü bugün veya öncesi olan ve sözleşme süresi içinde kalan sözleşmeler (kapsamdaki). Sıradaki yıldönümü = başlangıç + (günlükteki TÜFE artışı sayısı + 1) yıl.</summary>
+    Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope);
+    Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope);
 
     // Dropdown — entity döner (Tenant + Areas.Space yüklü)
     Task<List<Lease>> GetAktiflerAsync();
