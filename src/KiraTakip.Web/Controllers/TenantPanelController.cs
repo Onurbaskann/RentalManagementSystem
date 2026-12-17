@@ -34,7 +34,7 @@ public class TenantPanelController(
             new GetTenantPanelDashboardInput(today));
 
         var userRole = await permissionService.HasPermissionAsync(PermissionCatalog.TenantPortal.System.User.Invite)
-            ? "Firma Yetkilisi"
+            ? "Kiracı Yetkilisi"
             : canViewPayments
                 ? "Finans Yetkilisi"
                 : "Kiracı";
@@ -42,6 +42,7 @@ public class TenantPanelController(
         var viewModel = new TenantPanelViewModel
         {
             TenantName = dashboard.TenantName,
+            TenantType = dashboard.TenantType,
             UserName = dashboard.UserName,
             UserRole = userRole,
             CanViewLeases = canViewLeases,

@@ -66,7 +66,7 @@ public class ServiceInputMapperTests
     [Fact]
     public void Tenant_UsesGeneratedNumberForEmailAndMarksMissingRequiredFields()
     {
-        var plan = Plan(Row(2, AliKuscu, "Zemin", "101", "10", firm: "Firma A", phone: "0 532 111 22 33", tenantType: "TİCARİ"));
+        var plan = Plan(Row(2, AliKuscu, "Zemin", "101", "10", firm: "Firma A", phone: "0 532 111 22 33", tenantCategory: "TİCARİ"));
         var tenant = plan.Tenants.Tenants.Single();
 
         var input = ServiceInputMapper.ToTenantInput(tenant, "K0001", 3, 5);

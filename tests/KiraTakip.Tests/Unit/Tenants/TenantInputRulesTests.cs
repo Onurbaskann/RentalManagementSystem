@@ -213,4 +213,15 @@ public class TenantValidatorParityTests
         model.Email = "x@test.local".PadLeft(TenantInputRules.EmailMaxLength, 'a');
         Assert.False(Rejects(model, nameof(model.Email)));
     }
+
+    [Theory]
+    [InlineData(TenantType.Tuzel, "Tüzel", "Vergi No", "Firma Profili", "Kurum Bilgisi")]
+    [InlineData(TenantType.Gercek, "Gerçek", "T.C. Kimlik No", "Kişisel Bilgiler", "Kişi Bilgisi")]
+    public void DisplayLabels_FollowTenantType(TenantType type, string badge, string identity, string profile, string infoCard)
+    {
+        Assert.Equal(badge, TenantInputRules.TypeLabel(type));
+        Assert.Equal(identity, TenantInputRules.IdentityNoLabel(type));
+        Assert.Equal(profile, TenantInputRules.ProfileTitle(type));
+        Assert.Equal(infoCard, TenantInputRules.InfoCardTitle(type));
+    }
 }

@@ -35,7 +35,7 @@
 
 <div class="card" id="step-tenant">
     @await Html.PartialAsync("_LeaseStepHeader", null, Step(1, "tenant", "Kiracı",
-        "Sözleşmeyi hangi firmayla yapacağınızı seçin. Listede arama yapabilirsiniz.", "tenantName()"))
+        "Sözleşmeyi hangi kiracıyla yapacağınızı seçin. Listede arama yapabilirsiniz.", "tenantName()"))
     <div class="form-group mb-0">
         <label class="form-label">Kiracı <span class="text-danger">*</span></label>
         @if (tenantLocked && !readOnly)

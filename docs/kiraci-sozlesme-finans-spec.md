@@ -1,3 +1,5 @@
+> **Tarihsel taslak (2026-09). Kod ve `plan-desis-genisletme.md` ile aşıldı; güncel kaynak değildir.**
+
 # Kiracı, Sözleşme ve Finansal Hesaplama Spec
 
 > Bu doküman; kiracı gerçek/tüzel ayrımı, kiracı no, sözleşme süre uzatımı, sözleşme feshi, TÜFE artış hesaplama ve KDV hesaplama kapsamını tanımlar.

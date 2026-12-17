@@ -99,8 +99,8 @@ public class SpacePlannerTests
     public void RepeatedCode_FirmsStillBecomeTenants()
     {
         var plan = Plan(
-            Row(2, AliKuscu, "2. Kat", "39", "10", firm: "Birinci Test Ltd.", tenantType: "Girişimci"),
-            Row(3, AliKuscu, "2. Kat", "39", "20", firm: "İkinci Test Ltd.", tenantType: "Girişimci"),
+            Row(2, AliKuscu, "2. Kat", "39", "10", firm: "Birinci Test Ltd.", tenantCategory: "Girişimci"),
+            Row(3, AliKuscu, "2. Kat", "39", "20", firm: "İkinci Test Ltd.", tenantCategory: "Girişimci"),
             Row(4, AliKuscu, "2. Kat", "40", "30"));
 
         Assert.Contains(plan.Tenants.Tenants, t => t.Name == "Birinci Test Ltd.");

@@ -36,7 +36,7 @@ public class TenantAndParserTests
     [InlineData("", ImportConstants.MissingCategoryCode, ImportConstants.MissingMarker)]
     public void CategoryMapping_MapsExcelValueToCategory(string excelValue, string code, string name)
     {
-        var plan = Plan(Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X", tenantType: excelValue));
+        var plan = Plan(Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X", tenantCategory: excelValue));
 
         var category = Assert.Single(plan.Tenants.Tenants).Category;
         Assert.Equal(code, category.Code);
@@ -44,12 +44,12 @@ public class TenantAndParserTests
     }
 
     [Fact]
-    public void DifferentTenantTypes_TakeFirstFilledAndWarn()
+    public void DifferentTenantCategories_TakeFirstFilledAndWarn()
     {
         var plan = Plan(
             Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X"),
-            Row(3, AliKuscu, "Zemin", "2", "10", firm: "Firma X", tenantType: "TİCARİ"),
-            Row(4, AliKuscu, "Zemin", "3", "10", firm: "Firma X", tenantType: "KULUÇKA"));
+            Row(3, AliKuscu, "Zemin", "2", "10", firm: "Firma X", tenantCategory: "TİCARİ"),
+            Row(4, AliKuscu, "Zemin", "3", "10", firm: "Firma X", tenantCategory: "KULUÇKA"));
 
         Assert.Equal("TICARI", Assert.Single(plan.Tenants.Tenants).Category.Code);
         Assert.Contains(plan.Tenants.Warnings, w => w.Contains("farklı kiracı tipleri"));
@@ -92,7 +92,7 @@ public class TenantAndParserTests
             Row(2, "Bilinmeyen Bina", "Zemin", "1", "10"),
             Row(3, AliKuscu, "9. Kat", "1", "10"),
             Row(4, AliKuscu, "Zemin", "1", "10", type: "Salon"),
-            Row(5, AliKuscu, "Zemin", "1", "10", tenantType: "DİĞER"),
+            Row(5, AliKuscu, "Zemin", "1", "10", tenantCategory: "DİĞER"),
             Row(6, AliKuscu, "Zemin", "", "10"));
         Assert.Single(parse.Rows);
 
@@ -101,9 +101,9 @@ public class TenantAndParserTests
     }
 
     [Fact]
-    public void UnknownTenantType_KeepsSpaceAndTenant_WithMissingCategoryAndWarning()
+    public void UnknownTenantCategory_KeepsSpaceAndTenant_WithMissingCategoryAndWarning()
     {
-        var plan = Plan(Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X", tenantType: "DİĞER"));
+        var plan = Plan(Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X", tenantCategory: "DİĞER"));
 
         Assert.Empty(plan.Skipped);
         Assert.Single(plan.Spaces.All, s => s.Role == PlannedRole.Unit);
@@ -115,7 +115,7 @@ public class TenantAndParserTests
     public void RowsSkippedForSpaceReasons_StillProduceTenants()
     {
         var plan = Plan(
-            Row(2, "Bilinmeyen Bina", "Zemin", "1", "10", firm: "Firma A", phone: "111", tenantType: "TİCARİ"),
+            Row(2, "Bilinmeyen Bina", "Zemin", "1", "10", firm: "Firma A", phone: "111", tenantCategory: "TİCARİ"),
             Row(3, AliKuscu, "9. Kat", "1", "10", firm: "Firma B"),
             Row(4, AliKuscu, "Zemin", "1", "10", type: "Salon", firm: "Firma C"),
             Row(5, AliKuscu, "Zemin", "", "10", firm: "Firma D"));
@@ -128,7 +128,7 @@ public class TenantAndParserTests
     }
 
     [Fact]
-    public void BlankTenantType_WarnsOncePerFirm()
+    public void BlankTenantCategory_WarnsOncePerFirm()
     {
         var plan = Plan(
             Row(2, AliKuscu, "Zemin", "1", "10", firm: "Firma X"),

@@ -83,12 +83,12 @@
     </div>
 
     <div class="card">
-        <div class="card-title">Kurum Bilgisi</div>
+        <div class="card-title">@KiraTakip.Domain.Tenants.TenantInputRules.InfoCardTitle(tenant.Type)</div>
         <div class="mt-2 flex flex-col gap-2.5">
             @if (!string.IsNullOrEmpty(tenant.TaxNo))
             {
                 <div>
-                    <div class="text-[11.5px] text-muted mb-0.5">Vergi No</div>
+                    <div class="text-[11.5px] text-muted mb-0.5">@KiraTakip.Domain.Tenants.TenantInputRules.IdentityNoLabel(tenant.Type)</div>
                     <div class="text-sm font-bold tabular-nums">@tenant.TaxNo</div>
                 </div>
             }

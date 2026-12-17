@@ -29,7 +29,7 @@ internal static class ExcelAktarimTestData
         string total = "",
         string firm = "",
         string phone = "",
-        string tenantType = "")
+        string tenantCategory = "")
     {
         var cells = new string[20];
         Array.Fill(cells, string.Empty);
@@ -42,7 +42,7 @@ internal static class ExcelAktarimTestData
         cells[11] = rentable;
         cells[12] = firm;
         cells[17] = phone;
-        cells[18] = tenantType;
+        cells[18] = tenantCategory;
         return new ExcelRow(number, cells);
     }
 

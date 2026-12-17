@@ -51,10 +51,10 @@
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted text-xs">@tenant.TenantNo</td>
                         <td>
-                            <div class="font-semibold">@tenant.DisplayName</div>
+                            <div class="font-semibold">@tenant.DisplayName <span class="badge badge-bos">@KiraTakip.Domain.Tenants.TenantInputRules.TypeLabel(tenant.Type)</span></div>
                             @if (!string.IsNullOrEmpty(tenant.TaxNo))
                             {
-                                <span class="cell-sub tabular-nums">VKN: @tenant.TaxNo</span>
+                                <span class="cell-sub tabular-nums">@KiraTakip.Domain.Tenants.TenantInputRules.IdentityNoLabel(tenant.Type): @tenant.TaxNo</span>
                             }
                         </td>
                         <td>

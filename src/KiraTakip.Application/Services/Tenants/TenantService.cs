@@ -75,7 +75,7 @@ public class TenantService(
             input.InitialInvitationRequested
                 && !await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Tenant.InviteInitialRepresentative),
             "InitialRepresentativeEmail",
-            "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
+            "İlk kiracı yetkilisi daveti gönderme yetkiniz yok.",
             "Tenant.InitialInvitationNotPermitted");
 
         TenantInputGuards.EnsureTenantNo(input.TenantNo);

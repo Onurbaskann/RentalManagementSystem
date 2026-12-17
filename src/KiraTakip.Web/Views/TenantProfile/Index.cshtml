@@ -2,7 +2,9 @@
 @using System.Globalization
 @{
     Layout = "_KiraciLayout";
-    ViewData["Title"] = "Firma Profili";
+    var profileTitle = KiraTakip.Domain.Tenants.TenantInputRules.ProfileTitle(Model.Type);
+    var isPerson = Model.Type == KiraTakip.Models.Enums.TenantType.Gercek;
+    ViewData["Title"] = profileTitle;
     ViewData["UseCentralFeedback"] = true;
     var trCulture = new CultureInfo("tr-TR");
     var profileInitials = string.Concat(Model.Name
@@ -11,7 +13,7 @@
         .Select(part => char.ToUpper(part[0], trCulture)));
 }
 
-<uni-page-header title="Firma Profili" subtitle="Firmanıza ait kayıt bilgileri" />
+<uni-page-header title="@profileTitle" subtitle="Size ait kayıt bilgileri" />
 
 <div class="card mb-4">
     <div class="flex items-start gap-4">
@@ -52,11 +54,20 @@
                         <div class="text-sm font-medium @(numeric ? "tabular-nums" : "")">@(string.IsNullOrEmpty(value) ? "—" : value)</div>
                     </div>
                 }
-                Row("Firma Adı", Model.Name);
-                Row("Ticaret Sicil No", Model.TradeRegistryNo, true);
-                Row("Vergi No", Model.TaxNo, true);
-                Row("Vergi Dairesi", Model.TaxOffice);
-                Row("MERSİS No", Model.MersisNo, true);
+                Row(KiraTakip.Domain.Tenants.TenantInputRules.NameLabel(Model.Type), Model.Name);
+                if (!isPerson)
+                {
+                    Row("Ticaret Sicil No", Model.TradeRegistryNo, true);
+                }
+                Row(KiraTakip.Domain.Tenants.TenantInputRules.IdentityNoLabel(Model.Type), Model.TaxNo, true);
+                if (!isPerson)
+                {
+                    Row("MERSİS No", Model.MersisNo, true);
+                }
+                if (!isPerson || !string.IsNullOrEmpty(Model.TaxOffice))
+                {
+                    Row("Vergi Dairesi", Model.TaxOffice);
+                }
                 Row("Kayıt Tarihi", Model.RegistrationDate.ToString("dd MMMM yyyy", trCulture));
             }
         </div>
@@ -75,5 +86,5 @@
 </div>
 
 <div class="mt-5 text-[12px] text-muted italic">
-    Firma bilgilerinizde güncelleme yapılması gerekiyorsa lütfen yönetici ile iletişime geçin.
+    Bilgilerinizde güncelleme yapılması gerekiyorsa lütfen yönetici ile iletişime geçin.
 </div>

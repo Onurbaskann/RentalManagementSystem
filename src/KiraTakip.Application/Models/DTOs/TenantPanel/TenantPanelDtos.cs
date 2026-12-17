@@ -72,6 +72,7 @@ public record TenantPanelRecentPaymentDto(
 
 public record TenantPanelDashboardDto(
     string TenantName,
+    TenantType TenantType,
     string UserName,
     int ActiveLeaseCount,
     decimal TotalOutstandingDebt,

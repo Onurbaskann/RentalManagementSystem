@@ -42,7 +42,7 @@ public static class ImportConstants
     public const int ColRentableGross = 11;
     public const int ColFirm = 12;
     public const int ColPhone = 17;
-    public const int ColTenantType = 18;
+    public const int ColTenantCategory = 18;
 }
 
 public static class ImportRules

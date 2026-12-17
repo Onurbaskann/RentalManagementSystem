@@ -42,7 +42,7 @@ public static class RowParser
         (ImportConstants.ColRentableGross, "KIRALANACAK"),
         (ImportConstants.ColFirm, "FIRMA"),
         (ImportConstants.ColPhone, "TELEFON"),
-        (ImportConstants.ColTenantType, "KIRACI")
+        (ImportConstants.ColTenantCategory, "KIRACI")
     ];
 
     public static string NormalizeHeader(string text)
@@ -113,7 +113,7 @@ public static class RowParser
         var buildingText = Cell(row, ImportConstants.ColBuilding);
         var floorText = Cell(row, ImportConstants.ColFloor);
         var typeText = Cell(row, ImportConstants.ColType);
-        var categoryText = Cell(row, ImportConstants.ColTenantType);
+        var categoryText = Cell(row, ImportConstants.ColTenantCategory);
         var code = string.Concat(Cell(row, ImportConstants.ColUnitNo).Where(c => !char.IsWhiteSpace(c)));
 
         CategoryDef? category = null;

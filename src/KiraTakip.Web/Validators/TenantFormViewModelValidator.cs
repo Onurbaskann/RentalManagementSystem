@@ -56,13 +56,13 @@ public class TenantFormViewModelValidator : IValidator<TenantFormViewModel>
         if (!string.IsNullOrWhiteSpace(input.InitialRepresentativeEmail))
         {
             if (!InvitationInputRules.IsEmailWithinLimit(input.InitialRepresentativeEmail))
-                errors.Add(new ValidationError($"İlk firma yetkilisi e-postası en fazla {InvitationInputRules.EmailMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeEmail)));
+                errors.Add(new ValidationError($"İlk kiracı yetkilisi e-postası en fazla {InvitationInputRules.EmailMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeEmail)));
             else if (!InvitationInputRules.IsEmailFormat(input.InitialRepresentativeEmail))
                 errors.Add(new ValidationError("Geçerli bir e-posta adresi giriniz.", nameof(input.InitialRepresentativeEmail)));
         }
 
         if (!InvitationInputRules.IsFullNameWithinLimit(input.InitialRepresentativeFullName))
-            errors.Add(new ValidationError($"İlk firma yetkilisi adı en fazla {InvitationInputRules.FullNameMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeFullName)));
+            errors.Add(new ValidationError($"İlk kiracı yetkilisi adı en fazla {InvitationInputRules.FullNameMaxLength} karakter olabilir.", nameof(input.InitialRepresentativeFullName)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

@@ -51,6 +51,15 @@ public static class TenantInputRules
     public static string IdentityNoLabel(TenantType type)
         => type == TenantType.Gercek ? "T.C. Kimlik No" : "Vergi No";
 
+    public static string TypeLabel(TenantType type)
+        => type == TenantType.Gercek ? "Gerçek" : "Tüzel";
+
+    public static string ProfileTitle(TenantType type)
+        => type == TenantType.Gercek ? "Kişisel Bilgiler" : "Firma Profili";
+
+    public static string InfoCardTitle(TenantType type)
+        => type == TenantType.Gercek ? "Kişi Bilgisi" : "Kurum Bilgisi";
+
     public static string IdentityNoInvalidMessage(TenantType type)
         => type == TenantType.Gercek
             ? $"T.C. Kimlik No {TcknLength} haneli ve geçerli bir kimlik numarası olmalıdır."

@@ -65,7 +65,7 @@ public class AccountController(
                 new CheckTenantInactiveInput(user.TenantId.Value));
             if (tenantInactive)
             {
-                ModelState.AddModelError(string.Empty, "Firmanızın hesabı pasif durumdadır. Lütfen yöneticinizle iletişime geçin.");
+                ModelState.AddModelError(string.Empty, "Kiracı hesabınız pasif durumdadır. Lütfen yöneticinizle iletişime geçin.");
                 await auditService.LogAsync(AuditEventTypes.UserLoginFailed, AuditEntityTypes.ApplicationUser, user.Id,
                     AuditDetails.Serialize(new { reason = "Pasif kiracı" }));
                 return View(model);

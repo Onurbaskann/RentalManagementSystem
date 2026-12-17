@@ -61,7 +61,7 @@ public class TenantUserService(
                 input.ExcludedUserId,
                 input.ExcludedRoleId,
                 ct),
-            "Sistemde en az bir aktif Firma Yetkilisi bulunmalıdır. Bu işlem onaylanamadı.",
+            "Sistemde en az bir aktif Kiracı Yetkilisi bulunmalıdır. Bu işlem onaylanamadı.",
             "TENANT_MANAGER_REQUIRED");
     }
 
@@ -252,7 +252,7 @@ public class TenantUserService(
             "TENANT_INITIAL_INVITATION_REQUIRES_GLOBAL_ACCESS");
         Guard.Forbidden(
             !await currentUserPermissions.HasPermissionAsync(PermissionCatalog.Tenant.InviteInitialRepresentative),
-            "İlk firma yetkilisi daveti gönderme yetkiniz yok.",
+            "İlk kiracı yetkilisi daveti gönderme yetkiniz yok.",
             "TENANT_INITIAL_INVITATION_NOT_PERMITTED");
 
         try
@@ -264,7 +264,7 @@ public class TenantUserService(
             if (tenantManagerRole == null)
             {
                 return new InitialTenantInvitationResultDto(false,
-                    "Firma Yetkilisi rolü tanımlı değil; davet gönderilemedi. Kiracı > Kullanıcılar ekranından tekrar deneyebilirsiniz.");
+                    "Kiracı Yetkilisi rolü tanımlı değil; davet gönderilemedi. Kiracı > Kullanıcılar ekranından tekrar deneyebilirsiniz.");
             }
 
             await invitationService.SendAsync(new SendInvitationInput(

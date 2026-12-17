@@ -155,6 +155,7 @@ public class TenantPanelService(
 
         return new TenantPanelDashboardDto(
             tenant.DisplayName,
+            tenant.Type,
             user.AdSoyad ?? user.Email ?? "Kullanıcı",
             activeLeaseCount,
             chargeData.TotalOutstandingDebt,

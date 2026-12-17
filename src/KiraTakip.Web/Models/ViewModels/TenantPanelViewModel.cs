@@ -3,6 +3,7 @@
 public class TenantPanelViewModel
 {
     public string TenantName { get; set; } = string.Empty;
+    public KiraTakip.Models.Enums.TenantType TenantType { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string UserRole { get; set; } = string.Empty;
     public string DateLabel { get; set; } = string.Empty;
