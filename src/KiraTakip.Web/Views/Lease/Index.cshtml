@@ -105,7 +105,6 @@
                         : $"/Lease/Details/{s.Id.ToHashId()}";
 
                     <tr data-row data-search="@search" data-href="@rowHref"
-                        class="cursor-pointer hover:bg-surface/60 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted-sm">@s.LeaseNo</td>
                         <td>

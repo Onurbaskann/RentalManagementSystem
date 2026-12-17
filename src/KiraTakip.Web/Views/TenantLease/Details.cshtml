@@ -123,8 +123,22 @@
 
         <div class="md:text-right">
             <div class="text-[11.5px] font-semibold text-muted mb-2.5">Alan</div>
-            <div class="font-display text-xl font-bold mb-1">@leaseDetails.SpaceName</div>
-            <div class="text-sm text-muted mb-2.5 tabular-nums">@leaseDetails.SpacePath — @displayedAreaText</div>
+            @if (leaseDetails.IsMultiArea)
+            {
+                <div class="font-display text-xl font-bold mb-1">@ChargeSpaceText.AreaCountLabel(leaseDetails.Areas.Count)</div>
+                <div class="text-sm text-muted mb-2 tabular-nums">Toplam @leaseDetails.TotalRentedArea.M2()</div>
+                <div class="flex flex-col gap-1 mb-2.5 text-xs text-muted tabular-nums">
+                    @foreach (var area in leaseDetails.Areas)
+                    {
+                        <div>@area.SnapshotPath — @area.RentedArea.M2()</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="font-display text-xl font-bold mb-1">@leaseDetails.SpaceName</div>
+                <div class="text-sm text-muted mb-2.5 tabular-nums">@leaseDetails.SpacePath — @displayedAreaText</div>
+            }
             <div>
                 <span class="badge @leaseStatusBadgeClass text-[12.5px] px-3.5 py-1.5">@leaseStatusLabel</span>
                 @if (leaseDetails.IsRentFree)
@@ -294,7 +308,7 @@
             </div>
         </div>
         <div class="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
-            <table class="w-full text-xs">
+            <table class="w-full text-xs" x-data="{ open: {} }">
                 <thead class="bg-surface border-b border-[var(--color-border)]">
                     <tr class="text-slate-500 font-bold text-[10px]">
                         <th class="p-2 px-3 text-left">Açıklama</th>
@@ -308,15 +322,25 @@
                 <tbody class="tabular-nums">
                     @foreach (var k in Model.CurrentLineItems)
                     {
-                        <tr class="border-t border-slate-100 last:border-0 hover:bg-surface/60 transition-colors">
-                            <td class="p-2 px-3 text-slate-600 font-medium">@k.ChargeType.Name</td>
-                            <td class="p-2 px-3 text-slate-400">@(k.CalculationMethod == CalculationMethod.M2 ? "m² Bazlı" : "Sabit")</td>
-                            <td class="p-2 px-3 text-right text-slate-500">@k.UnitValue.Tl()@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                        var multiArea = k.Details.Count > 1;
+                        <tr class="border-t border-slate-100 last:border-0 hover:bg-surface/60 transition-colors @(multiArea ? "cursor-pointer" : "")"
+                            @@click="@(multiArea ? $"open[{k.Id}] = !open[{k.Id}]" : null)">
+                            <td class="p-2 px-3 text-slate-600 font-medium">
+                                <span class="inline-flex items-center gap-1.5">
+                                    @if (multiArea)
+                                    {
+                                        <svg class="text-slate-400 transition-transform duration-200 shrink-0" :class="open[@k.Id] ? 'rotate-180' : ''" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                    }
+                                    <span>@k.ChargeTypeName</span>
+                                </span>
+                            </td>
+                            <td class="p-2 px-3 text-slate-400">@(k.CalculationMethod == null && multiArea ? ChargeSpaceText.AreaCountLabel(k.Details.Count) : k.CalculationMethod == CalculationMethod.M2 ? "m² Bazlı" : "Sabit")</td>
+                            <td class="p-2 px-3 text-right text-slate-500">@(k.UnitValue == null && multiArea ? ChargeSpaceText.AreaCountLabel(k.Details.Count) : k.UnitValue.Tl() + (k.CalculationMethod == CalculationMethod.M2 ? "/m²" : ""))</td>
                             <td class="p-2 px-3 text-right font-semibold text-slate-600">@k.Amount.Tl()</td>
                             <td class="p-2 px-3 text-right text-muted">
                                 @if (k.KdvRate > 0)
                                 {
-                                    <span>@k.KdvRate.Yuzde(0) (@k.KdvAmount.Tl())</span>
+                                    <span>@k.KdvRate.Yuzde(0) (@k.VatAmount.Tl())</span>
                                 }
                                 else
                                 {
@@ -325,13 +349,17 @@
                             </td>
                             <td class="p-2 px-3 text-right font-bold text-slate-700">@k.TotalAmount.Tl()</td>
                         </tr>
+                        @if (multiArea)
+                        {
+                            <partial name="_ChargeLineItemBreakdown" model="(k, 6)" />
+                        }
                     }
                 </tbody>
                 <tfoot class="bg-surface border-t-2 border-[var(--color-border)] tabular-nums">
                     <tr class="font-bold text-[10px] text-slate-500">
                         <td colspan="3" class="p-2 px-3">Toplam</td>
                         <td class="p-2 px-3 text-right text-slate-600">@Model.CurrentLineItems.Sum(k => k.Amount).Tl()</td>
-                        <td class="p-2 px-3 text-right text-muted">@Model.CurrentLineItems.Sum(k => k.KdvAmount).Tl()</td>
+                        <td class="p-2 px-3 text-right text-muted">@Model.CurrentLineItems.Sum(k => k.VatAmount).Tl()</td>
                         <td class="p-2 px-3 text-right text-slate-700">@Model.CurrentLineItems.Sum(k => k.TotalAmount).Tl()</td>
                     </tr>
                 </tfoot>
@@ -399,25 +427,59 @@
 
     <div class="tab-content">
         <div class="card">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <div class="detail-label mb-3">Alan</div>
-                    <div class="flex flex-col gap-2.5">
-                        <div>
-                            <div class="text-xs text-muted">Ad</div>
-                            <div class="text-[15px] font-semibold">@leaseDetails.SpaceName</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-muted">Konum</div>
-                            <div class="text-sm">@leaseDetails.SpacePath</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-muted">Yüzölçüm</div>
-                            <div class="text-[15px] font-semibold tabular-nums">@displayedAreaText</div>
+            @if (leaseDetails.IsMultiArea)
+            {
+                <div class="detail-label mb-3">Alanlar (@ChargeSpaceText.AreaCountLabel(leaseDetails.Areas.Count))</div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ad</th>
+                                <th>Konum</th>
+                                <th class="num">Yüzölçüm</th>
+                            </tr>
+                        </thead>
+                        <tbody class="tabular-nums">
+                            @foreach (var area in leaseDetails.Areas)
+                            {
+                                <tr>
+                                    <td class="font-semibold">@(string.IsNullOrWhiteSpace(area.SnapshotName) ? area.SpaceName : area.SnapshotName)</td>
+                                    <td class="text-sm">@area.SnapshotPath</td>
+                                    <td class="num font-semibold">@area.RentedArea.M2()</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="bg-surface border-t-2 border-[var(--color-border)] tabular-nums">
+                            <tr class="font-bold text-xs">
+                                <td colspan="2" class="p-2.5 px-3">Toplam</td>
+                                <td class="num p-2.5 px-3">@leaseDetails.TotalRentedArea.M2()</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="detail-label mb-3">Alan</div>
+                        <div class="flex flex-col gap-2.5">
+                            <div>
+                                <div class="text-xs text-muted">Ad</div>
+                                <div class="text-[15px] font-semibold">@leaseDetails.SpaceName</div>
+                            </div>
+                            <div>
+                                <div class="text-xs text-muted">Konum</div>
+                                <div class="text-sm">@leaseDetails.SpacePath</div>
+                            </div>
+                            <div>
+                                <div class="text-xs text-muted">Yüzölçüm</div>
+                                <div class="text-[15px] font-semibold tabular-nums">@displayedAreaText</div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            }
         </div>
     </div>
 
@@ -541,7 +603,7 @@
                                             {
                                                 <div class="text-[10px] font-bold text-slate-400 mb-3">Kalem Detayları</div>
                                                 <div class="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
-                                                    <table class="w-full text-xs">
+                                                    <table class="w-full text-xs" x-data="{ open: {} }">
                                                         <thead class="bg-surface border-b border-[var(--color-border)]">
                                                             <tr class="text-slate-500 font-bold text-[10px]">
                                                                 <th class="p-2 px-3 text-left">Açıklama</th>
@@ -554,13 +616,27 @@
                                                         <tbody class="tabular-nums">
                                                             @foreach (var k in t.LineItems.OrderBy(k => k.ChargeTypeSortOrder))
                                                             {
-                                                                <tr class="border-t border-slate-100 last:border-0">
-                                                                    <td class="p-2 px-3 text-slate-600">@k.Description</td>
-                                                                    <td class="p-2 px-3 text-right text-slate-500">@k.UnitValue.Tl()@(k.CalculationMethod == CalculationMethod.M2 ? "/m²" : "")</td>
+                                                                var multiArea = k.Details.Count > 1;
+                                                                <tr class="border-t border-slate-100 last:border-0 @(multiArea ? "cursor-pointer hover:bg-surface/60 transition-colors" : "")"
+                                                                    @@click="@(multiArea ? $"open[{k.Id}] = !open[{k.Id}]" : null)">
+                                                                    <td class="p-2 px-3 text-slate-600">
+                                                                        <span class="inline-flex items-center gap-1.5">
+                                                                            @if (multiArea)
+                                                                            {
+                                                                                <svg class="text-slate-400 transition-transform duration-200 shrink-0" :class="open[@k.Id] ? 'rotate-180' : ''" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                                                            }
+                                                                            <span>@k.Description</span>
+                                                                        </span>
+                                                                    </td>
+                                                                    <td class="p-2 px-3 text-right text-slate-500">@(k.UnitValue == null && multiArea ? ChargeSpaceText.AreaCountLabel(k.Details.Count) : k.UnitValue.Tl() + (k.CalculationMethod == CalculationMethod.M2 ? "/m²" : ""))</td>
                                                                     <td class="p-2 px-3 text-right font-semibold text-slate-600">@k.Amount.Tl()</td>
                                                                     <td class="p-2 px-3 text-right text-muted">@k.VatAmount.Tl()</td>
                                                                     <td class="p-2 px-3 text-right font-bold text-slate-700">@k.TotalAmount.Tl()</td>
                                                                 </tr>
+                                                                @if (multiArea)
+                                                                {
+                                                                    <partial name="_ChargeLineItemBreakdown" model="(k, 5)" />
+                                                                }
                                                             }
                                                         </tbody>
                                                     </table>

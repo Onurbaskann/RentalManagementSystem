@@ -86,7 +86,7 @@
     var invariant = CultureInfo.InvariantCulture;
     var attributesWithValue = Model.Attributes.Where(a => !string.IsNullOrWhiteSpace(Model.AttributeValues.GetValueOrDefault(a.Id))).ToList();
     Func<SpaceTreeNodeDto, Microsoft.AspNetCore.Html.IHtmlContent> listRow = @<tr data-href="/Space/@rootHash?node=@item.Id.ToHashId()"
-        class="cursor-pointer hover:bg-slate-50 transition-colors @(item.IsActive ? string.Empty : "opacity-60")"
+        class="@(item.IsActive ? string.Empty : "opacity-60")"
         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
         <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@item.Code</a></td>
         <td><a href="/Space/@rootHash?node=@item.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@item.Name</a></td>
@@ -639,7 +639,7 @@
                                 var row = tableRows[i];
                                 var d = row.Node;
                                 var tenantLabel = tenantLabels.GetValueOrDefault(d.Id);
-                                <tr data-href="/Space/@rootHash?node=@d.Id.ToHashId()" data-self="@(d.Id == node.Id ? "true" : "false")" data-search="@d.Code @d.Name @tenantLabel" data-occupancy="@SpaceDisplay.OccupancyKey(d)" data-usage="@SpaceDisplay.UsageKey(d.Usage)" data-counted="@(countedIds.Contains(d.Id) ? "true" : "false")" data-active="@(d.IsActive ? "true" : "false")" data-expiring="@(CardFor(d).IsExpiringSoon ? "true" : "false")" x-show="matches(@i.ToString(invariant))" class="cursor-pointer hover:bg-slate-50 transition-colors @(d.IsActive ? string.Empty : "opacity-60")" @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
+                                <tr data-href="/Space/@rootHash?node=@d.Id.ToHashId()" data-self="@(d.Id == node.Id ? "true" : "false")" data-search="@d.Code @d.Name @tenantLabel" data-occupancy="@SpaceDisplay.OccupancyKey(d)" data-usage="@SpaceDisplay.UsageKey(d.Usage)" data-counted="@(countedIds.Contains(d.Id) ? "true" : "false")" data-active="@(d.IsActive ? "true" : "false")" data-expiring="@(CardFor(d).IsExpiringSoon ? "true" : "false")" x-show="matches(@i.ToString(invariant))" class="@(d.IsActive ? string.Empty : "opacity-60")" @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                     <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@d.Code</a></td>
                                     <td><a href="/Space/@rootHash?node=@d.Id.ToHashId()" class="font-semibold text-slate-800 no-underline hover:text-primary">@d.Name</a></td>
                                     <td class="text-xs text-muted">@row.PathLabel</td>
@@ -700,7 +700,7 @@
                                 var leaseHref = lease.Status is LeaseStatus.Draft or LeaseStatus.RevisionRequested
                                     ? $"/Lease/Draft/{lease.Id.ToHashId()}"
                                     : $"/Lease/Details/{lease.Id.ToHashId()}";
-                                <tr data-href="@leaseHref" class="cursor-pointer hover:bg-slate-50 transition-colors"
+                                <tr data-href="@leaseHref"
                                     @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                     <td><a href="@leaseHref" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@lease.LeaseNo</a></td>
                                     <td>
@@ -761,7 +761,7 @@
                         <tbody>
                             @foreach (var reservation in Model.ReservationPage.Items)
                             {
-                                <tr data-href="/Reservation/Details/@reservation.Id.ToHashId()" class="cursor-pointer hover:bg-slate-50 transition-colors"
+                                <tr data-href="/Reservation/Details/@reservation.Id.ToHashId()"
                                     @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                     <td><a href="/Reservation/Details/@reservation.Id.ToHashId()" class="tabular-nums text-[12.5px] font-bold text-primary no-underline hover:underline">@reservation.ReservationNo</a></td>
                                     <td>@(string.IsNullOrWhiteSpace(reservation.Title) ? "-" : reservation.Title)</td>

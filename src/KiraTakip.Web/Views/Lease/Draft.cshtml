@@ -61,13 +61,6 @@
         }
     </div>
 
-    @if (Model.IsMultiSpace)
-    {
-        <uni-alert variant="warning" title="Çok alanlı sözleşme onayı henüz açık değil." class="mb-4">
-            Çok alanlı başvuru kaydedilebilir, revizyona gönderilebilir ve yeniden gönderilebilir; onay sonraki aşamada açılacaktır.
-        </uni-alert>
-    }
-
     @if (missingRequiredTypes.Count > 0)
     {
         <uni-alert variant="danger" title="Onay için eksik zorunlu belgeler" class="mb-4">

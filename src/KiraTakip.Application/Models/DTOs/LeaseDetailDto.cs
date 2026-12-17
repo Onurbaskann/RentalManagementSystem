@@ -12,7 +12,7 @@ public class LeaseDetailDto
     public string? TenantEmail { get; set; }
     public int? TenantCategoryId { get; set; }
     public string? TenantCategoryName { get; set; }
-    public LeaseAreaDto? Area { get; set; }
+    public List<LeaseAreaDto> Areas { get; set; } = [];
     public int? LeaseGroupId { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
@@ -26,6 +26,10 @@ public class LeaseDetailDto
     public int DueDay { get; set; }
     public List<LeaseActivityLogDto> ActivityLog { get; set; } = [];
     public List<LeaseRateDto> LeaseRateOverrides { get; set; } = [];
+
+    public LeaseAreaDto? Area => Areas.FirstOrDefault();
+    public bool IsMultiArea => Areas.Count > 1;
+    public decimal TotalRentedArea => Areas.Sum(area => area.RentedArea);
 
     public int SpaceId => Area?.SpaceId ?? 0;
     public string SpaceName => Area?.SpaceName ?? string.Empty;

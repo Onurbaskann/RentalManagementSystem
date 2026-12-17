@@ -91,7 +91,7 @@ public record ReservationSpaceContextDto(
     bool IsSpaceActive,
     SpaceUsage Usage);
 
-public record ReservationSpaceOptionDto(int Id, string Name, string Path);
+public record ReservationSpaceOptionDto(int Id, string Name, string Path, string NamePath);
 
 public record ReservationTenantOptionDto(int Id, string DisplayName);
 

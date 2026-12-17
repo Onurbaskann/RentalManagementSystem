@@ -205,6 +205,42 @@ public sealed class LeaseAllAreasVisibilityTests(DatabaseFixture fixture) : Scop
     }
 
     [Fact]
+    public async Task SameAreaLeases_MultiAreaLease_ListsLeasesOfEveryAreaExceptItself()
+    {
+        var matrix = await SeedAsync();
+        var multi = await AddLeaseAsync(matrix, matrix.A1.Tenant, [matrix.ChildA1, matrix.RootB]);
+        var onRootB = await AddLeaseAsync(matrix, await AddTenantAsync(), [matrix.RootB]);
+        var onA2 = await AddLeaseAsync(matrix, await AddTenantAsync(), [matrix.ChildA2]);
+
+        var ids = (await LeaseSvc(matrix, matrix.ScopeGlobal()).GetSameAreaLeasesAsync(new GetSameAreaLeasesInput(multi.Lease.Id)))
+            .Select(item => item.Id)
+            .ToList();
+
+        Assert.Contains(matrix.A1.Lease.Id, ids);
+        Assert.Contains(onRootB.Lease.Id, ids);
+        Assert.DoesNotContain(multi.Lease.Id, ids);
+        Assert.DoesNotContain(onA2.Lease.Id, ids);
+    }
+
+    [Fact]
+    public async Task SameAreaLeases_PartialScope_HidesLeasesWithOutOfScopeAreas()
+    {
+        var matrix = await SeedAsync();
+        var multi = await AddLeaseAsync(matrix, matrix.A1.Tenant, [matrix.ChildA1, matrix.RootB]);
+        var sameArea = await AddLeaseAsync(matrix, await AddTenantAsync(), [matrix.ChildA1]);
+        var service = LeaseSvc(matrix, matrix.ScopeA1());
+
+        var ids = (await service.GetSameAreaLeasesAsync(new GetSameAreaLeasesInput(matrix.A1.Lease.Id)))
+            .Select(item => item.Id)
+            .ToList();
+
+        Assert.Contains(sameArea.Lease.Id, ids);
+        Assert.DoesNotContain(multi.Lease.Id, ids);
+        await ScopeAssert.RejectsAsync(
+            () => service.GetSameAreaLeasesAsync(new GetSameAreaLeasesInput(multi.Lease.Id)), ErrorType.Forbidden, "Lease.OutOfScope");
+    }
+
+    [Fact]
     public async Task Lease_FullScopeAndGlobal_SeeLeaseWithAllItsAreas()
     {
         var matrix = await SeedAsync();

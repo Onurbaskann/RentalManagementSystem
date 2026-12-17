@@ -47,7 +47,6 @@
                     var detailsUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Details), controllerName, new { id = tenant.Id.ToHashId() })!;
                     var editUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantController.Edit), controllerName, new { id = tenant.Id.ToHashId() })!;
                     <tr data-href="@detailsUrl"
-                        class="cursor-pointer hover:bg-slate-50 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted text-xs">@tenant.TenantNo</td>
                         <td>

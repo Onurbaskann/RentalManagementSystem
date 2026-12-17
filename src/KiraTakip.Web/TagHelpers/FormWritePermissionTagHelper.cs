@@ -41,7 +41,7 @@ public class FormWritePermissionTagHelper : TagHelper
             "Bu kaydı görüntüleyebilirsiniz ancak değiştiremezsiniz." +
             "</div>";
 
-        output.PreContent.AppendHtml("<fieldset disabled style=\"border:none;padding:0;margin:0;\">" + banner);
+        output.PreContent.AppendHtml("<fieldset disabled class=\"uni-readonly-fieldset\">" + banner);
         output.PostContent.AppendHtml("</fieldset>");
     }
 }

@@ -120,11 +120,15 @@
                                         <span class="text-muted shrink-0 ml-2">@spaceOccupancy.OccupiedSpaceCount dolu / @spaceOccupancy.RentableSpaceCount kiralanabilir alan</span>
                                     </div>
                                     <div class="h-1.5 rounded-full overflow-hidden bg-slate-100 flex">
-                                        <div class="h-full bg-emerald-500" style="width:@RootPercentage(spaceOccupancy.OccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
-                                        <div class="h-full bg-amber-400" style="width:@RootPercentage(spaceOccupancy.PartiallyOccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
-                                        <div class="h-full bg-sky-400" style="width:@RootPercentage(spaceOccupancy.PreAllocatedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-chart-1" style="width:@RootPercentage(spaceOccupancy.OccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-chart-2" style="width:@RootPercentage(spaceOccupancy.PartiallyOccupiedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        <div class="h-full bg-chart-3" style="width:@RootPercentage(spaceOccupancy.PreAllocatedSpaceCount).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
                                     </div>
-                                    <div class="text-[10px] text-muted mt-1">@spaceOccupancy.EmptySpaceCount boş · @spaceOccupancy.PreAllocatedSpaceCount ön tahsisli · @spaceOccupancy.PartiallyOccupiedSpaceCount kısmen dolu</div>
+                                    <div class="text-[10px] text-muted mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                                        <span>@spaceOccupancy.EmptySpaceCount boş</span>
+                                        <span>@spaceOccupancy.PreAllocatedSpaceCount ön tahsisli</span>
+                                        <span>@spaceOccupancy.PartiallyOccupiedSpaceCount kısmen dolu</span>
+                                    </div>
                                 </div>
                             }
                         </div>
@@ -158,34 +162,28 @@
         @if (hasPaymentAccess)
         {
             var initialTrend = Model.RevenueTrendAll.Months6.FirstOrDefault();
-        <div class="card lg:col-span-2" x-data="{ kiraKaynak: 'tumu', kiraZaman: 'ay6' }">
+            var kiraKaynakTabs = new List<KiraTakip.Web.Models.Uni.UniFilterTab>
+            {
+                new("tumu", "Tümü"),
+                new("sozlesme", "Sözleşme"),
+                new("manuel", "Manuel"),
+                new("rezervasyon", "Rezervasyon")
+            };
+            var kiraZamanTabs = new List<KiraTakip.Web.Models.Uni.UniFilterTab>
+            {
+                new("ay3", "3 Ay"),
+                new("ay6", "6 Ay"),
+                new("yil1", "1 Yıl")
+            };
+        <div class="card lg:col-span-2"
+             x-data="{ kiraKaynak: 'tumu', kiraZaman: 'ay6' }"
+             x-init="$watch('kiraKaynak', () => renderKiraTrend(kiraKaynak, kiraZaman)); $watch('kiraZaman', () => renderKiraTrend(kiraKaynak, kiraZaman))">
             <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
                 <div class="stat-rail-label mb-0">Tahakkuk & Tahsilat</div>
-                <div class="flex gap-1 bg-slate-100 rounded-lg p-0.5 flex-wrap justify-end">
-                    <button type="button" @@click="kiraKaynak = 'tumu'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                            :class="kiraKaynak === 'tumu' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
-                            class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Tümü</button>
-                    <button type="button" @@click="kiraKaynak = 'sozlesme'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                            :class="kiraKaynak === 'sozlesme' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
-                            class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Sözleşme</button>
-                    <button type="button" @@click="kiraKaynak = 'manuel'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                            :class="kiraKaynak === 'manuel' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
-                            class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Manuel</button>
-                    <button type="button" @@click="kiraKaynak = 'rezervasyon'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                            :class="kiraKaynak === 'rezervasyon' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'"
-                            class="text-[11px] font-semibold px-2.5 py-1 rounded-md transition-all">Rezervasyon</button>
-                </div>
+                <uni-filter-tabs items="kiraKaynakTabs" alpine-model="kiraKaynak" aria-label="Gelir kaynağı" />
             </div>
-            <div class="flex items-center gap-3 mb-3">
-                <button type="button" @@click="kiraZaman = 'ay3'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                        :class="kiraZaman === 'ay3' ? 'text-primary font-bold' : 'text-muted font-medium'"
-                        class="text-[11px] transition-colors">3 Ay</button>
-                <button type="button" @@click="kiraZaman = 'ay6'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                        :class="kiraZaman === 'ay6' ? 'text-primary font-bold' : 'text-muted font-medium'"
-                        class="text-[11px] transition-colors">6 Ay</button>
-                <button type="button" @@click="kiraZaman = 'yil1'; renderKiraTrend(kiraKaynak, kiraZaman)"
-                        :class="kiraZaman === 'yil1' ? 'text-primary font-bold' : 'text-muted font-medium'"
-                        class="text-[11px] transition-colors">1 Yıl</button>
+            <div class="mb-3">
+                <uni-filter-tabs items="kiraZamanTabs" alpine-model="kiraZaman" aria-label="Zaman aralığı" />
             </div>
 
             <div class="stat-rail-value" id="kira-trend-value"
@@ -313,7 +311,7 @@
         @if (Model.ChargeTypeRevenueBreakdown.Any())
         {
             <div id="chart-gelir-kirilim"></div>
-            var breakdownColorClasses = new[] { "bg-emerald-500", "bg-amber-500", "bg-sky-500", "bg-violet-500", "bg-rose-500", "bg-slate-400" };
+            var breakdownColorClasses = new[] { "bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5", "bg-chart-6" };
             var breakdownTotal = Model.ChargeTypeRevenueBreakdown.Sum(item => item.TotalCollected);
             var breakdownPages = Model.ChargeTypeRevenueBreakdown
                 .Select((item, index) => (item, index))
@@ -353,7 +351,7 @@
         }
         else
         {
-            <div class="text-center py-10 text-slate-400 text-sm">Henüz tahsilat verisi yok</div>
+            <uni-empty-state compact="true" message="Henüz tahsilat verisi yok" />
         }
     </div>
     }
@@ -369,19 +367,19 @@
             <div id="chart-doluluk"></div>
             <div class="mt-4 space-y-2">
                 <div class="flex items-center justify-between">
-                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>Dolu</span>
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-chart-1 inline-block"></span>Dolu</span>
                     <span class="text-sm font-semibold tabular-nums">@Model.OccupiedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.OccupiedSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between">
-                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>Kısmen dolu</span>
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-chart-2 inline-block"></span>Kısmen dolu</span>
                     <span class="text-sm font-semibold tabular-nums">@Model.PartiallyOccupiedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.PartiallyOccupiedSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between">
-                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>Ön tahsisli</span>
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-chart-3 inline-block"></span>Ön tahsisli</span>
                     <span class="text-sm font-semibold tabular-nums">@Model.PreAllocatedSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.PreAllocatedSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between">
-                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>Boş</span>
+                    <span class="flex items-center gap-2 text-xs text-slate-600"><span class="w-2 h-2 rounded-full bg-chart-6 inline-block"></span>Boş</span>
                     <span class="text-sm font-semibold tabular-nums">@Model.VacantSpaces <span class="text-xs font-normal text-muted">%@OccupancyPercentage(Model.VacantSpaces).ToString("F0")</span></span>
                 </div>
                 <div class="flex items-center justify-between border-t border-[var(--color-border)] pt-2">
@@ -392,7 +390,7 @@
         }
         else
         {
-            <div class="text-center py-10 text-slate-400 text-sm">Henüz kiralanabilir alan yok</div>
+            <uni-empty-state compact="true" message="Henüz kiralanabilir alan yok" />
         }
     </div>
     }
@@ -429,7 +427,7 @@
         <div x-show="gelirSekme === 'tenant'">
         @if (!Model.TopRevenueTenants.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Henüz tahsilat verisi yok</div>
+            <uni-empty-state compact="true" message="Henüz tahsilat verisi yok" />
         }
         else
         {
@@ -463,7 +461,7 @@
         <div x-show="gelirSekme === 'property'" x-cloak>
         @if (!Model.TopRevenueRootSpaces.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Henüz tahsilat verisi yok</div>
+            <uni-empty-state compact="true" message="Henüz tahsilat verisi yok" />
         }
         else
         {
@@ -497,7 +495,7 @@
         <div x-show="gelirSekme === 'store'" x-cloak>
         @if (!Model.TopRevenueStores.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Henüz mağaza tahsilatı yok</div>
+            <uni-empty-state compact="true" message="Henüz mağaza tahsilatı yok" />
         }
         else
         {
@@ -531,7 +529,7 @@
         <div x-show="gelirSekme === 'risk'" x-cloak>
         @if (!Model.RiskyTenants.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Riskli kiracı yok</div>
+            <uni-empty-state compact="true" message="Riskli kiracı yok" />
         }
         else
         {
@@ -602,7 +600,7 @@
         }
         @if (!Model.ExpiringLeases.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Yakında dolacak sözleşme yok</div>
+            <uni-empty-state compact="true" message="Yakında dolacak sözleşme yok" />
         }
         else
         {
@@ -637,7 +635,7 @@
         </div>
         @if (!Model.VacantSpaceSummaries.Any())
         {
-            <div class="text-center py-8 text-slate-400 text-sm">Boş kiralanabilir alan yok</div>
+            <uni-empty-state compact="true" message="Boş kiralanabilir alan yok" />
         }
         else
         {
@@ -805,6 +803,10 @@
                 }
             }
 
+            var cssVar = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
+            var cardColor = cssVar('--color-card');
+            var mutedTextColor = cssVar('--color-text-muted');
+
             var kiraTrendEl = document.querySelector('#chart-kira-trend');
             if (kiraTrendEl) {
                 var initialCombo = kiraTrendData.tumu.ay6;
@@ -817,13 +819,13 @@
                     colors: [brandColor('teal'), brandColor('success')],
                     stroke: { width: 2, curve: 'smooth' },
                     fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.3, opacityTo: 0, stops: [0, 90, 100] } },
-                    markers: { size: 3, colors: [brandColor('teal'), brandColor('success')], strokeColors: '#fff', strokeWidth: 2 },
+                    markers: { size: 3, colors: [brandColor('teal'), brandColor('success')], strokeColors: cardColor, strokeWidth: 2 },
                     dataLabels: { enabled: false },
                     legend: { show: false },
                     grid: { show: false, padding: { left: 8, right: 8, top: 4, bottom: 0 } },
                     xaxis: {
                         categories: initialCombo.aylar,
-                        labels: { style: { fontSize: '10px', colors: '#94a3b8' } },
+                        labels: { style: { fontSize: '10px', colors: mutedTextColor } },
                         axisBorder: { show: false },
                         axisTicks: { show: false }
                     },
@@ -864,7 +866,14 @@
                         chart: { type: 'donut', height: 200, animations: { enabled: true, speed: 600 } },
                         series: kirilimData,
                         labels: kirilimLabels,
-                        colors: ['#10b981', '#f59e0b', '#0ea5e9', '#8b5cf6', '#f43f5e', '#94a3b8'],
+                        colors: [
+                            brandColor('chart-1'),
+                            brandColor('chart-2'),
+                            brandColor('chart-3'),
+                            brandColor('chart-4'),
+                            brandColor('chart-5'),
+                            brandColor('chart-6')
+                        ],
                         plotOptions: {
                             pie: {
                                 donut: {
@@ -884,7 +893,7 @@
                         },
                         dataLabels: { enabled: false },
                         legend: { show: false },
-                        stroke: { width: 2, colors: ['#fff'] },
+                        stroke: { width: 2, colors: [cardColor] },
                         tooltip: { y: { formatter: function (v) { return v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; } } }
                     }).render();
                 }
@@ -901,7 +910,12 @@
                         chart: { type: 'donut', height: 200, animations: { enabled: true, speed: 600 } },
                         series: dolulukData,
                         labels: dolulukLabels,
-                        colors: ['#10b981', '#fbbf24', '#38bdf8', '#94a3b8'],
+                        colors: [
+                            brandColor('chart-1'),
+                            brandColor('chart-2'),
+                            brandColor('chart-3'),
+                            brandColor('chart-6')
+                        ],
                         plotOptions: {
                             pie: {
                                 donut: {
@@ -921,7 +935,7 @@
                         },
                         dataLabels: { enabled: false },
                         legend: { show: false },
-                        stroke: { width: 2, colors: ['#fff'] },
+                        stroke: { width: 2, colors: [cardColor] },
                         tooltip: { y: { formatter: function (v) { return v + ' alan'; } } }
                     }).render();
                 }

@@ -19,6 +19,14 @@
     --rgb-on-brand:       255 255 255;
     --rgb-surface:        244 245 249;
 
+    /* Chart categorical channels */
+    --rgb-chart-1:        16 185 129;
+    --rgb-chart-2:        245 158 11;
+    --rgb-chart-3:        14 165 233;
+    --rgb-chart-4:        139 92 246;
+    --rgb-chart-5:        244 63 94;
+    --rgb-chart-6:        148 163 184;
+
     /* Brand */
     --color-navy:        rgb(var(--rgb-navy));
     --color-navy-dark:   rgb(var(--rgb-navy-dark));
@@ -46,6 +54,14 @@
     --color-warning-strong: rgb(var(--rgb-warning-strong));
     --color-danger:         rgb(var(--rgb-danger));
     --color-info:           rgb(var(--rgb-info));
+
+    /* Chart categorical colors */
+    --color-chart-1:        rgb(var(--rgb-chart-1));
+    --color-chart-2:        rgb(var(--rgb-chart-2));
+    --color-chart-3:        rgb(var(--rgb-chart-3));
+    --color-chart-4:        rgb(var(--rgb-chart-4));
+    --color-chart-5:        rgb(var(--rgb-chart-5));
+    --color-chart-6:        rgb(var(--rgb-chart-6));
 
     /* Radius hierarchy: kart/tablo 8px, kontrol 5px, badge pill */
     --radius-card:    8px;

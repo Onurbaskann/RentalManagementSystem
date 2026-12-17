@@ -9,6 +9,7 @@ public class ReservationListItemDto
     public int SpaceId { get; set; }
     public string SpaceName { get; set; } = string.Empty;
     public string SpacePath { get; set; } = string.Empty;
+    public string SpaceNamePath { get; set; } = string.Empty;
     public int TenantId { get; set; }
     public string TenantDisplayName { get; set; } = string.Empty;
     public int? ChargeId { get; set; }

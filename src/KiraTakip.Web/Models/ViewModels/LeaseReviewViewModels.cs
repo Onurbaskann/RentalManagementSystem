@@ -73,7 +73,6 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public bool IsGrouped => GroupId.HasValue;
     public List<LeaseSpaceOptionDto> SelectedSpaces { get; set; } = [];
     public List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; } = [];
-    public bool IsMultiSpace => Areas.Count > 1;
     public List<TenantListItemDto> Tenants { get; set; } = [];
     public List<LeaseLineItemInputDto> LeaseLineItems { get; set; } = [];
     public IReadOnlyList<LeaseReviewHistoryDto> ReviewHistory { get; set; } = [];

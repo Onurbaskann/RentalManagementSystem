@@ -22,7 +22,7 @@ public record GetTenantLeaseDetailsInput(
     int LeaseId,
     int TenantId);
 public record GetLeasesByTenantInput(int TenantId);
-public record GetLeasesBySpaceInput(int SpaceId);
+public record GetSameAreaLeasesInput(int LeaseId);
 public record GetSpaceLeasesPageInput(int SpaceId, TableQuery Query);
 public record GetSpaceLeaseCountInput(int SpaceId);
 public record GetSpaceLeaseSummariesInput(IReadOnlyCollection<int> SpaceIds);

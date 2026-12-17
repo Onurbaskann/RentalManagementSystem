@@ -785,9 +785,11 @@ public class LeaseService(
         return result;
     }
 
-    public async Task<List<LeaseListItemDto>> GetBySpaceAsync(GetLeasesBySpaceInput input)
+    public async Task<List<LeaseListItemDto>> GetSameAreaLeasesAsync(GetSameAreaLeasesInput input)
     {
-        var list = await leaseRepository.GetBySpaceIdAsync(input.SpaceId);
+        var lease = await GetDetailsAsync(new GetLeaseDetailsInput(input.LeaseId));
+        var spaceIds = lease.Areas.Select(area => area.SpaceId).Distinct().ToList();
+        var list = await leaseRepository.GetBySpaceIdsAsync(spaceIds, input.LeaseId, scopeReader.SpaceScope);
         await PopulateMonthlyAmountsAsync(list);
 
         return list;

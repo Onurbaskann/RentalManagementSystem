@@ -4,6 +4,7 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Common;
 using KiraTakip.Repositories.Interfaces.Reservations;
+using KiraTakip.Repositories.Spaces;
 using Microsoft.EntityFrameworkCore;
 using KiraTakip.Models.Dtos.Reservation;
 
@@ -18,7 +19,7 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
 
         query = ApplyScope(query, scope);
 
-        return await ProjectList(query).ToListAsync();
+        return await FillSpaceNamePathsAsync(await ProjectList(query).ToListAsync());
     }
 
     public async Task<PagedResult<ReservationListItemDto>> GetPagedListAsync(
@@ -54,10 +55,10 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
                 reservation.Status != ReservationStatus.Cancelled)
         };
 
-        return await GetPagedResultAsync(
+        return await FillSpaceNamePathsAsync(await GetPagedResultAsync(
             query,
             ProjectList(query),
-            tableQuery);
+            tableQuery));
     }
 
     private IQueryable<Reservation> SubtreeQuery(string spacePath, SpaceAccessScope scope)
@@ -71,7 +72,7 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
         SpaceAccessScope scope)
     {
         var query = SubtreeQuery(spacePath, scope);
-        return await GetPagedResultAsync(query, ProjectList(query), tableQuery);
+        return await FillSpaceNamePathsAsync(await GetPagedResultAsync(query, ProjectList(query), tableQuery));
     }
 
     public Task<int> CountSubtreeAsync(string spacePath, SpaceAccessScope scope)
@@ -99,7 +100,7 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
 
         query = ApplyScope(query, scope);
 
-        return await ProjectList(query).ToListAsync();
+        return await FillSpaceNamePathsAsync(await ProjectList(query).ToListAsync());
     }
 
     public async Task<PagedResult<ReservationListItemDto>> GetTenantPagedListAsync(
@@ -119,10 +120,10 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
                 EF.Functions.Like(reservation.Space.Name, $"%{search}%"));
         }
 
-        return await GetPagedResultAsync(
+        return await FillSpaceNamePathsAsync(await GetPagedResultAsync(
             query,
             ProjectList(query),
-            tableQuery);
+            tableQuery));
     }
 
     private IQueryable<ReservationListItemDto> ProjectList(
@@ -172,7 +173,7 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
 
     public async Task<ReservationListItemDto?> GetByIdAsync(int id)
     {
-        return await _dbSet.AsNoTracking()
+        var item = await _dbSet.AsNoTracking()
             .Where(r => r.Id == id)
             .Select(r => new ReservationListItemDto
             {
@@ -216,6 +217,37 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
                 RowVersion = r.RowVersion
             })
             .FirstOrDefaultAsync();
+        if (item != null)
+            await FillSpaceNamePathsAsync([item]);
+        return item;
+    }
+
+    private async Task<List<ReservationListItemDto>> FillSpaceNamePathsAsync(List<ReservationListItemDto> items)
+    {
+        var names = await SpaceNamePaths.LoadAncestorNamesAsync(_ctx, items.Select(item => item.SpacePath));
+        foreach (var item in items)
+            item.SpaceNamePath = SpaceNamePaths.Build(item.SpacePath, item.SpaceName, names);
+        return items;
+    }
+
+    private async Task<PagedResult<ReservationListItemDto>> FillSpaceNamePathsAsync(
+        PagedResult<ReservationListItemDto> page)
+    {
+        await FillSpaceNamePathsAsync(page.Items);
+        return page;
+    }
+
+    private async Task<List<ReservationSpaceOptionDto>> ToSpaceOptionsAsync(IQueryable<Space> spaces)
+    {
+        var rows = await spaces
+            .OrderBy(space => space.Path)
+            .Select(space => new { space.Id, space.Name, space.Path })
+            .ToListAsync();
+        var names = await SpaceNamePaths.LoadAncestorNamesAsync(_ctx, rows.Select(row => row.Path));
+        return rows
+            .Select(row => new ReservationSpaceOptionDto(
+                row.Id, row.Name, row.Path, SpaceNamePaths.Build(row.Path, row.Name, names)))
+            .ToList();
     }
 
     public Task<Reservation?> GetForOperationAsync(int id)
@@ -364,23 +396,17 @@ public class ReservationRepository(ApplicationDbContext ctx) : RepositoryBase<Re
     public Task<List<ReservationSpaceOptionDto>> GetReservableSpacesAsync(SpaceAccessScope scope)
     {
         var roots = scope.RootPaths.ToList();
-        return _ctx.Spaces.AsNoTracking()
+        return ToSpaceOptionsAsync(_ctx.Spaces.AsNoTracking()
             .Where(space => space.IsActive && space.Usage == SpaceUsage.Reservable)
-            .Where(space => scope.HasGlobalAccess || roots.Any(path => space.Path.StartsWith(path)))
-            .OrderBy(space => space.Path)
-            .Select(space => new ReservationSpaceOptionDto(space.Id, space.Name, space.Path))
-            .ToListAsync();
+            .Where(space => scope.HasGlobalAccess || roots.Any(path => space.Path.StartsWith(path))));
     }
 
     public Task<List<ReservationSpaceOptionDto>> GetActiveSpaceOptionsAsync(SpaceAccessScope scope)
     {
         var roots = scope.RootPaths.ToList();
-        return _ctx.Spaces.AsNoTracking()
+        return ToSpaceOptionsAsync(_ctx.Spaces.AsNoTracking()
             .Where(space => space.IsActive)
-            .Where(space => scope.HasGlobalAccess || roots.Any(path => space.Path.StartsWith(path)))
-            .OrderBy(space => space.Path)
-            .Select(space => new ReservationSpaceOptionDto(space.Id, space.Name, space.Path))
-            .ToListAsync();
+            .Where(space => scope.HasGlobalAccess || roots.Any(path => space.Path.StartsWith(path))));
     }
 
     private static IQueryable<Reservation> ApplyScope(IQueryable<Reservation> query, SpaceAccessScope scope)

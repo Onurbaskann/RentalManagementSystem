@@ -4,7 +4,7 @@
     ViewData["Title"] = "Rezervasyonu Düzenle";
     var detailsUrl = $"/Reservation/Details/{Model.Id.ToHashId()}";
     var spaceTreeItems = Model.Spaces
-        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, b.Name))
+        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, b.NamePath))
         .ToList();
     var tenantOptions = Model.Tenants
         .Select(t => new UniOption(t.Id.ToString(), t.DisplayName))
@@ -22,6 +22,7 @@
         <input asp-for="Id" type="hidden" />
         <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
 
+        <div x-data="rezervasyonEditForm()" x-init="init()" @@datechanged="onPickerChanged($event)">
         @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
         {
             <div asp-validation-summary="ModelOnly" class="uni-alert uni-alert-danger mb-5"></div>
@@ -29,7 +30,8 @@
 
         <div class="card mb-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="form-group">
+                <div class="form-group"
+                     x-on:change="if ($event.target.name === 'SpaceId') birimSecildi($event)">
                     <label asp-for="SpaceId" class="form-label">Alan <span class="text-danger">*</span></label>
                     <uni-space-tree-select name="SpaceId"
                                            id="SpaceId"
@@ -71,6 +73,51 @@
                     <span asp-validation-for="EndDate" class="form-error"></span>
                 </div>
             </div>
+
+            <template x-if="hesapSonucu">
+                <div class="bg-surface border border-[var(--color-border)] rounded-lg p-3.5 mt-4">
+                    <div class="text-[11px] font-bold text-muted mb-2.5">Ücret Önizlemesi</div>
+                    <div class="grid grid-cols-3 gap-3 mb-2.5 tabular-nums">
+                        <div>
+                            <div class="text-[10px] text-muted">Toplam Süre</div>
+                            <div class="font-semibold" x-text="hesapSonucu.totalDurationMinutes + ' dk'"></div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-muted">Ücretsiz Süre</div>
+                            <div class="font-semibold text-success" x-text="hesapSonucu.freeDurationMinutes + ' dk'"></div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-muted">Ücretli Süre</div>
+                            <div class="font-semibold" x-text="hesapSonucu.paidDurationMinutes + ' dk'"></div>
+                        </div>
+                    </div>
+                    <template x-if="hesapSonucu.rateAmount > 0">
+                        <div class="tabular-nums">
+                            <div class="flex justify-between text-[13px] mb-1">
+                                <span class="text-muted">Ücret (<span x-text="hesapSonucu.paidPeriodCount"></span> periyot × <span x-text="hesapSonucu.unitRate.toLocaleString('tr-TR', {minimumFractionDigits:2})"></span> ₺)</span>
+                                <span x-text="hesapSonucu.rateAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                            </div>
+                            <div class="flex justify-between text-[13px] mb-1.5">
+                                <span class="text-muted">KDV (%<span x-text="hesapSonucu.vatRate"></span>)</span>
+                                <span x-text="hesapSonucu.vatAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                            </div>
+                            <div class="flex justify-between text-[15px] font-bold border-t border-[var(--color-border)] pt-2 mt-1">
+                                <span>Toplam</span>
+                                <span class="text-primary" x-text="hesapSonucu.totalAmount.toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺'"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <template x-if="hesapSonucu.rateAmount === 0">
+                        <div class="text-sm font-semibold text-success text-center py-1 inline-flex items-center justify-center gap-1.5 w-full">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                            Ücretsiz kullanım — süre sınırı aşılmıyor
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template x-if="hataMessaji">
+                <div class="uni-alert uni-alert-warning mt-3" x-text="hataMessaji"></div>
+            </template>
         </div>
 
         <div class="card mb-4">
@@ -118,5 +165,71 @@
         <uni-form-actions cancel-url="@detailsUrl"
                           submit-text="Kaydet"
                           permission="@PermissionCatalog.Reservation.Edit" />
+        </div>
     </form>
 </div>
+
+@section Scripts {
+<script>
+const reservationCalculateUrl = '@Url.Action(
+    nameof(KiraTakip.Web.Controllers.ReservationController.Calculate),
+    "Reservation")';
+
+function rezervasyonEditForm() {
+    return {
+        spaceId: @(Model.SpaceId.HasValue && Model.SpaceId.Value > 0 ? Model.SpaceId.Value.ToString() : "0"),
+        baslangic: '@Model.StartDate.ToString("yyyy-MM-ddTHH:mm")',
+        bitis: '@Model.EndDate.ToString("yyyy-MM-ddTHH:mm")',
+        hesapSonucu: null,
+        hataMessaji: null,
+        _timer: null,
+
+        birimSecildi(e) {
+            this.spaceId = parseInt(e.target.value) || 0;
+            this.hesapla();
+        },
+
+        onPickerChanged(e) {
+            if (e.detail.field === 'baslangic') this.baslangic = e.detail.value;
+            else if (e.detail.field === 'bitis') this.bitis = e.detail.value;
+            this.hesapla();
+        },
+
+        hesapla() {
+            clearTimeout(this._timer);
+            if (!this.spaceId || !this.baslangic || !this.bitis) {
+                this.hesapSonucu = null;
+                this.hataMessaji = null;
+                return;
+            }
+            this._timer = setTimeout(() => this._fetchHesap(), 400);
+        },
+
+        async _fetchHesap() {
+            try {
+                const r = await fetch(`${reservationCalculateUrl}?spaceId=${this.spaceId}&start=${encodeURIComponent(this.baslangic)}&end=${encodeURIComponent(this.bitis)}`);
+                if (!r.ok) {
+                    this.hesapSonucu = null;
+                    this.hataMessaji = 'Ücret önizlemesi hesaplanamadı.';
+                    return;
+                }
+                const d = await r.json();
+                if (d.errorMessage) {
+                    this.hataMessaji = d.errorMessage;
+                    this.hesapSonucu = d.hasRateRule ? d : null;
+                } else {
+                    this.hataMessaji = null;
+                    this.hesapSonucu = d;
+                }
+            } catch {
+                this.hesapSonucu = null;
+            }
+        },
+
+        init() {
+            this.hesapla();
+        }
+    };
+}
+</script>
+}

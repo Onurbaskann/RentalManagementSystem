@@ -28,7 +28,7 @@ public record ChargeIndexOptionsDto(
     int CancelledCount);
 
 public record GetCurrentLeaseChargeInput(int LeaseId, DateTime Today);
-public record CurrentLeaseChargeDto(DateTime? Period, List<ChargeLineItem> LineItems);
+public record CurrentLeaseChargeDto(DateTime? Period, List<ChargeLineItemDto> LineItems);
 public record GetTenantLeaseChargeDataInput(
     int TenantId,
     int LeaseId,

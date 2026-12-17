@@ -287,7 +287,6 @@
                         };
                         var paymentDetailsUrl = $"/Payment/Details/{payment.Id.ToHashId()}";
                         <tr data-href="@paymentDetailsUrl"
-                            class="cursor-pointer hover:bg-slate-50 transition-colors"
                             @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                             <td class="font-semibold tabular-nums"><a href="@paymentDetailsUrl" class="cell-link">@payment.PaymentDate.Tarih()</a></td>
                             <td class="text-[13px]">

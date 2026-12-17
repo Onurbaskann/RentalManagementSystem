@@ -69,7 +69,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                               PendingAmount = k.Allocations
                                   .Where(o => o.Status == PaymentStatus.PendingApproval)
                                   .Sum(o => (decimal?)o.Amount) ?? 0m,
-                              SourceType = k.SourceType
+                              SourceType = k.SourceType,
+                              Details = k.Details
+                                  .OrderBy(detail => detail.LeaseAreaId)
+                                  .Select(detail => new ChargeLineItemDetailDto
+                                  {
+                                      Id = detail.Id,
+                                      LeaseAreaId = detail.LeaseAreaId,
+                                      SpaceName = detail.LeaseArea.SnapshotName,
+                                      SpacePath = detail.LeaseArea.SnapshotPath,
+                                      CalculationMethod = detail.CalculationMethod,
+                                      UnitValue = detail.UnitValue,
+                                      Multiplier = detail.Multiplier,
+                                      KdvRate = detail.KdvRate,
+                                      Amount = detail.Amount,
+                                      VatAmount = detail.KdvAmount
+                                  }).ToList()
                           }).ToList()
                       })
                       .ToListAsync());
@@ -192,7 +207,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                        PendingAmount = k.Allocations
                                            .Where(o => o.Status == PaymentStatus.PendingApproval)
                                            .Sum(o => (decimal?)o.Amount) ?? 0m,
-                                       SourceType = k.SourceType
+                                       SourceType = k.SourceType,
+                                       Details = k.Details
+                                           .OrderBy(detail => detail.LeaseAreaId)
+                                           .Select(detail => new ChargeLineItemDetailDto
+                                           {
+                                               Id = detail.Id,
+                                               LeaseAreaId = detail.LeaseAreaId,
+                                               SpaceName = detail.LeaseArea.SnapshotName,
+                                               SpacePath = detail.LeaseArea.SnapshotPath,
+                                               CalculationMethod = detail.CalculationMethod,
+                                               UnitValue = detail.UnitValue,
+                                               Multiplier = detail.Multiplier,
+                                               KdvRate = detail.KdvRate,
+                                               Amount = detail.Amount,
+                                               VatAmount = detail.KdvAmount
+                                           }).ToList()
                                    }).ToList()
                                });
 
@@ -308,7 +338,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     PendingAmount = lineItem.Allocations
                         .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
                         .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
-                    SourceType = lineItem.SourceType
+                    SourceType = lineItem.SourceType,
+                    Details = lineItem.Details
+                        .OrderBy(detail => detail.LeaseAreaId)
+                        .Select(detail => new ChargeLineItemDetailDto
+                        {
+                            Id = detail.Id,
+                            LeaseAreaId = detail.LeaseAreaId,
+                            SpaceName = detail.LeaseArea.SnapshotName,
+                            SpacePath = detail.LeaseArea.SnapshotPath,
+                            CalculationMethod = detail.CalculationMethod,
+                            UnitValue = detail.UnitValue,
+                            Multiplier = detail.Multiplier,
+                            KdvRate = detail.KdvRate,
+                            Amount = detail.Amount,
+                            VatAmount = detail.KdvAmount
+                        }).ToList()
                 }).ToList()
             });
 
@@ -614,21 +659,61 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
     {
         var charge = await _dbSet
             .AsNoTracking()
-            .Include(item => item.LineItems)
-                .ThenInclude(lineItem => lineItem.ChargeType)
             .Where(item => item.LeaseId == input.LeaseId
                 && item.Status != ChargeStatus.Cancelled
                 && item.PeriodStart <= input.Today)
             .OrderByDescending(item => item.PeriodStart)
+            .Select(item => new { item.Id, item.PeriodStart })
             .FirstOrDefaultAsync();
 
-        var lineItems = charge?.LineItems
-            .Where(lineItem => lineItem.ChargeType.Behavior == ChargeTypeBehavior.MonthlyFixed)
-            .OrderBy(lineItem => lineItem.ChargeType.SortOrder)
-            .ToList() ?? [];
-
-        return new CurrentLeaseChargeDto(charge?.PeriodStart, lineItems);
+        return charge == null
+            ? new CurrentLeaseChargeDto(null, [])
+            : new CurrentLeaseChargeDto(charge.PeriodStart, await GetMonthlyFixedLineItemsAsync(charge.Id));
     }
+
+    private Task<List<ChargeLineItemDto>> GetMonthlyFixedLineItemsAsync(int chargeId)
+        => _ctx.ChargeLineItems
+            .AsNoTracking()
+            .Where(lineItem => lineItem.ChargeId == chargeId
+                && lineItem.ChargeType.Behavior == ChargeTypeBehavior.MonthlyFixed)
+            .OrderBy(lineItem => lineItem.ChargeType.SortOrder)
+            .Select(lineItem => new ChargeLineItemDto
+            {
+                Id = lineItem.Id,
+                ChargeTypeId = lineItem.ChargeTypeId,
+                ChargeTypeCode = lineItem.ChargeType.Code,
+                ChargeTypeSortOrder = lineItem.ChargeType.SortOrder,
+                ChargeTypeName = lineItem.ChargeType.Name,
+                Description = lineItem.Description,
+                CalculationMethod = lineItem.CalculationMethod,
+                UnitValue = lineItem.UnitValue,
+                Multiplier = lineItem.Multiplier,
+                Amount = lineItem.Amount,
+                KdvRate = lineItem.KdvRate,
+                VatAmount = lineItem.KdvAmount,
+                TotalAmount = lineItem.TotalAmount,
+                PaidAmount = lineItem.PaidAmount,
+                PendingAmount = lineItem.Allocations
+                    .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
+                    .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
+                SourceType = lineItem.SourceType,
+                Details = lineItem.Details
+                    .OrderBy(detail => detail.LeaseAreaId)
+                    .Select(detail => new ChargeLineItemDetailDto
+                    {
+                        Id = detail.Id,
+                        LeaseAreaId = detail.LeaseAreaId,
+                        SpaceName = detail.LeaseArea.SnapshotName,
+                        SpacePath = detail.LeaseArea.SnapshotPath,
+                        CalculationMethod = detail.CalculationMethod,
+                        UnitValue = detail.UnitValue,
+                        Multiplier = detail.Multiplier,
+                        KdvRate = detail.KdvRate,
+                        Amount = detail.Amount,
+                        VatAmount = detail.KdvAmount
+                    }).ToList()
+            })
+            .ToListAsync();
 
     public async Task<TenantLeaseChargeDataDto> GetTenantLeaseDataAsync(
         GetTenantLeaseChargeDataInput input)
@@ -688,7 +773,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                         PendingAmount = lineItem.Allocations
                             .Where(allocation => allocation.Status == PaymentStatus.PendingApproval)
                             .Sum(allocation => (decimal?)allocation.Amount) ?? 0m,
-                        SourceType = lineItem.SourceType
+                        SourceType = lineItem.SourceType,
+                        Details = lineItem.Details
+                            .OrderBy(detail => detail.LeaseAreaId)
+                            .Select(detail => new ChargeLineItemDetailDto
+                            {
+                                Id = detail.Id,
+                                LeaseAreaId = detail.LeaseAreaId,
+                                SpaceName = detail.LeaseArea.SnapshotName,
+                                SpacePath = detail.LeaseArea.SnapshotPath,
+                                CalculationMethod = detail.CalculationMethod,
+                                UnitValue = detail.UnitValue,
+                                Multiplier = detail.Multiplier,
+                                KdvRate = detail.KdvRate,
+                                Amount = detail.Amount,
+                                VatAmount = detail.KdvAmount
+                            }).ToList()
                     }).ToList()
                 })
                 .ToListAsync();
@@ -696,24 +796,22 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
         }
 
         var currentCharge = await _dbSet.AsNoTracking()
-            .Include(charge => charge.LineItems)
-                .ThenInclude(lineItem => lineItem.ChargeType)
             .Where(charge => charge.TenantId == input.TenantId
                 && charge.LeaseId == input.LeaseId
                 && charge.SourceType == ChargeSourceType.Lease
                 && charge.Status != ChargeStatus.Cancelled
                 && charge.PeriodStart <= input.Today)
             .OrderByDescending(charge => charge.PeriodStart)
+            .Select(charge => new { charge.Id, charge.PeriodStart })
             .FirstOrDefaultAsync();
-
-        var currentLineItems = currentCharge?.LineItems
-            .Where(lineItem => lineItem.ChargeType.Behavior == ChargeTypeBehavior.MonthlyFixed)
-            .OrderBy(lineItem => lineItem.ChargeType.SortOrder)
-            .ToList() ?? [];
 
         return new TenantLeaseChargeDataDto(
             charges,
-            new CurrentLeaseChargeDto(currentCharge?.PeriodStart, currentLineItems));
+            currentCharge == null
+                ? new CurrentLeaseChargeDto(null, [])
+                : new CurrentLeaseChargeDto(
+                    currentCharge.PeriodStart,
+                    await GetMonthlyFixedLineItemsAsync(currentCharge.Id)));
     }
 
     public async Task<ManualLeaseChargeSummaryDto> GetManualLeaseChargeSummaryAsync(

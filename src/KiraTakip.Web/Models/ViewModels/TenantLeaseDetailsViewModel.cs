@@ -14,7 +14,7 @@ public class TenantLeaseDetailsViewModel
     public OccupancyStatus UnitStatus { get; set; }
     public List<ChargeListItemDto> Charges { get; set; } = [];
     public bool HasChargeAccess { get; set; }
-    public List<ChargeLineItem> CurrentLineItems { get; set; } = [];
+    public List<ChargeLineItemDto> CurrentLineItems { get; set; } = [];
     public DateTime? CurrentLineItemPeriod { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal EffectiveVatRate { get; set; }

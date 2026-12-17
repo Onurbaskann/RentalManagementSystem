@@ -22,7 +22,8 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
         TableQuery query,
         SpaceAccessScope scope);
     Task<List<LeaseListItemDto>> GetByTenantIdAsync(int tenantId, SpaceAccessScope scope);
-    Task<List<LeaseListItemDto>> GetBySpaceIdAsync(int spaceId);
+    /// <summary>Verilen alanlardan birinde satırı olan sözleşmeler (excludeLeaseId hariç, tüm durumlar); yalnız TÜM alanları kapsamda olanlar (K32).</summary>
+    Task<List<LeaseListItemDto>> GetBySpaceIdsAsync(IReadOnlyCollection<int> spaceIds, int excludeLeaseId, SpaceAccessScope scope);
 
     /// <summary>Alan yolunun kendisi ya da altındaki alanlarda satırı olan sözleşmeler (tüm durumlar); yalnız TÜM alanları kapsamda olanlar (K32). AreaCount dolu, MonthlyAmount 0.</summary>
     Task<PagedResult<LeaseListItemDto>> GetSubtreePagedListAsync(string spacePath, TableQuery query, SpaceAccessScope scope);

@@ -90,7 +90,6 @@
                     var editUrl = Url.Action(nameof(KiraTakip.Web.Controllers.ReservationController.Edit), reservationControllerName, new { id = r.Id.ToHashId() })!;
 
                     <tr data-href="@detailsUrl"
-                        class="cursor-pointer hover:bg-slate-50 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted text-xs">@r.ReservationNo</td>
                         <td><a href="@detailsUrl" class="cell-link">@(string.IsNullOrWhiteSpace(r.Title) ? "—" : r.Title)</a></td>

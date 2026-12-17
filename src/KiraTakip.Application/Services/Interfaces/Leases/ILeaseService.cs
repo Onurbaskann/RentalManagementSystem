@@ -43,7 +43,8 @@ public interface ILeaseService
     Task<IList<ChargeLineItemPreview>> GetDefaultLineItemsAsync(ComposeLeaseLineItemsInput input);
     Task<List<LeaseListItemDto>> GetByTenantAsync(GetLeasesByTenantInput input);
     Task<PagedResult<LeaseListItemDto>> GetTenantPortalLeasesPageAsync(GetTenantPortalLeasesPageInput input);
-    Task<List<LeaseListItemDto>> GetBySpaceAsync(GetLeasesBySpaceInput input);
+    /// <summary>Sözleşmenin alanlarından herhangi birini paylaşan diğer sözleşmeler (sözleşmenin kendisi hariç). Hedef sözleşme kapsam dışıysa Forbidden, yoksa NotFound. Yalnız tüm alanları kapsamda olanlar (K32).</summary>
+    Task<List<LeaseListItemDto>> GetSameAreaLeasesAsync(GetSameAreaLeasesInput input);
     /// <summary>Alanın kendisi ve alt ağacındaki sözleşmeler (tüm durumlar, sayfalı); hedef alan kapsamda değilse Forbidden, yoksa NotFound. Yalnız tüm alanları kapsamda olan sözleşmeler (K32).</summary>
     Task<PagedResult<LeaseListItemDto>> GetSpaceLeasesPageAsync(GetSpaceLeasesPageInput input);
     Task<int> GetSpaceLeaseCountAsync(GetSpaceLeaseCountInput input);

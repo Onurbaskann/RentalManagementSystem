@@ -188,7 +188,6 @@
                             bool expiresSoon = isActive && remainingDays <= 30;
                             bool isTerminated = lease.Status == LeaseStatus.Terminated;
                             <tr data-href="@leaseDetailsUrl"
-                                class="cursor-pointer hover:bg-slate-50 transition-colors"
                                 @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                                 <td>
                                     <a href="@leaseDetailsUrl" class="cell-link">

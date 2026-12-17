@@ -17,7 +17,8 @@
         {
             id = item.Id,
             available = item.AvailableAmount,
-            availableText = item.AvailableAmount.Tl()
+            availableText = item.AvailableAmount.Tl(),
+            remainingText = item.RemainingAmount.Tl()
         }));
     var tenantChargeControllerName = nameof(KiraTakip.Web.Controllers.TenantChargeController).Replace("Controller", "");
     var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.TenantChargeController.Index), tenantChargeControllerName)!;
@@ -411,7 +412,7 @@
                     <div class="rounded-xl bg-surface border border-[var(--color-border)] px-5 py-4 mt-4">
                         <div class="flex items-end justify-between tabular-nums">
                             <div class="text-[11px] text-muted font-semibold">Seçili Kalem Ödenecek</div>
-                            <div class="text-2xl font-bold text-slate-800" x-text="seciliTutarText">@remainingAmount.Tl()</div>
+                            <div class="text-2xl font-bold text-slate-800" x-text="seciliOdenecekText">@(payableLineItems.Count > 0 ? payableLineItems[0].AvailableAmount.Tl() : "—")</div>
                         </div>
                     </div>
 
@@ -476,7 +477,8 @@
                 amount: @(payableLineItems.Count > 0 ? payableLineItems[0].AvailableAmount.ToString(System.Globalization.CultureInfo.InvariantCulture) : "0"),
                 get secili() { return this.items.find(i => i.id === this.lineItemId) || null; },
                 get maxAmount() { return this.secili ? this.secili.available : 0; },
-                get seciliTutarText() { return this.secili ? this.secili.availableText : '—'; },
+                get seciliTutarText() { return this.secili ? this.secili.remainingText : '—'; },
+                get seciliOdenecekText() { return this.secili ? this.secili.availableText : '—'; },
                 secimiUygula() {
                     if (this.secili) {
                         this.amount = this.secili.available;

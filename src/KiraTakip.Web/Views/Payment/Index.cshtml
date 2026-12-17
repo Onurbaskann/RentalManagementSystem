@@ -118,7 +118,6 @@
                         _ => "Manuel"
                     };
                     <tr data-href="/Payment/Details/@payment.Id.ToHashId()"
-                        class="cursor-pointer hover:bg-slate-50 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
                         <td class="tabular-nums text-muted text-xs">@payment.PaymentNo</td>
                         <td class="tabular-nums">@payment.PaymentDate.Tarih()</td>

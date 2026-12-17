@@ -171,7 +171,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             TenantEmail = s.Tenant.Email,
             TenantCategoryId = s.Tenant.TenantCategoryId,
             TenantCategoryName = s.Tenant.TenantCategory != null ? s.Tenant.TenantCategory.Name : string.Empty,
-            Area = s.Areas
+            Areas = s.Areas
                 .OrderBy(area => area.Id)
                 .Select(area => new LeaseAreaDto
                 {
@@ -187,7 +187,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                     SnapshotArea = area.SnapshotArea,
                     SnapshotPath = area.SnapshotPath
                 })
-                .FirstOrDefault(),
+                .ToList(),
             LeaseGroupId = s.LeaseGroupId,
             StartDate = s.StartDate,
             EndDate = s.EndDate,
@@ -251,10 +251,19 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .ToListAsync();
     }
 
-    public async Task<List<LeaseListItemDto>> GetBySpaceIdAsync(int spaceId)
+    public async Task<List<LeaseListItemDto>> GetBySpaceIdsAsync(
+        IReadOnlyCollection<int> spaceIds,
+        int excludeLeaseId,
+        SpaceAccessScope scope)
     {
-        return await _dbSet.AsNoTracking()
-            .Where(s => s.Areas.Any(area => area.SpaceId == spaceId))
+        if (spaceIds.Count == 0) return [];
+
+        var ids = spaceIds.ToList();
+        var query = _dbSet.AsNoTracking().Where(lease =>
+            lease.Id != excludeLeaseId
+            && lease.Areas.Any(area => ids.Contains(area.SpaceId)));
+
+        return await ApplyScope(query, scope)
             .OrderByDescending(s => s.StartDate)
             .Select(ListItemProjection)
             .ToListAsync();

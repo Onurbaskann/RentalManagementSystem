@@ -32,7 +32,9 @@
         <table>
             <thead>
                 <tr>
+                    <th>Başlık</th>
                     <th>Alan</th>
+                    <th>Alan Yolu</th>
                     <th>Başlangıç</th>
                     <th>Bitiş</th>
                     <th class="num">Tutar</th>
@@ -49,9 +51,10 @@
                         nameof(KiraTakip.Web.Controllers.TenantReservationController).Replace("Controller", ""),
                         new { id = reservation.Id.ToHashId() });
                     <tr data-href="@detailsUrl"
-                        class="cursor-pointer hover:bg-surface/60 transition-colors"
                         @@click="$el.dataset.href && !$event.target.closest('a,[data-stop]') && (window.location.href = $el.dataset.href)">
+                        <td><a href="@detailsUrl" class="cell-link">@(string.IsNullOrWhiteSpace(reservation.Title) ? "—" : reservation.Title)</a></td>
                         <td class="font-semibold">@reservation.SpaceName</td>
+                        <td class="text-xs text-muted">@reservation.SpaceNamePath</td>
                         <td class="text-sm tabular-nums">@reservation.StartDate.ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="text-sm tabular-nums">@reservation.EndDate.ToString("dd.MM.yyyy HH:mm")</td>
                         <td class="num text-sm font-medium tabular-nums">@reservation.TotalAmount.ToString("N2") ₺</td>
@@ -66,7 +69,7 @@
                 }
                 @if (!Model.Items.Any())
                 {
-                    <uni-empty-state colspan="5" icon="calendar" message="Aramaya uyan kayıt bulunamadı." />
+                    <uni-empty-state colspan="7" icon="calendar" message="Aramaya uyan kayıt bulunamadı." />
                 }
             </tbody>
         </table>

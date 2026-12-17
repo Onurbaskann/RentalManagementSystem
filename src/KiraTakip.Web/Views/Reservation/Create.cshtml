@@ -6,7 +6,7 @@
     var reservationControllerName = nameof(KiraTakip.Web.Controllers.ReservationController).Replace("Controller", "");
     var indexUrl = Url.Action(nameof(KiraTakip.Web.Controllers.ReservationController.Index), reservationControllerName)!;
     var spaceTreeItems = Model.Spaces
-        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, b.Name))
+        .Select(b => new UniTreeItem(b.Id.ToString(), b.Name, b.NamePath))
         .ToList();
     var tenantOptions = Model.Tenants
         .Select(t => new UniOption(t.Id.ToString(), t.DisplayName))

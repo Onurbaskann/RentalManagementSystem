@@ -68,7 +68,7 @@ public partial class LeaseController(
         if (leaseDetails.Status is LeaseStatus.Draft or LeaseStatus.RevisionRequested)
             return RedirectToAction(nameof(Draft), new { id });
 
-        var previousLeases = await leaseService.GetBySpaceAsync(new GetLeasesBySpaceInput(leaseDetails.SpaceId));
+        var previousLeases = await leaseService.GetSameAreaLeasesAsync(new GetSameAreaLeasesInput(id));
         var tenantLeases = await leaseService.GetByTenantAsync(new GetLeasesByTenantInput(leaseDetails.TenantId));
         var activeState = new GetLeaseActiveStateInput(leaseDetails.Status, leaseDetails.StartDate, leaseDetails.EndDate);
         var remainingDays = new GetLeaseRemainingDaysInput(leaseDetails.EndDate);
@@ -95,7 +95,7 @@ public partial class LeaseController(
                 statisticsService.IsActive(activeState),
                 statisticsService.GetRemainingDays(remainingDays),
                 operationalPolicyProvider.Current.LeaseExpiringSoonStatusDays),
-            PreviousLeases = previousLeases.Where(item => item.Id != id).ToList(),
+            PreviousLeases = previousLeases,
             TenantOtherLeases = tenantLeases
                 .Where(item => item.Id != id
                     && item.SpaceId != leaseDetails.SpaceId)
