@@ -56,7 +56,7 @@ public class AdminRateController(IRateScheduleService rateScheduleService, IBusi
                 ce.ChargeTypeId,
                 ce.CalculationMethod,
                 ce.UnitValue,
-                ce.KdvRate
+                ce.KdvRate!.Value
             )).ToList()
         );
 

@@ -847,7 +847,7 @@
             var catNames = Model.TenantCategoryNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
             var chNames = Model.ChargeTypeNames.ToDictionary(x => x.Key.ToHashId(), x => x.Value);
         }
-        <script type="application/json" id="space-rate-state">@Json.Serialize(new { cells = rateCells, form = rateFormState, catNames, chNames })</script>
+        <script type="application/json" id="space-rate-state">@Json.Serialize(new { cells = rateCells, form = rateFormState, catNames, chNames, defaultKdv = Model.DefaultKdvRate?.ToString("0.##", invariant) ?? string.Empty })</script>
         <div class="card" x-data="{
                 state: JSON.parse(document.getElementById('space-rate-state').textContent),
                 form: null,
@@ -860,7 +860,7 @@
                     this.parentUnit = cell && !cell.own && cell.parent ? String(cell.parent.unit) : '';
                     this.form.method = source ? source.method : 'Fixed';
                     this.form.unit = cell && cell.own ? String(cell.own.unit) : '';
-                    this.form.kdv = source ? String(source.kdv) : '@KiraTakip.Domain.Financial.VatPolicy.DefaultRate.ToString("0.##", invariant)';
+                    this.form.kdv = source ? String(source.kdv) : this.state.defaultKdv;
                 },
                 pick(cat, ch) { this.form.cat = cat; this.form.ch = ch; this.picked = true; this.fill(); },
                 get activeCell() { return this.form ? this.state.cells[this.form.cat + '|' + this.form.ch] : null; }

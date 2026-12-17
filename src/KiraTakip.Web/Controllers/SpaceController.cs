@@ -141,7 +141,8 @@ public class SpaceController(
             TenantCategoryNames = categories.ToDictionary(c => c.Id, c => c.Name),
             ChargeTypeNames = chargeTypes.ToDictionary(c => c.Id, c => c.Name),
             ParentRate = (await rateHierarchyService.GetParentForAsync(new GetParentRateInput(RateHierarchyLayer.Space, selectedId))).ToViewModel(),
-            RateForm = rateForm
+            RateForm = rateForm,
+            DefaultKdvRate = tab == SpaceTabs.Rates ? await spaceRateService.GetDefaultKdvRateAsync() : null
         };
     }
 

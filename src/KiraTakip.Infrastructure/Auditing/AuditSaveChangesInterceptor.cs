@@ -1,6 +1,5 @@
 using KiraTakip.Data;
 using KiraTakip.Auditing;
-using KiraTakip.Services.Interfaces.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -13,7 +12,6 @@ namespace KiraTakip.Infrastructure.Auditing;
 
 public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
-    private readonly IMaskingService _maskingService;
     private readonly IAuditContext _auditContext;
     private readonly IBusinessClock _clock;
     private readonly List<PendingAuditEntry> _pendingAuditEntries = [];
@@ -28,17 +26,9 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
         "PhoneNumberConfirmed", "EmailConfirmed"
     ];
 
-    private static readonly Dictionary<string, MaskType> InheritedMasks = new()
-    {
-        ["Email"] = MaskType.Email,
-        ["UserName"] = MaskType.Email,
-        ["PhoneNumber"] = MaskType.Telefon,
-    };
-
-    public AuditSaveChangesInterceptor(IMaskingService maskingService, IAuditContext auditContext, IBusinessClock clock)
+    public AuditSaveChangesInterceptor(IAuditContext auditContext, IBusinessClock clock)
     {
         _clock = clock;
-        _maskingService = maskingService;
         _auditContext = auditContext;
     }
 
@@ -207,19 +197,7 @@ public class AuditSaveChangesInterceptor : SaveChangesInterceptor
 
             if (action == "Modified" && !prop.IsModified) continue;
 
-            var maskAttr = clrProp?.GetCustomAttributes(typeof(AuditMaskAttribute), true)
-                                    .Cast<AuditMaskAttribute>()
-                                    .FirstOrDefault();
-
-            MaskType? maskType = maskAttr?.MaskType
-                ?? (InheritedMasks.TryGetValue(propName, out var m) ? m : null);
-
-            string? Serialize(object? val)
-            {
-                if (val == null) return null;
-                var str = val.ToString();
-                return maskType.HasValue ? _maskingService.Mask(str, maskType.Value) : str;
-            }
+            static string? Serialize(object? val) => val?.ToString();
 
             if (action == "Deleted")
                 result.Add(new { prop = propName, old = Serialize(prop.OriginalValue) });

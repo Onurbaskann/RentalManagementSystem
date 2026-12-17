@@ -83,7 +83,7 @@
                                         <div>
                                             <label class="text-[10px] text-muted font-bold block mb-0.5">KDV (%)</label>
                                             <input type="number" name="@kdvRateField"
-                                                   value="@FieldValue(kdvRateField, hucre.KdvRate.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))"
+                                                   value="@FieldValue(kdvRateField, hucre.KdvRate?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty)"
                                                    class="form-control form-control-sm text-xs tabular-nums" step="0.01" min="0" max="100" />
                                             @Html.ValidationMessage(kdvRateField, null, new { @class = "text-danger text-[11px] mt-1 block" })
                                         </div>

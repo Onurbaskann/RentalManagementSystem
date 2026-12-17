@@ -13,7 +13,8 @@ public class ReservationRateRuleCreatePreselectTests
     public async Task CreateGet_PreselectsSpaceOnlyWhenGiven(int? spaceId)
     {
         var controller = new AdminReservationRateRuleController(
-            SpaceControllerTabRedirectTests.StubService<IReservationService>.Create());
+            SpaceControllerTabRedirectTests.StubService<IReservationService>.Create(),
+            SpaceControllerTabRedirectTests.StubService<KiraTakip.Services.Interfaces.Pricing.IReferenceRateService>.Create());
 
         var view = Assert.IsType<ViewResult>(await controller.Create(spaceId));
 

@@ -60,7 +60,7 @@ public class AdminRateMatrixControllerTests
         Cells = [new RateMatrixCell
         {
             LineItemId = 3, TenantCategoryId = 1, ChargeTypeId = 2,
-            CalculationMethod = CalculationMethod.Fixed, UnitValue = value
+            CalculationMethod = CalculationMethod.Fixed, UnitValue = value, KdvRate = 0m
         }]
     };
 

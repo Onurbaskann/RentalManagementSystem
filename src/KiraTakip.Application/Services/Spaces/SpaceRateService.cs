@@ -9,6 +9,7 @@ using KiraTakip.Repositories.Interfaces.Catalog;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Identity;
+using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Spaces;
 
 namespace KiraTakip.Services.Spaces;
@@ -19,6 +20,7 @@ public class SpaceRateService(
     ICategoryRepository categoryRepository,
     IChargeTypeRepository chargeTypeRepository,
     IPermissionScopeReader scopeReader,
+    IReferenceRateService referenceRateService,
     IUnitOfWork uow) : ISpaceRateService
 {
     private const string ValueField = "UnitValue";
@@ -49,6 +51,8 @@ public class SpaceRateService(
                 r.CategoryName, r.ChargeTypeName, r.CalculationMethod, r.UnitValue, r.KdvRate))
             .ToList();
     }
+
+    public Task<decimal?> GetDefaultKdvRateAsync() => referenceRateService.GetKdvRateAsync();
 
     public async Task<int> SaveAsync(SpaceRateInput input)
     {

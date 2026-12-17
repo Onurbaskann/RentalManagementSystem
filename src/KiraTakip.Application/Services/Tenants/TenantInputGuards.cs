@@ -1,6 +1,7 @@
 using KiraTakip.Domain.Common;
 using KiraTakip.Domain.Tenants;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Services.Tenants;
 
@@ -14,6 +15,7 @@ internal static class TenantInputGuards
             "Tenant.TenantNoTooLong");
 
     public static void EnsureFields(
+        TenantType type,
         string? name,
         string? taxNo,
         string? taxOffice,
@@ -22,29 +24,36 @@ internal static class TenantInputGuards
         string? address)
     {
         Guard.InvalidField(
+            !TenantInputRules.IsValidType(type),
+            "Type",
+            "Geçerli bir kiracı türü seçilmelidir.",
+            "Tenant.TypeInvalid");
+
+        var nameLabel = TenantInputRules.NameLabel(type);
+        Guard.InvalidField(
             !FieldRules.IsRequired(name),
             "Name",
-            "Firma / Kurum Adı zorunludur.",
+            $"{nameLabel} zorunludur.",
             "Tenant.NameRequired");
         Guard.InvalidField(
             !TenantInputRules.IsNameWithinLimit(name),
             "Name",
-            $"Firma / Kurum Adı en fazla {TenantInputRules.NameMaxLength} karakter olabilir.",
+            $"{nameLabel} en fazla {TenantInputRules.NameMaxLength} karakter olabilir.",
             "Tenant.NameTooLong");
 
         Guard.InvalidField(
             !FieldRules.IsRequired(taxNo),
             "TaxNo",
-            "Vergi No zorunludur.",
+            $"{TenantInputRules.IdentityNoLabel(type)} zorunludur.",
             "Tenant.TaxNoRequired");
         Guard.InvalidField(
-            !TenantInputRules.IsTaxNoFormat(taxNo),
+            !TenantInputRules.IsIdentityNo(type, taxNo),
             "TaxNo",
-            $"Vergi No {TenantInputRules.TaxNoLength} haneli rakamdan oluşmalıdır.",
+            TenantInputRules.IdentityNoInvalidMessage(type),
             "Tenant.TaxNoInvalid");
 
         Guard.InvalidField(
-            !FieldRules.IsRequired(taxOffice),
+            TenantInputRules.IsTaxOfficeRequired(type) && !FieldRules.IsRequired(taxOffice),
             "TaxOffice",
             "Vergi Dairesi zorunludur.",
             "Tenant.TaxOfficeRequired");

@@ -3,6 +3,7 @@ using KiraTakip.Models.Dtos.DocumentType;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Common;
+using KiraTakip.Models.Enums;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Models.ViewModels;
@@ -18,6 +19,7 @@ public class TenantIndexViewModel
 public class TenantFormViewModel
 {
     public int? Id { get; set; }
+    public TenantType Type { get; set; } = TenantType.Tuzel;
     public string TenantNo { get; set; } = string.Empty;
     public string? Name { get; set; }
     public string? TradeRegistryNo { get; set; }

@@ -9,5 +9,5 @@ public class RateMatrixCell
     public int ChargeTypeId { get; set; }
     public CalculationMethod CalculationMethod { get; set; }
     public decimal UnitValue { get; set; }
-    public decimal KdvRate { get; set; }
+    public decimal? KdvRate { get; set; }
 }

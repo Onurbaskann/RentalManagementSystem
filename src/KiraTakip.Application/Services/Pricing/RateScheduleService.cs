@@ -15,6 +15,7 @@ public class RateScheduleService(
     IRateScheduleRepository rateScheduleRepository,
     ICategoryRepository categoryRepository,
     IChargeTypeRepository chargeTypeRepository,
+    IReferenceRateService referenceRateService,
     IUnitOfWork uow
 ) : IRateScheduleService
 {
@@ -52,6 +53,7 @@ public class RateScheduleService(
         borcTipleri = borcTipleri.OrderBy(b => b.SortOrder).ToList();
 
         var columns = borcTipleri.Select(bt => new RateMatrixColumnDto(bt.Id, bt.Name, bt.Code)).ToList();
+        var varsayilanKdv = await referenceRateService.GetKdvRateAsync();
 
         var rows = kategoriler.Select(kat => new RateMatrixRowDto(
             kat.Id,
@@ -66,7 +68,7 @@ public class RateScheduleService(
                     bt.Id,
                     mevcut?.CalculationMethod ?? CalculationMethod.Fixed,
                     mevcut?.UnitValue ?? 0,
-                    mevcut?.KdvRate ?? VatPolicy.DefaultRate
+                    mevcut?.KdvRate ?? varsayilanKdv
                 );
             }).ToList()
         )).ToList();
@@ -163,6 +165,13 @@ public class RateScheduleService(
         }
         else
         {
+            var varsayilanKdv = await referenceRateService.GetKdvRateAsync();
+            Guard.InvalidField(
+                varsayilanKdv is null,
+                nameof(input.Year),
+                "Oranlar'da KDV tanımlı değil.",
+                "RateSchedule.KdvRateMissing");
+
             var kategoriler = await categoryRepository.GetAllAsync(k => k.Type == CategoryType.Tenant && k.IsActive);
             kategoriler = kategoriler.OrderBy(k => k.Order).ToList();
 
@@ -185,7 +194,7 @@ public class RateScheduleService(
                         ChargeTypeId = bt.Id,
                         CalculationMethod = CalculationMethod.Fixed,
                         UnitValue = 0,
-                        KdvRate = VatPolicy.DefaultRate
+                        KdvRate = varsayilanKdv!.Value
                     });
                 }
             }

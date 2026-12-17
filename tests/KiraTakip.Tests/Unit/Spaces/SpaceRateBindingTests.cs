@@ -143,6 +143,8 @@ public class SpaceRateBindingTests
         public Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(GetSpaceDescendantRatesInput input)
             => Task.FromResult<List<SpaceDescendantRateDto>>([]);
 
+        public Task<decimal?> GetDefaultKdvRateAsync() => Task.FromResult<decimal?>(null);
+
         public Task<int> SaveAsync(SpaceRateInput input)
         {
             Saved.Add(input);

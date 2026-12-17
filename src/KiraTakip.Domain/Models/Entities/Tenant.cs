@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations.Schema;
-using KiraTakip.Domain.Auditing;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Entities;
@@ -26,7 +25,6 @@ public class Tenant : BaseEntity
     public string? TradeRegistryNo { get; set; }
 
     [Column("VergiNo")]
-    [AuditMask(MaskType.VergiNo)]
     public string? TaxNo { get; set; }
 
     [Column("VergiDairesi")]
@@ -36,11 +34,9 @@ public class Tenant : BaseEntity
     public string? MersisNo { get; set; }
 
     [Column("Telefon")]
-    [AuditMask(MaskType.Telefon)]
     public string Phone { get; set; } = string.Empty;
 
     [Column("Email")]
-    [AuditMask(MaskType.Email)]
     public string Email { get; set; } = string.Empty;
 
     [Column("Adres")]

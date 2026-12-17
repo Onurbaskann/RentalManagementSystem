@@ -38,7 +38,6 @@ public class ServiceInputArchitectureTests
         "Payments.IStoreBusinessRules",
         "Reservations.IReservationBusinessRules",
         "Reservations.IReservationPolicyProvider",
-        "Security.IMaskingService",
         "Settings.IBusinessClock"
     };
 

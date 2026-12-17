@@ -250,6 +250,210 @@ public sealed class TenantInputRulesServiceTests : IDisposable
         Assert.Equal("Test adresi", stored.Address);
     }
 
+    private static string NewTckn()
+    {
+        var digits = new int[11];
+        digits[0] = Random.Shared.Next(1, 10);
+        for (var i = 1; i < 9; i++)
+            digits[i] = Random.Shared.Next(0, 10);
+        var odd = digits[0] + digits[2] + digits[4] + digits[6] + digits[8];
+        var even = digits[1] + digits[3] + digits[5] + digits[7];
+        digits[9] = (((odd * 7 - even) % 10) + 10) % 10;
+        digits[10] = digits.Take(10).Sum() % 10;
+        return string.Concat(digits);
+    }
+
+    private static CreateTenantInput GercekCreate(Seed seed) => ValidCreate(seed) with
+    {
+        Type = TenantType.Gercek,
+        Name = "Test Kişi",
+        TaxNo = NewTckn(),
+        TaxOffice = null
+    };
+
+    [Fact]
+    public async Task Create_Gercek_ValidTcknWithoutTaxOffice_AcceptedAndCommercialFieldsCleared()
+    {
+        var seed = await SeedAsync();
+
+        var created = await CreateService().CreateAsync(GercekCreate(seed) with
+        {
+            TradeRegistryNo = "TS-1",
+            MersisNo = "0123456789012345"
+        });
+
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.SingleAsync(t => t.Id == created.TenantId);
+        Assert.Equal(TenantType.Gercek, stored.Type);
+        Assert.Null(stored.TradeRegistryNo);
+        Assert.Null(stored.MersisNo);
+        Assert.Null(stored.TaxOffice);
+    }
+
+    [Fact]
+    public async Task Create_Tuzel_KeepsCommercialFields()
+    {
+        var seed = await SeedAsync();
+
+        var created = await CreateService().CreateAsync(ValidCreate(seed) with
+        {
+            TradeRegistryNo = "TS-1",
+            MersisNo = "0123456789012345"
+        });
+
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.SingleAsync(t => t.Id == created.TenantId);
+        Assert.Equal(TenantType.Tuzel, stored.Type);
+        Assert.Equal("TS-1", stored.TradeRegistryNo);
+        Assert.Equal("0123456789012345", stored.MersisNo);
+    }
+
+    [Theory]
+    [InlineData("1234567890")]
+    [InlineData("10000000147")]
+    [InlineData("01234567840")]
+    public async Task Create_Gercek_InvalidIdentityNo_Rejected(string taxNo)
+    {
+        var seed = await SeedAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(GercekCreate(seed) with { TaxNo = taxNo }));
+
+        Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
+        Assert.Equal("TaxNo", exception.Field);
+        Assert.Contains("T.C. Kimlik No", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public async Task Create_UndefinedType_RejectedWithoutWrite(int type)
+    {
+        var seed = await SeedAsync();
+        var before = await CountAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(ValidCreate(seed) with { Type = (TenantType)type }));
+
+        Assert.Equal("Tenant.TypeInvalid", exception.Code);
+        Assert.Equal("Type", exception.Field);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(before, await CountAsync());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public async Task Update_UndefinedType_RejectedWithoutChange(int type)
+    {
+        var seed = await SeedAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().UpdateAsync(ValidUpdate(seed) with { Type = (TenantType)type }));
+
+        Assert.Equal("Tenant.TypeInvalid", exception.Code);
+        Assert.Equal("Type", exception.Field);
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
+        Assert.Equal(TenantType.Tuzel, stored.Type);
+        Assert.Equal(string.Empty, stored.Phone);
+    }
+
+    [Fact]
+    public async Task Create_Tuzel_ElevenDigitTckn_Rejected()
+    {
+        var seed = await SeedAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(ValidCreate(seed) with { TaxNo = NewTckn() }));
+
+        Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
+    }
+
+    [Fact]
+    public async Task Create_Gercek_RequiredFieldsStillEnforced()
+    {
+        var seed = await SeedAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(GercekCreate(seed) with { Phone = "" }));
+
+        Assert.Equal("Tenant.PhoneRequired", exception.Code);
+    }
+
+    [Fact]
+    public async Task Create_Tuzel_TaxOfficeStillRequired()
+    {
+        var seed = await SeedAsync();
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(ValidCreate(seed) with { TaxOffice = null }));
+
+        Assert.Equal("Tenant.TaxOfficeRequired", exception.Code);
+    }
+
+    [Fact]
+    public async Task Create_Gercek_DuplicateTckn_MessageUsesKimlikNo()
+    {
+        var seed = await SeedAsync();
+        var input = GercekCreate(seed);
+        await CreateService().CreateAsync(input);
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().CreateAsync(input));
+
+        Assert.Equal("Tenant.TaxNoConflict", exception.Code);
+        Assert.Contains("T.C. Kimlik No", exception.Message);
+    }
+
+    [Fact]
+    public async Task Update_TuzelToGercek_RevalidatesAndClearsCommercialFields()
+    {
+        var seed = await SeedAsync();
+        var toGercek = ValidUpdate(seed) with
+        {
+            Type = TenantType.Gercek,
+            TaxOffice = null,
+            TradeRegistryNo = "TS-1",
+            MersisNo = "0123456789012345"
+        };
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().UpdateAsync(toGercek));
+        Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
+        _context.ChangeTracker.Clear();
+        var unchanged = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
+        Assert.Equal(TenantType.Tuzel, unchanged.Type);
+
+        await CreateService().UpdateAsync(toGercek with { TaxNo = NewTckn() });
+
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
+        Assert.Equal(TenantType.Gercek, stored.Type);
+        Assert.Null(stored.TradeRegistryNo);
+        Assert.Null(stored.MersisNo);
+    }
+
+    [Fact]
+    public async Task Update_GercekToTuzel_WithTckn_Rejected()
+    {
+        var seed = await SeedAsync();
+        await CreateService().UpdateAsync(ValidUpdate(seed) with
+        {
+            Type = TenantType.Gercek,
+            TaxNo = NewTckn(),
+            TaxOffice = null
+        });
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(
+            () => CreateService().UpdateAsync(ValidUpdate(seed) with { TaxNo = NewTckn() }));
+
+        Assert.Equal("Tenant.TaxNoInvalid", exception.Code);
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
+        Assert.Equal(TenantType.Gercek, stored.Type);
+    }
+
     [Fact]
     public async Task Update_BlankTenantNo_KeepsExistingNumber()
     {

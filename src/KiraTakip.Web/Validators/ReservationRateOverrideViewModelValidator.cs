@@ -35,7 +35,9 @@ public class ReservationRateOverrideViewModelValidator : IValidator<ReservationR
             errors.Add(new ValidationError(
                 $"Tutar en fazla {ReservationInputRules.RatePeriodRateMax:N2} olabilir.",
                 nameof(input.PeriodRate)));
-        if (!VatPolicy.IsValidRate(input.KdvRate))
+        if (input.KdvRate is null)
+            errors.Add(new ValidationError("KDV oranı zorunludur.", nameof(input.KdvRate)));
+        else if (!VatPolicy.IsValidRate(input.KdvRate.Value))
             errors.Add(new ValidationError(
                 VatPolicy.InvalidRateMessage,
                 nameof(input.KdvRate)));

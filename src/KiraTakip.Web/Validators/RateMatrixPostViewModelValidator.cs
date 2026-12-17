@@ -22,7 +22,11 @@ public class RateMatrixPostViewModelValidator : IValidator<RateMatrixPostViewMod
                 errors.Add(new ValidationError(
                     KiraTakip.Domain.Pricing.RateValueInputRules.InvalidUnitValueMessage,
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.UnitValue)}"));
-            if (cell.KdvRate is < 0 or > 100)
+            if (cell.KdvRate is null)
+                errors.Add(new ValidationError(
+                    "KDV oranı zorunludur.",
+                    $"{nameof(input.Cells)}[{i}].{nameof(cell.KdvRate)}"));
+            else if (cell.KdvRate is < 0 or > 100)
                 errors.Add(new ValidationError(
                     KiraTakip.Domain.Financial.VatPolicy.InvalidRateMessage,
                     $"{nameof(input.Cells)}[{i}].{nameof(cell.KdvRate)}"));

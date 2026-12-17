@@ -20,6 +20,15 @@ public static class ChargeProrationPolicy
         return Math.Min(1m, activeDayCount / 30m);
     }
 
+    public static decimal CalculatePeriodMultiplier(
+        DateTime periodStartDate,
+        DateTime leaseStartDate,
+        DateTime leaseEndDate,
+        int periodMonths)
+        => periodMonths <= 1
+            ? CalculatePeriodMultiplier(periodStartDate, leaseStartDate, leaseEndDate)
+            : BillingPeriodPolicy.CalculatePeriodMultiplier(periodStartDate, leaseStartDate, leaseEndDate, periodMonths);
+
     public static decimal ResolveLineItemMultiplier(
         ChargeTypeBehavior behavior,
         decimal periodMultiplier)

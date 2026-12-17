@@ -69,6 +69,7 @@ internal sealed class SpaceTestServices(ApplicationDbContext ctx, PermissionScop
         new CategoryRepository(ctx),
         new ChargeTypeRepository(ctx),
         _scope,
+        new KiraTakip.Services.Pricing.ReferenceRateService(new KiraTakip.Repositories.Pricing.ReferenceRateRepository(ctx), new UnitOfWork(ctx)),
         new UnitOfWork(ctx));
 }
 

@@ -28,7 +28,6 @@ using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Services.Interfaces.Reservations;
-using KiraTakip.Services.Interfaces.Security;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Services.Interfaces.Tenants;
 using KiraTakip.Services.Leases;
@@ -38,7 +37,6 @@ using KiraTakip.Services.Pricing;
 using KiraTakip.Services.Spaces;
 using KiraTakip.Services.Reporting;
 using KiraTakip.Services.Reservations;
-using KiraTakip.Services.Security;
 using KiraTakip.Services.Settings;
 using KiraTakip.Services.Tenants;
 using Microsoft.Extensions.Configuration;
@@ -50,7 +48,6 @@ namespace KiraTakip.Tests.Architecture;
 public class DependencyInjectionArchitectureTests
 {
     [Theory]
-    [InlineData(typeof(IMaskingService), typeof(MaskingService), ServiceLifetime.Scoped)]
     [InlineData(typeof(IPermissionService), typeof(PermissionService), ServiceLifetime.Scoped)]
     [InlineData(typeof(PermissionScopeContext), typeof(PermissionScopeContext), ServiceLifetime.Scoped)]
     [InlineData(typeof(IUserRoleService), typeof(UserRoleService), ServiceLifetime.Scoped)]

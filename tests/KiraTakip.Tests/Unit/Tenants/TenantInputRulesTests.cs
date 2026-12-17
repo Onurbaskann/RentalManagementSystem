@@ -1,4 +1,5 @@
 using KiraTakip.Domain.Tenants;
+using KiraTakip.Models.Enums;
 using KiraTakip.Web.Models.ViewModels;
 using KiraTakip.Web.Validators;
 
@@ -17,6 +18,49 @@ public class TenantInputRulesTests
     [InlineData(null, false)]
     public void IsTaxNoFormat_AcceptsOnlyTenAsciiDigits(string? taxNo, bool expected)
         => Assert.Equal(expected, TenantInputRules.IsTaxNoFormat(taxNo));
+
+    [Theory]
+    [InlineData("10000000146", true)]
+    [InlineData("12345678950", true)]
+    [InlineData("20000000282", true)]
+    [InlineData("19090909018", true)]
+    [InlineData("10000000147", false)]
+    [InlineData("10000000156", false)]
+    [InlineData("01234567840", false)]
+    [InlineData("11111111111", false)]
+    [InlineData("1000000014", false)]
+    [InlineData("100000001466", false)]
+    [InlineData("1000000014A", false)]
+    [InlineData("١٠٠٠٠٠٠٠١٤٦", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsTckn_FollowsOfficialAlgorithm(string? value, bool expected)
+        => Assert.Equal(expected, TenantInputRules.IsTckn(value));
+
+    [Theory]
+    [InlineData(TenantType.Tuzel, "1234567890", true)]
+    [InlineData(TenantType.Tuzel, "10000000146", false)]
+    [InlineData(TenantType.Gercek, "10000000146", true)]
+    [InlineData(TenantType.Gercek, "1234567890", false)]
+    public void IsIdentityNo_DependsOnType(TenantType type, string value, bool expected)
+        => Assert.Equal(expected, TenantInputRules.IsIdentityNo(type, value));
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(99, false)]
+    public void IsValidType_AcceptsOnlyDefinedValues(int value, bool expected)
+        => Assert.Equal(expected, TenantInputRules.IsValidType((TenantType)value));
+
+    [Fact]
+    public void TypeRules_TaxOfficeAndCommercialFields()
+    {
+        Assert.True(TenantInputRules.IsTaxOfficeRequired(TenantType.Tuzel));
+        Assert.False(TenantInputRules.IsTaxOfficeRequired(TenantType.Gercek));
+        Assert.True(TenantInputRules.AllowsCommercialRegistration(TenantType.Tuzel));
+        Assert.False(TenantInputRules.AllowsCommercialRegistration(TenantType.Gercek));
+    }
 
     [Theory]
     [InlineData("a@b.co", true)]
@@ -44,6 +88,16 @@ public class TenantInputRulesTests
 
 public class TenantValidatorParityTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99)]
+    public void Validator_RejectsUndefinedType(int value)
+    {
+        var model = Valid();
+        model.Type = (TenantType)value;
+        Assert.True(Rejects(model, nameof(model.Type)));
+    }
+
     private static TenantFormViewModel Valid() => new()
     {
         TenantNo = "KRC-000001",
@@ -92,6 +146,41 @@ public class TenantValidatorParityTests
         var model = Valid();
         model.TaxNo = taxNo;
         Assert.Equal(rejected, Rejects(model, nameof(model.TaxNo)));
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("1234567890", true)]
+    [InlineData("10000000147", true)]
+    [InlineData("10000000146", false)]
+    public void Gercek_TaxNo_RequiresValidTckn(string taxNo, bool rejected)
+    {
+        var model = Valid();
+        model.Type = TenantType.Gercek;
+        model.TaxNo = taxNo;
+        Assert.Equal(rejected, Rejects(model, nameof(model.TaxNo)));
+    }
+
+    [Fact]
+    public void Gercek_TaxOffice_IsOptional_Tuzel_Required()
+    {
+        var model = Valid();
+        model.TaxOffice = null;
+        Assert.True(Rejects(model, nameof(model.TaxOffice)));
+        model.Type = TenantType.Gercek;
+        model.TaxNo = "10000000146";
+        Assert.False(Rejects(model, nameof(model.TaxOffice)));
+        Assert.True(new TenantFormViewModelValidator().Validate(model).IsValid);
+    }
+
+    [Fact]
+    public void Gercek_NameMessage_UsesAdSoyad()
+    {
+        var model = Valid();
+        model.Type = TenantType.Gercek;
+        model.Name = " ";
+        var error = new TenantFormViewModelValidator().Validate(model).Errors.Single(e => e.Field == nameof(model.Name));
+        Assert.Contains("Ad Soyad", error.Message);
     }
 
     [Fact]

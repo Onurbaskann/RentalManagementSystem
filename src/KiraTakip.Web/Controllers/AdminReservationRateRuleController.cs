@@ -3,6 +3,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Reservation;
 using KiraTakip.Web.Models.ViewModels;
+using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Reservations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,8 @@ namespace KiraTakip.Web.Controllers;
 [Authorize]
 [Route("Admin/ReservationRateOverride")]
 public class AdminReservationRateRuleController(
-    IReservationService reservationService) : Controller
+    IReservationService reservationService,
+    IReferenceRateService referenceRateService) : Controller
 {
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.ReservationRateRule.Module)]
@@ -32,7 +34,7 @@ public class AdminReservationRateRuleController(
             SpaceId = spaceId,
             FreeDurationMinutes = 120,
             BillingPeriodMinutes = 60,
-            KdvRate = 20,
+            KdvRate = await referenceRateService.GetKdvRateAsync(),
             IsActive = true
         };
         await PopulateDropdownsAsync(vm);
@@ -59,7 +61,7 @@ public class AdminReservationRateRuleController(
                 vm.FreeDurationMinutes,
                 vm.BillingPeriodMinutes,
                 vm.PeriodRate,
-                vm.KdvRate,
+                vm.KdvRate!.Value,
                 vm.Description,
                 vm.IsActive
             ));
@@ -121,7 +123,7 @@ public class AdminReservationRateRuleController(
                 vm.FreeDurationMinutes,
                 vm.BillingPeriodMinutes,
                 vm.PeriodRate,
-                vm.KdvRate,
+                vm.KdvRate!.Value,
                 vm.Description,
                 vm.IsActive
             ));

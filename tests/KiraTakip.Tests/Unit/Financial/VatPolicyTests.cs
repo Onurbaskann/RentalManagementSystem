@@ -4,6 +4,12 @@ namespace KiraTakip.Tests;
 
 public class VatPolicyTests
 {
+    [Fact]
+    public void VatPolicy_HasNoHardcodedDefaultRate()
+    {
+        Assert.Null(typeof(VatPolicy).GetField("DefaultRate"));
+    }
+
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, true)]

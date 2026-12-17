@@ -25,7 +25,7 @@ public record RateMatrixCellDto(
     int ChargeTypeId,
     CalculationMethod CalculationMethod,
     decimal UnitValue,
-    decimal KdvRate
+    decimal? KdvRate
 );
 
 public record SaveRateMatrixInput(

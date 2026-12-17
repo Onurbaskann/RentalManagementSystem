@@ -21,17 +21,21 @@ public class TenantFormViewModelValidator : IValidator<TenantFormViewModel>
         if (!input.SectorId.HasValue || input.SectorId <= 0)
             errors.Add(new ValidationError("Sektör seçilmelidir.", nameof(input.SectorId)));
 
+        if (!TenantInputRules.IsValidType(input.Type))
+            errors.Add(new ValidationError("Geçerli bir kiracı türü seçilmelidir.", nameof(input.Type)));
+
+        var nameLabel =TenantInputRules.NameLabel(input.Type);
         if (!FieldRules.IsRequired(input.Name))
-            errors.Add(new ValidationError("Firma / Kurum Adı zorunludur.", nameof(input.Name)));
+            errors.Add(new ValidationError($"{nameLabel} zorunludur.", nameof(input.Name)));
         else if (!TenantInputRules.IsNameWithinLimit(input.Name))
-            errors.Add(new ValidationError($"Firma / Kurum Adı en fazla {TenantInputRules.NameMaxLength} karakter olabilir.", nameof(input.Name)));
+            errors.Add(new ValidationError($"{nameLabel} en fazla {TenantInputRules.NameMaxLength} karakter olabilir.", nameof(input.Name)));
 
         if (!FieldRules.IsRequired(input.TaxNo))
-            errors.Add(new ValidationError("Vergi No zorunludur.", nameof(input.TaxNo)));
-        else if (!TenantInputRules.IsTaxNoFormat(input.TaxNo))
-            errors.Add(new ValidationError($"Vergi No {TenantInputRules.TaxNoLength} haneli rakamdan oluşmalıdır.", nameof(input.TaxNo)));
+            errors.Add(new ValidationError($"{TenantInputRules.IdentityNoLabel(input.Type)} zorunludur.", nameof(input.TaxNo)));
+        else if (!TenantInputRules.IsIdentityNo(input.Type, input.TaxNo))
+            errors.Add(new ValidationError(TenantInputRules.IdentityNoInvalidMessage(input.Type), nameof(input.TaxNo)));
 
-        if (!FieldRules.IsRequired(input.TaxOffice))
+        if (TenantInputRules.IsTaxOfficeRequired(input.Type) && !FieldRules.IsRequired(input.TaxOffice))
             errors.Add(new ValidationError("Vergi Dairesi zorunludur.", nameof(input.TaxOffice)));
 
         if (!FieldRules.IsRequired(input.Phone))

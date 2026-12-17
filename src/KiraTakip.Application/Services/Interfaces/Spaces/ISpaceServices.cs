@@ -53,6 +53,7 @@ public interface ISpaceRateService
 {
     Task<List<SpaceRateDto>> GetListAsync(GetSpaceRatesInput input);
     Task<List<SpaceDescendantRateDto>> GetDescendantRatesAsync(GetSpaceDescendantRatesInput input);
+    Task<decimal?> GetDefaultKdvRateAsync();
     Task<int> SaveAsync(SpaceRateInput input);
     Task DeleteAsync(DeleteSpaceRateInput input);
 }

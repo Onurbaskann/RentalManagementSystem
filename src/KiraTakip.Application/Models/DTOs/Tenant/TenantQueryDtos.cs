@@ -1,4 +1,5 @@
 ﻿using KiraTakip.Models.Common;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Models.Dtos.Tenant;
 
@@ -21,7 +22,8 @@ public record CreateTenantInput(
     int TenantCategoryId,
     int? SectorId,
     IReadOnlyList<TenantDocumentUploadInput> Documents,
-    bool InitialInvitationRequested = false);
+    bool InitialInvitationRequested = false,
+    TenantType Type = TenantType.Tuzel);
 
 public record TenantDocumentUploadInput(
     int DocumentTypeId,
@@ -41,7 +43,8 @@ public record UpdateTenantInput(
     string Email,
     string? Address,
     int TenantCategoryId,
-    int? SectorId);
+    int? SectorId,
+    TenantType Type = TenantType.Tuzel);
 
 public record CreatedTenantDto(int TenantId, string DisplayName);
 

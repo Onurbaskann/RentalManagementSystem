@@ -18,7 +18,6 @@ using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Services.Interfaces.Reservations;
-using KiraTakip.Services.Interfaces.Security;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Spaces;
@@ -28,7 +27,6 @@ using KiraTakip.Services.Payments;
 using KiraTakip.Services.Pricing;
 using KiraTakip.Services.Reporting;
 using KiraTakip.Services.Reservations;
-using KiraTakip.Services.Security;
 using KiraTakip.Services.Settings;
 using KiraTakip.Services.Tenants;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +38,6 @@ public static class ApplicationModule
     public static IServiceCollection AddApplicationModule(this IServiceCollection services)
     {
         // Security & Identity
-        services.AddScoped<IMaskingService, MaskingService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<PermissionScopeContext>();
         services.AddScoped<IPermissionScopeReader>(sp => sp.GetRequiredService<PermissionScopeContext>());

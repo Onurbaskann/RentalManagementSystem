@@ -37,6 +37,7 @@ public sealed class RateScheduleInputRulesServiceTests : IDisposable
             new RateScheduleRepository(_context),
             new CategoryRepository(_context),
             new ChargeTypeRepository(_context),
+            new ReferenceRateService(new ReferenceRateRepository(_context), new UnitOfWork(_context)),
             new UnitOfWork(_context));
 
     [Theory]

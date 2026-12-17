@@ -14,7 +14,7 @@ public class ReservationRateRuleEditCreateSeparationTests
     [InlineData(-1)]
     public async Task EditPost_WithNonPositiveId_ReturnsNotFoundWithoutCallingService(int id)
     {
-        var controller = new AdminReservationRateRuleController(null!);
+        var controller = new AdminReservationRateRuleController(null!, null!);
         var vm = new ReservationRateOverrideViewModel { SpaceId = 1, ChargeTypeId = 1 };
 
         var result = await controller.Edit(id, vm);
@@ -25,7 +25,7 @@ public class ReservationRateRuleEditCreateSeparationTests
     [Fact]
     public async Task EditPost_WithZeroId_DoesNotLetViewModelIdCreateRule()
     {
-        var controller = new AdminReservationRateRuleController(null!);
+        var controller = new AdminReservationRateRuleController(null!, null!);
         var vm = new ReservationRateOverrideViewModel { Id = 5, SpaceId = 1, ChargeTypeId = 1 };
 
         var result = await controller.Edit(0, vm);

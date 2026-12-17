@@ -135,6 +135,7 @@ public class SpaceTreeViewModel
     public List<SpaceDescendantReservationRuleDto> DescendantReservationRules { get; set; } = new();
     public ParentRateCardViewModel? ParentRate { get; set; }
     public SpaceRateFormViewModel RateForm { get; set; } = new();
+    public decimal? DefaultKdvRate { get; set; }
     public bool CanViewTenants { get; set; }
     public bool CanCreateReservationRule { get; set; }
     public bool CanEditReservationRule { get; set; }

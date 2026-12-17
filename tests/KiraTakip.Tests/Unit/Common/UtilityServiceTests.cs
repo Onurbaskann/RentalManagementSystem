@@ -1,10 +1,8 @@
 using KiraTakip.Helpers;
 using KiraTakip.Web.Helpers;
 using KiraTakip.Infrastructure;
-using KiraTakip.Domain.Auditing;
 using KiraTakip.Models.Settings;
 using KiraTakip.Services.Identity;
-using KiraTakip.Services.Security;
 using Microsoft.Extensions.Options;
 
 namespace KiraTakip.Tests;
@@ -42,53 +40,6 @@ public class UtilityServiceTests
     public void CodeSlugger_ToCode_ShouldGenerateSafeUppercaseSlugs(string? input, string expected)
     {
         var result = CodeSlugger.ToCode(input);
-        Assert.Equal(expected, result);
-    }
-
-    // ── MaskingService Tests ──────────────────────────────────────────────────
-
-    [Fact]
-    public void MaskingService_ShouldMaskEmailCorrectly()
-    {
-        var service = new MaskingService();
-
-        var result = service.Mask("onur.baskan@example.com", MaskType.Email);
-
-        // "onur.baskan" -> "o**********"
-        // "example.com" -> "e******.com"
-        Assert.StartsWith("o*", result);
-        Assert.Contains("@e*", result);
-        Assert.EndsWith(".com", result);
-    }
-
-    [Theory]
-    [InlineData("05551234567", "0555****567")]
-    [InlineData("0555-123-4567", "0555****567")]
-    [InlineData("123", "***")]
-    public void MaskingService_ShouldMaskPhoneNumberCorrectly(string phone, string expected)
-    {
-        var service = new MaskingService();
-        var result = service.Mask(phone, MaskType.Telefon);
-        Assert.Equal(expected, result);
-    }
-
-    [Theory]
-    [InlineData("12345678901", "123*****901")]
-    [InlineData("12", "12")]
-    public void MaskingService_ShouldMaskTcKimlikCorrectly(string tc, string expected)
-    {
-        var service = new MaskingService();
-        var result = service.Mask(tc, MaskType.TcKimlik);
-        Assert.Equal(expected, result);
-    }
-
-    [Theory]
-    [InlineData("1234567890", "123***7890")]
-    [InlineData("12", "12")]
-    public void MaskingService_ShouldMaskVergiNoCorrectly(string vno, string expected)
-    {
-        var service = new MaskingService();
-        var result = service.Mask(vno, MaskType.VergiNo);
         Assert.Equal(expected, result);
     }
 

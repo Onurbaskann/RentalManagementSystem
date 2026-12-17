@@ -36,6 +36,7 @@ public class TenantIdentityInputRulesArchitectureTests
         Assert.Equal(TenantInputRules.PhoneMaxLength, MaxLength<Tenant>(context, nameof(Tenant.Phone)));
         Assert.Equal(TenantInputRules.EmailMaxLength, MaxLength<Tenant>(context, nameof(Tenant.Email)));
         Assert.True(MaxLength<Tenant>(context, nameof(Tenant.TaxNo)) >= TenantInputRules.TaxNoLength);
+        Assert.True(MaxLength<Tenant>(context, nameof(Tenant.TaxNo)) >= TenantInputRules.TcknLength);
     }
 
     [Fact]

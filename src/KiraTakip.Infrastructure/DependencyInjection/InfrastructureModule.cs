@@ -11,7 +11,6 @@ using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Notifications;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Reservations;
-using KiraTakip.Services.Interfaces.Security;
 using KiraTakip.Services.Notifications;
 using KiraTakip.Services.Payments;
 using KiraTakip.Services.Reservations;

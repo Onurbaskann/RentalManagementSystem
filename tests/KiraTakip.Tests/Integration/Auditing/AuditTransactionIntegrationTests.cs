@@ -5,7 +5,6 @@ using KiraTakip.Infrastructure.Auditing;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
-using KiraTakip.Services.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -18,7 +17,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     public async Task AuditInterceptor_ShouldSkipExcludedEntityAndKeepBusinessEntity()
     {
         var auditContext = new TestAuditContext();
-        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext, TestBusinessClock.Create());
+        var interceptor = new AuditSaveChangesInterceptor(auditContext, TestBusinessClock.Create());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptor)
@@ -58,7 +57,7 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     [Fact]
     public async Task AuditInterceptor_ShouldLogSoftDeleteAsDeleted()
     {
-        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), new TestAuditContext(), TestBusinessClock.Create());
+        var interceptor = new AuditSaveChangesInterceptor(new TestAuditContext(), TestBusinessClock.Create());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptor)
@@ -88,10 +87,51 @@ public sealed class AuditTransactionIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task AuditInterceptor_ShouldWriteTenantIdentityNumbersUnmasked()
+    {
+        var interceptor = new AuditSaveChangesInterceptor(new TestAuditContext(), TestBusinessClock.Create());
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(fixture.ConnectionString)
+            .AddInterceptors(interceptor)
+            .Options;
+        await using var context = new ApplicationDbContext(
+            options,
+            new DummyHttpContextAccessor(),
+            new DummyCurrentUserContext(), TestBusinessClock.Create());
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Type = CategoryType.Tenant, Name = $"Audit Tenant Cat {suffix}", Code = $"ATC_{suffix}" };
+        context.Kategoriler.Add(category);
+        await context.SaveChangesAsync();
+
+        var taxNo = "9" + Random.Shared.NextInt64(0, 1_000_000_000).ToString("D9");
+        var tenant = new Tenant
+        {
+            TenantCategoryId = category.Id,
+            TenantNo = $"AT{suffix}",
+            Name = $"Audit Tenant {suffix}",
+            TaxNo = taxNo,
+            Phone = "05551234567",
+            Email = "audit.test@example.com"
+        };
+        context.Tenants.Add(tenant);
+        await context.SaveChangesAsync();
+
+        var audit = Assert.Single(
+            context.AuditLogs.Local,
+            log => log.EntityType == nameof(Tenant) && log.EntityId == tenant.Id.ToString());
+        Assert.Contains(taxNo, audit.Details);
+        Assert.Contains("05551234567", audit.Details);
+        Assert.Contains("audit.test@example.com", audit.Details);
+        Assert.DoesNotContain("***", audit.Details);
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
     public async Task AuditInterceptor_WithoutOuterTransaction_ShouldPersistGeneratedEntityId()
     {
         var auditContext = new TestAuditContext();
-        var interceptor = new AuditSaveChangesInterceptor(new MaskingService(), auditContext, TestBusinessClock.Create());
+        var interceptor = new AuditSaveChangesInterceptor(auditContext, TestBusinessClock.Create());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptor)
