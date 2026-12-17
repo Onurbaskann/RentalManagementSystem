@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Domain.Leases;
@@ -36,9 +37,10 @@ public static class LeaseRateSelectionPolicy
         int chargeTypeId,
         DateTime monthStart,
         ChargeTypeBehavior behavior,
-        DateTime leaseStartDate)
+        DateTime leaseStartDate,
+        int periodMonths = 1)
     {
-        EnsureMonthStart(monthStart, nameof(monthStart));
+        var comparisonMonth = ToComparisonMonth(monthStart, periodMonths, nameof(monthStart));
 
         var keyRows = rows
             .Where(r => r.LeaseAreaId == leaseAreaId && r.ChargeTypeId == chargeTypeId)
@@ -51,7 +53,7 @@ public static class LeaseRateSelectionPolicy
         }
 
         var selected = keyRows
-            .Where(r => r.EffectiveFrom <= monthStart)
+            .Where(r => r.EffectiveFrom <= comparisonMonth)
             .OrderByDescending(r => r.EffectiveFrom)
             .FirstOrDefault();
 
@@ -74,17 +76,35 @@ public static class LeaseRateSelectionPolicy
         return new LeaseRateSelection(LeaseRateSelectionKind.Selected, selected);
     }
 
-    public static DateTime EffectiveMonthForExtension(DateTime extensionStart)
-        => extensionStart.Day == 1
+    public static DateTime EffectiveMonthForExtension(
+        DateTime extensionStart, int periodMonths = 1, DateTime? anchorStartDate = null)
+    {
+        if (periodMonths > 1)
+        {
+            var anchor = anchorStartDate
+                ?? throw new ArgumentNullException(nameof(anchorStartDate), "Dönemli sözleşmede çapa gerekir.");
+            var index = BillingPeriodPolicy.GetPeriodIndex(anchor, periodMonths, extensionStart);
+            var periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, periodMonths, index);
+            if (periodStart != extensionStart.Date)
+            {
+                periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, periodMonths, index + 1);
+            }
+
+            return new DateTime(periodStart.Year, periodStart.Month, 1);
+        }
+
+        return extensionStart.Day == 1
             ? extensionStart.Date
             : new DateTime(extensionStart.Year, extensionStart.Month, 1).AddMonths(1);
+    }
 
     public static IReadOnlyList<RegenerationWindow> RegenerationWindows(
         DateTime selectedMonth,
         IEnumerable<RateKey> keys,
-        IEnumerable<LeaseRateRow> existingRows)
+        IEnumerable<LeaseRateRow> existingRows,
+        int periodMonths = 1)
     {
-        EnsureMonthStart(selectedMonth, nameof(selectedMonth));
+        var comparisonMonth = ToComparisonMonth(selectedMonth, periodMonths, nameof(selectedMonth));
 
         var rowList = existingRows.ToList();
 
@@ -99,13 +119,13 @@ public static class LeaseRateSelectionPolicy
                     .ToList();
 
                 DateTime? until = keyRows
-                    .Where(r => r.EffectiveFrom > selectedMonth)
+                    .Where(r => r.EffectiveFrom > comparisonMonth)
                     .OrderBy(r => r.EffectiveFrom)
                     .Select(r => (DateTime?)r.EffectiveFrom)
                     .FirstOrDefault();
 
                 int? existingId = keyRows
-                    .Where(r => r.EffectiveFrom == selectedMonth)
+                    .Where(r => r.EffectiveFrom == comparisonMonth)
                     .Select(r => (int?)r.Id)
                     .FirstOrDefault();
 
@@ -113,6 +133,17 @@ public static class LeaseRateSelectionPolicy
                     key.LeaseAreaId, key.ChargeTypeId, selectedMonth, until, existingId);
             })
             .ToList();
+    }
+
+    private static DateTime ToComparisonMonth(DateTime value, int periodMonths, string paramName)
+    {
+        if (periodMonths > 1)
+        {
+            return new DateTime(value.Year, value.Month, 1);
+        }
+
+        EnsureMonthStart(value, paramName);
+        return value;
     }
 
     private static void EnsureMonthStart(DateTime value, string paramName)

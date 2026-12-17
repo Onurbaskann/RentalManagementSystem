@@ -896,6 +896,13 @@ namespace KiraTakip.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("IzinVerilenUzantilar");
 
+                    b.Property<int>("ApplicableTenantType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("UygulanacakKiraciTuru")
+                        .HasComment("Hepsi=0, Tuzel=1, Gercek=2");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -972,6 +979,7 @@ namespace KiraTakip.Migrations
                         {
                             Id = 1,
                             AllowedExtensions = "pdf,jpg,jpeg,png",
+                            ApplicableTenantType = 0,
                             Code = "ODEME_DEKONT",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedBy = "System",

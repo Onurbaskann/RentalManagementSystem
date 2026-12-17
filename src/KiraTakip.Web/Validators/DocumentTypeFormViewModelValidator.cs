@@ -29,6 +29,9 @@ public class DocumentTypeFormViewModelValidator : IValidator<DocumentTypeFormVie
         if (!DocumentTypeInputRules.IsSortOrderInRange(input.SortOrder))
             errors.Add(new ValidationError($"Sıra {DocumentTypeInputRules.SortOrderMin}-{DocumentTypeInputRules.SortOrderMax} arasında olmalıdır.", nameof(input.SortOrder)));
 
+        if (!DocumentTypeInputRules.IsApplicableTenantTypeValid(input.TargetEntity, input.ApplicableTenantType))
+            errors.Add(new ValidationError("Uygulanacak kiracı türü yalnız hedef kayıt tipi Kiracı iken seçilebilir.", nameof(input.ApplicableTenantType)));
+
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }
 }

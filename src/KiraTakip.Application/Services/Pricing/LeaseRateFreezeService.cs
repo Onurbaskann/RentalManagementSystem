@@ -221,7 +221,7 @@ public class LeaseRateFreezeService(
                 rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
             .Concat(written)
             .ToList();
-        var endMonth = new DateTime(endDate.Year, endDate.Month, 1);
+        var endMonth = ContainingPeriodMonth(lease, endDate);
         var months = frozen
             .Select(rate => rate.EffectiveFrom)
             .Where(start => start > effectiveFrom)
@@ -386,8 +386,18 @@ public class LeaseRateFreezeService(
         => ApplyRatesAsync(input.Lease, input.StartMonth, input.StartMonth, input.Lease.EndDate, input.Decisions, input.CanOverrideRate);
 
     private static (DateTime EffectiveFrom, DateTime OldMonth) ExtensionMonths(Lease lease)
-        => (LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1)),
-            new DateTime(lease.EndDate.Year, lease.EndDate.Month, 1));
+        => (LeaseRateSelectionPolicy.EffectiveMonthForExtension(
+                lease.EndDate.Date.AddDays(1), (int)lease.BillingPeriod, lease.StartDate),
+            ContainingPeriodMonth(lease, lease.EndDate));
+
+    private static DateTime ContainingPeriodMonth(Lease lease, DateTime date)
+    {
+        var periodMonths = (int)lease.BillingPeriod;
+        var day = periodMonths > 1
+            ? BillingPeriodPolicy.GetContainingPeriodStart(lease.StartDate, periodMonths, date)
+            : date;
+        return new DateTime(day.Year, day.Month, 1);
+    }
 
     private async Task<IReadOnlyList<LeaseRate>> ApplyRatesAsync(
         Lease lease,

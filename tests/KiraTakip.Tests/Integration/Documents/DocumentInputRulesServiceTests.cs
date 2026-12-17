@@ -88,6 +88,70 @@ public sealed class DocumentInputRulesServiceTests(DatabaseFixture fixture) : Sc
             input => input with { Description = new string('d', DocumentInputRules.DescriptionMaxLength + 1) },
             "Document.DescriptionTooLong", "Description");
 
+    private async Task<(int All, int Legal, int Person)> AddTenantTypesAsync(bool required)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        DocumentType Make(string tag, DocumentTenantScope scope) => new()
+        {
+            Code = $"K4_{tag}_{suffix}",
+            Name = $"K4 {tag} {suffix}",
+            TargetEntity = DocumentOwnerType.Tenant,
+            ApplicableTenantType = scope,
+            Required = required,
+            AllowedExtensions = "pdf",
+            MaxSizeMb = 5,
+            IsActive = true
+        };
+        var all = Make("H", DocumentTenantScope.Hepsi);
+        var legal = Make("T", DocumentTenantScope.Tuzel);
+        var person = Make("G", DocumentTenantScope.Gercek);
+        Ctx.DocumentTypes.AddRange(all, legal, person);
+        await Ctx.SaveChangesAsync();
+        return (all.Id, legal.Id, person.Id);
+    }
+
+    [Theory]
+    [InlineData(TenantType.Tuzel)]
+    [InlineData(TenantType.Gercek)]
+    public async Task GetTypes_WithTenantType_ReturnsAllAndMatchingOnly(TenantType tenantType)
+    {
+        var (all, legal, person) = await AddTenantTypesAsync(required: false);
+
+        var ids = (await Service().GetTypesAsync(new GetDocumentTypesInput(DocumentOwnerType.Tenant, TenantType: tenantType)))
+            .Select(type => type.Id).ToHashSet();
+
+        Assert.Contains(all, ids);
+        Assert.Equal(tenantType == TenantType.Tuzel, ids.Contains(legal));
+        Assert.Equal(tenantType == TenantType.Gercek, ids.Contains(person));
+    }
+
+    [Fact]
+    public async Task GetTypes_WithoutTenantType_ReturnsAllScopes()
+    {
+        var (all, legal, person) = await AddTenantTypesAsync(required: false);
+
+        var ids = (await Service().GetTypesAsync(new GetDocumentTypesInput(DocumentOwnerType.Tenant)))
+            .Select(type => type.Id).ToHashSet();
+
+        Assert.Contains(all, ids);
+        Assert.Contains(legal, ids);
+        Assert.Contains(person, ids);
+    }
+
+    [Fact]
+    public async Task GetTypes_RequiredOnlyForPerson_ExcludesLegalEntityRequiredType()
+    {
+        var (all, legal, person) = await AddTenantTypesAsync(required: true);
+
+        var ids = (await Service().GetTypesAsync(
+                new GetDocumentTypesInput(DocumentOwnerType.Tenant, RequiredOnly: true, TenantType: TenantType.Gercek)))
+            .Select(type => type.Id).ToHashSet();
+
+        Assert.Contains(all, ids);
+        Assert.Contains(person, ids);
+        Assert.DoesNotContain(legal, ids);
+    }
+
     [Fact]
     public async Task FieldsAtLimit_Accepted()
     {

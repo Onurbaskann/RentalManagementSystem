@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Models.Enums;
 
@@ -228,5 +229,89 @@ public class LeaseRateSelectionPolicyTests
         Assert.Throws<ArgumentException>(() =>
             LeaseRateSelectionPolicy.RegenerationWindows(
                 new DateTime(2026, 6, 10), new[] { new RateKey(AreaId, TypeId) }, Array.Empty<LeaseRateRow>()));
+    }
+
+    private static readonly DateTime QuarterLeaseStart = new(2026, 8, 16);
+    private static readonly DateTime QuarterPeriodStart = new(2026, 11, 16);
+
+    [Fact]
+    public void SelectForMonth_Quarterly_ShouldPickRowEffectiveFromContainingMonthStart()
+    {
+        var rows = new[] { Row(1, August), Row(2, new DateTime(2026, 11, 1)), Row(3, new DateTime(2026, 12, 1)) };
+
+        var result = LeaseRateSelectionPolicy.SelectForMonth(
+            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 3);
+
+        Assert.Equal(LeaseRateSelectionKind.Selected, result.Kind);
+        Assert.Equal(2, result.Row!.Id);
+    }
+
+    [Fact]
+    public void SelectForMonth_Quarterly_ShouldNotPickRowStartingInNextMonth()
+    {
+        var rows = new[] { Row(1, August), Row(3, new DateTime(2026, 12, 1)) };
+
+        var result = LeaseRateSelectionPolicy.SelectForMonth(
+            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 3);
+
+        Assert.Equal(1, result.Row!.Id);
+    }
+
+    [Fact]
+    public void SelectForMonth_Monthly_ShouldStillRequireMonthStart()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            LeaseRateSelectionPolicy.SelectForMonth(
+                Array.Empty<LeaseRateRow>(), AreaId, TypeId, QuarterPeriodStart,
+                ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 1));
+    }
+
+    [Fact]
+    public void RegenerationWindows_Quarterly_ShouldUseContainingMonthForBoundariesAndExistingRow()
+    {
+        var windows = LeaseRateSelectionPolicy.RegenerationWindows(
+            QuarterPeriodStart,
+            new[] { new RateKey(AreaId, TypeId) },
+            new[] { Row(1, August), Row(7, new DateTime(2026, 11, 1)), Row(2, new DateTime(2027, 2, 1)) },
+            3);
+
+        var window = Assert.Single(windows);
+        Assert.Equal(QuarterPeriodStart, window.From);
+        Assert.Equal(new DateTime(2027, 2, 1), window.UntilExclusive);
+        Assert.Equal(7, window.ExistingRowIdAtFrom);
+    }
+
+    [Theory]
+    [InlineData(2026, 11, 21, 2027, 2, 1)]
+    [InlineData(2027, 1, 1, 2027, 2, 1)]
+    [InlineData(2026, 11, 16, 2026, 11, 1)]
+    public void EffectiveMonthForExtension_Quarterly_ShouldUsePeriodStartMonth(
+        int y, int m, int d, int ey, int em, int ed)
+    {
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), 3, QuarterLeaseStart);
+
+        Assert.Equal(new DateTime(ey, em, ed), result);
+    }
+
+    [Theory]
+    [InlineData(2027, 3, 1, 2027, 8, 1)]
+    [InlineData(2027, 8, 16, 2027, 8, 1)]
+    public void EffectiveMonthForExtension_Yearly_ShouldUsePeriodStartMonth(
+        int y, int m, int d, int ey, int em, int ed)
+    {
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), 12, QuarterLeaseStart);
+
+        Assert.Equal(new DateTime(ey, em, ed), result);
+    }
+
+    [Fact]
+    public void EffectiveMonthForExtension_Quarterly_ShouldBeAfterContainingPeriodMonthOfEnd()
+    {
+        var end = new DateTime(2026, 11, 20);
+        var oldMonth = BillingPeriodPolicy.GetContainingPeriodStart(QuarterLeaseStart, 3, end);
+
+        var effective = LeaseRateSelectionPolicy.EffectiveMonthForExtension(end.AddDays(1), 3, QuarterLeaseStart);
+
+        Assert.True(effective > new DateTime(oldMonth.Year, oldMonth.Month, 1));
     }
 }

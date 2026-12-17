@@ -169,9 +169,10 @@ public class DocumentService(
 
     // ── G ────────────────────────────────────────────────────────────────
     public async Task<List<DocumentTypeDto>> GetTypesAsync(GetDocumentTypesInput input)
-        => (await documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly))
+        => (await documentTypeRepository.GetForTargetAsync(input.TargetEntity, input.RequiredOnly, input.TenantType))
             .Select(type => new DocumentTypeDto(type.Id, type.Name, type.Description, type.TargetEntity, type.Required,
-                type.AllowedExtensions, type.MaxSizeMb, type.SortOrder, type.IsActive, type.IsSystem))
+                type.AllowedExtensions, type.MaxSizeMb, type.SortOrder, type.IsActive, type.IsSystem,
+                type.ApplicableTenantType))
             .ToList();
 
     // ── I: yeni kayıt belge çekirdeği ────────────────────────────────────

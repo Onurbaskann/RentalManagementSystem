@@ -10,9 +10,16 @@
         new(((int)DocumentOwnerType.Lease).ToString(), "Sözleşme"),
         new(((int)DocumentOwnerType.Payment).ToString(), "Ödeme")
     };
+    var tenantTarget = ((int)DocumentOwnerType.Tenant).ToString();
+    var tenantScopeOptions = new UniOption[]
+    {
+        new(((int)DocumentTenantScope.Hepsi).ToString(), "Hepsi"),
+        new(((int)DocumentTenantScope.Tuzel).ToString(), "Tüzel"),
+        new(((int)DocumentTenantScope.Gercek).ToString(), "Gerçek")
+    };
 }
 
-<div class="max-w-[680px] mx-auto">
+<div class="max-w-[680px] mx-auto" x-data="{ target: '@(((int)Model.TargetEntity).ToString())' }">
     <uni-page-header title="Belge Türü Ekle" back-url="/Admin/DocumentType" back-text="Belge Türleri" />
 
     <form asp-action="Create" method="post" asp-form-write-permission="@PermissionCatalog.DocumentType.Create">
@@ -49,9 +56,20 @@
                     <uni-select name="TargetEntity"
                                 id="TargetEntity"
                                 items="@targetOptions"
-                                value="@(((int)Model.TargetEntity).ToString())" />
+                                value="@(((int)Model.TargetEntity).ToString())"
+                                x-on:change="target = $event.target.value" />
                     <span asp-validation-for="TargetEntity" class="form-error"></span>
                 </div>
+                <template x-if="target === '@tenantTarget'">
+                    <div class="form-group mb-0">
+                        <label class="form-label">Uygulanacak Kiracı Türü</label>
+                        <uni-select name="ApplicableTenantType"
+                                    id="ApplicableTenantType"
+                                    items="@tenantScopeOptions"
+                                    value="@(((int)Model.ApplicableTenantType).ToString())" />
+                        <span asp-validation-for="ApplicableTenantType" class="form-error"></span>
+                    </div>
+                </template>
                 <div class="form-group mb-0">
                     <label class="form-label">İzin Verilen Uzantılar <span class="text-danger">*</span></label>
                     <input asp-for="AllowedExtensions" maxlength="@DocumentTypeInputRules.AllowedExtensionsMaxLength" class="form-control" placeholder="pdf,jpg,png" />

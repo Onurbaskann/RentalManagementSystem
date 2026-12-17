@@ -43,4 +43,25 @@ public class TenantTypeSchemaTests : IDisposable
             .ToListAsync();
         Assert.Equal("((1))", Assert.Single(defaults));
     }
+
+    [Fact]
+    public async Task Migration_ShouldCreateNotNullDocumentTypeApplicableTenantTypeColumn()
+    {
+        var columns = await _context.Database.SqlQueryRaw<string>(@"
+            SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_NAME = 'BelgeTurleri' AND COLUMN_NAME = 'UygulanacakKiraciTuru'")
+            .ToListAsync();
+        Assert.Equal("NO", Assert.Single(columns));
+    }
+
+    [Fact]
+    public async Task Migration_ShouldSetDocumentTypeApplicableTenantTypeDefaultToHepsi()
+    {
+        var defaults = await _context.Database.SqlQueryRaw<string>(@"
+            SELECT dc.definition AS Value FROM sys.default_constraints dc
+            JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+            WHERE dc.parent_object_id = OBJECT_ID('BelgeTurleri') AND c.name = 'UygulanacakKiraciTuru'")
+            .ToListAsync();
+        Assert.Equal("((0))", Assert.Single(defaults));
+    }
 }

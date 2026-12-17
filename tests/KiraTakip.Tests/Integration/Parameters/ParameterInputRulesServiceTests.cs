@@ -378,8 +378,46 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         string? description = null,
         string extensions = "pdf,png",
         int maxSizeMb = 5,
-        int sortOrder = 1)
-        => new DocCreate(name ?? Unique("B"), description, DocumentOwnerType.Tenant, false, extensions, maxSizeMb, sortOrder, true);
+        int sortOrder = 1,
+        DocumentOwnerType target = DocumentOwnerType.Tenant,
+        DocumentTenantScope scope = DocumentTenantScope.Hepsi)
+        => new DocCreate(name ?? Unique("B"), description, target, scope, false, extensions, maxSizeMb, sortOrder, true);
+
+    [Theory]
+    [InlineData(DocumentOwnerType.Lease, DocumentTenantScope.Tuzel)]
+    [InlineData(DocumentOwnerType.Payment, DocumentTenantScope.Gercek)]
+    public async Task DocumentType_Create_NonTenantTargetWithTenantScope_Rejected(
+        DocumentOwnerType target, DocumentTenantScope scope)
+    {
+        await AssertRejectsAsync(
+            () => CreateDocType(NewDocumentTypeService(), DocInput(target: target, scope: scope)),
+            "DocumentType.ApplicableTenantTypeInvalid", "ApplicableTenantType", DocumentTypeCount);
+    }
+
+    [Fact]
+    public async Task DocumentType_Create_TenantTargetWithScope_Saved()
+    {
+        var input = DocInput(scope: DocumentTenantScope.Gercek);
+        await CreateDocType(NewDocumentTypeService(), input);
+
+        var saved = await _context.DocumentTypes.AsNoTracking().SingleAsync(type => type.Name == input.Name);
+        Assert.Equal(DocumentTenantScope.Gercek, saved.ApplicableTenantType);
+    }
+
+    [Fact]
+    public async Task DocumentType_Update_NonTenantTargetWithTenantScope_Rejected()
+    {
+        var service = NewDocumentTypeService();
+        var create = DocInput();
+        await service.CreateAsync(create);
+        var id = await _context.DocumentTypes.Where(type => type.Name == create.Name).Select(type => type.Id).SingleAsync();
+        _context.ChangeTracker.Clear();
+        var edit = new DocEdit(id, Unique("D"), null, DocumentOwnerType.Payment, DocumentTenantScope.Tuzel, false, "pdf", 5, 1, true);
+
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.UpdateAsync(edit));
+
+        Assert.Equal("ApplicableTenantType", exception.Field);
+    }
 
     private static Task CreateDocType(DocumentTypeService service, DocCreate input)
         => service.CreateAsync(input);
@@ -396,7 +434,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
         entity.IsSystem = isSystem;
         await _context.SaveChangesAsync();
         _context.ChangeTracker.Clear();
-        var edit = new DocEdit(entity.Id, Unique("D"), "Yeni açıklama", DocumentOwnerType.Payment, true, "pdf", 6, 2, true);
+        var edit = new DocEdit(entity.Id, Unique("D"), "Yeni açıklama", DocumentOwnerType.Payment, DocumentTenantScope.Hepsi, true, "pdf", 6, 2, true);
 
         await service.UpdateAsync(edit);
 
@@ -414,7 +452,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
     public async Task DocumentType_Update_MissingOrDeletedRecord_ReturnsNotFoundError(bool isDeleted)
     {
         var (service, id) = await MissingOrDeletedDocumentTypeAsync(isDeleted);
-        var edit = new DocEdit(id, Unique("D"), null, DocumentOwnerType.Payment, false, "pdf", 5, 1, true);
+        var edit = new DocEdit(id, Unique("D"), null, DocumentOwnerType.Payment, DocumentTenantScope.Hepsi, false, "pdf", 5, 1, true);
 
         var exception = await Assert.ThrowsAsync<BusinessException>(() => service.UpdateAsync(edit));
 
@@ -536,7 +574,7 @@ public sealed class ParameterInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(
             () => NewDocumentTypeService().UpdateAsync(new DocEdit(
-                entity.Id, name, null, DocumentOwnerType.Tenant, false, "pdf", 101, 1, true)));
+                entity.Id, name, null, DocumentOwnerType.Tenant, DocumentTenantScope.Hepsi, false, "pdf", 101, 1, true)));
         Assert.Equal("DocumentType.MaxSizeMbOutOfRange", exception.Code);
 
         _context.ChangeTracker.Clear();

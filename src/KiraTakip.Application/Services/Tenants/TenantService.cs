@@ -98,7 +98,7 @@ public class TenantService(
             "Tenant.TaxNoConflict");
 
         await EnsureClassificationAsync(input.TenantCategoryId, input.SectorId);
-        await EnsureRequiredDocumentsAsync(input.Documents);
+        await EnsureRequiredDocumentsAsync(input.Type, input.Documents);
 
         var allowsCommercial = TenantInputRules.AllowsCommercialRegistration(input.Type);
         var tenant = new Tenant
@@ -270,10 +270,11 @@ public class TenantService(
     }
 
     private async Task EnsureRequiredDocumentsAsync(
+        TenantType tenantType,
         IReadOnlyList<TenantDocumentUploadInput> documents)
     {
         var tenantTypes = await documentService.GetTypesAsync(
-            new GetDocumentTypesInput(DocumentOwnerType.Tenant));
+            new GetDocumentTypesInput(DocumentOwnerType.Tenant, TenantType: tenantType));
         DocumentUploadTypeGuard.EnsureAllowed(
             documents.Select(document => document.DocumentTypeId),
             tenantTypes,

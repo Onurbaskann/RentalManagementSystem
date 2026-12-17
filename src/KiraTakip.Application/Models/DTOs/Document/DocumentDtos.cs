@@ -32,7 +32,8 @@ public record DeleteDocumentInput(int DocumentId);
 
 public record GetDocumentTypesInput(
     DocumentOwnerType TargetEntity,
-    bool RequiredOnly = false);
+    bool RequiredOnly = false,
+    TenantType? TenantType = null);
 
 public record DocumentDownloadResult(KiraTakip.Models.Entities.Document Metadata, byte[] Content);
 

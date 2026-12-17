@@ -110,7 +110,8 @@ public class ChargeGenerationService(
                     key.ChargeTypeId,
                     periodStartDate,
                     behavior,
-                    lease.StartDate);
+                    lease.StartDate,
+                    (int)lease.BillingPeriod);
                 if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
                 var rate = ratesById[selection.Row!.Id];
@@ -237,7 +238,7 @@ public class ChargeGenerationService(
 
         var rateRows = ToRateRows(rates);
         var keys = DistinctKeys(rates);
-        var windows = LeaseRateSelectionPolicy.RegenerationWindows(startMonth, keys, rateRows)
+        var windows = LeaseRateSelectionPolicy.RegenerationWindows(startMonth, keys, rateRows, (int)lease.BillingPeriod)
             .ToDictionary(window => new RateKey(window.LeaseAreaId, window.ChargeTypeId));
         var ratesById = rates.ToDictionary(rate => rate.Id);
         var areas = lease.Areas.ToDictionary(area => area.Id);
@@ -246,7 +247,7 @@ public class ChargeGenerationService(
         {
             var type = chargeTypes[key.ChargeTypeId];
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                rateRows, key.LeaseAreaId, key.ChargeTypeId, startMonth, type.Behavior, lease.StartDate);
+                rateRows, key.LeaseAreaId, key.ChargeTypeId, startMonth, type.Behavior, lease.StartDate, (int)lease.BillingPeriod);
             var old = selection.Row == null ? null : ratesById[selection.Row.Id];
             var window = windows[key];
             var next = window.UntilExclusive == null

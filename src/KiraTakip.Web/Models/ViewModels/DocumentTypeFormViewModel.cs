@@ -12,6 +12,8 @@ public class DocumentTypeFormViewModel
 
     public DocumentOwnerType TargetEntity { get; set; } = DocumentOwnerType.Tenant;
 
+    public DocumentTenantScope ApplicableTenantType { get; set; } = DocumentTenantScope.Hepsi;
+
     public bool Required { get; set; }
 
     public string AllowedExtensions { get; set; } = "pdf,jpg,png";

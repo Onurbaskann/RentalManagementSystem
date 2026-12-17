@@ -18,6 +18,9 @@ public class DocumentType : BaseEntity
     [Column("HedefEntite")]
     public DocumentOwnerType TargetEntity { get; set; }
 
+    [Column("UygulanacakKiraciTuru")]
+    public DocumentTenantScope ApplicableTenantType { get; set; } = DocumentTenantScope.Hepsi;
+
     [Column("Zorunlu")]
     public bool Required { get; set; }
 

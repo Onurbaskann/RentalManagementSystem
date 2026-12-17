@@ -673,4 +673,112 @@ public class TenantTransactionTests
         context.ChangeTracker.Clear();
         Assert.False(await context.Tenants.IgnoreQueryFilters().AnyAsync(tenant => tenant.TenantNo == tenantNo));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_PersonTenant_LegalOnlyDocumentType_IsNotRequiredAndNotAccepted(bool sendLegalOnlyDocument)
+    {
+        await using var context = _fixture.CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var category = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Tenant && item.IsActive);
+        var sector = await context.Kategoriler
+            .FirstAsync(item => item.Type == CategoryType.Sector && item.IsActive);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var legalOnly = new DocumentType
+        {
+            Code = $"K4T_{suffix}",
+            Name = $"K4 Tüzel {suffix}",
+            TargetEntity = DocumentOwnerType.Tenant,
+            ApplicableTenantType = DocumentTenantScope.Tuzel,
+            Required = true,
+            AllowedExtensions = "pdf",
+            MaxSizeMb = 5,
+            IsActive = true
+        };
+        context.DocumentTypes.Add(legalOnly);
+        await context.SaveChangesAsync();
+        var applicableRequiredIds = await context.DocumentTypes
+            .Where(item => item.TargetEntity == DocumentOwnerType.Tenant && item.Required && item.IsActive
+                && item.ApplicableTenantType != DocumentTenantScope.Tuzel)
+            .Select(item => item.Id)
+            .ToListAsync();
+        var documentTypeIds = sendLegalOnlyDocument
+            ? applicableRequiredIds.Append(legalOnly.Id)
+            : applicableRequiredIds;
+        var documents = documentTypeIds
+            .Select(typeId => new TenantDocumentUploadInput(typeId, "belge.pdf", "application/pdf", [1, 2, 3]))
+            .ToList();
+
+        var unitOfWork = new UnitOfWork(context);
+        var service = new TenantService(
+            new TenantRepository(context, TestBusinessClock.Create()),
+            new CategoryRepository(context),
+            unitOfWork,
+            new DocumentService(
+                new DocumentRepository(context),
+                new DocumentContentRepository(context),
+                new DocumentTypeRepository(context),
+                new TenantRepository(context, TestBusinessClock.Create()),
+                new LeaseRepository(context, TestBusinessClock.Create()),
+                new PaymentAllocationRepository(context),
+                new PaymentTestDocumentAccessPolicy(),
+                TestScopes.Global(),
+                new PaymentTestUserContext(),
+                unitOfWork, TestBusinessClock.Create()),
+            new SqlServerUniqueConstraintViolationDetector(),
+            TestScopes.Global(),
+            new PaymentTestUserContext(),
+            new TestCurrentUserPermissions(),
+            TestBusinessClock.Create());
+        var tenantNo = $"K4-{suffix}";
+        var input = new CreateTenantInput(
+            tenantNo,
+            $"Gerçek Kiracı {suffix}",
+            null,
+            NewTckn(),
+            null,
+            null,
+            "5551112233",
+            $"gercek-{suffix}@test.local",
+            "Adres",
+            category.Id,
+            sector.Id,
+            documents,
+            Type: TenantType.Gercek);
+
+        try
+        {
+            if (sendLegalOnlyDocument)
+            {
+                var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateAsync(input));
+                Assert.Equal("Tenant.InvalidDocumentType", exception.Code);
+                Assert.Equal($"dosya_{legalOnly.Id}", exception.Field);
+            }
+            else
+            {
+                await service.CreateAsync(input);
+                context.ChangeTracker.Clear();
+                Assert.True(await context.Tenants.IgnoreQueryFilters().AnyAsync(tenant => tenant.TenantNo == tenantNo));
+            }
+        }
+        finally
+        {
+            await transaction.RollbackAsync();
+        }
+    }
+
+    private static string NewTckn()
+    {
+        var digits = new int[11];
+        digits[0] = Random.Shared.Next(1, 10);
+        for (var i = 1; i < 9; i++)
+            digits[i] = Random.Shared.Next(0, 10);
+        var odd = digits[0] + digits[2] + digits[4] + digits[6] + digits[8];
+        var even = digits[1] + digits[3] + digits[5] + digits[7];
+        digits[9] = (((odd * 7 - even) % 10) + 10) % 10;
+        digits[10] = digits.Take(10).Sum() % 10;
+        return string.Concat(digits);
+    }
 }

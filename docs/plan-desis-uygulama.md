@@ -120,6 +120,9 @@ O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 
 - Gerçek kişide davet başlığı "Kiracı Kullanıcısı Daveti", ad ve e-posta formdan önceden dolar (T20).
 - `TenantViewModels.cs` `Type` alanı, hata anahtarı listesi güncellenir.
 - Kabul: aynı ekran oluşturma ve düzenlemede çalışır; tür değişince alanlar/etiketler anında değişir; sunucu formu atlayan isteği de reddeder.
+- K4 denetim notu (2026-12-17): var olan kiracıya belge yüklemede (`DocumentService.UploadCoreAsync` ~202-214) belge türünün kiracı türüne uygunluğu serviste kontrol edilmiyor; K6'da detay ekranı listesi süzülürken servis reddi de eklenir (form kuralı serviste de).
+- K2 denetim notu (2026-12-17): `TenantController` bugün `Type`'ı servise iletmiyor (Input DTO varsayılanı Tüzel). K6'da form → DTO eşlemesi `Type`'ı mutlaka taşımalı; yoksa gerçek kişi düzenlenince Tüzel'e döner.
+- O3 denetim notu: alan tarifesi KDV önceliği (üst alan → Oranlar → boş) yalnız JS'te; K6/S7 sonrası elle kabul testiyle doğrulanır.
 
 ### K7 — Etiket ve metin taraması, araç adlandırma, spec uyarısı (T18, T19, T25, T24)
 - Etiketler türe göre: `Tenant/Details`, `TenantProfile/Index`, `_KiraciSidebar`, `TenantPanel/Index`, `Tenant/Index.cshtml:55-58` (VKN/TCKN etiketi + tür rozeti).
@@ -176,6 +179,7 @@ O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 
 - `MonthlyAmount` dönem bedeli taşıdığı için DTO'lara `BillingPeriod` eklenir; ad değişmez, gösterim etiketi dönemi yazar.
 - "Bu ay beklenen", trend grafiği, `RevenueShareReportQueries.cs:95-99`: kod değişmez (7a-A), yalnız açıklama metni.
 - Testler: dashboard servis testi (karışık dönem), teknopark kartı aynen.
+- S3 denetim notu (2026-12-17): `StatisticsService` (~84-107) ve `FrozenRateAmountPolicy.MonthlyTotal` herhangi bir ayla çağrıldığında N>1'de, o ayın içinde başlayan dönemin tarifesi seçilebilir (ör. ay 11.2026 → 16.11 tarifesi). Bu çağıranlar S7'de dönem başına göre düzeltilir.
 
 ### S8 — TÜFE yarı otomatik artış (S9, S9a, S11, S19, U1, U3)
 - Bağımlılık: O2 (TÜFE oranları), S4.

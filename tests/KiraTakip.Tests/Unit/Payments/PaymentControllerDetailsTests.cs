@@ -22,7 +22,7 @@ public class PaymentControllerDetailsTests
         var documents = new List<DocumentDto> { new(1, 7, 3, "Dekont", "dekont.pdf", 10, null, new DateTime(2026, 1, 1)) };
         var types = new List<DocumentTypeDto>
         {
-            new(3, "Dekont", null, DocumentOwnerType.Payment, false, "pdf", 5, 1, true, true)
+            new(3, "Dekont", null, DocumentOwnerType.Payment, false, "pdf", 5, 1, true, true, DocumentTenantScope.Hepsi)
         };
         var paymentService = Generator.CreateInterfaceProxyWithoutTarget<IPaymentService>(
             new ReturningInterceptor(new() { ["GetByIdAsync"] = payment }));

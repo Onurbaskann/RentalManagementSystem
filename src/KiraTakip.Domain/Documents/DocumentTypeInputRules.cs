@@ -1,4 +1,5 @@
 using KiraTakip.Domain.Common;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Domain.Documents;
 
@@ -27,6 +28,10 @@ public static class DocumentTypeInputRules
 
     public static bool IsMaxSizeMbInRange(int maxSizeMb)
         => FieldRules.IsInRange(maxSizeMb, MaxSizeMbMin, MaxSizeMbMax);
+
+    public static bool IsApplicableTenantTypeValid(DocumentOwnerType targetEntity, DocumentTenantScope scope)
+        => Enum.IsDefined(scope)
+            && (targetEntity == DocumentOwnerType.Tenant || scope == DocumentTenantScope.Hepsi);
 
     public static bool IsSortOrderInRange(int sortOrder)
         => FieldRules.IsInRange(sortOrder, SortOrderMin, SortOrderMax);

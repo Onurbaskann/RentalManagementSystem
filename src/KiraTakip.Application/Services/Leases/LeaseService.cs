@@ -533,7 +533,8 @@ public class LeaseService(
 
         var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
             LeaseAmountContextMapper.FromLease(lease),
-            LeaseRateSelectionPolicy.EffectiveMonthForExtension(lease.EndDate.Date.AddDays(1))));
+            LeaseRateSelectionPolicy.EffectiveMonthForExtension(
+                lease.EndDate.Date.AddDays(1), (int)lease.BillingPeriod, lease.StartDate)));
 
         var oldEndDate = lease.EndDate;
         lease.EndDate = input.NewEndDate;

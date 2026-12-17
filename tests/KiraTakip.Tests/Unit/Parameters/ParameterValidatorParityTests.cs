@@ -84,6 +84,11 @@ public class ParameterValidatorParityTests
         Assert.True(Rejects(validator, m, nameof(m.MaxSizeMb)));
         m = Valid(); m.SortOrder = DocumentTypeInputRules.SortOrderMax + 1;
         Assert.True(Rejects(validator, m, nameof(m.SortOrder)));
+        m = Valid(); m.TargetEntity = KiraTakip.Models.Enums.DocumentOwnerType.Lease;
+        m.ApplicableTenantType = KiraTakip.Models.Enums.DocumentTenantScope.Tuzel;
+        Assert.True(Rejects(validator, m, nameof(m.ApplicableTenantType)));
+        m = Valid(); m.ApplicableTenantType = KiraTakip.Models.Enums.DocumentTenantScope.Gercek;
+        Assert.True(validator.Validate(m).IsValid);
         m = Valid(); m.SortOrder = DocumentTypeInputRules.SortOrderMin - 1;
         Assert.True(Rejects(validator, m, nameof(m.SortOrder)));
     }

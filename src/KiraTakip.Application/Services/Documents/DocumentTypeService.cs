@@ -4,6 +4,7 @@ using KiraTakip.Domain.Documents;
 using KiraTakip.Helpers;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Dtos.DocumentType;
+using KiraTakip.Models.Enums;
 using KiraTakip.Repositories.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Documents;
 
@@ -23,7 +24,8 @@ public class DocumentTypeService(
 
     public async Task CreateAsync(CreateInput input)
     {
-        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder);
+        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder,
+            input.TargetEntity, input.ApplicableTenantType);
         var kod = CodeSlugger.ToRequiredCode(
             input.Name,
             DocumentTypeInputRules.CodeMaxLength,
@@ -40,6 +42,7 @@ public class DocumentTypeService(
             Name = input.Name.Trim(),
             Description = input.Description?.Trim(),
             TargetEntity = input.TargetEntity,
+            ApplicableTenantType = input.ApplicableTenantType,
             Required = input.Required,
             AllowedExtensions = input.AllowedExtensions.Trim().ToLowerInvariant(),
             MaxSizeMb = input.MaxSizeMb,
@@ -58,7 +61,8 @@ public class DocumentTypeService(
         return entity is null || entity.IsDeleted
             ? null
             : new DocumentTypeDto(entity.Id, entity.Name, entity.Description, entity.TargetEntity, entity.Required,
-                entity.AllowedExtensions, entity.MaxSizeMb, entity.SortOrder, entity.IsActive, entity.IsSystem);
+                entity.AllowedExtensions, entity.MaxSizeMb, entity.SortOrder, entity.IsActive, entity.IsSystem,
+                entity.ApplicableTenantType);
     }
 
     public async Task UpdateAsync(EditInput input)
@@ -74,7 +78,14 @@ public class DocumentTypeService(
                 input.IsActive),
             "Sistem kaydı pasif yapılamaz.");
 
-        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder);
+        // Sistem tiplerinde HedefEntite değiştirilemez
+        var targetEntity = DocumentTypeLifecyclePolicy.ResolveTargetEntity(
+            entity.IsSystem,
+            entity.TargetEntity,
+            input.TargetEntity);
+
+        ValidateInput(input.Name, input.Description, input.AllowedExtensions, input.MaxSizeMb, input.SortOrder,
+            targetEntity, input.ApplicableTenantType);
         var kod = CodeSlugger.ToRequiredCode(
             input.Name,
             DocumentTypeInputRules.CodeMaxLength,
@@ -85,16 +96,11 @@ public class DocumentTypeService(
             nameof(input.Name),
             FieldRules.NameProducesExistingCodeMessage);
 
-        // Sistem tiplerinde HedefEntite değiştirilemez
-        var targetEntity = DocumentTypeLifecyclePolicy.ResolveTargetEntity(
-            entity.IsSystem,
-            entity.TargetEntity,
-            input.TargetEntity);
-
         entity.Code = kod;
         entity.Name = input.Name.Trim();
         entity.Description = input.Description?.Trim();
         entity.TargetEntity = targetEntity;
+        entity.ApplicableTenantType = input.ApplicableTenantType;
         entity.Required = input.Required;
         entity.AllowedExtensions = input.AllowedExtensions.Trim().ToLowerInvariant();
         entity.MaxSizeMb = input.MaxSizeMb;
@@ -109,7 +115,9 @@ public class DocumentTypeService(
         string? description,
         string? allowedExtensions,
         int maxSizeMb,
-        int sortOrder)
+        int sortOrder,
+        DocumentOwnerType targetEntity,
+        DocumentTenantScope applicableTenantType)
     {
         Guard.InvalidField(
             !DocumentTypeInputRules.IsNameProvided(name),
@@ -146,6 +154,11 @@ public class DocumentTypeService(
             "SortOrder",
             $"Sıra {DocumentTypeInputRules.SortOrderMin}-{DocumentTypeInputRules.SortOrderMax} arasında olmalıdır.",
             "DocumentType.SortOrderOutOfRange");
+        Guard.InvalidField(
+            !DocumentTypeInputRules.IsApplicableTenantTypeValid(targetEntity, applicableTenantType),
+            "ApplicableTenantType",
+            "Uygulanacak kiracı türü yalnız hedef kayıt tipi Kiracı iken seçilebilir.",
+            "DocumentType.ApplicableTenantTypeInvalid");
     }
 
     public async Task<bool> ToggleStatusAsync(ToggleDocumentTypeStatusInput input)

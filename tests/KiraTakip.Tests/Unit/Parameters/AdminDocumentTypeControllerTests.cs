@@ -25,7 +25,7 @@ public class AdminDocumentTypeControllerTests
         var result = await controller.Edit(Id, model);
 
         Assert.Equal(nameof(AdminDocumentTypeController.Index), Assert.IsType<RedirectToActionResult>(result).ActionName);
-        Assert.Equal(new EditInput(Id, model.Name, model.Description, model.TargetEntity, model.Required,
+        Assert.Equal(new EditInput(Id, model.Name, model.Description, model.TargetEntity, model.ApplicableTenantType, model.Required,
             model.AllowedExtensions, model.MaxSizeMb, model.SortOrder, model.IsActive), service.UpdateInput);
         Assert.Equal(new[] { "update" }, service.Calls);
     }
@@ -158,7 +158,7 @@ public class AdminDocumentTypeControllerTests
     private sealed class RecordingDocumentTypeService : IDocumentTypeService
     {
         public DocumentTypeDto? Record { get; init; } =
-            new(Id, "Sistem belgesi", null, DocumentOwnerType.Tenant, false, "pdf", 5, 1, true, true);
+            new(Id, "Sistem belgesi", null, DocumentOwnerType.Tenant, false, "pdf", 5, 1, true, true, DocumentTenantScope.Hepsi);
         public BusinessException? UpdateError { get; set; }
         public BusinessException? MutationError { get; init; }
         public EditInput? UpdateInput { get; private set; }

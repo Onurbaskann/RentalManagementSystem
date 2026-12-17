@@ -12,4 +12,5 @@ public sealed record DocumentTypeDto(
     int MaxSizeMb,
     int SortOrder,
     bool IsActive,
-    bool IsSystem);
+    bool IsSystem,
+    DocumentTenantScope ApplicableTenantType);
