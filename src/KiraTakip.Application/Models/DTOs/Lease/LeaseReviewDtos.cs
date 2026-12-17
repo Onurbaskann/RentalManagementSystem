@@ -82,6 +82,8 @@ public sealed record CreateLeaseDraftInput(
     bool IsTufeIncreaseEnabled = false,
     decimal? PerformanceBondAmount = null);
 
+public sealed record UpdateLeasePerformanceBondInput(int LeaseId, decimal? PerformanceBondAmount);
+
 public sealed record UpdateLeaseDraftInput(
     int LeaseId,
     IReadOnlyList<int> SpaceIds,

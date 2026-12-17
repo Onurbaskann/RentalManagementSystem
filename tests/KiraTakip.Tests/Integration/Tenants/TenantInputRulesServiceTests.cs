@@ -440,6 +440,24 @@ public sealed class TenantInputRulesServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_Gercek_WithTaxOffice_KeepsTaxOffice()
+    {
+        var seed = await SeedAsync();
+
+        await CreateService().SaveAsync(ValidUpdate(seed) with
+        {
+            Type = TenantType.Gercek,
+            TaxNo = NewTckn(),
+            TaxOffice = "Bornova VD"
+        });
+
+        _context.ChangeTracker.Clear();
+        var stored = await _context.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == seed.IncompleteTenantId);
+        Assert.Equal(TenantType.Gercek, stored.Type);
+        Assert.Equal("Bornova VD", stored.TaxOffice);
+    }
+
+    [Fact]
     public async Task Update_GercekToTuzel_WithTckn_Rejected()
     {
         var seed = await SeedAsync();

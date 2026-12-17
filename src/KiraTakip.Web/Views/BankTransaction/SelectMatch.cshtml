@@ -82,7 +82,7 @@
                             <tr class="@(rowNumber == 1 ? "bg-success/5" : "")">
                                 <td class="tabular-nums text-muted text-xs">@payment.PaymentNo</td>
                                 <td class="font-semibold">@(string.IsNullOrEmpty(payment.TenantDisplayName) ? "Rezervasyon Ödemesi" : payment.TenantDisplayName)</td>
-                                <td class="text-sm">@payment.PeriodStart.ToString("MMMM yyyy")</td>
+                                <td class="text-sm">@payment.PeriodLabel</td>
                                 <td class="tabular-nums @(isExactAmount ? "font-bold" : "font-normal")">
                                     @payment.Amount.ToString("N0") ₺
                                     @if (!isExactAmount)

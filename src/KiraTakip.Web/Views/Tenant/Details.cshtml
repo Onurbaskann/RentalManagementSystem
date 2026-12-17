@@ -137,16 +137,25 @@
             @{
                 var now = Clock.Now;
                 var activeLeases = Model.Leases.Where(lease => lease.Status == LeaseStatus.Active && lease.StartDate <= now && lease.EndDate >= now).ToList();
-                decimal totalMonthlyAmount = 0m;
-                foreach (var activeLease in activeLeases)
-                    totalMonthlyAmount += activeLease.MonthlyAmount;
+                var amountRows = new (BillingPeriod Period, string Suffix)[]
+                {
+                    (BillingPeriod.Monthly, "/ay"),
+                    (BillingPeriod.Quarterly, "/3 ay"),
+                    (BillingPeriod.Yearly, "/yıl")
+                }
+                .Select(row => (row.Suffix, Amount: activeLeases.Where(lease => lease.BillingPeriod == row.Period).Sum(lease => lease.MonthlyAmount)))
+                .Where(row => row.Amount > 0)
+                .ToList();
             }
             <div class="card-value text-2xl mt-2 font-bold tabular-nums">@activeLeases.Count</div>
             <div class="card-sub text-muted text-xs">Aktif sözleşme</div>
-            @if (totalMonthlyAmount > 0)
+            @if (amountRows.Count > 0)
             {
                 <div class="mt-2.5 pt-2.5 border-t border-[var(--color-border)] text-[13.5px] font-bold text-primary tabular-nums">
-                    @totalMonthlyAmount.Tl(0)/ay
+                    @foreach (var row in amountRows)
+                    {
+                        <div>@row.Amount.Tl(0)@row.Suffix</div>
+                    }
                 </div>
             }
         </div>
@@ -174,7 +183,7 @@
                             <th>Alan</th>
                             <th>Başlangıç</th>
                             <th>Bitiş</th>
-                            <th>Aylık Bedel</th>
+                            <th>Bedel</th>
                             <th>Depozito</th>
                             <th>Durum</th>
                         </tr>
@@ -203,7 +212,13 @@
                                         <span class="day-badge day-badge-amber ml-1.5 text-[11px]">@remainingDays g</span>
                                     }
                                 </td>
-                                <td class="font-bold tabular-nums">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl(0))</td>
+                                <td class="font-bold tabular-nums">
+                                    @(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl(0))
+                                    @if (!lease.IsRentFree)
+                                    {
+                                        <div class="text-[11px] text-muted font-normal">@KiraTakip.Domain.Charges.BillingPeriodLabel.AmountCaption((int)lease.BillingPeriod)</div>
+                                    }
+                                </td>
                                 <td class="tabular-nums">@(Model.DepositAmounts.TryGetValue(lease.Id, out var depositAmount) && depositAmount.HasValue ? depositAmount.Value.Tl(0) : "—")</td>
                                 <td>
                                     @if (isTerminated)

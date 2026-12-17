@@ -1,0 +1,28 @@
+﻿@model KiraTakip.Models.Dtos.LeaseDetailDto
+@using System.Globalization
+@using KiraTakip.Authorization
+@using KiraTakip.Web.Extensions
+@{
+    bool canEdit = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.UpdatePerformanceBond);
+    var trCulture = new CultureInfo("tr-TR");
+}
+<div class="card mt-6" id="performance-bond">
+    <h3 class="text-sm font-bold text-slate-800 mb-3">Kesin Teminat</h3>
+    @if (canEdit)
+    {
+        <form method="post" action="/Lease/UpdatePerformanceBond/@Model.Id.ToHashId()" class="flex items-end gap-3">
+            @Html.AntiForgeryToken()
+            <div class="form-group mb-0 flex-1">
+                <label class="form-label" for="PerformanceBondAmount">Tutar (₺)</label>
+                <input type="number" step="0.01" min="0" id="PerformanceBondAmount" name="PerformanceBondAmount"
+                       class="form-control tabular-nums" placeholder="Girilmedi"
+                       value="@(Model.PerformanceBondAmount?.ToString("0.##", CultureInfo.InvariantCulture))" />
+            </div>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+        </form>
+    }
+    else
+    {
+        <div class="text-sm tabular-nums">@(Model.PerformanceBondAmount is { } amount ? amount.ToString("N2", trCulture) + " ₺" : "Girilmedi")</div>
+    }
+</div>

@@ -1,0 +1,6 @@
+@model KiraTakip.Web.Models.ViewModels.TenantFormViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Kiracı Düzenle" : "Yeni Kiracı";
+    ViewData["UseCentralFeedback"] = true;
+}
+@await Html.PartialAsync("_Form", Model)

@@ -48,7 +48,7 @@
 }
 
 <div x-data="{ odemeYapModal: false, odemeDetayOpen: false, odemeDetayModal: null, odemeTab: 'havale' }">
-    <uni-page-header title="@Model.Charge.PeriodStart.ToString("MMMM yyyy")"
+    <uni-page-header title="@Model.Charge.PeriodLabel"
                      subtitle="@($"{Model.Charge.ChargeNo} — Vade: {Model.Charge.DueDate.Tarih()}")"
                      back-url="@indexUrl"
                      back-text="Tahakkuklarım">
@@ -284,7 +284,7 @@
     <uni-modal open="odemeYapModal" title="Ödeme" size="lg">
         <div x-data="tenantKalemSecimi()">
             <div class="text-xs text-muted mb-3 -mt-1 tabular-nums">
-                @Model.Charge.PeriodStart.ToString("MMMM yyyy") — Seçili kalem kalanı:
+                @Model.Charge.PeriodLabel — Seçili kalem kalanı:
                 <span class="font-bold text-danger" x-text="seciliTutarText"></span>
             </div>
 

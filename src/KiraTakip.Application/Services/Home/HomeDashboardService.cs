@@ -39,9 +39,12 @@ public class HomeDashboardService(
         var leases = await leaseService.GetAllAsync(new GetLeasesInput());
 
         var activeLeases = leases.Where(lease => lease.IsActive).ToList();
-        decimal totalMonthlyRevenue = 0m;
-        foreach (var lease in activeLeases)
-            totalMonthlyRevenue += lease.MonthlyAmount;
+        decimal AmountOf(BillingPeriod period) => activeLeases
+            .Where(lease => lease.BillingPeriod == period)
+            .Sum(lease => lease.MonthlyAmount);
+        var totalMonthlyRevenue = AmountOf(BillingPeriod.Monthly);
+        var quarterlyRevenue = AmountOf(BillingPeriod.Quarterly);
+        var yearlyRevenue = AmountOf(BillingPeriod.Yearly);
 
         var rootNamesById = nodes
             .Where(node => node.Id == node.VisibleRootId)
@@ -54,7 +57,9 @@ public class HomeDashboardService(
             ActiveLeases = activeLeases.Count,
             ActiveTenantCount = activeLeases.Select(lease => lease.TenantId).Distinct().Count(),
             TotalMonthlyRevenue = totalMonthlyRevenue,
-            ProjectedAnnualRevenue = totalMonthlyRevenue * 12,
+            QuarterlyRentTotal = quarterlyRevenue,
+            YearlyRentTotal = yearlyRevenue,
+            ProjectedAnnualRevenue = totalMonthlyRevenue * 12 + quarterlyRevenue * 4 + yearlyRevenue,
         };
 
         // Doluluk Dağılımı — görünür kök başına aktif kiralanabilir alanların durum dağılımı

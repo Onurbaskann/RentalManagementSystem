@@ -23,7 +23,9 @@ public record TenantPanelUpcomingChargeDataDto(
     DateTime PeriodStart,
     DateTime DueDate,
     decimal RemainingAmount,
-    string? SpaceName);
+    string? SpaceName,
+    DateTime PeriodEnd,
+    int PeriodMonths);
 
 public record TenantPanelRecentPaymentDataDto(
     int PaymentId,

@@ -208,7 +208,10 @@ public partial class LeaseController(
                 viewModel.ShownPreAllocationIds,
                 viewModel.ConfirmPreAllocationRemoval,
                 await ReadDraftDocumentsAsync(),
-                ToBilledAreaInputs(viewModel.BilledAreas)));
+                ToBilledAreaInputs(viewModel.BilledAreas),
+                viewModel.BillingPeriod,
+                viewModel.IsTufeIncreaseEnabled,
+                viewModel.PerformanceBondAmount));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -253,6 +256,9 @@ public partial class LeaseController(
             DueDay = draft.DueDay,
             Description = draft.Description,
             IsRentFree = draft.IsRentFree,
+            BillingPeriod = draft.BillingPeriod,
+            IsTufeIncreaseEnabled = draft.IsTufeIncreaseEnabled,
+            PerformanceBondAmount = draft.PerformanceBondAmount,
             Status = draft.Status,
             RowVersion = draft.RowVersion,
             OwnerDisplayName = draft.OwnerDisplayName,
@@ -311,7 +317,8 @@ public partial class LeaseController(
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
-                ToBilledAreaInputs(viewModel.BilledAreas)));
+                ToBilledAreaInputs(viewModel.BilledAreas),
+                viewModel.BillingPeriod, viewModel.IsTufeIncreaseEnabled, viewModel.PerformanceBondAmount));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -336,7 +343,8 @@ public partial class LeaseController(
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
-                ToBilledAreaInputs(viewModel.BilledAreas)));
+                ToBilledAreaInputs(viewModel.BilledAreas),
+                viewModel.BillingPeriod, viewModel.IsTufeIncreaseEnabled, viewModel.PerformanceBondAmount));
         }
         catch (BusinessException exception) when (TryGetFormError(exception, out var field))
         {
@@ -523,6 +531,20 @@ public partial class LeaseController(
             viewModel.RuleType,
             viewModel.DueDay,
             viewModel.Description?.Trim()));
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCatalog.Lease.UpdatePerformanceBond)]
+    public async Task<IActionResult> UpdatePerformanceBond(int id, UpdateLeasePerformanceBondViewModel viewModel)
+    {
+        ThrowIfModelStateInvalid();
+
+        await leaseService.UpdatePerformanceBondAsync(new UpdateLeasePerformanceBondInput(
+            id,
+            viewModel.PerformanceBondAmount));
 
         return RedirectToAction(nameof(Details), new { id });
     }

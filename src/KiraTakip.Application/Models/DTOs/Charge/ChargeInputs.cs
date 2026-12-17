@@ -28,7 +28,12 @@ public record ChargeIndexOptionsDto(
     int CancelledCount);
 
 public record GetCurrentLeaseChargeInput(int LeaseId, DateTime Today);
-public record CurrentLeaseChargeDto(DateTime? Period, List<ChargeLineItemDto> LineItems);
+public sealed record ChargePeriodDto(DateTime Start, DateTime End, int Months)
+{
+    public string Label => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(Start, End, Months);
+}
+
+public record CurrentLeaseChargeDto(ChargePeriodDto? Period, List<ChargeLineItemDto> LineItems);
 public record GetTenantLeaseChargeDataInput(
     int TenantId,
     int LeaseId,

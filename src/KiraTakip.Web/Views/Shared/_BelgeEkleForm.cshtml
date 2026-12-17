@@ -2,6 +2,9 @@
 @using System.Linq
 @{
     bool enforceRequired = ViewData["EnforceRequired"] as bool? ?? true;
+    bool filterByTenantType = ViewData["FilterByTenantType"] as bool? ?? false;
+    string? ShowBinding(KiraTakip.Models.Dtos.DocumentType.DocumentTypeDto type)
+        => filterByTenantType ? $"documentApplies({(int)type.ApplicableTenantType})" : null;
 }
 
 @if (!Model.Any()) { return; }
@@ -17,7 +20,14 @@
         Belgeler
         @if (zorunlular.Any())
         {
-            <span class="text-[11.5px] font-normal text-muted tabular-nums">(@zorunlular.Count zorunlu)</span>
+            @if (filterByTenantType)
+            {
+                <span class="text-[11.5px] font-normal text-muted tabular-nums" x-text="'(' + requiredDocumentCount() + ' zorunlu)'"></span>
+            }
+            else
+            {
+                <span class="text-[11.5px] font-normal text-muted tabular-nums">(@zorunlular.Count zorunlu)</span>
+            }
         }
     </div>
 
@@ -27,7 +37,7 @@
             @foreach (var bt in zorunlular)
             {
                 var acceptAttr = string.Join(",", bt.AllowedExtensions.Split(',').Select(e => "." + e.Trim()));
-                <div>
+                <div x-show="@ShowBinding(bt)">
                     <label class="form-label">
                         @bt.Name <span class="text-danger font-bold ml-0.5">*</span>
                         <span class="text-muted font-normal text-[11.5px] ml-1.5 tabular-nums">(@bt.AllowedExtensions, maks. @bt.MaxSizeMb MB)</span>
@@ -39,6 +49,7 @@
                     <input type="file" name="dosya_@bt.Id"
                            class="form-control text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-[11px] file:font-bold file:bg-primary-light file:text-primary hover:file:bg-accent/20"
                            data-belge-zorunlu="@(enforceRequired ? "1" : "0")" data-belge-ad="@bt.Name"
+                           x-bind:disabled="@(filterByTenantType ? $"!{ShowBinding(bt)}" : null)"
                            accept="@acceptAttr" />
                     @Html.ValidationMessage($"dosya_{bt.Id}", null, new { @class = "form-error" })
                 </div>
@@ -56,14 +67,21 @@
                     <polyline points="9 18 15 12 9 6"/>
                 </svg>
                 Ek Belgeler
-                <span class="text-muted font-normal tabular-nums">— opsiyonel (@opsiyoneller.Count belge türü)</span>
+                @if (filterByTenantType)
+                {
+                    <span class="text-muted font-normal tabular-nums" x-text="'— opsiyonel (' + optionalDocumentCount() + ' belge türü)'"></span>
+                }
+                else
+                {
+                    <span class="text-muted font-normal tabular-nums">— opsiyonel (@opsiyoneller.Count belge türü)</span>
+                }
             </button>
 
             <div x-show="acik" x-cloak class="flex flex-col gap-4 mt-4">
                 @foreach (var bt in opsiyoneller)
                 {
                     var acceptAttr = string.Join(",", bt.AllowedExtensions.Split(',').Select(e => "." + e.Trim()));
-                    <div>
+                    <div x-show="@ShowBinding(bt)">
                         <label class="form-label">
                             @bt.Name
                             <span class="text-muted font-normal text-[11.5px] ml-1.5 tabular-nums">(@bt.AllowedExtensions, maks. @bt.MaxSizeMb MB)</span>
@@ -74,6 +92,7 @@
                         }
                         <input type="file" name="dosya_@bt.Id"
                                class="form-control text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-[11px] file:font-bold file:bg-primary-light file:text-primary hover:file:bg-accent/20"
+                               x-bind:disabled="@(filterByTenantType ? $"!{ShowBinding(bt)}" : null)"
                                accept="@acceptAttr" />
                     </div>
                 }

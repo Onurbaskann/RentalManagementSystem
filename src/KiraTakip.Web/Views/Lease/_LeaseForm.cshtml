@@ -11,6 +11,12 @@
     var tenantOptions = Model.Tenants
         .Select(t => new UniOption(t.Id.ToString(), t.DisplayName, t.TenantCategoryName))
         .ToList();
+    var billingPeriodOptions = new List<UniOption>
+    {
+        new("1", "Aylık"),
+        new("3", "3 Aylık"),
+        new("12", "Yıllık")
+    };
     var dueDateRuleOptions = new List<UniOption>
     {
         new("1", "Sabit Ay Günü (ayın N'i)"),
@@ -106,7 +112,28 @@
     @await Html.PartialAsync("_LeaseStepHeader", null, Step(4, "payment", "Ödeme koşulları",
         "Kiranın her ay hangi gün ödeneceğini belirleyin.", "paymentText()"))
     <div x-effect="$el.inert = stepLocked('payment')">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+            <div class="form-group mb-0">
+                <label class="form-label" for="BillingPeriod">Faturalama Dönemi</label>
+                <uni-select name="BillingPeriod"
+                            id="BillingPeriod"
+                            items="billingPeriodOptions"
+                            value="@(((int)Model.BillingPeriod).ToString())"
+                            alpine-model="billingPeriod"
+                            model-number="true"
+                            disabled="@readOnly" />
+                <span asp-validation-for="BillingPeriod" class="form-error"></span>
+                <p class="text-xs text-muted mt-1" x-show="Number(billingPeriod) > 1" x-cloak>
+                    Vade her dönemin başıdır; dönem başına tek tahakkuk oluşur. Bu dönemde kira dışı borç kalemi eklenemez.
+                </p>
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label" for="PerformanceBondAmount">Kesin Teminat Tutarı (₺)</label>
+                <input type="number" step="0.01" min="0" id="PerformanceBondAmount" name="PerformanceBondAmount" class="form-control tabular-nums" disabled="@readOnly" placeholder="İsteğe bağlı" value="@(Model.PerformanceBondAmount?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" />
+                <span asp-validation-for="PerformanceBondAmount" class="form-error"></span>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5" x-effect="$el.inert = Number(billingPeriod) > 1">
             <div class="form-group mb-0">
                 <label class="form-label" for="DueDateRuleType">Vade Kuralı</label>
                 <uni-select name="DueDateRuleType"
@@ -118,10 +145,20 @@
             </div>
             <div class="form-group mb-0">
                 <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span></label>
-                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" />
+                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" :readonly="Number(billingPeriod) > 1" />
                 <span asp-validation-for="DueDay" class="form-error"></span>
             </div>
         </div>
+        <label class="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 mt-4"
+               :class="tufeAllowed() ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'"
+               :title="tufeAllowed() ? '' : tufeHint">
+            <input asp-for="IsTufeIncreaseEnabled" type="checkbox" class="mt-1" x-model="isTufeIncreaseEnabled" :disabled="readOnly || !tufeAllowed()" />
+            <span>
+                <strong class="block text-sm">TÜFE artışı uygulansın</strong>
+                <span class="block text-xs text-slate-700 mt-1" x-text="tufeAllowed() ? 'Yıl dönümünde TÜFE oranına göre artış onaya sunulur.' : tufeHint"></span>
+                <span asp-validation-for="IsTufeIncreaseEnabled" class="form-error"></span>
+            </span>
+        </label>
         <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-success/30 bg-success/5 p-3 mt-4">
             <input asp-for="IsRentFree" type="checkbox" class="mt-1" x-model="isRentFree" disabled="@readOnly" />
             <span>

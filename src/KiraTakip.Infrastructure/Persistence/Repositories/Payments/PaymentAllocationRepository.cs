@@ -50,6 +50,8 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 Description = o.Description,
                 TenantDisplayName = o.Charge.Tenant.Name,
                 ChargePeriodStart = o.Charge.PeriodStart,
+                ChargePeriodEnd = o.Charge.PeriodEnd,
+                ChargePeriodMonths = o.Charge.SourceType == ChargeSourceType.Lease && o.Charge.Lease != null ? (int)o.Charge.Lease.BillingPeriod : 1,
                 CreatedByUserDisplayName = o.GirenUser != null ? (o.GirenUser.AdSoyad ?? o.GirenUser.Email) : null,
                 SpaceName = o.Charge.Lease != null
                     ? o.Charge.Lease.Areas.Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty
@@ -125,6 +127,8 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 Description = o.Description,
                 TenantDisplayName = o.Charge.Tenant.Name,
                 ChargePeriodStart = o.Charge.PeriodStart,
+                ChargePeriodEnd = o.Charge.PeriodEnd,
+                ChargePeriodMonths = o.Charge.SourceType == ChargeSourceType.Lease && o.Charge.Lease != null ? (int)o.Charge.Lease.BillingPeriod : 1,
                 CreatedByUserDisplayName = o.GirenUser != null ? (o.GirenUser.AdSoyad ?? o.GirenUser.Email) : null,
                 SpaceName = o.Charge.Lease != null
                     ? o.Charge.Lease.Areas.Select(area => area.SnapshotPath).FirstOrDefault() ?? string.Empty
@@ -170,6 +174,8 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
                 StoreCurrency = o.StoreAccount != null ? o.StoreAccount.Currency : string.Empty,
                 TenantDisplayName = o.Charge.Tenant.Name,
                 ChargePeriodStart = o.Charge.PeriodStart,
+                ChargePeriodEnd = o.Charge.PeriodEnd,
+                ChargePeriodMonths = o.Charge.SourceType == ChargeSourceType.Lease && o.Charge.Lease != null ? (int)o.Charge.Lease.BillingPeriod : 1,
                 CreatedByUserDisplayName = o.GirenUser != null ? (o.GirenUser.AdSoyad ?? o.GirenUser.Email) : null,
                 ApprovedByUserDisplayName = o.OnaylayanUser != null ? o.OnaylayanUser.AdSoyad : null,
                 BankMatches = o.BankMatches.Select(e => new PaymentBankMatchDto
@@ -295,7 +301,9 @@ public class PaymentAllocationRepository : RepositoryBase<PaymentAllocation>, IP
             PaymentDate = payment.PaymentDate,
             Status = payment.Status,
             TenantDisplayName = payment.Charge.Tenant.Name,
-            PeriodStart = payment.Charge.PeriodStart
+            PeriodStart = payment.Charge.PeriodStart,
+            PeriodEnd = payment.Charge.PeriodEnd,
+            PeriodMonths = payment.Charge.SourceType == ChargeSourceType.Lease && payment.Charge.Lease != null ? (int)payment.Charge.Lease.BillingPeriod : 1
         }).ToListAsync();
 
         return candidates.OrderBy(payment =>

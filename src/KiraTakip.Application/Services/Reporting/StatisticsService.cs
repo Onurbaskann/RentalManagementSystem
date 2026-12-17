@@ -66,13 +66,18 @@ public class StatisticsService(
     }
 
     private static decimal SumBaseAmount(RateSnapshot snapshot, IReadOnlyList<FrozenAreaPricingInfo> areas)
-        => areas.Sum(area => LeaseRatePolicy.CalculateBaseAmount(
+    {
+        var isLeaseSpecific = snapshot.SourceType == LineItemSourceType.LeaseRateOverride;
+        var monthlySum = areas.Sum(area => LeaseRatePolicy.CalculateBaseAmount(
             snapshot.CalculationMethod,
             snapshot.UnitValue,
             area.SpaceArea,
             area.RentedArea,
-            snapshot.SourceType == LineItemSourceType.LeaseRateOverride,
+            isLeaseSpecific,
             area.IsInLeaseGroup));
+        var periodMonths = (int)areas.Select(area => area.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly);
+        return isLeaseSpecific ? monthlySum : monthlySum * periodMonths;
+    }
 
     // Dondurulmuş tarifesi olan sözleşmeler için aylık tutar (K51); taslaklar sonuçta yer almaz.
     private async Task<Dictionary<int, decimal>> GetFrozenMonthlyAmountsAsync(
@@ -100,11 +105,12 @@ public class StatisticsService(
             if (!ratesByLease.TryGetValue(leaseId, out var leaseRates)) continue;
             var areas = infos.GetValueOrDefault(leaseId) ?? [];
             var startDate = areas.Values.Select(info => info.LeaseStartDate).FirstOrDefault();
-            var leaseMonth = monthStart;
+            var periodMonths = (int)areas.Values.Select(info => info.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly);
+            var leaseMonth = periodMonths > 1 ? month.Date : monthStart;
             var startMonth = new DateTime(startDate.Year, startDate.Month, 1);
-            if (clampToLeaseStart && startMonth > leaseMonth) leaseMonth = startMonth;
+            if (clampToLeaseStart && startMonth > leaseMonth) leaseMonth = periodMonths > 1 ? startDate.Date : startMonth;
             result[leaseId] = FrozenRateAmountPolicy.MonthlyTotal(
-                leaseRates, areas, chargeTypes, leaseMonth, startDate, isRentFree);
+                leaseRates, areas, chargeTypes, leaseMonth, startDate, isRentFree, periodMonths);
         }
 
         return result;
@@ -185,7 +191,10 @@ public class StatisticsService(
         return new LeaseSummaryDto(
             remainingDays,
             monthlyAmount,
-            monthlyAmount * 12,
+            AnnualFromPeriodAmount(
+                monthlyAmount,
+                input.BillingPeriod
+                    ?? (await GetSummaryAreasAsync(input)).Select(info => info.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly)),
             isActive,
             durationPercentage,
             spaceStatus);
@@ -197,7 +206,8 @@ public class StatisticsService(
         return infos.Count > 0
             ? infos.OrderBy(info => info.LeaseAreaId).ToList()
             : [new FrozenAreaPricingInfo(
-                input.LeaseId, 0, input.SpaceArea, input.SpaceArea, input.StartDate, input.SpaceId, false)];
+                input.LeaseId, 0, input.SpaceArea, input.SpaceArea, input.StartDate, input.SpaceId, false,
+                input.BillingPeriod ?? BillingPeriod.Monthly)];
     }
 
     private async Task<decimal> GetMonthlyAmountAsync(
@@ -228,7 +238,14 @@ public class StatisticsService(
     }
 
     public async Task<decimal> GetAnnualAmountAsync(GetLeaseAnnualAmountInput input)
-        => await GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(input.Lease)) * 12;
+    {
+        var amount = await GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(input.Lease));
+        var period = (await GetPricingAreasAsync(input.Lease)).Select(info => info.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly);
+        return AnnualFromPeriodAmount(amount, period);
+    }
+
+    private static decimal AnnualFromPeriodAmount(decimal periodAmount, BillingPeriod period)
+        => periodAmount * 12 / (int)period;
 
     public int GetRemainingDays(GetLeaseRemainingDaysInput input)
         => LeaseSchedulePolicy.GetRemainingDays(input.EndDate, clock.Now);

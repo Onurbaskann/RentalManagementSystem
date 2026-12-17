@@ -17,7 +17,7 @@ public class TenantLeaseDetailsViewModel
     public List<ChargeListItemDto> Charges { get; set; } = [];
     public bool HasChargeAccess { get; set; }
     public List<ChargeLineItemDto> CurrentLineItems { get; set; } = [];
-    public DateTime? CurrentLineItemPeriod { get; set; }
+    public KiraTakip.Models.Dtos.Charge.ChargePeriodDto? CurrentLineItemPeriod { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal EffectiveVatRate { get; set; }
     public List<DocumentDto> Documents { get; set; } = [];

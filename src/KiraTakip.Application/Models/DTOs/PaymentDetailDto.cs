@@ -27,6 +27,9 @@ public class PaymentDetailDto
     public string? RejectionReason { get; set; }
     public string TenantDisplayName { get; set; } = string.Empty;
     public DateTime ChargePeriodStart { get; set; }
+    public DateTime ChargePeriodEnd { get; set; }
+    public int ChargePeriodMonths { get; set; } = 1;
+    public string ChargePeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(ChargePeriodStart, ChargePeriodEnd, ChargePeriodMonths);
     public string? CreatedByUserDisplayName { get; set; }
     public string? ApprovedByUserDisplayName { get; set; }
     public List<PaymentBankMatchDto> BankMatches { get; set; } = [];

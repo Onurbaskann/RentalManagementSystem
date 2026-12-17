@@ -71,7 +71,7 @@ public class TenantLeaseArchitectureTests : IDisposable
         Assert.Equal(
             ChargeStatus.Overdue,
             Assert.Single(result.Charges, charge => charge.Id == seed.FirstLeaseChargeId).Status);
-        Assert.Equal(seed.FirstLeaseChargePeriod, result.CurrentCharge.Period);
+        Assert.Equal(seed.FirstLeaseChargePeriod, result.CurrentCharge.Period.Start);
         Assert.Single(result.CurrentCharge.LineItems);
 
         var storedStatus = await _context.Charges

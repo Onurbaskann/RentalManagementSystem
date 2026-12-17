@@ -22,6 +22,11 @@ public class CreateLeaseViewModelValidator : IValidator<CreateLeaseViewModel>
         LeaseInputValidationRules.AddDueDateRuleTypeErrors(
             input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
         LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
+        LeaseInputValidationRules.AddBillingTermsErrors(
+            input.BillingPeriod, input.DueDateRuleType, input.DueDay, input.IsTufeIncreaseEnabled,
+            input.StartDate, input.EndDate, nameof(input.BillingPeriod), errors);
+        LeaseInputValidationRules.AddPerformanceBondErrors(
+            input.PerformanceBondAmount, nameof(input.PerformanceBondAmount), errors);
 
         LeaseLineItemValidationRules.AddErrors(
             input.LeaseLineItems

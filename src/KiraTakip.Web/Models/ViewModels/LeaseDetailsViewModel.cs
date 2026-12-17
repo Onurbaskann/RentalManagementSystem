@@ -21,7 +21,7 @@ public class LeaseDetailsViewModel
     public bool HasPaymentAccess { get; set; }
     public ParentRateCardViewModel? ParentRate { get; set; }
     public List<ChargeLineItemDto> CurrentLineItems { get; set; } = [];
-    public DateTime? CurrentLineItemPeriod { get; set; }
+    public KiraTakip.Models.Dtos.Charge.ChargePeriodDto? CurrentLineItemPeriod { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal EffectiveVatRate { get; set; }
     public DateTime DefaultRegenerationStartDate { get; set; }

@@ -1,6 +1,7 @@
 using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Validation;
 using KiraTakip.Models.Enums;
+using KiraTakip.Web.Models.ViewModels;
 
 namespace KiraTakip.Web.Validators;
 
@@ -55,6 +56,40 @@ internal static class LeaseInputValidationRules
     {
         if (!LeaseInputRules.IsValidDueDay(dueDay))
             errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", field));
+    }
+
+    public static void AddBillingTermsErrors(
+        BillingPeriod period,
+        DueDateRuleType ruleType,
+        int dueDay,
+        bool isTufeIncreaseEnabled,
+        DateTime startDate,
+        DateTime endDate,
+        string field,
+        ICollection<ValidationError> errors)
+    {
+        if (!LeaseInputRules.IsValidBillingPeriod(period))
+        {
+            errors.Add(new ValidationError("Geçerli bir faturalama dönemi seçilmelidir.", field));
+            return;
+        }
+        if (!LeaseInputRules.IsDueDateRuleAllowedForPeriod(period, ruleType, dueDay))
+            errors.Add(new ValidationError(
+                "3 veya 12 aylık faturalamada vade, dönem başı ve gün 1 olmalıdır.", nameof(ILeaseFormViewModel.DueDay)));
+        if (isTufeIncreaseEnabled && !LeaseInputRules.IsTufeIncreaseAllowed(startDate, endDate))
+            errors.Add(new ValidationError(
+                "TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.", nameof(ILeaseFormViewModel.IsTufeIncreaseEnabled)));
+    }
+
+    public static void AddPerformanceBondErrors(decimal? amount, string field, ICollection<ValidationError> errors)
+    {
+        if (amount is not { } value) return;
+        if (!LeaseInputRules.IsRentAmountNotNegative(value))
+            errors.Add(new ValidationError("Kesin teminat tutarı negatif olamaz.", field));
+        else if (!LeaseInputRules.IsRentAmountAtMostMax(value))
+            errors.Add(new ValidationError($"Kesin teminat tutarı en fazla {LeaseInputRules.RentAmountMax:N2} olabilir.", field));
+        else if (!LeaseInputRules.IsAmountWithinPrecision(value))
+            errors.Add(new ValidationError("Kesin teminat tutarı en fazla 2 ondalıklı olmalıdır.", field));
     }
 
     public static void AddStartDateErrors(DateTime startDate, string field, ICollection<ValidationError> errors)

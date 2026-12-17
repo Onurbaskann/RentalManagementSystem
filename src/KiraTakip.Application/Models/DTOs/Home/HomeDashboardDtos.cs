@@ -17,6 +17,8 @@ public class HomeDashboardDto
     public int ActiveLeases { get; set; }
     public int RenewalsThisMonth { get; set; }
     public decimal TotalMonthlyRevenue { get; set; }
+    public decimal QuarterlyRentTotal { get; set; }
+    public decimal YearlyRentTotal { get; set; }
     public decimal ProjectedAnnualRevenue { get; set; }
     public List<ExpiringLeaseSummary> ExpiringLeases { get; set; } = [];
     public List<VacantSpaceSummary> VacantSpaceSummaries { get; set; } = [];

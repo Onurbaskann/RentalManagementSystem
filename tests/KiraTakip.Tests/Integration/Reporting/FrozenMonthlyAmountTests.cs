@@ -312,4 +312,84 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         Assert.Equal(1500m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
         Assert.Equal(1500m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
     }
+
+    private async Task<(Lease Lease, LeaseAmountContextDto Context, Space Space)> QuarterlyDraftAsync(
+        Context context, ChargeType type, bool leaseSpecific, decimal value)
+    {
+        var space = await SpaceTestSeed.AddChildAsync(_ctx, context.Parent, "Ofis", 80);
+        var lease = await LeaseAsync(context, Jan, new DateTime(2026, 12, 31), (space, 80m));
+        lease.Status = LeaseStatus.Draft;
+        lease.BillingPeriod = BillingPeriod.Quarterly;
+        await _ctx.SaveChangesAsync();
+        if (leaseSpecific)
+            _ctx.SozlesmeTarifeler.Add(await SpaceTestSeed.CreateLeaseRateAsync(_ctx, lease.Id, type.Id, value));
+        else
+            await SpaceTestSeed.AddRateAsync(_ctx, context.Parent, context.Category.Id, type.Id, value);
+        await _ctx.SaveChangesAsync();
+        var loaded = await _ctx.Leases.Include(item => item.Areas).ThenInclude(area => area.Space)
+            .SingleAsync(item => item.Id == lease.Id);
+        return (lease, LeaseAmountContextMapper.FromLease(loaded), space);
+    }
+
+    [Fact]
+    public async Task QuarterlyDraft_SpaceRate_ShouldMultiplyMonthlyRateByPeriod()
+    {
+        var context = await ContextAsync();
+        var type = await AddTypeAsync();
+        var (lease, amountContext, space) = await QuarterlyDraftAsync(context, type, leaseSpecific: false, 30000m);
+        var statistics = CreateStatistics();
+
+        Assert.Equal(90000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
+        Assert.Equal(90000m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
+        Assert.Equal(360000m, await statistics.GetAnnualAmountAsync(new GetLeaseAnnualAmountInput(amountContext)));
+        var summary = await statistics.GetLeaseSummaryAsync(new GetLeaseSummaryInput(
+            lease.Id, context.Tenant.Id, space.Id, space.Area, Jan, lease.EndDate, LeaseStatus.Draft, Jan));
+        Assert.Equal(90000m, summary.MonthlyAmount);
+        Assert.Equal(360000m, summary.AnnualAmount);
+    }
+
+    [Fact]
+    public async Task QuarterlyDraft_LeaseSpecificRate_ShouldStayAsEntered()
+    {
+        var context = await ContextAsync();
+        var type = await AddTypeAsync();
+        var (lease, amountContext, _) = await QuarterlyDraftAsync(context, type, leaseSpecific: true, 90000m);
+        var statistics = CreateStatistics();
+
+        Assert.Equal(90000m, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountInput(amountContext)));
+        Assert.Equal(90000m, (await statistics.GetMonthlyAmountsAsync(new GetLeaseMonthlyAmountsInput([amountContext])))[lease.Id]);
+        Assert.Equal(360000m, await statistics.GetAnnualAmountAsync(new GetLeaseAnnualAmountInput(amountContext)));
+    }
+
+    [Fact]
+    public async Task CurrentLeaseCharge_ManualChargeBeforeLeaseStart_ShouldReturnItsOwnPeriod()
+    {
+        var context = await ContextAsync();
+        var type = await AddTypeAsync();
+        var space = await SpaceTestSeed.AddChildAsync(_ctx, context.Parent, "Ofis", 80);
+        var lease = await LeaseAsync(context, new DateTime(2026, 8, 16), new DateTime(2027, 8, 15), (space, 80m));
+        lease.BillingPeriod = BillingPeriod.Quarterly;
+        _ctx.Charges.Add(new Charge
+        {
+            ChargeNo = $"TEST-{Guid.NewGuid():N}"[..20],
+            TenantId = context.Tenant.Id,
+            LeaseId = lease.Id,
+            SpaceId = space.Id,
+            PeriodStart = new DateTime(2026, 8, 1),
+            PeriodEnd = new DateTime(2026, 8, 2),
+            DueDate = new DateTime(2026, 8, 1),
+            ExpectedAmount = 100,
+            TotalAmount = 100,
+            SourceType = ChargeSourceType.Manual,
+            Status = ChargeStatus.Pending
+        });
+        await _ctx.SaveChangesAsync();
+
+        var current = await new ChargeRepository(_ctx).GetCurrentLeaseChargeAsync(
+            new KiraTakip.Models.Dtos.Charge.GetCurrentLeaseChargeInput(lease.Id, new DateTime(2026, 9, 1)));
+
+        Assert.NotNull(current.Period);
+        Assert.Equal(1, current.Period!.Months);
+        Assert.Equal("Ağustos 2026", current.Period.Label);
+    }
 }

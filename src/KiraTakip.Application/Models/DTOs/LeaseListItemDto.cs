@@ -28,6 +28,7 @@ public class LeaseListItemDto
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public decimal MonthlyAmount { get; set; }
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
     public bool IsRentFree { get; set; }
     public LeaseStatus Status { get; set; }
     public int AreaCount { get; set; }

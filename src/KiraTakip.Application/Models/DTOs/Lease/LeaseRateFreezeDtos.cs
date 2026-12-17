@@ -71,7 +71,8 @@ public sealed record LeaseRateFreezePlan(
     int FreezeYear,
     IReadOnlyList<LeaseRateFreezeArea> Areas,
     IReadOnlyList<LeaseRateFreezeLine> Lines,
-    bool IsInLeaseGroup)
+    bool IsInLeaseGroup,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly)
 {
     public IReadOnlyList<LeaseRateFreezeLine> MissingLines => Lines.Where(line => line.IsMissing).ToList();
 }
@@ -90,7 +91,8 @@ public sealed record LeaseApprovalPreviewDto(
     decimal MonthlyRentAmount,
     bool IsKdvApplied,
     decimal MonthlyTotalAmount,
-    decimal MonthlyTotalWithKdv);
+    decimal MonthlyTotalWithKdv,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly);
 
 public sealed record LeaseGroupApprovalPreviewDto(
     int GroupId,

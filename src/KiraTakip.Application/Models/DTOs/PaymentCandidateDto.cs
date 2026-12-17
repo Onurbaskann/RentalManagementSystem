@@ -11,4 +11,7 @@ public class PaymentCandidateDto
     public PaymentStatus Status { get; set; }
     public string TenantDisplayName { get; set; } = string.Empty;
     public DateTime PeriodStart { get; set; }
+    public DateTime PeriodEnd { get; set; }
+    public int PeriodMonths { get; set; } = 1;
+    public string PeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(PeriodStart, PeriodEnd, PeriodMonths);
 }

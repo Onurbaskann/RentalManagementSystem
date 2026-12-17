@@ -1,5 +1,6 @@
 ﻿@model KiraTakip.Web.Models.ViewModels.TenantLeaseDetailsViewModel
 @using System.Globalization
+@using KiraTakip.Domain.Charges
 @using KiraTakip.Models.Enums
 @{
     Layout = "_KiraciLayout";
@@ -39,6 +40,9 @@
     }
 
     decimal monthlyAmount = Model.MonthlyAmount;
+    int periodAy = (int)leaseDetails.BillingPeriod;
+    string periodSonek = periodAy > 1 ? $"/ {periodAy} ay" : "/ ay";
+    string bedelEtiketi = BillingPeriodLabel.AmountCaption(periodAy);
     decimal vatAmount = leaseDetails.IsVatApplied ? monthlyAmount * Model.EffectiveVatRate / 100 : 0;
     decimal vatIncludedTotal = monthlyAmount + vatAmount;
     decimal monthlyVatAmount = vatAmount;
@@ -163,7 +167,7 @@
         else
         {
             <div class="mt-2.5">
-                <div class="text-xs text-muted mb-0.5">Aylık (KDV Hariç)</div>
+                <div class="text-xs text-muted mb-0.5">@bedelEtiketi (KDV Hariç)</div>
                 <div class="font-display text-[26px] font-bold text-primary tabular-nums">@monthlyAmount.Tl()</div>
             </div>
             @if (leaseDetails.IsVatApplied)
@@ -178,7 +182,7 @@
                 <div class="text-[11.5px] text-muted mb-0.5">Yıllık</div>
                 <div class="text-base font-bold">@Model.AnnualAmount.Tl()</div>
             </div>
-            <div class="mt-1.5 text-[11.5px] text-muted">Tam ay üzerinden</div>
+            <div class="mt-1.5 text-[11.5px] text-muted">@(periodAy > 1 ? "Tam dönem üzerinden" : "Tam ay üzerinden")</div>
         }
     </div>
 
@@ -299,10 +303,10 @@
     <div class="card mb-4">
         <div class="flex justify-between items-center mb-3.5">
             <div>
-                <span class="text-xs font-semibold text-muted">Aylık Tahakkuk Kalemleri</span>
-                @if (Model.CurrentLineItemPeriod.HasValue)
+                <span class="text-xs font-semibold text-muted">@(periodAy > 1 ? "Dönem Tahakkuk Kalemleri" : "Aylık Tahakkuk Kalemleri")</span>
+                @if (Model.CurrentLineItemPeriod != null)
                 {
-                    <span class="text-xs text-muted ml-2">— @Model.CurrentLineItemPeriod.Value.ToString("MMMM yyyy", trCulture)</span>
+                    <span class="text-xs text-muted ml-2">— @Model.CurrentLineItemPeriod.Label</span>
                 }
                 <div class="text-[11.5px] text-muted mt-0.5">İlk/son ay kıst uygulanır</div>
             </div>
@@ -394,15 +398,15 @@
                         </div>
                     }
                     Row("No", leaseDetails.LeaseNo);
-                    Row("Kira Bedeli (KDV Hariç)", leaseDetails.IsRentFree ? "Bedelsiz" : $"{monthlyAmount.Tl(0)} / ay");
+                    Row("Kira Bedeli (KDV Hariç)", leaseDetails.IsRentFree ? "Bedelsiz" : $"{monthlyAmount.Tl(0)} {periodSonek}");
                     Row("Depozito", Model.DepositAmount.Tl(0));
                     Row("Başlangıç", leaseDetails.StartDate.Tarih());
                     Row("Bitiş", leaseDetails.EndDate.Tarih());
                     if (leaseDetails.IsVatApplied)
                     {
                         Row("KDV Oranı", Model.EffectiveVatRate.Yuzde(0));
-                        Row("KDV Tutarı", $"{vatAmount.Tl(0)} / ay");
-                        Row("KDV Dahil Toplam", $"{vatIncludedTotal.Tl(0)} / ay");
+                        Row("KDV Tutarı", $"{vatAmount.Tl(0)} {periodSonek}");
+                        Row("KDV Dahil Toplam", $"{vatIncludedTotal.Tl(0)} {periodSonek}");
                     }
                     else
                     {
@@ -568,7 +572,7 @@
                                         <td>
                                             <svg x-show="open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
                                             <svg x-show="!open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-                                            @t.PeriodStart.ToString("MMMM yyyy", trCulture)
+                                            @t.PeriodLabel
                                         </td>
                                         <td class="tabular-nums">@t.DueDate.Tarih()</td>
                                         <td class="tabular-nums">

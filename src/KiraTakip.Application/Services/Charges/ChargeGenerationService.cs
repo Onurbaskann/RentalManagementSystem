@@ -416,7 +416,10 @@ public class ChargeGenerationService(
                     item.Candidate.PeriodStart,
                     item.Candidate.Status,
                     item.Candidate.TotalAmount,
-                    item.Class))
+                    item.Class,
+                    ChargePeriodPolicy.GetPeriodEnd(
+                        item.Candidate.PeriodStart, lease.StartDate, lease.EndDate, (int)lease.BillingPeriod),
+                    (int)lease.BillingPeriod))
                 .ToList(),
             lines,
             ChargeRegenerationPolicy.ProtectedSignature(classified));

@@ -62,6 +62,10 @@
                             else
                             {
                                 @lease.MonthlyAmount.Tl()
+                                @if (lease.BillingPeriod != KiraTakip.Models.Enums.BillingPeriod.Monthly)
+                                {
+                                    <div class="text-[11px] text-muted">@KiraTakip.Domain.Charges.BillingPeriodLabel.AmountCaption((int)lease.BillingPeriod)</div>
+                                }
                             }
                         </td>
                         <td class="cell-center whitespace-nowrap">

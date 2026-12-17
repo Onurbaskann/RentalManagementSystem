@@ -222,6 +222,22 @@ public class PermissionTests
     }
 
     [Fact]
+    public void PermissionCatalog_UpdatePerformanceBond_IsInternalOnlyWithDisplayName()
+    {
+        var leaseModule = Assert.Single(
+            PermissionCatalog.AllModules,
+            module => module.Path == PermissionCatalog.Lease.Module);
+
+        Assert.Equal("Internal.Lease.UpdatePerformanceBond", PermissionCatalog.Lease.UpdatePerformanceBond);
+        Assert.Contains(PermissionCatalog.Lease.UpdatePerformanceBond, leaseModule.Actions);
+        Assert.Contains(PermissionCatalog.Lease.UpdatePerformanceBond, PermissionCatalog.InternalAll);
+        Assert.DoesNotContain(PermissionCatalog.Lease.UpdatePerformanceBond, PermissionCatalog.TenantAll);
+        Assert.Equal(
+            "Kesin Teminat Düzenle",
+            Assert.Single(leaseModule.ActionDefinitions, x => x.Path == PermissionCatalog.Lease.UpdatePerformanceBond).DisplayName);
+    }
+
+    [Fact]
     public void PermissionCatalog_EditBilledArea_IsInternalOnlyWithDisplayName()
     {
         var leaseModule = Assert.Single(

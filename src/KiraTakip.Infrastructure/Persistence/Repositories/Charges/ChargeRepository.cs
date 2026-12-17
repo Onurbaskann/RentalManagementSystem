@@ -43,6 +43,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                           SpaceName = t.Space!.Name,
                           SpacePath = t.Space!.Path,
                           PeriodStart = t.PeriodStart,
+                          PeriodEnd = t.PeriodEnd,
+                          PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
                           DueDate = t.DueDate,
                           TotalAmount = t.TotalAmount,
                           PaidAmount = t.PaidAmount,
@@ -182,6 +184,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                    SpaceName = t.Space!.Name,
                                    SpacePath = t.Space!.Path,
                                    PeriodStart = t.PeriodStart,
+                                   PeriodEnd = t.PeriodEnd,
+                                   PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
                                    DueDate = t.DueDate,
                                    TotalAmount = t.TotalAmount,
                                    PaidAmount = t.PaidAmount,
@@ -303,6 +307,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 SpaceName = charge.Space!.Name,
                 SpacePath = charge.Space!.Path,
                 PeriodStart = charge.PeriodStart,
+                PeriodEnd = charge.PeriodEnd,
+                PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1,
                 DueDate = charge.DueDate,
                 TotalAmount = charge.TotalAmount,
                 PaidAmount = charge.PaidAmount,
@@ -410,6 +416,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                SpaceName = t.Space!.Name,
                                SpacePath = t.Space!.Path,
                                PeriodStart = t.PeriodStart,
+                               PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
                                PeriodEnd = t.PeriodEnd,
                                DueDate = t.DueDate,
                                ExpectedAmount = t.ExpectedAmount,
@@ -663,12 +670,18 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 && item.Status != ChargeStatus.Cancelled
                 && item.PeriodStart <= input.Today)
             .OrderByDescending(item => item.PeriodStart)
-            .Select(item => new { item.Id, item.PeriodStart })
+            .Select(item => new
+            {
+                item.Id,
+                item.PeriodStart,
+                item.PeriodEnd,
+                Months = item.SourceType == ChargeSourceType.Lease && item.Lease != null ? (int)item.Lease.BillingPeriod : 1
+            })
             .FirstOrDefaultAsync();
 
         return charge == null
             ? new CurrentLeaseChargeDto(null, [])
-            : new CurrentLeaseChargeDto(charge.PeriodStart, await GetMonthlyFixedLineItemsAsync(charge.Id));
+            : new CurrentLeaseChargeDto(new ChargePeriodDto(charge.PeriodStart, charge.PeriodEnd, charge.Months), await GetMonthlyFixedLineItemsAsync(charge.Id));
     }
 
     private Task<List<ChargeLineItemDto>> GetMonthlyFixedLineItemsAsync(int chargeId)
@@ -736,6 +749,8 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     SpaceName = charge.Space!.Name,
                     SpacePath = charge.Space!.Path,
                     PeriodStart = charge.PeriodStart,
+                    PeriodEnd = charge.PeriodEnd,
+                    PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1,
                     DueDate = charge.DueDate,
                     TotalAmount = charge.TotalAmount,
                     PaidAmount = charge.PaidAmount,
@@ -802,7 +817,13 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 && charge.Status != ChargeStatus.Cancelled
                 && charge.PeriodStart <= input.Today)
             .OrderByDescending(charge => charge.PeriodStart)
-            .Select(charge => new { charge.Id, charge.PeriodStart })
+            .Select(charge => new
+            {
+                charge.Id,
+                charge.PeriodStart,
+                charge.PeriodEnd,
+                Months = charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1
+            })
             .FirstOrDefaultAsync();
 
         return new TenantLeaseChargeDataDto(
@@ -810,7 +831,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
             currentCharge == null
                 ? new CurrentLeaseChargeDto(null, [])
                 : new CurrentLeaseChargeDto(
-                    currentCharge.PeriodStart,
+                    new ChargePeriodDto(currentCharge.PeriodStart, currentCharge.PeriodEnd, currentCharge.Months),
                     await GetMonthlyFixedLineItemsAsync(currentCharge.Id)));
     }
 
@@ -887,7 +908,9 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     charge.TotalAmount - charge.PaidAmount,
                     charge.Space != null
                         ? charge.Space.Name
-                        : charge.Lease!.Areas.OrderBy(area => area.Id).Select(area => area.Space.Name).FirstOrDefault()))
+                        : charge.Lease!.Areas.OrderBy(area => area.Id).Select(area => area.Space.Name).FirstOrDefault(),
+                    charge.PeriodEnd,
+                    charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1))
                 .ToListAsync();
         }
 

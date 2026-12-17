@@ -117,7 +117,7 @@ public sealed class AsamaBReadModelTests(DatabaseFixture fixture) : ScopeTestBas
             Assert.Equal([100m, 200m], item.Details.Select(detail => detail.Amount));
             Assert.Equal(["Kök A / A1", "Kök A / A2"], item.Details.Select(detail => detail.SpacePath));
         }
-        Assert.Equal(new DateTime(2026, 3, 1), current.Period);
+        Assert.Equal(new DateTime(2026, 3, 1), current.Period.Start);
         Assert.Equal(2, tenantData.Charges.Single(charge => charge.LeaseId == lease.Id).LineItems.Single().Details.Count);
     }
 

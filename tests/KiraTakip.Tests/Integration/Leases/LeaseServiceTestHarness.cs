@@ -217,6 +217,13 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             TestBusinessClock.Create(),
             CreateFreezeService(leaseRepository, rateRepository, chargeTypeRepository));
 
+    public LeaseApplicationRules CreateApplicationRules()
+        => CreateRules(
+            new LeaseRepository(context, TestBusinessClock.Create()),
+            new LeaseRateRepository(context),
+            new ChargeTypeRepository(context),
+            null!);
+
     public LeaseRateFreezeService CreateFreezeService()
         => CreateFreezeService(
             new LeaseRepository(context, TestBusinessClock.Create()),

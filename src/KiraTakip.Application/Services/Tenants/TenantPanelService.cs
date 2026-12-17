@@ -119,7 +119,7 @@ public class TenantPanelService(
 
             return new TenantPanelUpcomingChargeDto(
                 charge.ChargeId,
-                charge.PeriodStart.ToString("MMMM yyyy", turkishCulture),
+                KiraTakip.Domain.Charges.BillingPeriodLabel.Format(charge.PeriodStart, charge.PeriodEnd, charge.PeriodMonths),
                 string.IsNullOrEmpty(charge.SpaceName) ? "—" : charge.SpaceName,
                 charge.DueDate,
                 dayDifference,

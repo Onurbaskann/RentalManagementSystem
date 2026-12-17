@@ -32,8 +32,7 @@ public class TenantController(
     ISectorService sectorService,
     ICurrentUserPermissionService permissionService) : Controller
 {
-    private const string CreateViewName = "Create";
-    private const string EditViewName = "Edit";
+    private const string FormViewName = "Form";
 
     [HttpGet("")]
     [Authorize(Policy = PermissionCatalog.Tenant.Module)]
@@ -46,8 +45,7 @@ public class TenantController(
         {
             Tenants = tenants,
             Query = query,
-            CanCreate = tenantService.CanCreate()
-                && await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save),
+            CanCreate = tenantService.CanCreate(),
             CanEdit = await permissionService.HasPermissionAsync(PermissionCatalog.Tenant.Save)
         });
     }
@@ -65,7 +63,7 @@ public class TenantController(
         var documents = await documentService.GetListAsync(
             new GetDocumentsInput(DocumentOwnerType.Tenant, id));
         var documentTypes = await documentService.GetTypesAsync(
-            new GetDocumentTypesInput(DocumentOwnerType.Tenant));
+            new GetDocumentTypesInput(DocumentOwnerType.Tenant, TenantType: tenant.Type));
 
         return View(new TenantDetailsViewModel
         {
@@ -88,7 +86,7 @@ public class TenantController(
         };
         await PopulateTenantFormOptionsAsync(viewModel);
 
-        return View(CreateViewName, viewModel);
+        return View(FormViewName, viewModel);
     }
 
     [HttpGet("Form/{id}")]
@@ -115,7 +113,7 @@ public class TenantController(
         };
         await PopulateTenantFormOptionsAsync(viewModel);
 
-        return View(EditViewName, viewModel);
+        return View(FormViewName, viewModel);
     }
 
     [HttpPost("Save")]
@@ -123,13 +121,12 @@ public class TenantController(
     [Authorize(Policy = PermissionCatalog.Tenant.Save)]
     public async Task<IActionResult> Save(TenantFormViewModel viewModel)
     {
-        var viewName = viewModel.Id.HasValue ? EditViewName : CreateViewName;
         viewModel.CanInviteInitialRepresentative = await CanInviteInitialRepresentativeAsync();
 
         if (!ModelState.IsValid)
         {
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewName, viewModel);
+            return View(FormViewName, viewModel);
         }
 
         var documents = viewModel.Id.HasValue
@@ -147,14 +144,14 @@ public class TenantController(
         {
             ModelState.AddModelError(exception.Field, exception.Message);
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewName, viewModel);
+            return View(FormViewName, viewModel);
         }
         catch (BusinessException exception) when (
             exception.ErrorType is ErrorType.Failure or ErrorType.Conflict)
         {
             ModelState.AddModelError(string.Empty, exception.Message);
             await PopulateTenantFormOptionsAsync(viewModel);
-            return View(viewName, viewModel);
+            return View(FormViewName, viewModel);
         }
 
         if (!viewModel.Id.HasValue && !string.IsNullOrWhiteSpace(viewModel.InitialRepresentativeEmail))

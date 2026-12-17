@@ -152,6 +152,33 @@ public sealed class DocumentInputRulesServiceTests(DatabaseFixture fixture) : Sc
         Assert.DoesNotContain(legal, ids);
     }
 
+    [Theory]
+    [InlineData(TenantType.Tuzel)]
+    [InlineData(TenantType.Gercek)]
+    public async Task Upload_TenantDocumentOfOtherTenantType_Rejected(TenantType tenantType)
+    {
+        var matrix = await SeedAsync();
+        var (all, legal, person) = await AddTenantTypesAsync(required: false);
+        matrix.A1.Tenant.Type = tenantType;
+        await Ctx.SaveChangesAsync();
+        var wrongTypeId = tenantType == TenantType.Tuzel ? person : legal;
+        var rightTypeId = tenantType == TenantType.Tuzel ? legal : person;
+
+        UploadDocumentInput Upload(int typeId) => new(
+            DocumentOwnerType.Tenant, matrix.A1.Tenant.Id, typeId, "belge.pdf", "application/pdf", [1, 2, 3]);
+
+        foreach (var call in new Func<UploadDocumentInput, Task>[]
+                 { Service().UploadAsync, Service().AttachToCreatedRecordAsync })
+        {
+            var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => call(Upload(wrongTypeId)));
+            Assert.Equal("Tenant.InvalidDocumentType", exception.Code);
+            Assert.Equal($"dosya_{wrongTypeId}", exception.Field);
+        }
+
+        await Service().UploadAsync(Upload(rightTypeId));
+        await Service().UploadAsync(Upload(all));
+    }
+
     [Fact]
     public async Task FieldsAtLimit_Accepted()
     {

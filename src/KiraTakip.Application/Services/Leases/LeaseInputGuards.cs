@@ -26,6 +26,26 @@ internal static class LeaseInputGuards
             LeaseErrorCodes.InflationRatePrecision);
     }
 
+    public static void EnsurePerformanceBond(decimal? amount, string field = "PerformanceBondAmount")
+    {
+        if (amount is not { } value) return;
+        Guard.InvalidField(
+            !LeaseInputRules.IsRentAmountNotNegative(value),
+            field,
+            "Kesin teminat tutarı negatif olamaz.",
+            LeaseErrorCodes.PerformanceBondNegative);
+        Guard.InvalidField(
+            !LeaseInputRules.IsRentAmountAtMostMax(value),
+            field,
+            $"Kesin teminat tutarı en fazla {LeaseInputRules.RentAmountMax:N2} olabilir.",
+            LeaseErrorCodes.PerformanceBondTooLarge);
+        Guard.InvalidField(
+            !LeaseInputRules.IsAmountWithinPrecision(value),
+            field,
+            "Kesin teminat tutarı en fazla 2 ondalıklı olmalıdır.",
+            LeaseErrorCodes.PerformanceBondPrecision);
+    }
+
     public static void EnsureActivityDescription(string? description, string field = "Description")
         => Guard.InvalidField(
             !LeaseInputRules.IsValidActivityDescription(description),

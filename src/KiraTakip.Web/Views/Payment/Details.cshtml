@@ -52,7 +52,7 @@
 }
 
 <uni-page-header title="@payment.PaymentNo"
-                 subtitle="@($"{payment.TenantDisplayName} — {payment.ChargePeriodStart:MMMM yyyy}")"
+                 subtitle="@($"{payment.TenantDisplayName} — {payment.ChargePeriodLabel}")"
                  back-url="/Payment"
                  back-text="Ödemeler">
     <span class="badge @statusClass text-xs px-3.5 py-1.5" data-tip="@statusTooltip">@statusLabel</span>

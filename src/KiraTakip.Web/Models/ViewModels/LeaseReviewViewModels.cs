@@ -15,6 +15,9 @@ public interface ILeaseFormViewModel
     int DueDay { get; set; }
     string? Description { get; set; }
     bool IsRentFree { get; set; }
+    BillingPeriod BillingPeriod { get; set; }
+    bool IsTufeIncreaseEnabled { get; set; }
+    decimal? PerformanceBondAmount { get; set; }
     List<int> ShownPreAllocationIds { get; set; }
     bool ConfirmPreAllocationRemoval { get; set; }
     List<LeaseSpaceOptionDto> SelectedSpaces { get; set; }
@@ -55,6 +58,9 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public int DueDay { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
+    public bool IsTufeIncreaseEnabled { get; set; }
+    public decimal? PerformanceBondAmount { get; set; }
     public List<int> ShownPreAllocationIds { get; set; } = [];
     public bool ConfirmPreAllocationRemoval { get; set; }
     public LeaseStatus Status { get; set; }
@@ -91,6 +97,9 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
         DueDay = posted.DueDay;
         Description = posted.Description;
         IsRentFree = posted.IsRentFree;
+        BillingPeriod = posted.BillingPeriod;
+        IsTufeIncreaseEnabled = posted.IsTufeIncreaseEnabled;
+        PerformanceBondAmount = posted.PerformanceBondAmount;
         LeaseLineItems = posted.LeaseLineItems;
         ShownPreAllocationIds = posted.ShownPreAllocationIds;
         ConfirmPreAllocationRemoval = posted.ConfirmPreAllocationRemoval;

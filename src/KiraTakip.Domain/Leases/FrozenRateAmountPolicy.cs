@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 
@@ -10,7 +11,8 @@ public sealed record FrozenAreaPricingInfo(
     decimal RentedArea,
     DateTime LeaseStartDate,
     int SpaceId,
-    bool IsInLeaseGroup);
+    bool IsInLeaseGroup,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly);
 
 public static class FrozenRateAmountPolicy
 {
@@ -40,8 +42,13 @@ public static class FrozenRateAmountPolicy
         IReadOnlyDictionary<int, ChargeType> chargeTypes,
         DateTime monthStart,
         DateTime leaseStartDate,
-        bool isRentFree)
+        bool isRentFree,
+        int periodMonths = 1)
     {
+        var selectionDate = periodMonths > 1
+            ? BillingPeriodPolicy.GetContainingPeriodStart(
+                leaseStartDate, periodMonths, monthStart.Date < leaseStartDate.Date ? leaseStartDate : monthStart)
+            : monthStart;
         var rows = frozenRates
             .Where(rate => areas.ContainsKey(rate.LeaseAreaId))
             .Select(rate => new LeaseRateRow(rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
@@ -58,7 +65,7 @@ public static class FrozenRateAmountPolicy
             if (!LeaseBillingPolicy.ShouldIncludeChargeType(isRentFree, chargeType.Code)) continue;
 
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                rows, key.LeaseAreaId, key.ChargeTypeId, monthStart, chargeType.Behavior, leaseStartDate);
+                rows, key.LeaseAreaId, key.ChargeTypeId, selectionDate, chargeType.Behavior, leaseStartDate, periodMonths);
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var area = areas[key.LeaseAreaId];

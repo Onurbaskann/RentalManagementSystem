@@ -127,6 +127,10 @@
                             else
                             {
                                 @s.MonthlyAmount.Tl()
+                                @if (s.BillingPeriod != KiraTakip.Models.Enums.BillingPeriod.Monthly)
+                                {
+                                    <div class="text-[11px] text-muted">@KiraTakip.Domain.Charges.BillingPeriodLabel.AmountCaption((int)s.BillingPeriod)</div>
+                                }
                             }
                         </td>
                         <td class="cell-center whitespace-nowrap">

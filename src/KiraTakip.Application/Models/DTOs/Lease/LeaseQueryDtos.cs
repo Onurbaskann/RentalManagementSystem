@@ -52,7 +52,8 @@ public record GetLeaseSummaryInput(
     DateTime EndDate,
     LeaseStatus Status,
     DateTime CurrentTime,
-    bool IsRentFree = false);
+    bool IsRentFree = false,
+    BillingPeriod? BillingPeriod = null);
 
 public record LeaseSummaryDto(
     int RemainingDays,

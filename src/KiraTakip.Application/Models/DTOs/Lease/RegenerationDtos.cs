@@ -13,7 +13,12 @@ public sealed record RegenerationMonthDto(
     DateTime PeriodStart,
     ChargeStatus Status,
     decimal TotalAmount,
-    ChargeRegenerationClass Class);
+    ChargeRegenerationClass Class,
+    DateTime? PeriodEnd = null,
+    int PeriodMonths = 1)
+{
+    public string PeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(PeriodStart, PeriodEnd ?? PeriodStart, PeriodMonths);
+}
 
 public sealed record RegenerationRateLineDto(
     int LeaseAreaId,

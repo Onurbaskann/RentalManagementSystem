@@ -20,6 +20,9 @@ public class PaymentListItemDto
     public string? Description { get; set; }
     public string TenantDisplayName { get; set; } = string.Empty;
     public DateTime ChargePeriodStart { get; set; }
+    public DateTime ChargePeriodEnd { get; set; }
+    public int ChargePeriodMonths { get; set; } = 1;
+    public string ChargePeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(ChargePeriodStart, ChargePeriodEnd, ChargePeriodMonths);
     public string? CreatedByUserDisplayName { get; set; }
     public string SpaceName { get; set; } = string.Empty;
     public int? StoreId { get; set; }

@@ -21,6 +21,9 @@ public class CreateLeaseViewModel : ILeaseFormViewModel
     public int DueDay { get; set; } = 1;
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
+    public bool IsTufeIncreaseEnabled { get; set; }
+    public decimal? PerformanceBondAmount { get; set; }
     public List<int> ShownPreAllocationIds { get; set; } = [];
     public bool ConfirmPreAllocationRemoval { get; set; }
     public List<LeaseSpaceOptionDto> SelectedSpaces { get; set; } = [];

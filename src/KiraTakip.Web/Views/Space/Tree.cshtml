@@ -727,7 +727,13 @@
                                     <td class="tabular-nums">@lease.StartDate.ToString("dd.MM.yyyy", invariant)</td>
                                     <td class="tabular-nums">@lease.EndDate.ToString("dd.MM.yyyy", invariant)</td>
                                     <td><span class="badge @SpaceDisplay.LeaseStatusBadge(lease)">@SpaceDisplay.LeaseStatusLabel(lease)</span></td>
-                                    <td class="num">@(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl())</td>
+                                    <td class="num">
+                                        @(lease.IsRentFree ? "Bedelsiz" : lease.MonthlyAmount.Tl())
+                                        @if (!lease.IsRentFree && lease.BillingPeriod != KiraTakip.Models.Enums.BillingPeriod.Monthly)
+                                        {
+                                            <div class="text-[11px] text-muted">@KiraTakip.Domain.Charges.BillingPeriodLabel.AmountCaption((int)lease.BillingPeriod)</div>
+                                        }
+                                    </td>
                                 </tr>
                             }
                             @if (!Model.LeasePage.Items.Any())

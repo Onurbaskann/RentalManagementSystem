@@ -25,6 +25,8 @@ public class ChargeDetailDto : IChargeSpaceDisplay
         .ToList()!;
     public DateTime PeriodStart { get; set; }
     public DateTime PeriodEnd { get; set; }
+    public int PeriodMonths { get; set; } = 1;
+    public string PeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(PeriodStart, PeriodEnd, PeriodMonths);
     public DateTime DueDate { get; set; }
     public decimal ExpectedAmount { get; set; }
     public decimal VatAmount { get; set; }

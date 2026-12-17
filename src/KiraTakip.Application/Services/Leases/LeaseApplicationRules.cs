@@ -52,7 +52,8 @@ public class LeaseApplicationRules(
         bool isRentFree,
         decimal? rentedArea = null,
         bool isGroupFlow = false,
-        LeaseBilledAreaRequest? billedAreas = null)
+        LeaseBilledAreaRequest? billedAreas = null,
+        LeaseBillingTerms? billingTerms = null)
     {
         Guard.InvalidField(
             !LeaseSchedulePolicy.HasValidDateRange(startDate, endDate),
@@ -79,6 +80,8 @@ public class LeaseApplicationRules(
             SpaceIdsField,
             "Paylaşımlı grup tek alan içerir.",
             "LeaseGroup.SingleSpaceRequired");
+
+        EnsureBillingTerms(billingTerms, dueDay, startDate, endDate, isGroupFlow);
 
         var accessScope = scopeReader.SpaceScope;
         var spaces = new List<LeaseSpaceContextDto>();
@@ -151,8 +154,56 @@ public class LeaseApplicationRules(
             "Faturalanan m² değerini değiştirme yetkiniz bulunmuyor.",
             LeaseErrorCodes.BilledAreaForbidden);
         await EnsureRateOverridesAsync(rateOverrides, validated.Sum(item => item.RentedArea), isRentFree);
+        if (billingTerms is { BillingPeriod: not BillingPeriod.Monthly })
+            await EnsureOnlyRentChargesAsync(rateOverrides);
 
         return validated;
+    }
+
+    private static void EnsureBillingTerms(
+        LeaseBillingTerms? terms,
+        int dueDay,
+        DateTime startDate,
+        DateTime endDate,
+        bool isGroupFlow)
+    {
+        if (terms is null) return;
+
+        Guard.InvalidField(
+            !LeaseInputRules.IsValidBillingPeriod(terms.BillingPeriod),
+            "BillingPeriod",
+            "Geçerli bir faturalama dönemi seçilmelidir.",
+            LeaseErrorCodes.InvalidBillingPeriod);
+        Guard.InvalidField(
+            isGroupFlow && terms.BillingPeriod != BillingPeriod.Monthly,
+            "BillingPeriod",
+            "Paylaşımlı grup sözleşmelerinde faturalama dönemi aylıktır.",
+            LeaseErrorCodes.GroupBillingPeriodMustBeMonthly);
+        Guard.InvalidField(
+            !LeaseInputRules.IsDueDateRuleAllowedForPeriod(terms.BillingPeriod, terms.DueDateRuleType, dueDay),
+            nameof(dueDay),
+            "3 veya 12 aylık faturalamada vade, dönem başı ve gün 1 olmalıdır.",
+            LeaseErrorCodes.BillingPeriodDueRuleLocked);
+        Guard.InvalidField(
+            terms.IsTufeIncreaseEnabled && !LeaseInputRules.IsTufeIncreaseAllowed(startDate, endDate),
+            "IsTufeIncreaseEnabled",
+            "TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.",
+            LeaseErrorCodes.TufeIncreaseNotAllowed);
+    }
+
+    private async Task EnsureOnlyRentChargesAsync(IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides)
+    {
+        if (rateOverrides.Count == 0) return;
+
+        var rentChargeTypeIds = (await chargeTypeRepository.GetActiveGenerationTypesAsync())
+            .Where(chargeType => string.Equals(chargeType.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase))
+            .Select(chargeType => chargeType.Id)
+            .ToHashSet();
+        Guard.InvalidField(
+            rateOverrides.Any(rate => !rentChargeTypeIds.Contains(rate.ChargeTypeId)),
+            "LeaseLineItems",
+            "3 veya 12 aylık sözleşmeye kira dışında borç kalemi eklenemez.",
+            LeaseErrorCodes.BillingPeriodNonRentChargeForbidden);
     }
 
     public async Task<LeasePlacementPlan> PlaceAsync(LeasePlacementRequest request)

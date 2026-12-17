@@ -7,6 +7,12 @@ namespace KiraTakip.Services.Interfaces.Leases;
 
 public sealed record ValidatedLeaseApplication(LeaseSpaceContextDto Space, decimal RentedArea);
 
+/// <summary>Başvurunun faturalama koşulları; boşsa aylık, vade kuralı serbest ve TÜFE işareti kapalı sayılır.</summary>
+public sealed record LeaseBillingTerms(
+    BillingPeriod BillingPeriod,
+    DueDateRuleType DueDateRuleType,
+    bool IsTufeIncreaseEnabled);
+
 /// <summary>
 /// Tekli başvuruda alan başına faturalanan m²: Inputs boşsa kayıtlı değerler korunur;
 /// StoredAreas başvuruda zaten kayıtlı alanların RentedArea değeridir (kayıtsız alan için fiziksel alan geçerlidir).
@@ -59,7 +65,8 @@ public interface ILeaseApplicationRules
         bool isRentFree,
         decimal? rentedArea = null,
         bool isGroupFlow = false,
-        LeaseBilledAreaRequest? billedAreas = null);
+        LeaseBilledAreaRequest? billedAreas = null,
+        LeaseBillingTerms? billingTerms = null);
 
     /// <summary>
     /// Spec §6.3 adım 3-6: kiracı kilidi, ön tahsis planı, kök kilitleri (Exclusive), liste karşılaştırması,

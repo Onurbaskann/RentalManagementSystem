@@ -44,11 +44,20 @@
                     default: return false;
                 }
             },
+            tufeAllowed() {
+                if (!/^\d{4}-\d{2}-\d{2}/.test(this.startDate || '') || !/^\d{4}-\d{2}-\d{2}/.test(this.endDate || '')) return false;
+                const [y, m, d] = this.startDate.split('-').map(Number);
+                const limit = new Date(y + 1, m - 1, m === 2 && d === 29 ? 28 : d);
+                limit.setDate(limit.getDate() - 1);
+                const text = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(limit.getDate()).padStart(2, '0')}`;
+                return this.endDate.substring(0, 10) > text;
+            },
             tenantName() { return this.tenantNames[String(this.tenantId)] || ''; },
             datesText() { return this.pickerRangeValid() ? this.pickerRangeText() : ''; },
             paymentText() {
+                const period = Number(this.billingPeriod) > 1 ? `${this.billingPeriod} aylık · ` : '';
                 const rule = Number(this.dueDateRuleType) === 2 ? `Dönem başı + ${this.dueDay} gün` : `Her ayın ${this.dueDay}. günü`;
-                return Number(this.dueDay) > 0 ? rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
+                return Number(this.dueDay) > 0 ? period + rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
             },
             rateText() { return this.lineItems.length ? `${this.lineItems.length} tarife kalemi` : ''; },
             tenantId: @(Model.TenantId > 0 ? Model.TenantId : "null"),
@@ -58,6 +67,9 @@
             dueDateRuleType: @((int)Model.DueDateRuleType),
             dueDay: @Model.DueDay,
             isRentFree: @(Model.IsRentFree ? "true" : "false"),
+            billingPeriod: @((int)Model.BillingPeriod),
+            isTufeIncreaseEnabled: @(Model.IsTufeIncreaseEnabled ? "true" : "false"),
+            tufeHint: 'TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.',
             leaseId: @(leaseId?.ToString() ?? "null"),
             readOnly: @(readOnly ? "true" : "false"),
             submitting: false,
@@ -95,6 +107,14 @@
                 }
             },
             init() {
+                this.$watch('billingPeriod', value => {
+                    if (this.readOnly || Number(value) <= 1) return;
+                    this.dueDateRuleType = 2;
+                    this.dueDay = 1;
+                });
+                const syncTufe = () => { if (!this.readOnly && !this.tufeAllowed()) this.isTufeIncreaseEnabled = false; };
+                this.$watch('startDate', syncTufe);
+                this.$watch('endDate', syncTufe);
                 if (!this.readOnly) {
                     this.initSpaceTreePicker();
                     this.initPreAllocationReminder();

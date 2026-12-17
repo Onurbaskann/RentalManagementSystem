@@ -38,6 +38,7 @@ public interface ILeaseService
     Task<LeaseExtensionPreviewDto> GetExtensionPreviewAsync(GetLeaseExtensionPreviewInput input);
     Task<IReadOnlyList<RetainedChargeDto>> TerminateAsync(TerminateLeaseInput input);
     Task UpdateDueDateAsync(UpdateLeaseDueDateInput input);
+    Task UpdatePerformanceBondAsync(UpdateLeasePerformanceBondInput input);
     Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input);
     Task RegenerateAsync(RegenerateLeaseInput input);
     Task<IList<ChargeLineItemPreview>> GetDefaultLineItemsAsync(ComposeLeaseLineItemsInput input);

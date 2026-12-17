@@ -201,7 +201,7 @@
                                 <span class="text-slate-400 transition-transform duration-200" :class="open[@charge.Id] ? 'rotate-180' : ''">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                                 </span>
-                                @charge.PeriodStart.ToString("MMMM yyyy")
+                                @charge.PeriodLabel
                             </div>
                         </td>
                         <td>@(charge.TenantDisplayName ?? "Toplantı Salonu Rez.")</td>

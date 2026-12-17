@@ -170,7 +170,7 @@
                                     <span class="text-slate-300 transition-transform duration-200" :class="open[@charge.Id] ? 'rotate-180' : ''">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                                     </span>
-                                    @charge.PeriodStart.ToString("MMMM yyyy")
+                                    @charge.PeriodLabel
                                 </div>
                             </td>
                             <td>@(string.IsNullOrEmpty(charge.SpaceDisplay) ? "—" : charge.SpaceDisplay)</td>
@@ -210,7 +210,7 @@
                                             }));
                                         var defaultLineItem = payableLineItemsForCharge[0];
                                         <button type="button"
-                                                @@click='odemeYapModal = true; odemeTab = "@(Model.CanReportPayment ? "havale" : "pos")"; modalCtx = { chargeId: @charge.Id, donem: "@charge.PeriodStart.ToString("MMMM yyyy")", lineItems: @Html.Raw(lineItemsJson), lineItemId: @defaultLineItem.Id, amount: @defaultLineItem.AvailableAmount.ToString(System.Globalization.CultureInfo.InvariantCulture) }'
+                                                @@click='odemeYapModal = true; odemeTab = "@(Model.CanReportPayment ? "havale" : "pos")"; modalCtx = { chargeId: @charge.Id, donem: "@charge.PeriodLabel", lineItems: @Html.Raw(lineItemsJson), lineItemId: @defaultLineItem.Id, amount: @defaultLineItem.AvailableAmount.ToString(System.Globalization.CultureInfo.InvariantCulture) }'
                                                 class="btn btn-sm btn-primary">
                                             Ödeme Yap
                                         </button>

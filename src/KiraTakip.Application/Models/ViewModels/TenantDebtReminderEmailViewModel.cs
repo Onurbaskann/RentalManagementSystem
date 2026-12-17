@@ -15,6 +15,9 @@ public class DebtReminderLineViewModel
 {
     public string SpaceName { get; set; } = string.Empty;
     public DateTime PeriodStart { get; set; }
+    public DateTime PeriodEnd { get; set; }
+    public int PeriodMonths { get; set; } = 1;
+    public string PeriodLabel => KiraTakip.Domain.Charges.BillingPeriodLabel.Format(PeriodStart, PeriodEnd, PeriodMonths);
     public DateTime DueDate { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }

@@ -9,6 +9,11 @@ public class UpdateLeaseDueDateViewModel
     public string? Description { get; set; }
 }
 
+public class UpdateLeasePerformanceBondViewModel
+{
+    public decimal? PerformanceBondAmount { get; set; }
+}
+
 public class RegenerateLeaseViewModel
 {
     public DateTime StartDate { get; set; }

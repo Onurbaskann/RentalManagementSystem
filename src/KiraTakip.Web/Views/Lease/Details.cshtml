@@ -2,6 +2,7 @@
 @using System.Globalization
 @using KiraTakip.Authorization
 @using KiraTakip.Web.Extensions
+@using KiraTakip.Domain.Charges
 @using KiraTakip.Domain.Leases
 @using KiraTakip.Models.Enums
 @{
@@ -36,6 +37,9 @@
     bool canRegenerate = await PermissionService.HasPermissionAsync(PermissionCatalog.Charge.Regenerate);
 
     decimal aylikBedel = Model.MonthlyAmount;
+    int periodAy = (int)s.BillingPeriod;
+    string periodSonek = periodAy > 1 ? $"/ {periodAy} ay" : "/ ay";
+    string bedelEtiketi = BillingPeriodLabel.AmountCaption(periodAy);
     decimal kdvTutari = s.IsVatApplied ? aylikBedel * Model.EffectiveVatRate / 100 : 0;
     decimal kdvDahilToplam = aylikBedel + kdvTutari;
     decimal aylikKdv = s.IsVatApplied ? aylikBedel * Model.EffectiveVatRate / 100 : 0;
@@ -113,8 +117,9 @@
         const eski = new Date(this.mevcutBitisTarihi);
         return (yeni.getFullYear() - eski.getFullYear()) * 12 + (yeni.getMonth() - eski.getMonth());
     },
-    get yillikBrut() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * 12; },
-    get toplamUzatmaTutari() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * Math.max(this.uzatmaAy, 0); }
+    periodAy: @periodAy,
+    get yillikBrut() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * 12 / this.periodAy; },
+    get toplamUzatmaTutari() { return this.kdvDahilToplam === null ? null : this.kdvDahilToplam * Math.max(this.uzatmaAy, 0) / this.periodAy; }
 }" x-effect="if (!showFesih) showFesihConfirm = false">
 
     <uni-page-header title="@($"Sözleşme {s.LeaseNo}")" back-url="/Lease" back-text="Sözleşmeler">
@@ -240,7 +245,7 @@
             else
             {
                 <div class="mt-2.5">
-                    <div class="text-xs text-muted mb-0.5">Aylık (KDV Hariç)</div>
+                    <div class="text-xs text-muted mb-0.5">@bedelEtiketi (KDV Hariç)</div>
                     <div class="font-display text-[26px] font-bold text-primary tabular-nums">@aylikBedel.Tl()</div>
                 </div>
                 @if (s.IsVatApplied)
@@ -255,7 +260,7 @@
                     <div class="text-[11.5px] text-muted mb-0.5">Yıllık</div>
                     <div class="text-base font-bold">@Model.AnnualAmount.Tl()</div>
                 </div>
-                <div class="mt-1.5 text-[11.5px] text-muted">Tam ay üzerinden</div>
+                <div class="mt-1.5 text-[11.5px] text-muted">@(periodAy > 1 ? "Tam dönem üzerinden" : "Tam ay üzerinden")</div>
             }
         </div>
 
@@ -306,11 +311,12 @@
                         }
                     </div>
                 </div>
-                @if (canUpdateDueDate && LeaseLifecycle.CanUpdateDueDate(s.Status))
+                @if (canUpdateDueDate && LeaseLifecycle.CanUpdateDueDate(s.Status) && periodAy == 1)
                 {
                     <button class="btn btn-sm btn-secondary" type="button" @@click="showVade = true">Düzenle</button>
                 }
             </div>
+            @await Html.PartialAsync("_PerformanceBondForm", s)
         </div>
 
         <!-- Tahakkuk Sağlığı -->
@@ -404,10 +410,10 @@
         <div class="card mb-4">
             <div class="flex justify-between items-center mb-3.5">
                 <div>
-                    <span class="text-xs font-semibold text-muted">Aylık Tahakkuk Kalemleri</span>
-                    @if (Model.CurrentLineItemPeriod.HasValue)
+                    <span class="text-xs font-semibold text-muted">@(periodAy > 1 ? "Dönem Tahakkuk Kalemleri" : "Aylık Tahakkuk Kalemleri")</span>
+                    @if (Model.CurrentLineItemPeriod != null)
                     {
-                        <span class="text-xs text-muted ml-2">— @Model.CurrentLineItemPeriod.Value.ToString("MMMM yyyy", trCulture)</span>
+                        <span class="text-xs text-muted ml-2">— @Model.CurrentLineItemPeriod.Label</span>
                     }
                     <div class="text-[11.5px] text-muted mt-0.5">İlk/son ay kıst uygulanır</div>
                 </div>
@@ -505,15 +511,15 @@
                     }
                     @{
                         Row("No", s.LeaseNo);
-                        Row("Kira Bedeli (KDV Hariç)", s.IsRentFree ? "Bedelsiz" : $"{aylikBedel.Tl(0)} / ay");
+                        Row("Kira Bedeli (KDV Hariç)", s.IsRentFree ? "Bedelsiz" : $"{aylikBedel.Tl(0)} {periodSonek}");
                         Row("Depozito", Model.DepositAmount.Tl(0));
                         Row("Başlangıç", s.StartDate.Tarih());
                         Row("Bitiş", s.EndDate.Tarih());
                         if (s.IsVatApplied)
                         {
                             Row("KDV Oranı", Model.EffectiveVatRate.Yuzde(0));
-                            Row("KDV Tutarı", $"{kdvTutari.Tl(0)} / ay");
-                            Row("KDV Dahil Toplam", $"{kdvDahilToplam.Tl(0)} / ay");
+                            Row("KDV Tutarı", $"{kdvTutari.Tl(0)} {periodSonek}");
+                            Row("KDV Dahil Toplam", $"{kdvDahilToplam.Tl(0)} {periodSonek}");
                         }
                         else
                         {
@@ -623,7 +629,7 @@
                                             <th>Kiracı</th>
                                             <th>Başlangıç</th>
                                             <th>Bitiş</th>
-                                            <th class="num">Aylık Bedel</th>
+                                            <th class="num">Bedel</th>
                                             <th>Durum</th>
                                         </tr>
                                     </thead>
@@ -638,7 +644,13 @@
                                                 <td class="font-semibold"><a href="@gsDetailsUrl" class="cell-link">@gs.TenantDisplayName</a></td>
                                                 <td class="tabular-nums">@gs.StartDate.ToString("dd.MM.yyyy")</td>
                                                 <td class="tabular-nums">@gs.EndDate.ToString("dd.MM.yyyy")</td>
-                                                <td class="num tabular-nums">@(gs.IsRentFree ? "Bedelsiz" : $"{gs.MonthlyAmount:N0} ₺")</td>
+                                                <td class="num tabular-nums">
+                                                    @(gs.IsRentFree ? "Bedelsiz" : $"{gs.MonthlyAmount:N0} ₺")
+                                                    @if (!gs.IsRentFree && gs.BillingPeriod != BillingPeriod.Monthly)
+                                                    {
+                                                        <div class="text-[11px] text-muted">@BillingPeriodLabel.AmountCaption((int)gs.BillingPeriod)</div>
+                                                    }
+                                                </td>
                                                 <td>
                                                     @if (gFesih)
                                                     {
@@ -678,7 +690,7 @@
                                             <th>Alan</th>
                                             <th>Başlangıç</th>
                                             <th>Bitiş</th>
-                                            <th class="num">Aylık Bedel</th>
+                                            <th class="num">Bedel</th>
                                             <th>Durum</th>
                                         </tr>
                                     </thead>
@@ -693,7 +705,13 @@
                                                 <td class="font-semibold"><a href="@ksDetailsUrl" class="cell-link">@ks.SpacePath</a></td>
                                                 <td class="tabular-nums">@ks.StartDate.ToString("dd.MM.yyyy")</td>
                                                 <td class="tabular-nums">@ks.EndDate.ToString("dd.MM.yyyy")</td>
-                                                <td class="num tabular-nums">@(ks.IsRentFree ? "Bedelsiz" : $"{ks.MonthlyAmount:N0} ₺")</td>
+                                                <td class="num tabular-nums">
+                                                    @(ks.IsRentFree ? "Bedelsiz" : $"{ks.MonthlyAmount:N0} ₺")
+                                                    @if (!ks.IsRentFree && ks.BillingPeriod != BillingPeriod.Monthly)
+                                                    {
+                                                        <div class="text-[11px] text-muted">@BillingPeriodLabel.AmountCaption((int)ks.BillingPeriod)</div>
+                                                    }
+                                                </td>
                                                 <td>
                                                     @if (kFesih)
                                                     {
@@ -891,7 +909,7 @@
                                             <td>
                                                 <svg x-show="open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="18 15 12 9 6 15" /></svg>
                                                 <svg x-show="!open[@t.Id]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="mr-1 inline-block align-middle" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-                                                @t.PeriodStart.ToString("MMMM yyyy")
+                                                @t.PeriodLabel
                                             </td>
                                             <td class="tabular-nums">@t.DueDate.ToString("dd.MM.yyyy")</td>
                                             <td class="tabular-nums">
@@ -1103,7 +1121,7 @@
                     <div class="text-muted">Uzatma Süresi</div>
                     <div class="text-right font-medium"><span x-text="uzatmaAy"></span> ay</div>
 
-                    <div class="text-muted">Aylık Kira</div>
+                    <div class="text-muted">@(periodAy > 1 ? bedelEtiketi : "Aylık Kira")</div>
                     <div class="text-right font-medium inline-flex items-center justify-end gap-1.5">
                         <span x-text="formatTl(currentBedel)" class="text-muted"></span>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-muted" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
@@ -1119,7 +1137,7 @@
 
                     <div class="col-span-2 border-t border-[var(--color-border)] my-0.5"></div>
 
-                    <div class="text-muted">Aylık Brüt</div>
+                    <div class="text-muted">@(periodAy > 1 ? $"{bedelEtiketi} Brüt" : "Aylık Brüt")</div>
                     <div class="text-right font-semibold text-[14px] text-primary">
                         <span x-text="formatTl(kdvDahilToplam)"></span>
                     </div>
@@ -1220,7 +1238,7 @@
             <div class="flex justify-between items-center pb-1.5 border-b border-[var(--color-border)]">
                 <span class="font-medium text-muted">Son Ödenen Dönem:</span>
                 <span class="font-semibold text-success">
-                    @(Model.LastPaidPeriod.HasValue ? Model.LastPaidPeriod.Value.ToString("MMMM yyyy", trCulture) : "Ödeme Yok")
+                    @(Model.LastPaidPeriod.HasValue ? (Model.Charges.FirstOrDefault(t => t.SourceType == ChargeSourceType.Lease && t.PeriodStart == Model.LastPaidPeriod.Value)?.PeriodLabel ?? Model.LastPaidPeriod.Value.ToString("MMMM yyyy", trCulture)) : "Ödeme Yok")
                 </span>
             </div>
             <div class="flex justify-between items-center">

@@ -49,6 +49,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
         EndDate = lease.EndDate,
         TerminationDate = lease.TerminationDate,
         MonthlyAmount = 0,
+        BillingPeriod = lease.BillingPeriod,
         IsRentFree = lease.IsRentFree,
         Status = lease.Status
     };
@@ -998,7 +999,8 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 area.RentedArea,
                 area.Lease.StartDate,
                 area.SpaceId,
-                area.Lease.LeaseGroupId != null))
+                area.Lease.LeaseGroupId != null,
+                area.Lease.BillingPeriod))
             .ToListAsync();
     }
 

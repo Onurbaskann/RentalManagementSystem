@@ -229,6 +229,17 @@ public class DocumentService(
 
         await authorizeOwnerAsync();
 
+        if (input.OwnerType == DocumentOwnerType.Tenant
+            && documentType.ApplicableTenantType != DocumentTenantScope.Hepsi)
+        {
+            var tenant = await tenantRepository.GetByIdIgnoreQueryFiltersAsync(input.OwnerId);
+            Guard.InvalidField(
+                tenant is not null && (int)tenant.Type != (int)documentType.ApplicableTenantType,
+                DocumentUploadTypeGuard.FieldName(documentType.Id),
+                "Geçersiz belge türü.",
+                "Tenant.InvalidDocumentType");
+        }
+
         var oldDocument = input.InvalidateOld
             ? await documentRepository.GetCurrentAsync(input.OwnerType, input.OwnerId, input.DocumentTypeId)
             : null;

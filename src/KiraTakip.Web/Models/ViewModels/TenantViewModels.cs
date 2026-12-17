@@ -19,6 +19,7 @@ public class TenantIndexViewModel
 public class TenantFormViewModel
 {
     public int? Id { get; set; }
+    public bool IsEdit => Id.HasValue;
     public TenantType Type { get; set; } = TenantType.Tuzel;
     public string TenantNo { get; set; } = string.Empty;
     public string? Name { get; set; }

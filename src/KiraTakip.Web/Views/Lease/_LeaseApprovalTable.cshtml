@@ -74,7 +74,9 @@
 </div>
 
 <div class="mt-3 text-sm tabular-nums">
-    <span class="text-muted">Aylık toplam (başlangıç ayı, tüm aylık kalemler):</span>
+    <span class="text-muted">@(Model.Preview.BillingPeriod == BillingPeriod.Monthly
+        ? "Aylık toplam (başlangıç ayı, tüm aylık kalemler):"
+        : $"{KiraTakip.Domain.Charges.BillingPeriodLabel.AmountCaption((int)Model.Preview.BillingPeriod)} (ilk dönem, tüm dönemlik kalemler):")</span>
     <span class="font-bold">@Model.Preview.MonthlyTotalAmount.ToString("N2") ₺</span>
     <span class="text-muted">KDV hariç /</span>
     <span class="font-bold">@Model.Preview.MonthlyTotalWithKdv.ToString("N2") ₺</span>

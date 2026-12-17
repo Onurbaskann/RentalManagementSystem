@@ -42,5 +42,15 @@ public static class LeaseErrorCodes
     public const string RentIncreaseInflationRateTooLarge = "RentIncrease.InflationRateTooLarge";
     public const string RentIncreaseInflationRatePrecision = "RentIncrease.InflationRatePrecision";
     public const string RentIncreaseInvalidVatRate = "RentIncrease.InvalidVatRate";
+    public const string InvalidBillingPeriod = "Lease.InvalidBillingPeriod";
+    public const string BillingPeriodDueRuleLocked = "Lease.BillingPeriodDueRuleLocked";
+    public const string BillingPeriodNonRentChargeForbidden = "Lease.BillingPeriodNonRentChargeForbidden";
+    public const string GroupBillingPeriodMustBeMonthly = "LeaseGroup.BillingPeriodMustBeMonthly";
+    public const string TufeIncreaseNotAllowed = "Lease.TufeIncreaseNotAllowed";
+    public const string BillingTermsLocked = "Lease.BillingTermsLocked";
+    public const string DueDateLockedForPeriod = "Lease.DueDateLockedForPeriod";
+    public const string PerformanceBondNegative = "Lease.PerformanceBondNegative";
+    public const string PerformanceBondTooLarge = "Lease.PerformanceBondTooLarge";
+    public const string PerformanceBondPrecision = "Lease.PerformanceBondPrecision";
     public const string GroupConcurrencyConflict = "LeaseGroup.ConcurrencyConflict";
 }
