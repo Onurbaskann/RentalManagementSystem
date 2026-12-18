@@ -335,6 +335,10 @@ public static class SpaceDisplay
         return hours == 0 ? $"{rest} dk" : rest == 0 ? $"{hours} sa" : $"{hours} sa {rest} dk";
     }
 
+    // Dolu alanda "Süresi doluyor" rozeti doluluğu da söyler; ayrıca "Dolu" gösterilmez.
+    public static bool ShowOccupancyBadge(SpaceOccupancyState state, bool isExpiringSoon)
+        => !(isExpiringSoon && state == SpaceOccupancyState.Occupied);
+
     public static string OccupancyBadge(SpaceOccupancyState state) => state switch
     {
         SpaceOccupancyState.Empty => "badge-doluluk-bos",

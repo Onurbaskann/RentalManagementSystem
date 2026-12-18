@@ -53,7 +53,7 @@
         new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.PreAllocated), "Ön tahsisli"),
         new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.PartiallyOccupied), "Kısmen dolu"),
         new(SpaceDisplay.OccupancyKey(SpaceOccupancyState.Occupied), "Dolu"),
-        new(SpaceDisplay.FilterExpiring, "Dolmak üzere")
+        new(SpaceDisplay.FilterExpiring, "Süresi doluyor")
     };
     var usageFilters = new UniFilterTab[]
     {
@@ -99,7 +99,10 @@
             }
             else if (item.Usage == SpaceUsage.Rentable)
             {
+                if (SpaceDisplay.ShowOccupancyBadge(item.OccupancyState, CardFor(item).IsExpiringSoon))
+                {
                 <span class="badge @SpaceDisplay.OccupancyBadge(item.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(item.OccupancyState)</span>
+                }
             }
             else
             {
@@ -107,7 +110,7 @@
             }
             @if (CardFor(item).IsExpiringSoon)
             {
-                <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Dolmak üzere</span>
+                <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Süresi doluyor</span>
             }
         </td>
         <td class="truncate" title="@tenantLabels.GetValueOrDefault(item.Id)">@tenantLabels.GetValueOrDefault(item.Id)</td>
@@ -370,7 +373,10 @@
                     }
                     else if (selected.Usage == SpaceUsage.Rentable)
                     {
-                        <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState)">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
+                        if (SpaceDisplay.ShowOccupancyBadge(node.OccupancyState, selfCard.IsExpiringSoon))
+                        {
+                            <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState)">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
+                        }
                     }
                     else
                     {
@@ -378,7 +384,7 @@
                     }
                     @if (selfCard.IsExpiringSoon)
                     {
-                        <span class="badge badge-surek">Dolmak üzere</span>
+                        <span class="badge badge-surek">Süresi doluyor</span>
                     }
                 </div>
                 @if (selfCard.TenantLabel != null)
@@ -656,7 +662,10 @@
                                         }
                                         else if (d.Usage == SpaceUsage.Rentable)
                                         {
-                                            <span class="badge @SpaceDisplay.OccupancyBadge(d.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(d.OccupancyState)</span>
+                                            if (SpaceDisplay.ShowOccupancyBadge(d.OccupancyState, CardFor(d).IsExpiringSoon))
+                                            {
+                                                <span class="badge @SpaceDisplay.OccupancyBadge(d.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(d.OccupancyState)</span>
+                                            }
                                         }
                                         else
                                         {
@@ -664,7 +673,7 @@
                                         }
                                         @if (CardFor(d).IsExpiringSoon)
                                         {
-                                            <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Dolmak üzere</span>
+                                            <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Süresi doluyor</span>
                                         }
                                     </td>
                                     <td class="truncate max-w-[220px]" title="@tenantLabel">@tenantLabel</td>

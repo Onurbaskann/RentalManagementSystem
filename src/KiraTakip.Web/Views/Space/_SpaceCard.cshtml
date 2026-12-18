@@ -43,13 +43,13 @@
                     {
                         <span class="badge badge-gecmis text-[10px] font-bold px-1.5 py-0.5">Pasif</span>
                     }
-                    else if (isRentable)
+                    else if (isRentable && SpaceDisplay.ShowOccupancyBadge(node.OccupancyState, Model.IsExpiringSoon))
                     {
                         <span class="badge @SpaceDisplay.OccupancyBadge(node.OccupancyState) text-[10px] font-bold px-1.5 py-0.5">@SpaceDisplay.OccupancyText(node.OccupancyState)</span>
                     }
                     @if (Model.IsExpiringSoon)
                     {
-                        <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Dolmak üzere</span>
+                        <span class="badge badge-surek text-[10px] font-bold px-1.5 py-0.5">Süresi doluyor</span>
                     }
                     @if (node.Children.Count > 0)
                     {
