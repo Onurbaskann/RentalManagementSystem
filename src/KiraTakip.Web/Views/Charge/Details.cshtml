@@ -35,6 +35,12 @@
     {
         <a href="/Lease/Details/@Model.LeaseId.ToHashId()" class="btn btn-sm btn-secondary">Sözleşme Detayı</a>
     }
+    @if (!isCancelled && !isFullyPaid)
+    {
+        @* Sunum için yer tutucu: icra takibi modülü entegrasyonu henüz yok. *@
+        <button type="button" class="btn btn-sm btn-secondary"
+                onclick="showToast('İcra takibi modülü entegrasyonu henüz hazır değil.', 'warning')">İcra Takibine Aktar</button>
+    }
     @if (canCreate && !isCancelled && !isFullyPaid)
     {
         <a href="/Payment/Create?chargeId=@Model.Id.ToHashId()" class="btn btn-sm btn-primary">Ödeme Ekle</a>

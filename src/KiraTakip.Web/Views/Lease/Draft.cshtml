@@ -145,9 +145,12 @@
 
     @await Html.PartialAsync("_LeaseReviewTimeline", Model.ReviewHistory)
 
-    @if (Model.Status == LeaseStatus.Draft && (showApprove || Model.CanRequestRevision || showDelete))
+    @if (Model.Status == LeaseStatus.Draft)
     {
         <div class="card mt-4 flex flex-wrap justify-end gap-3">
+            @* Sunum için yer tutucu: hukuk modülü entegrasyonu henüz yok. *@
+            <button type="button" class="btn btn-secondary"
+                    onclick="showToast('Hukuk modülü entegrasyonu henüz hazır değil.', 'warning')">Hukuki İncelemeye Gönder</button>
             @if (showDelete)
             {
                 <button type="button" class="btn btn-danger" @@click="deleteOpen = true">Başvuruyu Sil</button>
