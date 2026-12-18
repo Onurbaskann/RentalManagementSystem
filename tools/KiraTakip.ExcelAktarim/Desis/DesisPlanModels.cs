@@ -23,7 +23,8 @@ public enum DesisReportTopic
     PlaceholderTenant,
     ExcludedLease,
     ExcludedCharge,
-    DuplicateCode
+    DuplicateCode,
+    Tender
 }
 
 public sealed record DesisReportLine(
@@ -66,6 +67,18 @@ public static class DesisConstants
     public const string ChargeStatusReconciliation = "Mutabakat bekliyor";
     public const string ChargeStatusPartial = "Kısmen ödendi";
     public const string PaymentStatusApproved = "Onaylandı";
+
+    public const string DocumentMimeType = "application/pdf";
+    public const string DocumentFallbackName = "sozlesme";
+    public const int DocumentNameMaxLength = 255;
+    public const int DocumentExtensionMaxLength = 6;
+    public const int ExpireBatchSize = 100;
+    public const string RetryFolder = "yeniden-deneme";
+    public const string PaymentUnapprovedNote =
+        "DESİS aktarımı: Bu ödeme, aktarım için verilen DESİS dosyasında 'Mutabakat bekliyor' durumunda olduğu için onaylanmadan aktarılmıştır. Mutabakat tamamlanınca onaylanmalıdır.";
+    public const string PaymentSplitNoteFormat = "DESİS aktarımı: Tek havalenin {0} borca dağıtılmış parçasıdır.";
+    public const string PaymentUnapprovedReason = "Mutabakat bekliyor; onaysız aktarıldı (G5).";
+    public const string ExpiredReason = "Bitiş tarihi geçmiş; Ended yapıldı (S12).";
 
     public static readonly IReadOnlySet<int> ExcludedMonthlyContracts = new HashSet<int> { 101 };
     public static readonly IReadOnlySet<int> ExcludedSpecialContracts = new HashSet<int> { 111, 112, 113, 114, 115 };

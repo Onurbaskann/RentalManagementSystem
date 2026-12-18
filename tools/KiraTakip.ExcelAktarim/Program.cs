@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using KiraTakip.Data;
 using KiraTakip.ExcelAktarim;
+using KiraTakip.ExcelAktarim.Desis;
 using Microsoft.Extensions.Configuration;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
@@ -16,7 +17,8 @@ public static class CommandRunner
         "Kullanım:\n" +
         "  dry-run --excel <yol> --out <klasör>\n" +
         "  apply --excel <yol> --out <klasör> --clear-domain --onay EVET\n" +
-        "  validate --excel <yol> --out <klasör> --clear-domain --onay EVET   (apply ile aynı akış, sonunda her zaman geri alır)";
+        "  validate --excel <yol> --out <klasör> --clear-domain --onay EVET   (apply ile aynı akış, sonunda her zaman geri alır)\n" +
+        DesisCommand.Usage;
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -26,6 +28,9 @@ public static class CommandRunner
 
             var command = args[0];
             var options = ParseOptions(args.Skip(1).ToArray());
+            if (string.Equals(command, DesisCommand.Name, StringComparison.Ordinal))
+                return await DesisAsync(options);
+
             if (!options.TryGetValue("--excel", out var excel) || !options.TryGetValue("--out", out var outDirectory))
                 return Fail(Usage);
 
@@ -49,17 +54,21 @@ public static class CommandRunner
         }
     }
 
-    private static Dictionary<string, string> ParseOptions(string[] args)
-    {
-        var options = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var i = 0; i < args.Length; i++)
-        {
-            if (!args[i].StartsWith("--", StringComparison.Ordinal)) continue;
-            var hasValue = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal);
-            options[args[i]] = hasValue ? args[++i] : string.Empty;
-        }
+    private static Dictionary<string, string> ParseOptions(string[] args) => DesisCommand.ParseArguments(args);
 
-        return options;
+    private static async Task<int> DesisAsync(Dictionary<string, string> options)
+    {
+        var (parsed, error) = DesisCommand.Parse(options);
+        if (parsed is null) return Fail(error!);
+
+        var repoRoot = RepoLocator.FindRoot();
+        if (repoRoot is null) return Fail("Repo kökü bulunamadı.");
+        if (RepoLocator.IsInside(repoRoot, parsed.Out))
+            return Fail("--out klasörü repo içinde olamaz.");
+
+        var configuration = DbContextProvider.LoadConfiguration();
+        await using var services = ImportServices.Build(configuration);
+        return await DesisImporter.RunAsync(services, parsed);
     }
 
     private static ImportPlan LoadPlan(string excel)

@@ -81,6 +81,22 @@ public static class DesisHeaders
     public const string Month = "Ay";
     public const string CpiRate = "12 aylık ortalama TÜFE (%)";
     public const string Active = "Etkin";
+    public const string TenderMethod = "İhale usulü";
+    public const string TenderMethodOther = "Diğer ihale usulü";
+    public const string TenderEstimatedRent = "Muhammen yıllık bedel";
+    public const string TenderTemporaryBond = "Geçici teminat";
+    public const string StampTax = "Damga vergisi";
+    public const string DecisionStamp = "Karar pulu";
+    public const string TenderDate = "İhale tarihi";
+    public const string AnnouncementRequired = "İlan gerekli";
+    public const string NotaryRequired = "Noter gerekli";
+    public const string NotaryBasis = "Noter karar dayanağı";
+
+    public static readonly IReadOnlyList<string> TenderColumns =
+    [
+        TenderMethod, TenderMethodOther, TenderEstimatedRent, TenderTemporaryBond, StampTax, DecisionStamp,
+        TenderDate, AnnouncementRequired, NotaryRequired, NotaryBasis
+    ];
 }
 
 public sealed record DesisContractRow(
@@ -96,7 +112,7 @@ public sealed record DesisTenantRow(
 public sealed record DesisPlaceRow(
     int RowNumber, int? RecordId, int? ContractId, string PlaceCode, string PlaceName, string Ownership,
     string PlaceType, string Pafta, string Ada, string Parsel, decimal? OpenArea, decimal? ClosedArea,
-    decimal? RentExVat, decimal? VatRate, string PaymentPeriod);
+    decimal? RentExVat, decimal? VatRate, string PaymentPeriod, IReadOnlyList<string>? FilledTenderColumns = null);
 
 public sealed record DesisTufeIncreaseRow(DateTime On, int ReferenceYear, int ReferenceMonth, decimal Percent);
 
@@ -390,7 +406,8 @@ public static class DesisReader
                 DesisValue.ParseDecimal(t.Text(r, DesisHeaders.ClosedArea)),
                 DesisValue.ParseDecimal(t.Text(r, DesisHeaders.RentExVat)),
                 DesisValue.ParseDecimal(t.Text(r, DesisHeaders.VatRate)),
-                t.Text(r, DesisHeaders.PaymentPeriod)));
+                t.Text(r, DesisHeaders.PaymentPeriod),
+                DesisHeaders.TenderColumns.Where(h => t.Text(r, h).Trim().Length > 0).ToList()));
 
     private static IReadOnlyList<DesisChargeRow> ReadCharges(Func<string, IReadOnlyList<ExcelRow>> source)
         => Map(source, DesisSheets.Charges,

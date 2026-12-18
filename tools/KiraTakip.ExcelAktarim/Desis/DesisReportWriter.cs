@@ -77,6 +77,13 @@ public static class DesisReportWriter
         return paths;
     }
 
+    public static void WriteMappingFile(string outDirectory, IEnumerable<DesisMapping> mappings)
+    {
+        Directory.CreateDirectory(outDirectory);
+        File.WriteAllText(Path.Combine(outDirectory, MappingFile), Csv(["Tür", "DESİS ID", "Sistem ID", "Not"],
+            mappings.Select(m => new[] { MappingKindName(m.Kind), m.DesisId, m.SystemId, m.Note ?? string.Empty })), Utf8);
+    }
+
     public static string Summary(DesisRunResult result)
     {
         var sb = new StringBuilder();
@@ -93,7 +100,7 @@ public static class DesisReportWriter
         return sb.ToString();
     }
 
-    private static string MappingKindName(DesisMappingKind kind) => kind switch
+    public static string MappingKindName(DesisMappingKind kind) => kind switch
     {
         DesisMappingKind.Space => "Yer",
         DesisMappingKind.Tenant => "Kiracı",

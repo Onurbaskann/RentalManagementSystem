@@ -52,6 +52,39 @@ public class DesisReaderTests
     }
 
     [Fact]
+    public void Read_TenderColumns_OptionalAndReportedByName()
+    {
+        var place = new Dictionary<string, string>
+        {
+            [DesisHeaders.RecordId] = "3",
+            [DesisHeaders.ContractId] = "9",
+            [DesisHeaders.TenderDate] = "2020-01-01",
+            [DesisHeaders.NotaryBasis] = "gizli-deger"
+        };
+        var book = DesisReader.Read(sheet => sheet == DesisSheets.Places ? Sheet(place) : Sheet());
+
+        var lines = DesisImportRules.TenderReport(book.Places);
+
+        var line = Assert.Single(lines);
+        Assert.Equal(DesisReportCategory.Excluded, line.Category);
+        Assert.Equal(DesisReportTopic.Tender, line.Topic);
+        Assert.Contains(DesisHeaders.TenderDate, line.Message);
+        Assert.Contains(DesisHeaders.NotaryBasis, line.Message);
+        Assert.DoesNotContain("gizli-deger", line.Message);
+        Assert.DoesNotContain(DesisHeaders.StampTax, line.Message);
+    }
+
+    [Fact]
+    public void Read_WithoutTenderHeaders_DoesNotThrow()
+    {
+        var headers = AllHeaders.Except(DesisHeaders.TenderColumns).ToArray();
+
+        var book = DesisReader.Read(sheet => Sheet(new Dictionary<string, string> { [DesisHeaders.RecordId] = "1" }, headers));
+
+        Assert.Empty(DesisImportRules.TenderReport(book.Places));
+    }
+
+    [Fact]
     public void Read_MissingRequiredHeader_Throws()
     {
         var headers = AllHeaders.Where(h => h != DesisHeaders.BaseRent).ToArray();
