@@ -85,7 +85,7 @@
                     <th>Alan</th>
                     <th class="w-28 cell-center">Başlangıç</th>
                     <th class="w-28 cell-center">Bitiş</th>
-                    <th class="w-32 num">Aylık Bedel</th>
+                    <th class="w-44 num">Aylık Bedel</th>
                     <th class="w-36 cell-center">Kalan</th>
                 </tr>
             </thead>
@@ -120,7 +120,7 @@
                         </td>
                         <td class="cell-center tabular-nums">@s.StartDate.Tarih()</td>
                         <td class="cell-center tabular-nums">@s.EndDate.Tarih()</td>
-                        <td class="num tabular-nums">
+                        <td class="num tabular-nums whitespace-nowrap">
                             @if (s.IsRentFree)
                             {
                                 <uni-badge tone="success">BEDELSİZ</uni-badge>
