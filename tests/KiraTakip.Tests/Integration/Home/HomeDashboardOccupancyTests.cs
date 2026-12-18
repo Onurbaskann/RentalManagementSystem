@@ -81,7 +81,8 @@ public class HomeDashboardOccupancyTests : IDisposable
             StubProxy.Create<IBankTransactionService>(_ => throw new NotSupportedException()),
             StubProxy.Create<IReservationService>(_ => throw new NotSupportedException()),
             StubProxy.Create<IOperationalPolicyProvider>(_ => throw new NotSupportedException()),
-            _clock);
+            _clock,
+            StubProxy.Create<ILeaseTufeIncreaseService>(_ => Task.FromResult(0)));
     }
 
     private async Task<string> PathOfAsync(int id)

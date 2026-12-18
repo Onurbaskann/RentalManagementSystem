@@ -14,6 +14,11 @@ public class UpdateLeasePerformanceBondViewModel
     public decimal? PerformanceBondAmount { get; set; }
 }
 
+public class SkipTufeIncreaseViewModel
+{
+    public DateTime AnniversaryDate { get; set; }
+}
+
 public class ApplyTufeIncreaseViewModel
 {
     public DateTime AnniversaryDate { get; set; }

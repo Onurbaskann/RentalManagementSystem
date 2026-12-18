@@ -274,6 +274,14 @@
 }
 
 
+@if (hasLeaseAccess && Model.PendingTufeIncreaseCount > 0)
+{
+    <div class="alert-warning mb-6 flex items-center justify-between gap-4">
+        <div class="text-sm font-bold">TÜFE artışı bekleyen @Model.PendingTufeIncreaseCount sözleşme</div>
+        <a href="/Lease?filter=tufebekleyen" class="link-more shrink-0">İncele</a>
+    </div>
+}
+
 <!-- ─── §3.4 ÖDEME DURUMU ─── -->
 @if (hasPaymentAccess)
 {

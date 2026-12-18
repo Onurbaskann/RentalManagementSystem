@@ -27,7 +27,8 @@ public class HomeDashboardService(
     IBankTransactionService bankTransactionService,
     IReservationService reservationService,
     IOperationalPolicyProvider operationalPolicyProvider,
-    IBusinessClock clock) : IHomeDashboardService
+    IBusinessClock clock,
+    ILeaseTufeIncreaseService tufeIncreaseService) : IHomeDashboardService
 {
     public async Task<HomeDashboardDto> GetDashboardAsync(GetHomeDashboardInput input)
     {
@@ -60,6 +61,7 @@ public class HomeDashboardService(
             QuarterlyRentTotal = quarterlyRevenue,
             YearlyRentTotal = yearlyRevenue,
             ProjectedAnnualRevenue = totalMonthlyRevenue * 12 + quarterlyRevenue * 4 + yearlyRevenue,
+            PendingTufeIncreaseCount = await tufeIncreaseService.GetPendingCountAsync(),
         };
 
         // Doluluk Dağılımı — görünür kök başına aktif kiralanabilir alanların durum dağılımı

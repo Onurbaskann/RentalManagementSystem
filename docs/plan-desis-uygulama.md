@@ -189,7 +189,7 @@ O ve K grupları birbirinden bağımsızdır; S grubu K'dan bağımsızdır, S8 
   - Yeni bedel = önceki bedel × (1 + oran/100), 2 hane yuvarlama.
   - Yeni `LeaseRate` satırı: `EffectiveFrom` = 3/12'de yıldönümü dönem başını kapsayan ayın 1'i (S23); aylıkta yıldönümü ay ortasındaysa sonraki ayın 1'i (S9a).
   - `TufeIncrease` günlüğü (enum `Enums.cs`'te var; kayıt yeri Grep ile doğrulanır, yoksa günlük tablosu bu pakette tasarlanır).
-  - Yıldönümünden itibaren ödenmemiş tahakkuklar yeniden üretilir (S11); ödenmiş yıldönümü dönemi için fark `ChargeSourceType.Manual` tahakkuku (KIRA, açıklama "TÜFE artış farkı") (S19, U3).
+  - Yıldönümünden itibaren ödenmemiş tahakkuklar yeniden üretilir (S11); ödenmiş yıldönümü dönemi için fark `ChargeSourceType.Manual` tahakkuku (KIRA, açıklama "TÜFE artış farkı") (S19, U3). **Güncelleme (U12–U14, 2026-12-18):** artış yalnız kira bedeline; artış tarihinde tarife satırı varsa `POST Lease/SkipTufeIncrease` (`Internal.Lease.SkipTufeIncrease`) ile o yıl atlanır (günlüğe `TufeIncrease` türüyle "atlandı" kaydı); artış tarihinden sonraki her ödenmiş dönem için ayrı fark.
 - Endpoint: `POST Lease/ApplyTufeIncrease` → izin `Internal.Lease.ApplyTufeIncrease`.
 - Hesaplama adım adımdır (U6): önceki bedel × (1 + oran), her adımda 2 hane.
 - `POST Lease/CalculateInflationAndVat` (`LeaseController.cs:579-593`, hiçbir ekrandan çağrılmıyor) bu pakette dokunulmaz; kaldırılması ayrı iş.

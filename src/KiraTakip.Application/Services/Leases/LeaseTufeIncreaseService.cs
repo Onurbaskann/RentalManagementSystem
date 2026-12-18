@@ -2,6 +2,7 @@ using System.Globalization;
 using KiraTakip.Data;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Exceptions;
+using KiraTakip.Models.Constants;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Dtos.Pricing;
@@ -11,6 +12,7 @@ using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Charges;
 using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Pricing;
+using KiraTakip.Services.Charges;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
@@ -30,7 +32,7 @@ public class LeaseTufeIncreaseService(
     IBusinessClock clock,
     IUnitOfWork uow) : ILeaseTufeIncreaseService, ITransactionalService
 {
-    private const string DifferenceDescription = "TÜFE artış farkı";
+    private const string DifferenceDescription = DifferenceChargeDescriptions.TufeIncrease;
     private static readonly CultureInfo TurkishCulture = new("tr-TR");
 
     private sealed record IncreasePlan(
@@ -41,7 +43,10 @@ public class LeaseTufeIncreaseService(
         int ReferenceMonth,
         string ReferenceLabel,
         decimal? Rate,
-        IReadOnlyList<PlannedLine> Lines);
+        IReadOnlyList<PlannedLine> Lines)
+    {
+        public bool RateRowExists => Lines.Any(line => line.Previous.EffectiveFrom == EffectiveFrom);
+    }
 
     private sealed record PlannedLine(LeaseRate Previous, string ChargeTypeName, string SpacePath);
 
@@ -85,7 +90,8 @@ public class LeaseTufeIncreaseService(
                     line.Previous.KdvRate!.Value))
                 .ToList(),
             preview.Months,
-            preview.ProtectedSignature);
+            preview.ProtectedSignature,
+            plan.RateRowExists);
     }
 
     public async Task ApplyAsync(ApplyLeaseTufeIncreaseInput input)
@@ -114,11 +120,11 @@ public class LeaseTufeIncreaseService(
             LeaseErrorCodes.TufeRateMissing);
         Guard.Conflict(
             plan.Lines.Count == 0,
-            "TÜFE artışı uygulanacak kira kalemi yok.",
+            "TÜFE artışı uygulanacak kira bedeli satırı yok.",
             LeaseErrorCodes.TufeIncreaseNoLines);
         Guard.Conflict(
-            plan.Lines.Any(line => line.Previous.EffectiveFrom == plan.EffectiveFrom),
-            "Artışın başlayacağı tarih için tarife satırı zaten var.",
+            plan.RateRowExists,
+            "Artışın başlayacağı tarih için tarife satırı zaten var. Bu yılın artışını atlayabilirsiniz.",
             LeaseErrorCodes.TufeIncreaseRateRowExists);
 
         var rate = plan.Rate!.Value;
@@ -163,6 +169,38 @@ public class LeaseTufeIncreaseService(
         await uow.SaveChangesAsync();
     }
 
+    public async Task SkipAsync(SkipLeaseTufeIncreaseInput input)
+    {
+        await rules.AcquireRootLocksAsync(
+            await leaseRepository.GetSpacePathsByLeaseAsync(input.LeaseId, scopeReader.SpaceScope));
+        var lease = Guard.NotFound(
+            await leaseRepository.GetWithActivityLogAsync(input.LeaseId),
+            $"Sözleşme {input.LeaseId} bulunamadı.",
+            "Lease.NotFound");
+        EnsureInScope(lease);
+
+        var plan = await PlanAsync(lease);
+        Guard.Conflict(
+            plan == null || plan.Anniversary != input.AnniversaryDate.Date,
+            "Bu sözleşme için bekleyen TÜFE artışı yok.",
+            LeaseErrorCodes.TufeIncreaseNotPending);
+        Guard.Conflict(
+            !plan!.RateRowExists,
+            "Artışın başlayacağı tarih için tarife satırı olmadığından bu yılın artışı atlanamaz.",
+            LeaseErrorCodes.TufeIncreaseSkipNotAllowed);
+
+        lease.ActivityLog.Add(new LeaseActivityLog
+        {
+            LeaseId = lease.Id,
+            ActivityType = LeaseActivityType.TufeIncrease,
+            TransactionDate = clock.Now,
+            Description = string.Create(
+                TurkishCulture,
+                $"TÜFE artışı bu yıl atlandı: yıldönümü {plan.Anniversary:dd.MM.yyyy}; {plan.EffectiveFrom:dd.MM.yyyy} tarihli tarife satırı korundu.")
+        });
+        await uow.SaveChangesAsync();
+    }
+
     private async Task<IncreasePlan?> PlanAsync(Lease lease)
     {
         if (!lease.IsTufeIncreaseEnabled || !LeaseLifecycle.CanRegenerateCharges(lease.Status)) return null;
@@ -199,7 +237,7 @@ public class LeaseTufeIncreaseService(
             .ThenBy(item => item.ChargeTypeId))
         {
             var type = chargeTypes[key.ChargeTypeId];
-            if (!IsIncreasable(type.Behavior)) continue;
+            if (!IsRent(type)) continue;
 
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
                 rows, key.LeaseAreaId, key.ChargeTypeId, regenerationStart, type.Behavior, lease.StartDate, periodMonths);
@@ -214,7 +252,8 @@ public class LeaseTufeIncreaseService(
         return new IncreasePlan(anniversary, effectiveFrom, regenerationStart, year, month, label, rate, lines);
     }
 
-    private static bool IsIncreasable(ChargeTypeBehavior behavior) => behavior == ChargeTypeBehavior.MonthlyFixed;
+    private static bool IsRent(ChargeType type)
+        => string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
 
     private void EnsureInScope(Lease lease)
         => Guard.Forbidden(

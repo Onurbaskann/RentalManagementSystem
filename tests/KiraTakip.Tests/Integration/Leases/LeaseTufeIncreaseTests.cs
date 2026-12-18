@@ -229,6 +229,128 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
     }
 
     [Fact]
+    public async Task Apply_TwoPaidPeriodsAfterAnniversary_ShouldOpenDifferenceForEach()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 1), new DateTime(2027, 2, 28), 10000m);
+        await SetTufeRateAsync(2026, 2, 25m);
+        foreach (var month in new[] { new DateTime(2026, 3, 1), new DateTime(2026, 4, 1) })
+        {
+            var charge = await _ctx.Charges.SingleAsync(item => item.LeaseId == lease.Id && item.PeriodStart == month
+                && item.SourceType == ChargeSourceType.Lease && !item.IsReplacedByRegeneration);
+            charge.Status = ChargeStatus.Paid;
+            charge.PaidAmount = charge.TotalAmount;
+        }
+        await _ctx.SaveChangesAsync();
+        _ctx.ChangeTracker.Clear();
+
+        await ApplyAsync(CreateService(harness, new DateTime(2026, 4, 20)), lease.Id);
+
+        var differences = await ChargesAsync(lease.Id, ChargeSourceType.Manual);
+        Assert.Equal([new DateTime(2026, 3, 1), new DateTime(2026, 4, 1)], differences.Select(item => item.PeriodStart).ToArray());
+        Assert.All(differences, item => Assert.Equal(2500m, item.ExpectedAmount));
+        Assert.Equal(12500m, (await ChargesAsync(lease.Id)).Single(charge => charge.PeriodStart == new DateTime(2026, 5, 1)).ExpectedAmount);
+    }
+
+    [Fact]
+    public async Task Apply_TwoDelayedYearsOverPaidPeriods_ShouldOpenEachYearDifferenceWithoutDoubling()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2024, 3, 1), new DateTime(2027, 2, 28), 10000m);
+        await SetTufeRateAsync(2025, 2, 10m);
+        await SetTufeRateAsync(2026, 2, 20m);
+        foreach (var charge in await _ctx.Charges.Where(item => item.LeaseId == lease.Id
+            && item.SourceType == ChargeSourceType.Lease && !item.IsReplacedByRegeneration
+            && item.PeriodStart <= new DateTime(2026, 4, 1)).ToListAsync())
+        {
+            charge.Status = ChargeStatus.Paid;
+            charge.PaidAmount = charge.TotalAmount;
+        }
+        await _ctx.SaveChangesAsync();
+        _ctx.ChangeTracker.Clear();
+        var service = CreateService(harness, new DateTime(2026, 4, 20));
+
+        await ApplyAsync(service, lease.Id);
+        await ApplyAsync(service, lease.Id);
+
+        var differences = await ChargesAsync(lease.Id, ChargeSourceType.Manual);
+        decimal TotalFor(DateTime month) => differences.Where(item => item.PeriodStart == month).Sum(item => item.ExpectedAmount);
+        Assert.Equal(1000m, TotalFor(new DateTime(2025, 3, 1)));
+        Assert.Equal(1000m, TotalFor(new DateTime(2026, 2, 1)));
+        Assert.Equal(3200m, TotalFor(new DateTime(2026, 3, 1)));
+        Assert.Equal(3200m, TotalFor(new DateTime(2026, 4, 1)));
+        Assert.Equal(13200m, (await ChargesAsync(lease.Id)).Single(charge => charge.PeriodStart == new DateTime(2026, 5, 1)).ExpectedAmount);
+
+        await CreateGeneration().OpenRateDifferenceAsync(
+            new OpenRateDifferenceInput(lease.Id, new DateTime(2025, 3, 1), DifferenceDescription));
+        Assert.Equal(differences.Count, (await ChargesAsync(lease.Id, ChargeSourceType.Manual)).Count);
+    }
+
+    [Fact]
+    public async Task Preview_ShouldListOnlyRentLine()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 1), new DateTime(2027, 2, 28), 10000m);
+        await SetTufeRateAsync(2026, 2, 25m);
+        var rentTypeId = await _ctx.ChargeTypes.AsNoTracking()
+            .Where(type => type.Code == BorcTipiConsts.Kira).Select(type => type.Id).SingleAsync();
+
+        var preview = await CreateService(harness, new DateTime(2026, 3, 10)).GetPreviewAsync(new GetLeaseTufeIncreaseInput(lease.Id));
+
+        Assert.Equal(rentTypeId, Assert.Single(preview!.Lines).ChargeTypeId);
+    }
+
+    private async Task AddRentRowAsync(int leaseId, DateTime effectiveFrom, decimal value)
+    {
+        var copy = (await RatesAsync(leaseId))[0];
+        copy.Id = 0;
+        copy.EffectiveFrom = effectiveFrom;
+        copy.UnitValue = value;
+        copy.Source = LeaseRateSource.LeaseSpecific;
+        _ctx.SozlesmeTarifeler.Add(copy);
+        await _ctx.SaveChangesAsync();
+        _ctx.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task Skip_RateRowExistsOnIncreaseDate_ShouldKeepRateAndMoveToNextYear()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 1), new DateTime(2027, 2, 28), 10000m);
+        await SetTufeRateAsync(2026, 2, 25m);
+        await AddRentRowAsync(lease.Id, new DateTime(2026, 3, 1), 15000m);
+        var service = CreateService(harness, new DateTime(2026, 3, 10));
+
+        var preview = await service.GetPreviewAsync(new GetLeaseTufeIncreaseInput(lease.Id));
+        Assert.True(preview!.RateRowExists);
+        Assert.False(preview.CanApply);
+        Assert.True(preview.CanSkip);
+
+        await service.SkipAsync(new SkipLeaseTufeIncreaseInput(lease.Id, preview.AnniversaryDate));
+        _ctx.ChangeTracker.Clear();
+
+        Assert.Equal([10000m, 15000m], (await RatesAsync(lease.Id)).Select(rate => rate.UnitValue!.Value).ToArray());
+        var log = await _ctx.Set<LeaseActivityLog>().AsNoTracking()
+            .SingleAsync(item => item.LeaseId == lease.Id && item.ActivityType == LeaseActivityType.TufeIncrease);
+        Assert.Null(log.InflationRate);
+        Assert.Contains("atlandı", log.Description);
+        Assert.DoesNotContain(await service.GetPendingAsync(), item => item.LeaseId == lease.Id);
+        Assert.Null(await service.GetPreviewAsync(new GetLeaseTufeIncreaseInput(lease.Id)));
+    }
+
+    [Fact]
+    public async Task Skip_NoRateRowOnIncreaseDate_ShouldReject()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 1), new DateTime(2027, 2, 28), 10000m);
+        await SetTufeRateAsync(2026, 2, 25m);
+        var service = CreateService(harness, new DateTime(2026, 3, 10));
+
+        var exception = await Assert.ThrowsAnyAsync<BusinessException>(
+            () => service.SkipAsync(new SkipLeaseTufeIncreaseInput(lease.Id, new DateTime(2026, 3, 1))));
+
+        Assert.Equal(LeaseErrorCodes.TufeIncreaseSkipNotAllowed, exception.Code);
+        _ctx.ChangeTracker.Clear();
+        Assert.False(await _ctx.Set<LeaseActivityLog>().AnyAsync(item =>
+            item.LeaseId == lease.Id && item.ActivityType == LeaseActivityType.TufeIncrease));
+    }
+
+    [Fact]
     public async Task Apply_MonthlyMidMonthAnniversary_ShouldStartNextMonthFirst()
     {
         var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 15), new DateTime(2027, 3, 14), 10000m);

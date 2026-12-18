@@ -29,6 +29,7 @@ public class HomeDashboardDto
     public int OverdueChargeCount { get; set; }
     public decimal TotalOverdueAmount { get; set; }
     public int PendingPaymentApprovalCount { get; set; }
+    public int PendingTufeIncreaseCount { get; set; }
     public int UnmatchedBankTransactionCount { get; set; }
 
     public decimal ManualChargeTotalThisMonth { get; set; }

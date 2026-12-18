@@ -150,7 +150,7 @@ public class ChargeGenerationService(
         await uow.SaveChangesAsync();
     }
 
-    private const string ExtensionDifferenceDescription = "Uzatma farkı";
+    private const string ExtensionDifferenceDescription = DifferenceChargeDescriptions.Extension;
 
     private sealed record ShortDetail(int ChargeTypeId, int LeaseAreaId, decimal Amount, decimal KdvAmount);
 
@@ -252,26 +252,34 @@ public class ChargeGenerationService(
             "Lease.NotActive");
 
         var periodMonths = (int)lease.BillingPeriod;
-        var periodStart = input.PeriodStart.Date;
-        var periodEnd = ChargePeriodPolicy.GetPeriodEnd(periodStart, lease.StartDate, lease.EndDate, periodMonths);
-        var existing = (await chargeRepository.GetAllAsync(charge => charge.LeaseId == input.LeaseId
-                && charge.PeriodStart == periodStart
+        var fromPeriodStart = input.PeriodStart.Date;
+        var existingCharges = (await chargeRepository.GetAllAsync(charge => charge.LeaseId == input.LeaseId
+                && charge.PeriodStart >= fromPeriodStart
                 && charge.SourceType == ChargeSourceType.Lease
                 && !charge.IsReplacedByRegeneration
                 && charge.Status != ChargeStatus.Cancelled))
-            .FirstOrDefault();
-        if (existing == null) return;
+            .OrderBy(charge => charge.PeriodStart)
+            .ToList();
+        if (existingCharges.Count == 0) return;
 
-        var candidate = (await LockAndClassifyAsync(input.LeaseId, periodStart))
-            .FirstOrDefault(item => item.Candidate.ChargeId == existing.Id);
-        if (existing.Status is not (ChargeStatus.Paid or ChargeStatus.PartiallyPaid)
-            && candidate?.Class != ChargeRegenerationClass.Protected)
-            return;
+        var classes = (await LockAndClassifyAsync(input.LeaseId, fromPeriodStart))
+            .ToDictionary(item => item.Candidate.ChargeId, item => item.Class);
+        PricingContext? context = null;
+        HashSet<string>? usedChargeNos = null;
+        foreach (var existing in existingCharges)
+        {
+            if (existing.Status is not (ChargeStatus.Paid or ChargeStatus.PartiallyPaid)
+                && (!classes.TryGetValue(existing.Id, out var chargeClass) || chargeClass != ChargeRegenerationClass.Protected))
+                continue;
 
-        var context = await LoadPricingContextAsync(lease);
-        var usedChargeNos = (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
-        await AddDifferenceChargeAsync(
-            lease, existing, periodStart, periodEnd, BuildLineItems(context, lease, periodStart), usedChargeNos, input.Description);
+            context ??= await LoadPricingContextAsync(lease);
+            usedChargeNos ??= (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
+            var periodStart = existing.PeriodStart.Date;
+            var periodEnd = ChargePeriodPolicy.GetPeriodEnd(periodStart, lease.StartDate, lease.EndDate, periodMonths);
+            await AddDifferenceChargeAsync(
+                lease, existing, periodStart, periodEnd, BuildLineItems(context, lease, periodStart), usedChargeNos, input.Description);
+        }
+
         await uow.SaveChangesAsync();
     }
 
@@ -284,20 +292,23 @@ public class ChargeGenerationService(
         HashSet<string> usedChargeNos,
         string description)
     {
-        var alreadyOpened = await chargeRepository.AnyAsync(t => t.LeaseId == lease.Id
-            && t.SourceType == ChargeSourceType.Manual
-            && t.PeriodStart == periodStartDate
-            && t.LineItems.Any(item => item.Description == description));
-        if (alreadyOpened) return;
-
+        var differenceDescriptions = DifferenceChargeDescriptions.All.ToList();
         var shortDetails = (await chargeRepository.GetAllAsync(
-                t => t.Id == paidShortCharge.Id,
+                t => t.Id == paidShortCharge.Id
+                    || (t.LeaseId == lease.Id
+                        && t.SourceType == ChargeSourceType.Manual
+                        && t.PeriodStart == periodStartDate
+                        && t.Status != ChargeStatus.Cancelled),
                 t => t.LineItems
+                    .Where(item => t.Id == paidShortCharge.Id || differenceDescriptions.Contains(item.Description))
                     .SelectMany(item => item.Details.Select(detail =>
                         new ShortDetail(item.ChargeTypeId, detail.LeaseAreaId, detail.Amount, detail.KdvAmount)))
                     .ToList()))
             .SelectMany(list => list)
-            .ToDictionary(item => (item.LeaseAreaId, item.ChargeTypeId));
+            .GroupBy(item => (item.LeaseAreaId, item.ChargeTypeId))
+            .ToDictionary(
+                group => group.Key,
+                group => new ShortDetail(group.Key.ChargeTypeId, group.Key.LeaseAreaId, group.Sum(item => item.Amount), group.Sum(item => item.KdvAmount)));
 
         var lines = new List<ChargeLineItem>();
         foreach (var fullLine in fullLineItems)

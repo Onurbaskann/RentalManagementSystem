@@ -3124,6 +3124,7 @@ public class SeedDataService(
             PermissionCatalog.Lease.EditBilledArea,
             PermissionCatalog.Lease.UpdatePerformanceBond,
             PermissionCatalog.Lease.ApplyTufeIncrease,
+            PermissionCatalog.Lease.SkipTufeIncrease,
             PermissionCatalog.Lease.Extend,
             PermissionCatalog.Lease.Terminate,
             PermissionCatalog.Lease.Approve,

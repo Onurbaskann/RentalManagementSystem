@@ -51,6 +51,7 @@ public static class LeaseErrorCodes
     public const string TufeRateMissing = "Lease.TufeRateMissing";
     public const string TufeIncreaseRateRowExists = "Lease.TufeIncreaseRateRowExists";
     public const string TufeIncreaseNoLines = "Lease.TufeIncreaseNoLines";
+    public const string TufeIncreaseSkipNotAllowed = "Lease.TufeIncreaseSkipNotAllowed";
     public const string BillingTermsLocked = "Lease.BillingTermsLocked";
     public const string DueDateLockedForPeriod = "Lease.DueDateLockedForPeriod";
     public const string PerformanceBondNegative = "Lease.PerformanceBondNegative";

@@ -577,6 +577,18 @@ public partial class LeaseController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = PermissionCatalog.Lease.SkipTufeIncrease)]
+    public async Task<IActionResult> SkipTufeIncrease(int id, SkipTufeIncreaseViewModel viewModel)
+    {
+        ThrowIfModelStateInvalid();
+
+        await tufeIncreaseService.SkipAsync(new SkipLeaseTufeIncreaseInput(id, viewModel.AnniversaryDate));
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     [Authorize(Policy = PermissionCatalog.Lease.Terminate)]
     public async Task<IActionResult> Terminate(int id, TerminateLeaseViewModel viewModel)
     {

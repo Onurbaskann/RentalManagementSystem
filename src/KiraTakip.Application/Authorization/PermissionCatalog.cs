@@ -101,7 +101,8 @@ public static class PermissionCatalog
         public const string EditBilledArea = "Internal.Lease.EditBilledArea";
         public const string UpdatePerformanceBond = "Internal.Lease.UpdatePerformanceBond";
         public const string ApplyTufeIncrease = "Internal.Lease.ApplyTufeIncrease";
-        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Extend, "Süre Uzat"), new(Terminate, "Feshet"), new(OverrideRate, "Elle Müdahale"), new(Approve, "Onayla"), new(RequestRevision, "Revizyon İste"), new(DeleteDraft, "Başvuru Sil"), new(CreateGroup, "Paylaşımlı Grup Oluştur"), new(UpdateGroup, "Grup Taslağı Düzenle"), new(ResubmitGroup, "Grubu Yeniden Gönder"), new(DeleteGroupDraft, "Grup Taslağı Sil"), new(ApproveGroup, "Grup Onayla"), new(ExtendGroup, "Grubu Uzat"), new(TerminateGroup, "Grubu Feshet"), new(RestructureGroup, "Grubu Yeniden Yapılandır"), new(UpdateDraft, "Başvuru Taslağı Düzenle"), new(ResubmitRevision, "Revizyonu Yeniden Gönder"), new(UploadDraftDocument, "Başvuru Belgesi Yükle"), new(UpdateDueDate, "Vade Günü Düzenle"), new(EditBilledArea, "Faturalanan Alanı Değiştir"), new(UpdatePerformanceBond, "Kesin Teminat Düzenle"), new(ApplyTufeIncrease, "TÜFE Artışı Uygula")];
+        public const string SkipTufeIncrease = "Internal.Lease.SkipTufeIncrease";
+        public static readonly IReadOnlyList<PermissionActionInfo> ActionDefinitions = [new(Create, "Ekle"), new(Edit, "Düzenle"), new(Extend, "Süre Uzat"), new(Terminate, "Feshet"), new(OverrideRate, "Elle Müdahale"), new(Approve, "Onayla"), new(RequestRevision, "Revizyon İste"), new(DeleteDraft, "Başvuru Sil"), new(CreateGroup, "Paylaşımlı Grup Oluştur"), new(UpdateGroup, "Grup Taslağı Düzenle"), new(ResubmitGroup, "Grubu Yeniden Gönder"), new(DeleteGroupDraft, "Grup Taslağı Sil"), new(ApproveGroup, "Grup Onayla"), new(ExtendGroup, "Grubu Uzat"), new(TerminateGroup, "Grubu Feshet"), new(RestructureGroup, "Grubu Yeniden Yapılandır"), new(UpdateDraft, "Başvuru Taslağı Düzenle"), new(ResubmitRevision, "Revizyonu Yeniden Gönder"), new(UploadDraftDocument, "Başvuru Belgesi Yükle"), new(UpdateDueDate, "Vade Günü Düzenle"), new(EditBilledArea, "Faturalanan Alanı Değiştir"), new(UpdatePerformanceBond, "Kesin Teminat Düzenle"), new(ApplyTufeIncrease, "TÜFE Artışı Uygula"), new(SkipTufeIncrease, "TÜFE Artışını Bu Yıl Atla")];
     }
 
     public static class Payment
@@ -410,7 +411,7 @@ public static class PermissionCatalog
         Tenant.Module, Tenant.Save, Tenant.Delete, Tenant.InviteInitialRepresentative,
         Lease.Module, Lease.Create, Lease.Edit, Lease.Extend, Lease.Terminate, Lease.OverrideRate,
         Lease.Approve, Lease.RequestRevision, Lease.DeleteDraft,
-        Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate, Lease.EditBilledArea, Lease.UpdatePerformanceBond, Lease.ApplyTufeIncrease,
+        Lease.UpdateDraft, Lease.ResubmitRevision, Lease.UploadDraftDocument, Lease.UpdateDueDate, Lease.EditBilledArea, Lease.UpdatePerformanceBond, Lease.ApplyTufeIncrease, Lease.SkipTufeIncrease,
         Lease.CreateGroup, Lease.UpdateGroup, Lease.ResubmitGroup, Lease.DeleteGroupDraft, Lease.ApproveGroup,
         Lease.ExtendGroup, Lease.TerminateGroup, Lease.RestructureGroup,
         Payment.Module, Payment.Create, Payment.UploadReceipt, Payment.Approve, Payment.Reject,

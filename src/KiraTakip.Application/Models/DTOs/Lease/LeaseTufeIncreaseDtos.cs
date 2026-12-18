@@ -7,6 +7,10 @@ public sealed record ApplyLeaseTufeIncreaseInput(
     DateTime AnniversaryDate,
     string? ProtectedSignature);
 
+public sealed record SkipLeaseTufeIncreaseInput(
+    int LeaseId,
+    DateTime AnniversaryDate);
+
 public sealed record LeaseTufeIncreaseLineDto(
     int LeaseAreaId,
     int ChargeTypeId,
@@ -28,9 +32,11 @@ public sealed record LeaseTufeIncreasePreviewDto(
     string? MissingRateMessage,
     IReadOnlyList<LeaseTufeIncreaseLineDto> Lines,
     IReadOnlyList<RegenerationMonthDto> Months,
-    string ProtectedSignature)
+    string ProtectedSignature,
+    bool RateRowExists)
 {
-    public bool CanApply => Rate != null && Lines.Count > 0;
+    public bool CanApply => Rate != null && Lines.Count > 0 && !RateRowExists;
+    public bool CanSkip => RateRowExists;
 }
 
 public sealed record PendingTufeIncreaseDto(

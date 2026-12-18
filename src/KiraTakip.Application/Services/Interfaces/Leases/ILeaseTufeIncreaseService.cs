@@ -8,4 +8,5 @@ public interface ILeaseTufeIncreaseService
     Task<int> GetPendingCountAsync();
     Task<LeaseTufeIncreasePreviewDto?> GetPreviewAsync(GetLeaseTufeIncreaseInput input);
     Task ApplyAsync(ApplyLeaseTufeIncreaseInput input);
+    Task SkipAsync(SkipLeaseTufeIncreaseInput input);
 }

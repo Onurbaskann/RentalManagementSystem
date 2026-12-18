@@ -4,6 +4,7 @@
 @using KiraTakip.Web.Extensions
 @{
     bool canApply = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.ApplyTufeIncrease);
+    bool canSkip = await PermissionService.HasPermissionAsync(PermissionCatalog.Lease.SkipTufeIncrease);
     var trCulture = new CultureInfo("tr-TR");
 }
 <div class="card mt-6" id="tufe-increase">
@@ -19,6 +20,10 @@
     @if (Model.MissingRateMessage != null)
     {
         <uni-alert variant="warning" class="mb-3">@Model.MissingRateMessage</uni-alert>
+    }
+    @if (Model.RateRowExists)
+    {
+        <uni-alert variant="info" class="mb-3">@Model.EffectiveFrom.ToString("dd.MM.yyyy") tarihinden geçerli bir kira bedeli zaten tanımlı. Bu bedeli korumak için bu yılın TÜFE artışını atlayabilirsiniz; artış bir sonraki yıldönümünde yeniden sorulur.</uni-alert>
     }
     @if (Model.Lines.Count > 0)
     {
@@ -44,13 +49,23 @@
             </tbody>
         </table>
     }
-    @if (canApply)
-    {
-        <form method="post" action="/Lease/ApplyTufeIncrease/@Model.LeaseId.ToHashId()">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="AnniversaryDate" value="@Model.AnniversaryDate.ToString("yyyy-MM-dd")" />
-            <input type="hidden" name="ProtectedSignature" value="@Model.ProtectedSignature" />
-            <button type="submit" class="btn btn-primary" disabled="@(!Model.CanApply)">TÜFE Artışını Uygula</button>
-        </form>
-    }
+    <div class="flex flex-wrap gap-2">
+        @if (canApply)
+        {
+            <form method="post" action="/Lease/ApplyTufeIncrease/@Model.LeaseId.ToHashId()">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AnniversaryDate" value="@Model.AnniversaryDate.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="ProtectedSignature" value="@Model.ProtectedSignature" />
+                <button type="submit" class="btn btn-primary" disabled="@(!Model.CanApply)">TÜFE Artışını Uygula</button>
+            </form>
+        }
+        @if (canSkip && Model.CanSkip)
+        {
+            <form method="post" action="/Lease/SkipTufeIncrease/@Model.LeaseId.ToHashId()">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="AnniversaryDate" value="@Model.AnniversaryDate.ToString("yyyy-MM-dd")" />
+                <button type="submit" class="btn btn-secondary">Bu Yıl Atla</button>
+            </form>
+        }
+    </div>
 </div>

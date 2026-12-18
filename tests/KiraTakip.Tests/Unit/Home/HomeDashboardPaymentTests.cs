@@ -44,7 +44,8 @@ public class HomeDashboardPaymentTests
             StubProxy.Create<IBankTransactionService>(_ => Task.FromResult(0)),
             StubProxy.Create<IReservationService>(_ => Task.FromResult(new List<ReservationListItemDto>())),
             new TestOperationalPolicyProvider(),
-            TestBusinessClock.At(new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero)));
+            TestBusinessClock.At(new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero)),
+            StubProxy.Create<ILeaseTufeIncreaseService>(_ => Task.FromResult(0)));
 
         var dashboard = await dashboardService.GetDashboardAsync(new GetHomeDashboardInput(includePayment));
 
