@@ -73,12 +73,13 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
     }
 
     private async Task<(LeaseServiceTestHarness Harness, Lease Lease)> ActiveLeaseAsync(
-        DateTime start, DateTime end, decimal rent, bool tufe = true, BillingPeriod period = BillingPeriod.Monthly)
+        DateTime start, DateTime end, decimal rent, bool tufe = true, BillingPeriod period = BillingPeriod.Monthly, bool twoAreas = false)
     {
         var harness = new LeaseServiceTestHarness(_ctx);
         var seed = await harness.SeedAsync(area: 50);
+        List<int> spaceIds = twoAreas ? [seed.SpaceId, (await harness.AddSpaceAsync(seed, 50)).Id] : [seed.SpaceId];
         var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            [seed.SpaceId], seed.TenantId, start, end, DueDateRuleType.FixedDayOfMonth, 10, "TÜFE testi",
+            spaceIds, seed.TenantId, start, end, DueDateRuleType.FixedDayOfMonth, 10, "TÜFE testi",
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, rent, CalculationMethod.Fixed, 20)])));
         lease.Status = LeaseStatus.Active;
         lease.BillingPeriod = period;
@@ -332,6 +333,30 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
         Assert.Contains("atlandı", log.Description);
         Assert.DoesNotContain(await service.GetPendingAsync(), item => item.LeaseId == lease.Id);
         Assert.Null(await service.GetPreviewAsync(new GetLeaseTufeIncreaseInput(lease.Id)));
+    }
+
+    [Fact]
+    public async Task Apply_TwoAreasOneWithRateRow_ShouldIncreaseOnlyOtherArea()
+    {
+        var (harness, lease) = await ActiveLeaseAsync(new DateTime(2025, 3, 1), new DateTime(2027, 2, 28), 10000m, twoAreas: true);
+        await SetTufeRateAsync(2026, 2, 25m);
+        var keptRow = (await RatesAsync(lease.Id))[0];
+        await AddRentRowAsync(lease.Id, new DateTime(2026, 3, 1), 15000m);
+        var service = CreateService(harness, new DateTime(2026, 3, 10));
+
+        var preview = await service.GetPreviewAsync(new GetLeaseTufeIncreaseInput(lease.Id));
+        Assert.False(preview!.RateRowExists);
+        Assert.True(preview.CanApply);
+        Assert.False(preview.CanSkip);
+        Assert.Equal(2, preview.Lines.Count);
+        Assert.Single(preview.Lines, line => line.IsKept && line.LeaseAreaId == keptRow.LeaseAreaId && line.NewUnitValue == null);
+
+        await ApplyAsync(service, lease.Id);
+
+        var march = (await RatesAsync(lease.Id)).Where(rate => rate.EffectiveFrom == new DateTime(2026, 3, 1)).ToList();
+        Assert.Equal(15000m, march.Single(rate => rate.LeaseAreaId == keptRow.LeaseAreaId).UnitValue);
+        Assert.Equal(12500m, march.Single(rate => rate.LeaseAreaId != keptRow.LeaseAreaId).UnitValue);
+        Assert.DoesNotContain(await service.GetPendingAsync(), item => item.LeaseId == lease.Id);
     }
 
     [Fact]

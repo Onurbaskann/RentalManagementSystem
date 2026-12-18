@@ -45,7 +45,9 @@ public class LeaseTufeIncreaseService(
         decimal? Rate,
         IReadOnlyList<PlannedLine> Lines)
     {
-        public bool RateRowExists => Lines.Any(line => line.Previous.EffectiveFrom == EffectiveFrom);
+        public IReadOnlyList<PlannedLine> LinesToIncrease => Lines.Where(line => !IsKept(line)).ToList();
+        public bool RateRowExists => Lines.Count > 0 && Lines.All(IsKept);
+        public bool IsKept(PlannedLine line) => line.Previous.EffectiveFrom == EffectiveFrom;
     }
 
     private sealed record PlannedLine(LeaseRate Previous, string ChargeTypeName, string SpacePath);
@@ -86,8 +88,9 @@ public class LeaseTufeIncreaseService(
                     line.ChargeTypeName,
                     line.SpacePath,
                     line.Previous.UnitValue!.Value,
-                    plan.Rate == null ? null : TufeIncreasePolicy.Apply(line.Previous.UnitValue.Value, plan.Rate.Value),
-                    line.Previous.KdvRate!.Value))
+                    plan.Rate == null || plan.IsKept(line) ? null : TufeIncreasePolicy.Apply(line.Previous.UnitValue.Value, plan.Rate.Value),
+                    line.Previous.KdvRate!.Value,
+                    plan.IsKept(line)))
                 .ToList(),
             preview.Months,
             preview.ProtectedSignature,
@@ -128,7 +131,8 @@ public class LeaseTufeIncreaseService(
             LeaseErrorCodes.TufeIncreaseRateRowExists);
 
         var rate = plan.Rate!.Value;
-        var newRows = plan.Lines
+        var increased = plan.LinesToIncrease;
+        var newRows = increased
             .Select(line => new LeaseRate
             {
                 LeaseId = lease.Id,
@@ -152,7 +156,7 @@ public class LeaseTufeIncreaseService(
         await chargeGenerationService.OpenRateDifferenceAsync(
             new OpenRateDifferenceInput(lease.Id, plan.RegenerationStart, DifferenceDescription));
 
-        var single = plan.Lines.Count == 1;
+        var single = increased.Count == 1;
         lease.ActivityLog.Add(new LeaseActivityLog
         {
             LeaseId = lease.Id,
@@ -160,11 +164,11 @@ public class LeaseTufeIncreaseService(
             TransactionDate = clock.Now,
             Description = string.Create(
                 TurkishCulture,
-                $"TÜFE artışı uygulandı: {plan.ReferenceLabel} oranı %{rate:0.####}, yıldönümü {plan.Anniversary:dd.MM.yyyy}, geçerlilik {plan.RegenerationStart:dd.MM.yyyy}, {plan.Lines.Count} kalem."),
-            OldRentAmount = single ? plan.Lines[0].Previous.UnitValue : null,
+                $"TÜFE artışı uygulandı: {plan.ReferenceLabel} oranı %{rate:0.####}, yıldönümü {plan.Anniversary:dd.MM.yyyy}, geçerlilik {plan.RegenerationStart:dd.MM.yyyy}, {increased.Count} kalem{(increased.Count < plan.Lines.Count ? $", {plan.Lines.Count - increased.Count} kalemin tanımlı bedeli korundu" : "")}."),
+            OldRentAmount = single ? increased[0].Previous.UnitValue : null,
             NewRentAmount = single ? newRows[0].UnitValue : null,
             InflationRate = rate,
-            KdvRate = single ? plan.Lines[0].Previous.KdvRate : null
+            KdvRate = single ? increased[0].Previous.KdvRate : null
         });
         await uow.SaveChangesAsync();
     }
@@ -186,7 +190,7 @@ public class LeaseTufeIncreaseService(
             LeaseErrorCodes.TufeIncreaseNotPending);
         Guard.Conflict(
             !plan!.RateRowExists,
-            "Artışın başlayacağı tarih için tarife satırı olmadığından bu yılın artışı atlanamaz.",
+            "Artışın başlayacağı tarihte kira bedeli tüm alanlarda tanımlı olmadığından bu yılın artışı atlanamaz.",
             LeaseErrorCodes.TufeIncreaseSkipNotAllowed);
 
         lease.ActivityLog.Add(new LeaseActivityLog

@@ -18,7 +18,8 @@ public sealed record LeaseTufeIncreaseLineDto(
     string SpacePath,
     decimal OldUnitValue,
     decimal? NewUnitValue,
-    decimal KdvRate);
+    decimal KdvRate,
+    bool IsKept);
 
 public sealed record LeaseTufeIncreasePreviewDto(
     int LeaseId,

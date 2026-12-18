@@ -548,6 +548,7 @@ Uygulama planı hazırlanırken çıkan, planda karşılığı olmayan noktalar.
 | U12 | TÜFE artışı hangi satırlara uygulanır (S8) | (a) Yalnız kira bedeli (kira kalemi). (b) Aylık sabit tüm kalemler. | (a) | **Karar (Onur, 2026-12-18): (a).** Dalga 6a'daki geçici "tüm aylık sabit kalemler" seçimi geri alınır. |
 | U13 | Artış tarihinde o kalem için zaten bir tarife satırı varsa (örn. uzatmada 1 Ocak'tan geçerli yeni bedel anlaşılmış) | (a) Kullanıcı "Bu yıl atla" işlemiyle o yılı geçer; bedel ezilmez, artış sonraki yıldönümünde yeniden sorulur (yeni POST + kendi izni, log `LeaseActivityLog`). (b) Var olan satır TÜFE'li bedelle güncellenir. (c) Yeni bedel kendiliğinden o yılın artışı sayılır. | (a) | **Karar (Onur, 2026-12-18): (a).** |
 | U14 | Gecikmeli onayda artış tarihinden sonra birden fazla ödenmiş/kesilmiş dönem varsa fark | (a) Her ödenmiş dönem için ayrı fark tahakkuku. (b) Yalnız yıldönümü dönemi. | (a) | **Karar (Onur, 2026-12-18): (a).** |
+| U15 | Çok alanlı sözleşmede artış tarihinde yalnız bazı alanların kira bedeli tanımlı | (a) Bu yıl tüm alanların artışı atlanır. (b) TÜFE yalnız bedeli tanımlı olmayan alanlara uygulanır, tanımlı bedel korunur; "Bu yıl atla" yalnız tüm alanların bedeli tanımlıyken. | (b) | **Karar (Onur, 2026-12-18): (b).** |
 
 ## Kaynaklar
 - Uygunluk raporu ve eşleme tablosu (geçici, scratchpad): `desis-uygunluk-raporu.md`, `sistem-beklentisi-ozet.md`, `kiraci-tur-analiz.md` — oturum scratchpad klasöründe; silinebilir, kalıcı kararlar bu dosyadadır.

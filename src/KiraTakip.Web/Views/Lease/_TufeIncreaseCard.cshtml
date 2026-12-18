@@ -23,7 +23,7 @@
     }
     @if (Model.RateRowExists)
     {
-        <uni-alert variant="info" class="mb-3">@Model.EffectiveFrom.ToString("dd.MM.yyyy") tarihinden geçerli bir kira bedeli zaten tanımlı. Bu bedeli korumak için bu yılın TÜFE artışını atlayabilirsiniz; artış bir sonraki yıldönümünde yeniden sorulur.</uni-alert>
+        <uni-alert variant="info" class="mb-3">@Model.EffectiveFrom.ToString("dd.MM.yyyy") tarihinden geçerli kira bedeli tüm alanlarda zaten tanımlı. Bu bedeli korumak için bu yılın TÜFE artışını atlayabilirsiniz; artış bir sonraki yıldönümünde yeniden sorulur.</uni-alert>
     }
     @if (Model.Lines.Count > 0)
     {
@@ -43,7 +43,7 @@
                         <td class="py-1">@line.SpacePath</td>
                         <td class="py-1">@line.ChargeTypeName</td>
                         <td class="py-1 text-right tabular-nums">@line.OldUnitValue.ToString("N2", trCulture) ₺</td>
-                        <td class="py-1 text-right tabular-nums">@(line.NewUnitValue is { } next ? next.ToString("N2", trCulture) + " ₺" : "-")</td>
+                        <td class="py-1 text-right tabular-nums">@(line.IsKept ? "Tanımlı bedel korunur" : line.NewUnitValue is { } next ? next.ToString("N2", trCulture) + " ₺" : "-")</td>
                     </tr>
                 }
             </tbody>
