@@ -124,7 +124,7 @@
                             disabled="@readOnly" />
                 <span asp-validation-for="BillingPeriod" class="form-error"></span>
                 <p class="text-xs text-muted mt-1" x-show="Number(billingPeriod) > 1" x-cloak>
-                    Vade her dönemin başıdır; dönem başına tek tahakkuk oluşur. Bu dönemde kira dışı borç kalemi eklenemez.
+                    Dönem başına tek tahakkuk oluşur. Bu dönemde kira dışı borç kalemi eklenemez.
                 </p>
             </div>
             <div class="form-group mb-0">
@@ -133,9 +133,9 @@
                 <span asp-validation-for="PerformanceBondAmount" class="form-error"></span>
             </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5" x-effect="$el.inert = Number(billingPeriod) > 1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 transition-opacity" :class="Number(billingPeriod) > 1 ? 'opacity-60' : ''" x-effect="$el.inert = Number(billingPeriod) > 1">
             <div class="form-group mb-0">
-                <label class="form-label" for="DueDateRuleType">Vade Kuralı</label>
+                <label class="form-label" for="DueDateRuleType">Vade Kuralı<span x-show="Number(billingPeriod) > 1" x-cloak><svg class="inline-block align-[-2px] ml-1" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span></label>
                 <uni-select name="DueDateRuleType"
                             id="DueDateRuleType"
                             items="dueDateRuleOptions"
@@ -144,11 +144,15 @@
                             disabled="@readOnly" />
             </div>
             <div class="form-group mb-0">
-                <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span></label>
-                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" :readonly="Number(billingPeriod) > 1" />
+                <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span><span x-show="Number(billingPeriod) > 1" x-cloak><svg class="inline-block align-[-2px] ml-1" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span></label>
+                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" :readonly="Number(billingPeriod) > 1" :class="Number(billingPeriod) > 1 ? 'bg-slate-100 cursor-not-allowed' : ''" />
                 <span asp-validation-for="DueDay" class="form-error"></span>
             </div>
         </div>
+        <p class="flex items-start gap-2 text-xs text-slate-700 mt-2 rounded-md bg-slate-50 border border-[var(--color-border)] p-2" x-show="Number(billingPeriod) > 1" x-cloak>
+            <svg class="shrink-0 mt-[1px]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <span>3 aylık/yıllık dönemlerde vade, her dönemin ilk günüdür (sözleşme başlangıç günü). Aylık seçerseniz vade gününü kendiniz belirlersiniz.</span>
+        </p>
         <label class="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 mt-4"
                :class="tufeAllowed() ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'"
                :title="tufeAllowed() ? '' : tufeHint">

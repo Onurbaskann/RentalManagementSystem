@@ -142,7 +142,7 @@ public class SpaceController(
             ChargeTypeNames = chargeTypes.ToDictionary(c => c.Id, c => c.Name),
             ParentRate = (await rateHierarchyService.GetParentForAsync(new GetParentRateInput(RateHierarchyLayer.Space, selectedId))).ToViewModel(),
             RateForm = rateForm,
-            DefaultKdvRate = tab == SpaceTabs.Rates ? await spaceRateService.GetDefaultKdvRateAsync() : null
+            DefaultKdvRate = await spaceRateService.GetDefaultKdvRateAsync()
         };
     }
 
