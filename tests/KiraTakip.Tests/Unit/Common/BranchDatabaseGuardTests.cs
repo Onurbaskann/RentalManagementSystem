@@ -18,11 +18,11 @@ public class BranchDatabaseGuardTests
     [Theory]
     [InlineData("Server=x;Database=DBMulkYonetim_Test;Trusted_Connection=True")]
     [InlineData("Server=x;Initial Catalog=dbmulkyonetim_test;Trusted_Connection=True")]
-    public void DesisDatabase_ShouldBeOpenForToolMigrationAndDeployedWeb_ButNotClearable(string cs)
+    public void DesisDatabase_ShouldBeOpenForToolMigrationAndWeb_ButNotClearable(string cs)
     {
         BranchDatabaseGuard.EnsureDevelopmentDatabase(cs);
         BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: false);
-        Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true));
+        BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true);
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureClearableDatabase(cs));
     }
 
