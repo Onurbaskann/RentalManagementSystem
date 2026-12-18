@@ -86,6 +86,7 @@ public static class AuditDisplayNames
         ["StoreAccount"] = "Mağaza hesabı",
         ["OnlinePaymentTransaction"] = "Online ödeme işlemi",
         ["SystemSetting"] = "Sistem ayarı",
+        ["ReferenceRate"] = "Oran",
 
         // Önceki sürümlerde yazılmış kayıt adları geriye dönük görüntülenmeye devam eder.
         ["Davetiye"] = "Davet",
