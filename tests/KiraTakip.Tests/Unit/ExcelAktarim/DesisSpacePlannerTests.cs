@@ -51,6 +51,17 @@ public class DesisSpacePlannerTests
         Assert.Contains(plan.Report, r => r.Category == DesisReportCategory.Assumption && r.Subject == "Yer HAZ.001");
     }
 
+    [Fact]
+    public void Build_NameWithBornova_NoAssumptionReport()
+    {
+        var plan = DesisSpacePlanner.Build([Place(1, "HAZ.001 TEST BORNOVA KAFE", contract: 1)]);
+
+        var place = plan.Spaces.Single(s => s.Code == "HAZ.001");
+        Assert.Equal("HAZ/BORNOVA", place.ParentKey);
+        Assert.False(place.IsDistrictAssumed);
+        Assert.DoesNotContain(plan.Report, r => r.Topic == DesisReportTopic.DistrictAssumed);
+    }
+
     [Theory]
     [InlineData("HAZ.001 TEST ÇEŞME KAMPUSU", "CESME", "Çeşme")]
     [InlineData("HAZ.001 Test Karşıyaka'daki yer", "KARSIYAKA", "Karşıyaka")]

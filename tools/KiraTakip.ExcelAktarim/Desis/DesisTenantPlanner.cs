@@ -71,7 +71,7 @@ public static class DesisTenantPlanner
             name = key;
         else if (name.Length > ImportConstants.MaxTenantNameLength)
         {
-            plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Ad {ImportConstants.MaxTenantNameLength} karaktere kısaltıldı."));
+            plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Ad {ImportConstants.MaxTenantNameLength} karaktere kısaltıldı.", DesisReportTopic.Truncated));
             name = name[..ImportConstants.MaxTenantNameLength];
         }
 
@@ -79,34 +79,34 @@ public static class DesisTenantPlanner
         if (phone.Length == 0)
         {
             phone = DesisConstants.MissingMarker;
-            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Telefon yok; yer tutucu yazıldı."));
+            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Telefon yok; yer tutucu yazıldı.", DesisReportTopic.PlaceholderTenant));
         }
         else if (phone.Length > ImportConstants.MaxPhoneLength)
         {
-            plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Telefon {ImportConstants.MaxPhoneLength} karaktere kısaltıldı."));
+            plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Telefon {ImportConstants.MaxPhoneLength} karaktere kısaltıldı.", DesisReportTopic.Truncated));
             phone = phone[..ImportConstants.MaxPhoneLength];
         }
 
         var email = First(members, m => m.Email);
         if (email.Length == 0)
-            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "E-posta yok; eksik-{kiracıNo} deseniyle yer tutucu üretilecek."));
+            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "E-posta yok; eksik-{kiracıNo} deseniyle yer tutucu üretilecek.", DesisReportTopic.PlaceholderTenant));
 
         var taxOffice = First(members, m => m.TaxOffice);
         if (taxOffice.Length == 0 && kind == DesisTenantKind.Tuzel)
         {
             taxOffice = DesisConstants.MissingMarker;
-            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Vergi dairesi yok; yer tutucu yazıldı."));
+            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Vergi dairesi yok; yer tutucu yazıldı.", DesisReportTopic.PlaceholderTenant));
         }
 
         var address = First(members, m => m.Address);
         if (address.Length == 0)
         {
             address = DesisConstants.MissingMarker;
-            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Adres yok; yer tutucu yazıldı."));
+            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Adres yok; yer tutucu yazıldı.", DesisReportTopic.PlaceholderTenant));
         }
 
         if (placeholder)
-            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Kimlik no yer tutucu; yer tutucu vergi no ile aktarılacak."));
+            plan.Report.Add(new(DesisReportCategory.Placeholder, subject, "Kimlik no yer tutucu; yer tutucu vergi no ile aktarılacak.", DesisReportTopic.PlaceholderTenant));
 
         var tenant = new DesisPlannedTenant
         {

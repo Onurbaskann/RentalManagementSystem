@@ -13,7 +13,21 @@ public enum DesisReportCategory
     Rejected
 }
 
-public sealed record DesisReportLine(DesisReportCategory Category, string Subject, string Message);
+public enum DesisReportTopic
+{
+    General,
+    DistrictAssumed,
+    MultiDistrict,
+    AreaUnknown,
+    Truncated,
+    PlaceholderTenant,
+    ExcludedLease,
+    ExcludedCharge,
+    DuplicateCode
+}
+
+public sealed record DesisReportLine(
+    DesisReportCategory Category, string Subject, string Message, DesisReportTopic Topic = DesisReportTopic.General);
 
 public static class DesisConstants
 {

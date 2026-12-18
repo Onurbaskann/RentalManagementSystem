@@ -131,14 +131,14 @@ public static class DesisSpacePlanner
             var name = row.PlaceName.Trim();
             if (name.Length > ImportConstants.MaxSpaceNameLength)
             {
-                plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Yer adı {ImportConstants.MaxSpaceNameLength} karaktere kısaltıldı."));
+                plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Yer adı {ImportConstants.MaxSpaceNameLength} karaktere kısaltıldı.", DesisReportTopic.Truncated));
                 name = name[..ImportConstants.MaxSpaceNameLength];
             }
 
             var spaceCode = code;
             if (spaceCode.Length > ImportConstants.MaxCodeLength)
             {
-                plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Kod {ImportConstants.MaxCodeLength} karaktere kısaltıldı."));
+                plan.Report.Add(new(DesisReportCategory.Truncated, subject, $"Kod {ImportConstants.MaxCodeLength} karaktere kısaltıldı.", DesisReportTopic.Truncated));
                 spaceCode = spaceCode[..ImportConstants.MaxCodeLength];
             }
 
@@ -155,7 +155,7 @@ public static class DesisSpacePlanner
             {
                 total = DesisConstants.UnknownAreaPlaceholder;
                 place.Attributes[DesisAttributeNames.UnknownAreaCode] = bool.TrueString;
-                plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Alan 0 m²; {DesisConstants.UnknownAreaPlaceholder} m² yer tutucu ve '{DesisConstants.UnknownAreaNote}' işareti."));
+                plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Alan 0 m²; {DesisConstants.UnknownAreaPlaceholder} m² yer tutucu ve '{DesisConstants.UnknownAreaNote}' işareti.", DesisReportTopic.AreaUnknown));
             }
 
             place.Area = total;
@@ -222,7 +222,8 @@ public static class DesisSpacePlanner
                     $"Yer {group.Key}",
                     bothHaveContract
                         ? $"Çift kod: iki kayıt da sözleşmeli; ilki alındı, ikincisi (satır {other.Row.RowNumber}) aktarılmadı."
-                        : $"Çift kod: sözleşmesiz kayıt (satır {other.Row.RowNumber}) aktarılmadı."));
+                        : $"Çift kod: sözleşmesiz kayıt (satır {other.Row.RowNumber}) aktarılmadı.",
+                    DesisReportTopic.DuplicateCode));
             }
         }
 
@@ -240,16 +241,22 @@ public static class DesisSpacePlanner
             .DistinctBy(d => d!.Code)
             .ToList();
 
+        if (found.Count == 0 && tokens.Contains(DefaultDistrict.Code))
+        {
+            assumed = false;
+            return DefaultDistrict;
+        }
+
         if (found.Count == 0)
         {
             assumed = true;
-            plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Adında ilçe yok; {DesisConstants.DefaultDistrictName} varsayıldı."));
+            plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Adında ilçe yok; {DesisConstants.DefaultDistrictName} varsayıldı.", DesisReportTopic.DistrictAssumed));
             return DefaultDistrict;
         }
 
         assumed = false;
         if (found.Count > 1)
-            plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Adında birden çok ilçe geçiyor; ilki ({found[0]!.Name}) alındı."));
+            plan.Report.Add(new(DesisReportCategory.Assumption, subject, $"Adında birden çok ilçe geçiyor; ilki ({found[0]!.Name}) alındı.", DesisReportTopic.MultiDistrict));
         return found[0]!;
     }
 

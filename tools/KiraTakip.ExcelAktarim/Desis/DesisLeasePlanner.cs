@@ -53,7 +53,7 @@ public static class DesisLeasePlanner
     {
         var plan = new DesisLeasePlan();
         foreach (var group in (charges ?? []).Where(c => ImportRules.TextComparer.Equals(c.ChargeType, DesisConstants.ChargeTypeInvoice)).GroupBy(c => c.ContractId))
-            plan.Report.Add(new(DesisReportCategory.Excluded, $"Sözleşme {group.Key}", $"{group.Count()} fatura borcu aktarılmaz (G6)."));
+            plan.Report.Add(new(DesisReportCategory.Excluded, $"Sözleşme {group.Key}", $"{group.Count()} fatura borcu aktarılmaz (G6).", DesisReportTopic.ExcludedCharge));
         var placeByContract = places.Where(p => p.ContractId is not null)
             .GroupBy(p => p.ContractId!.Value).ToDictionary(g => g.Key, g => g.First());
         var changesByContract = rentChanges.Where(c => c.ContractId is not null)
@@ -83,7 +83,7 @@ public static class DesisLeasePlanner
                 ? DesisReportCategory.Excluded
                 : DesisReportCategory.Rejected;
             plan.Excluded.Add(new(id, reason));
-            plan.Report.Add(new(category, $"Sözleşme {id}", reason));
+            plan.Report.Add(new(category, $"Sözleşme {id}", reason, DesisReportTopic.ExcludedLease));
         }
 
         return plan;
