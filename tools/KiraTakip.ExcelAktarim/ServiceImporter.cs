@@ -38,8 +38,12 @@ public static class ServiceImporter
         using var scope = root.CreateScope();
         var sp = scope.ServiceProvider;
 
+        var actor = root.GetRequiredService<ToolActor>();
+        if (!actor.IsSet)
+            actor.Set(ImportConstants.AuditUser);
+
         sp.GetRequiredService<IPermissionScopeInitializer>()
-            .InitializeUser(ImportConstants.AuditUser, new UserScopeDto { GlobalAccess = true });
+            .InitializeUser(actor.Id, new UserScopeDto { GlobalAccess = true });
 
         var ctx = sp.GetRequiredService<ApplicationDbContext>();
         var strategy = ctx.Database.CreateExecutionStrategy();

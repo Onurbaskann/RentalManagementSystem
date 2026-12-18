@@ -1,13 +1,17 @@
 using System.Security.Claims;
 using KiraTakip.Application.DependencyInjection;
 using KiraTakip.Auditing;
+using KiraTakip.Data;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
 using KiraTakip.Models.Dtos.Document;
+using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Documents;
 using KiraTakip.Services.Interfaces.Identity;
+using KiraTakip.Services.Interfaces.Leases;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,13 +29,23 @@ public static class ImportServices
         services.AddSingleton(configuration);
         services.AddLogging();
 
-        services.AddSingleton<IHttpContextAccessor>(new FixedHttpContextAccessor());
+        var actor = new ToolActor();
+        services.AddSingleton(actor);
+        services.AddSingleton<IHttpContextAccessor>(new FixedHttpContextAccessor(actor));
         services.AddScoped<ICurrentUserContext, ToolCurrentUser>();
         services.AddScoped<IAuditContext, ToolAuditContext>();
         services.AddScoped<IDocumentAccessPolicy, ToolDocumentAccessPolicy>();
         services.AddScoped<ICurrentUserPermissions, ToolCurrentUserPermissions>();
+        services.AddScoped<ILeaseApproverPolicy, ToolLeaseApproverPolicy>();
+
+        services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<ApplicationDbContext>();
+        services.AddScoped<DesisActorBootstrap>();
 
         services.AddInfrastructureModule(configuration);
+        services.ConfigureDbContext<ApplicationDbContext>(options =>
+            options.UseSqlServer(
+                configuration.GetConnectionString("DefaultConnection"),
+                sql => sql.CommandTimeout(DesisToolSetup.CommandTimeoutSeconds)));
         services.AddRepositoryModule();
         services.AddApplicationModule();
 
@@ -41,33 +55,40 @@ public static class ImportServices
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
-    private sealed class FixedHttpContextAccessor : IHttpContextAccessor
+    private sealed class FixedHttpContextAccessor(ToolActor actor) : IHttpContextAccessor
     {
-        private readonly HttpContext _context = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, ImportConstants.AuditUser)],
-                ImportConstants.AuditUser))
-        };
+        private HttpContext? _context;
 
         public HttpContext? HttpContext
         {
-            get => _context;
+            get => _context ??= new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, actor.Id)],
+                    ImportConstants.AuditUser))
+            };
             set { }
         }
     }
 
-    private sealed class ToolCurrentUser : ICurrentUserContext
+    private sealed class ToolCurrentUser(ToolActor actor) : ICurrentUserContext
     {
-        public string? UserId => ImportConstants.AuditUser;
+        public string? UserId => actor.Id;
         public UserType? UserType => null;
         public int? TenantId => null;
         public bool IsKiraciUser => false;
     }
 
-    private sealed class ToolAuditContext : IAuditContext
+    private sealed class ToolLeaseApproverPolicy : ILeaseApproverPolicy
     {
-        public string? UserId => ImportConstants.AuditUser;
+        public Task<bool> CanApproveLeaseAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> CanApproveGroupAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> CanEditBilledAreaAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+    }
+
+    private sealed class ToolAuditContext(ToolActor actor) : IAuditContext
+    {
+        public string? UserId => actor.Id;
         public UserType? UserType => null;
         public int? TenantId => null;
         public string? IpAddress => null;

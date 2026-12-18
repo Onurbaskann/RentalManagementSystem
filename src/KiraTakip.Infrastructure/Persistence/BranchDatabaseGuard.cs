@@ -5,16 +5,21 @@ namespace KiraTakip.Data;
 // alan-hiyerarsisi dalı geliştirmede yalnız DBTeknoPark_Test ile çalışır. main'e birleşirken kaldırılır (spec S-14, F6).
 // Canlı DBTeknoPark yalnız deploy edilmiş uygulamanın (Development dışı ortam) açılışında kabul edilir;
 // EF araçları (migration) ve Excel aktarımı canlıya bağlanamaz.
+// DESİS aktarım DB'si DBMulkYonetim_Test araç, EF migration ve Development dışı web için açıktır; veri silen yol (--clear-domain) yalnız DBTeknoPark_Test'te çalışır (Y1, YR2).
 public static class BranchDatabaseGuard
 {
     public const string TestDatabaseName = "DBTeknoPark_Test";
     public const string LiveDatabaseName = "DBTeknoPark";
+    public const string DesisDatabaseName = "DBMulkYonetim_Test";
 
     public static void EnsureDevelopmentDatabase(string? connectionString)
-        => EnsureOneOf(connectionString, [TestDatabaseName]);
+        => EnsureOneOf(connectionString, [TestDatabaseName, DesisDatabaseName]);
 
     public static void EnsureApplicationDatabase(string? connectionString, bool isDevelopment)
-        => EnsureOneOf(connectionString, isDevelopment ? [TestDatabaseName] : [TestDatabaseName, LiveDatabaseName]);
+        => EnsureOneOf(connectionString, isDevelopment ? [TestDatabaseName] : [TestDatabaseName, LiveDatabaseName, DesisDatabaseName]);
+
+    public static void EnsureClearableDatabase(string? connectionString)
+        => EnsureOneOf(connectionString, [TestDatabaseName]);
 
     private static void EnsureOneOf(string? connectionString, string[] allowedDatabaseNames)
     {

@@ -12,6 +12,18 @@ public class BranchDatabaseGuardTests
         BranchDatabaseGuard.EnsureDevelopmentDatabase(cs);
         BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true);
         BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: false);
+        BranchDatabaseGuard.EnsureClearableDatabase(cs);
+    }
+
+    [Theory]
+    [InlineData("Server=x;Database=DBMulkYonetim_Test;Trusted_Connection=True")]
+    [InlineData("Server=x;Initial Catalog=dbmulkyonetim_test;Trusted_Connection=True")]
+    public void DesisDatabase_ShouldBeOpenForToolMigrationAndDeployedWeb_ButNotClearable(string cs)
+    {
+        BranchDatabaseGuard.EnsureDevelopmentDatabase(cs);
+        BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: false);
+        Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true));
+        Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureClearableDatabase(cs));
     }
 
     [Theory]
@@ -22,6 +34,7 @@ public class BranchDatabaseGuardTests
         // Migration (EF tasarım zamanı) ve Excel aktarımı canlıya bağlanamaz; geliştirme ortamındaki uygulama da.
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureDevelopmentDatabase(cs));
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true));
+        Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureClearableDatabase(cs));
         BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: false);
     }
 
@@ -37,5 +50,6 @@ public class BranchDatabaseGuardTests
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureDevelopmentDatabase(cs));
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: true));
         Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureApplicationDatabase(cs, isDevelopment: false));
+        Assert.Throws<InvalidOperationException>(() => BranchDatabaseGuard.EnsureClearableDatabase(cs));
     }
 }

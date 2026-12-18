@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
+using KiraTakip.Data;
 using KiraTakip.ExcelAktarim;
+using Microsoft.Extensions.Configuration;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
@@ -92,6 +94,9 @@ public static class CommandRunner
         if (!options.TryGetValue("--onay", out var approval) || !string.Equals(approval, ImportConstants.ApproveWord, StringComparison.Ordinal))
             return Fail($"{command} için --onay {ImportConstants.ApproveWord} gerekli.");
 
+        var configuration = DbContextProvider.LoadConfiguration();
+        BranchDatabaseGuard.EnsureClearableDatabase(configuration.GetConnectionString("DefaultConnection"));
+
         var plan = LoadPlan(excel);
         ReportWriter.Write(outDirectory, plan, null);
         if (plan.Errors.Count > 0)
@@ -100,7 +105,7 @@ public static class CommandRunner
             return Fail("Planda hata var; veritabanına yazılmadı.");
         }
 
-        await using var services = ImportServices.Build(DbContextProvider.LoadConfiguration());
+        await using var services = ImportServices.Build(configuration);
         var outcome = await ServiceImporter.RunAsync(services, plan, commitIfClean: commit);
 
         var utf8 = new UTF8Encoding(true);

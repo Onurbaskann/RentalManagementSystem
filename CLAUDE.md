@@ -11,6 +11,8 @@
 > `BranchDatabaseGuard` canlıyı yalnız deploy edilmiş uygulamanın (Development dışı ortam) açılışında kabul eder; migration (EF araçları),
 > Excel aktarımı ve Development ortamındaki uygulama yalnız `DBTeknoPark_Test`'e bağlanır. Canlı migration'ı gerekirse
 > `dotnet ef migrations script` ile SQL üretilir, Onur kendisi çalıştırır.
+> **DESİS aktarım DB'si (Y1, 2026-12-16):** `DBMulkYonetim_Test` yalnız DESİS aracı, EF migration ve Development dışı web için kabul edilir;
+> bağlantı yalnız `ConnectionStrings__DefaultConnection` ortam değişkeniyle verilir. Veri silen yol (`--clear-domain`) bu DB'de kapalıdır (`EnsureClearableDatabase`).
 > `DBTeknoPark_Test` canlıyla aynı sunucuda, canlının kopyasıdır (gerçek alan/kiracı verisi içerir; seed temizliği bu veriyi siler).
 > Aynı sunucudaki `KiraTakipDb` gerçek eski veridir: ona hiçbir şekilde bağlanılmaz.
 
