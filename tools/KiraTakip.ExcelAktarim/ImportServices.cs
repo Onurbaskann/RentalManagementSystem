@@ -97,8 +97,11 @@ public static class ImportServices
 
     private sealed class ToolDocumentAccessPolicy : IDocumentAccessPolicy
     {
+        // Araç yalnız kendi oluşturduğu sözleşme taslağına belge ekler (aynı türde ikinci ve sonraki dosyalar).
         public Task<DocumentAccessContext> GetAsync(DocumentOperation operation, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException("Aktarım aracı belge erişimi kullanmaz.");
+            => operation == DocumentOperation.UploadLeaseDraft
+                ? Task.FromResult(new DocumentAccessContext([DocumentOwnerType.Lease]))
+                : throw new NotSupportedException("Aktarım aracı yalnız sözleşme taslağına belge yükler.");
     }
 
     private sealed class ToolCurrentUserPermissions : ICurrentUserPermissions

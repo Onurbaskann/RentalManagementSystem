@@ -1,3 +1,5 @@
+using KiraTakip.Data;
+using KiraTakip.Infrastructure.Settings;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
@@ -25,6 +27,7 @@ public static class DesisToolSetup
         sp.GetRequiredService<IPermissionScopeInitializer>()
             .InitializeUser(actorId, new UserScopeDto { GlobalAccess = true });
 
+        await SystemSettingDefaults.EnsureMissingAsync(sp.GetRequiredService<ApplicationDbContext>(), ct);
         await RefreshPoliciesAsync(root, ct);
         await DisableOnlinePaymentAsync(sp, ct);
     }

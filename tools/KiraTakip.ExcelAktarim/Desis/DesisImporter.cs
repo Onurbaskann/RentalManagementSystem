@@ -15,6 +15,7 @@ using KiraTakip.Models.Dtos.TenantCategory;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Documents;
+using UploadDocumentInput = KiraTakip.Models.Dtos.Document.UploadDocumentInput;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Interfaces.Payments;
@@ -712,8 +713,15 @@ public sealed class DesisImporter
         var leaseId = await leaseService.CreateDraftAsync(new CreateLeaseDraftInput(
             spaceIds, tenantId, lease.StartDate, lease.EndDate, lease.DueDateRuleType, lease.DueDay, lease.Description,
             overrides, IsRentFree: false, ShownPreAllocationIds: null, ConfirmPreAllocationRemoval: false,
-            Documents: documents, BilledAreas: null, BillingPeriod: lease.BillingPeriod,
+            Documents: documents.Take(1).ToList(), BilledAreas: null, BillingPeriod: lease.BillingPeriod,
             IsTufeIncreaseEnabled: lease.IsTufeIncreaseEnabled, PerformanceBondAmount: lease.PerformanceBondAmount));
+
+        // Taslak oluşturma her belge türüne tek dosya kabul eder; aynı türdeki diğer dosyalar panelin yolu ile eklenir.
+        var documentService = _sp.GetRequiredService<IDocumentService>();
+        foreach (var extra in documents.Skip(1))
+            await documentService.UploadLeaseDraftDocumentAsync(new UploadDocumentInput(
+                DocumentOwnerType.Lease, leaseId, extra.DocumentTypeId, extra.FileName, extra.MimeType, extra.Content,
+                InvalidateOld: false));
 
         var preview = await leaseService.GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(leaseId));
         var decisions = new List<LeaseRateFreezeDecision>(DesisApprovalDefaults.CreateDepositDecisions(preview.Plan));

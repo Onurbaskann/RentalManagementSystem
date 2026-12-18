@@ -10,32 +10,12 @@ using Microsoft.EntityFrameworkCore;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.Identity;
 using KiraTakip.Infrastructure.Seeding;
-using KiraTakip.Models.Entities;
-using KiraTakip.Models.Settings;
+using KiraTakip.Infrastructure.Settings;
 
 namespace KiraTakip.Web.Hosting
 {
     public static class SeedingExtensions
     {
-        private static async Task EnsureMissingSystemSettingsAsync(ApplicationDbContext dbContext)
-        {
-            var existingKeys = await dbContext.SystemSettings.IgnoreQueryFilters()
-                .Where(setting => !setting.IsDeleted)
-                .Select(setting => setting.Key)
-                .ToListAsync();
-
-            var missing = SystemSettingDefinitions.All
-                .Where(definition => !existingKeys.Contains(definition.Key))
-                .Select(definition => new SystemSetting { Key = definition.Key, Value = definition.DefaultValue })
-                .ToList();
-
-            if (missing.Count == 0)
-                return;
-
-            dbContext.SystemSettings.AddRange(missing);
-            await dbContext.SaveChangesAsync();
-        }
-
         public static async Task SeedAsync(this WebApplication app)
         {
             BranchDatabaseGuard.EnsureApplicationDatabase(
@@ -53,7 +33,7 @@ namespace KiraTakip.Web.Hosting
                 var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
                 if (app.Environment.IsDevelopment())
-                    await EnsureMissingSystemSettingsAsync(dbContext);
+                    await SystemSettingDefaults.EnsureMissingAsync(dbContext);
 
                 // Veritabanının boş olup olmadığını kontrol et (örneğin hiç Alan tanımı yoksa boş kabul edelim)
                 var isDbEmpty = !await dbContext.Spaces.AnyAsync();
