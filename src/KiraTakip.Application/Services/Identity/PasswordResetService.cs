@@ -187,7 +187,7 @@ public class PasswordResetService(
             throw;
         }
 
-        await mailService.SendAsync(user.Email!, user.AdSoyad ?? user.Email!, "KiraTakip — Şifre Sıfırlama", html, ct);
+        await mailService.SendAsync(user.Email!, user.AdSoyad ?? user.Email!, "UniMulkTakip — Şifre Sıfırlama", html, ct);
     }
 }
 

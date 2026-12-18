@@ -138,7 +138,7 @@ public class ChargeReminderService(
                 await mailService.SendAsync(
                     tenant.Email,
                     mailModel.DisplayName,
-                    "KiraTakip - Ödeme Hatırlatması",
+                    "UniMulkTakip - Ödeme Hatırlatması",
                     htmlBody,
                     cancellationToken);
 

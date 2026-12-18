@@ -320,7 +320,7 @@ public class InvitationService(
             throw;
         }
 
-        await mailService.SendAsync(invitation.Email, invitation.FullName ?? invitation.Email, "KiraTakip — Hesap Davetiyeniz", html, ct);
+        await mailService.SendAsync(invitation.Email, invitation.FullName ?? invitation.Email, "UniMulkTakip — Hesap Davetiyeniz", html, ct);
     }
 
     private TimeSpan GetTtl()
