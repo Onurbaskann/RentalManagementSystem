@@ -81,8 +81,27 @@ public static class DesisConstants
     public const string ExpiredReason = "Bitiş tarihi geçmiş; Ended yapıldı (S12).";
 
     public static readonly IReadOnlySet<int> ExcludedMonthlyContracts = new HashSet<int> { 101 };
-    public static readonly IReadOnlySet<int> ExcludedSpecialContracts = new HashSet<int> { 111, 112, 113, 114, 115 };
+    public static readonly IReadOnlySet<int> ExcludedSpecialContracts = new HashSet<int> { 113 };
+
+    // İrtifak/inşaat özel düzeni: DESİS'te borç ve ödeme yok. Tüm dönemler için borç oluşturulur, karşılaştırma ve ödeme aktarımı atlanır (Onur, 2026-12-21).
+    public static readonly IReadOnlyDictionary<int, DesisSpecialContract> SpecialContracts = new Dictionary<int, DesisSpecialContract>
+    {
+        [111] = new(111, BlockCount: 2, Commission: new DesisCommissionCharge(
+            382_350.15m, new DateTime(2017, 1, 18), new DateTime(2019, 4, 16), new DateTime(2019, 4, 16))),
+        [112] = new(112),
+        [114] = new(114),
+        [115] = new(115)
+    };
+
+    public const string CommissionChargeTypeName = "Takdir Komisyonu Kullanım Bedeli";
 }
+
+public sealed record DesisCommissionCharge(decimal Amount, DateTime From, DateTime To, DateTime DueDate)
+{
+    public int Days => (To.Date - From.Date).Days + 1;
+}
+
+public sealed record DesisSpecialContract(int ContractId, int? BlockCount = null, DesisCommissionCharge? Commission = null);
 
 public static class DesisAttributeNames
 {
@@ -208,6 +227,7 @@ public sealed class DesisPlannedLease
     public required IReadOnlyList<decimal> BasePointRents { get; init; }
     public required IReadOnlyList<DesisTufeStep> TufeSteps { get; init; }
     public required bool ExpectEnded { get; init; }
+    public DesisSpecialContract? Special { get; init; }
 }
 
 public sealed record DesisExcludedLease(int ContractId, string Reason);

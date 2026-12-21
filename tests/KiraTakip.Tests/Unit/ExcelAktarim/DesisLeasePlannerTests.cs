@@ -132,9 +132,44 @@ public class DesisLeasePlannerTests
     }
 
     [Theory]
-    [InlineData(101)]
     [InlineData(111)]
+    [InlineData(112)]
+    [InlineData(114)]
     [InlineData(115)]
+    public void Build_SpecialContracts_ArePlannedWithSpecialDescriptionAndTufeOff(int id)
+    {
+        var plan = Plan(Contract(id, Start, End, period: "Yıllık"));
+
+        var lease = Assert.Single(plan.Leases);
+        Assert.Empty(plan.Excluded);
+        Assert.Same(DesisConstants.SpecialContracts[id], lease.Special);
+        Assert.False(lease.IsTufeIncreaseEnabled);
+        Assert.StartsWith("DESİS'te bu sözleşme \"irtifak/inşaat özel düzeni\"", lease.Description);
+        Assert.Contains("15.03.2020", lease.Description);
+    }
+
+    [Fact]
+    public void Build_SpecialContractWithTufeIncrease_IsRejected()
+    {
+        var plan = Plan(
+            Contract(112, Start, End, period: "Yıllık"),
+            [RentChange(1, 112, Inc(new DateTime(2021, 3, 15), 1m))],
+            [Cpi(2021, 2, 1m)]);
+
+        Assert.Empty(plan.Leases);
+        Assert.Contains("TÜFE", Assert.Single(plan.Excluded).Reason);
+    }
+
+    [Fact]
+    public void Build_RegularContract_HasNoSpecialMarker()
+    {
+        var lease = Assert.Single(Plan(Contract(43, Start, End)).Leases);
+        Assert.Null(lease.Special);
+    }
+
+    [Theory]
+    [InlineData(101)]
+    [InlineData(113)]
     public void Build_ExcludedContracts_AreListedAndNotPlanned(int id)
     {
         var plan = Plan(Contract(id, Start, End));

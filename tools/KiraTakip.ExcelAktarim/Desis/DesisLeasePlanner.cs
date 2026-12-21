@@ -105,7 +105,7 @@ public static class DesisLeasePlanner
         var subject = $"Sözleşme {id}";
 
         if (DesisConstants.ExcludedMonthlyContracts.Contains(id)) return "Aylık dönem yapısı sisteme uymuyor; aktarılmadı, elle girilecek.";
-        if (DesisConstants.ExcludedSpecialContracts.Contains(id)) return "İrtifak/inşaat özel düzeni; aktarılmadı, elle girilecek.";
+        if (DesisConstants.ExcludedSpecialContracts.Contains(id)) return "İrtifak/inşaat özel düzeni; görüşülecek, şimdilik aktarılmadı.";
         if (!ImportRules.TextComparer.Equals(contract.Status, DesisConstants.ActiveStatus)) return $"Beklenmeyen durum '{contract.Status}' (Etkin değil); aktarılmadı.";
         if (contract.TerminationDate is not null) return "Fesih tarihi dolu; aktarılmadı.";
         if (contract.StartDate is not { } start || contract.EndDate is not { } end) return "Başlangıç veya bitiş tarihi okunamadı.";
@@ -149,6 +149,8 @@ public static class DesisLeasePlanner
         }
 
         steps.Sort((a, b) => a.Anniversary.CompareTo(b.Anniversary));
+        if (steps.Count > 0 && DesisConstants.SpecialContracts.ContainsKey(id))
+            return "Özel düzen sözleşmesinde TÜFE artışı var; açıklama TÜFE'yi kapalı varsayıyor, aktarılmadı.";
         var pointCount = leaves.Count;
         var chain = DesisTufeChain.Build(baseRent, pointCount, steps);
         foreach (var step in chain.Where(s => s.Difference != 0))
@@ -171,9 +173,12 @@ public static class DesisLeasePlanner
             }
         }
 
-        string? description = contract.SignDate is { } sign && sign.Date != start.Date
-            ? DesisConstants.SignDateNotePrefix + sign.ToString(DesisConstants.SignDateFormat)
-            : null;
+        var special = DesisConstants.SpecialContracts.GetValueOrDefault(id);
+        string? description = special is not null
+            ? DesisSpecialLeaseDescription.Build(special, start, end, period, baseRent, vat, contract.Description, place.Notes)
+            : contract.SignDate is { } sign && sign.Date != start.Date
+                ? DesisConstants.SignDateNotePrefix + sign.ToString(DesisConstants.SignDateFormat)
+                : null;
 
         lease = new DesisPlannedLease
         {
@@ -192,7 +197,8 @@ public static class DesisLeasePlanner
             BasePeriodRent = baseRent,
             BasePointRents = DesisSpacePlanner.SplitRent(baseRent, pointCount),
             TufeSteps = chain,
-            ExpectEnded = end < today
+            ExpectEnded = end < today,
+            Special = special
         };
 
         if (lease.ExpectEnded)

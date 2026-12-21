@@ -6,6 +6,7 @@ using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
+using KiraTakip.Models.Dtos.ManualCharge;
 using KiraTakip.Models.Dtos.Payment;
 using KiraTakip.Models.Dtos.Pricing;
 using KiraTakip.Models.Dtos.Sector;
@@ -14,6 +15,7 @@ using KiraTakip.Models.Dtos.Tenant;
 using KiraTakip.Models.Dtos.TenantCategory;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
+using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Documents;
 using UploadDocumentInput = KiraTakip.Models.Dtos.Document.UploadDocumentInput;
 using KiraTakip.Services.Interfaces.Identity;
@@ -27,6 +29,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using DocumentTypeCreateInput = KiraTakip.Models.Dtos.DocumentType.CreateInput;
+using ChargeTypeCreateInput = KiraTakip.Models.Dtos.ChargeType.CreateInput;
+using ToggleChargeTypeStatusInput = KiraTakip.Models.Dtos.ChargeType.ToggleChargeTypeStatusInput;
 using DocumentTypeEditInput = KiraTakip.Models.Dtos.DocumentType.EditInput;
 
 namespace KiraTakip.ExcelAktarim.Desis;
@@ -734,12 +738,55 @@ public sealed class DesisImporter
 
         await ApplyTufeStepsAsync(lease, leaseId);
 
-        var chargeIdByStart = await CompareChargesAsync(lease, leaseId, attempt);
-        await CreatePaymentsAsync(lease, chargeIdByStart, attempt);
+        if (lease.Special is { } special)
+        {
+            // DESİS'te borç/ödeme yok: karşılaştırma tüm dönemleri "DESİS'te yok" diye reddederdi; atlanır (Onur, 2026-12-21).
+            if (special.Commission is { } commission)
+                await CreateCommissionChargeAsync(lease, commission, leaseId, tenantId, spaceIds);
+            attempt.Notes.Add(new(DesisReportCategory.Info, ContractSubject(contractId),
+                "Özel düzen: DESİS'te borç/ödeme yok; tüm dönemler için borç oluşturuldu, karşılaştırma ve ödeme aktarımı atlandı."));
+        }
+        else
+        {
+            var chargeIdByStart = await CompareChargesAsync(lease, leaseId, attempt);
+            await CreatePaymentsAsync(lease, chargeIdByStart, attempt);
+        }
 
         attempt.LeaseId = leaseId;
         attempt.Mappings.Add(new DesisMapping(
             DesisMappingKind.Lease, contractId.ToString(CultureInfo.InvariantCulture), leaseId.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    private async Task CreateCommissionChargeAsync(
+        DesisPlannedLease lease, DesisCommissionCharge commission, int leaseId, int tenantId, IReadOnlyList<int> spaceIds)
+    {
+        if (spaceIds.Count != 1)
+            throw new DesisLeaseRejectedException("Komisyon bedeli tek alanlı sözleşme için tanımlı; alan sayısı farklı.");
+
+        var chargeTypeId = await EnsureCommissionChargeTypeAsync();
+        var period = $"{Fmt(commission.From)} – {Fmt(commission.To)}";
+        await _sp.GetRequiredService<IManualChargeService>().CreateAsync(new CreateManualChargeInput(
+            tenantId, leaseId, spaceIds[0], chargeTypeId,
+            $"Takdir Komisyonu kullanım bedeli ({period})",
+            commission.Amount, IsVatApplied: true, lease.VatRatePercent, commission.DueDate,
+            $"DESİS aktarımı: DESİS kaydına göre {period} arası ({commission.Days} gün) için Takdir Komisyonunca tespit edilen kullanım bedelidir; kira borçlarından ayrıdır."));
+    }
+
+    private async Task<int> EnsureCommissionChargeTypeAsync()
+    {
+        var existing = await _ctx.ChargeTypes.AsNoTracking()
+            .Where(t => t.Name == DesisConstants.CommissionChargeTypeName)
+            .Select(t => new { t.Id, t.IsActive, t.Behavior })
+            .FirstOrDefaultAsync(_ct);
+        if (existing is not null && existing.Behavior != ChargeTypeBehavior.UserManual)
+            throw new DesisLeaseRejectedException($"'{DesisConstants.CommissionChargeTypeName}' borç tipi manuel değil.");
+
+        var service = _sp.GetRequiredService<IChargeTypeService>();
+        var id = existing?.Id ?? await service.CreateAsync(new ChargeTypeCreateInput(
+            DesisConstants.CommissionChargeTypeName, ChargeTypeBehavior.UserManual, await service.GetNextSortOrderAsync()));
+        if (existing is not { IsActive: true })
+            await service.ToggleStatusAsync(new ToggleChargeTypeStatusInput(id));
+        return id;
     }
 
     private IEnumerable<LeaseRateFreezeDecision> PointRentDecisions(

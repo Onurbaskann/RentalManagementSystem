@@ -35,6 +35,7 @@ public static class DesisHeaders
     public const string TerminationDate = "Fesih tarihi";
     public const string PayDay = "Ödeme günü";
     public const string Description = "Açıklama";
+    public const string Notes = "Notlar";
     public const string HoldReason = "Otomatik tahakkuku bekletme nedeni";
     public const string TaxOffice = "Vergi dairesi";
     public const string Email = "Kiracı e-postası";
@@ -103,7 +104,7 @@ public sealed record DesisContractRow(
     int RowNumber, int? Id, string PlaceCode, string PlaceName, string Status, string PaymentPeriod,
     decimal? BaseRent, string Currency, DateTime? SignDate, DateTime? DeliveryDate, DateTime? StartDate,
     DateTime? EndDate, decimal? PerformanceBond, string TaxNo, DateTime? TerminationDate, string PayDay,
-    string HoldReason);
+    string HoldReason, string Description = "");
 
 public sealed record DesisTenantRow(
     int RowNumber, int? ContractId, string Title, string TaxNo, string TaxOffice, string Email, string Phone,
@@ -112,7 +113,8 @@ public sealed record DesisTenantRow(
 public sealed record DesisPlaceRow(
     int RowNumber, int? RecordId, int? ContractId, string PlaceCode, string PlaceName, string Ownership,
     string PlaceType, string Pafta, string Ada, string Parsel, decimal? OpenArea, decimal? ClosedArea,
-    decimal? RentExVat, decimal? VatRate, string PaymentPeriod, IReadOnlyList<string>? FilledTenderColumns = null);
+    decimal? RentExVat, decimal? VatRate, string PaymentPeriod, IReadOnlyList<string>? FilledTenderColumns = null,
+    string Notes = "");
 
 public sealed record DesisTufeIncreaseRow(DateTime On, int ReferenceYear, int ReferenceMonth, decimal Percent);
 
@@ -369,7 +371,8 @@ public static class DesisReader
                 t.Text(r, DesisHeaders.TaxNo),
                 DesisValue.ParseDate(t.Text(r, DesisHeaders.TerminationDate)),
                 t.Text(r, DesisHeaders.PayDay),
-                t.Text(r, DesisHeaders.HoldReason)));
+                t.Text(r, DesisHeaders.HoldReason),
+                t.Text(r, DesisHeaders.Description)));
 
     private static IReadOnlyList<DesisTenantRow> ReadTenants(Func<string, IReadOnlyList<ExcelRow>> source)
         => Map(source, DesisSheets.Tenants,
@@ -407,7 +410,8 @@ public static class DesisReader
                 DesisValue.ParseDecimal(t.Text(r, DesisHeaders.RentExVat)),
                 DesisValue.ParseDecimal(t.Text(r, DesisHeaders.VatRate)),
                 t.Text(r, DesisHeaders.PaymentPeriod),
-                DesisHeaders.TenderColumns.Where(h => t.Text(r, h).Trim().Length > 0).ToList()));
+                DesisHeaders.TenderColumns.Where(h => t.Text(r, h).Trim().Length > 0).ToList(),
+                t.Text(r, DesisHeaders.Notes)));
 
     private static IReadOnlyList<DesisChargeRow> ReadCharges(Func<string, IReadOnlyList<ExcelRow>> source)
         => Map(source, DesisSheets.Charges,
