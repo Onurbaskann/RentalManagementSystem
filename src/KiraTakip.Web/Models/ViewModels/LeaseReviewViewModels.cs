@@ -149,4 +149,5 @@ public sealed class UploadLeaseDraftDocumentViewModel
     public int LeaseId { get; set; }
     public int DocumentTypeId { get; set; }
     public IFormFile? File { get; set; }
+    public int? ReplaceDocumentId { get; set; }
 }

@@ -330,6 +330,36 @@ public sealed class DocumentAccessTests(DatabaseFixture fixture) : ScopeTestBase
     }
 
     [Fact]
+    public async Task UploadLeaseDraft_SameTypeAddKeepsBoth_ReplaceChangesOnlySelected()
+    {
+        var matrix = await SeedAsync();
+        var types = await TypesAsync();
+        var draft = await AccessSeed.AddLeaseAsync(Ctx, matrix.A1.Tenant, LeaseStatus.Draft, matrix.ChildA1);
+        await AccessSeed.SetLeaseCreatorAsync(Ctx, draft.Id, "access-actor");
+        var service = Internal(matrix.ScopeA1(), PermissionCatalog.Lease.UploadDraftDocument);
+        var add = Upload(DocumentOwnerType.Lease, draft.Id, types.Lease.Id) with { InvalidateOld = false };
+
+        await service.UploadLeaseDraftDocumentAsync(add);
+        await service.UploadLeaseDraftDocumentAsync(add);
+        Ctx.ChangeTracker.Clear();
+        var valid = await Ctx.Belgeler
+            .Where(item => item.OwnerType == DocumentOwnerType.Lease && item.OwnerId == draft.Id && !item.IsInvalid)
+            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync();
+        Assert.Equal(2, valid.Count);
+
+        await service.UploadLeaseDraftDocumentAsync(add with { ReplaceDocumentId = valid[0] });
+
+        Ctx.ChangeTracker.Clear();
+        var after = await Ctx.Belgeler
+            .Where(item => item.OwnerType == DocumentOwnerType.Lease && item.OwnerId == draft.Id)
+            .ToListAsync();
+        Assert.Equal(3, after.Count);
+        Assert.True(after.Single(item => item.Id == valid[0]).IsInvalid);
+        Assert.False(after.Single(item => item.Id == valid[1]).IsInvalid);
+        Assert.Equal(2, after.Count(item => !item.IsInvalid));
+    }
+
+    [Fact]
     public async Task UploadLeaseDraft_OutOfScopeOtherCreatorOrMissingPermission_Rejected()
     {
         var matrix = await SeedAsync();

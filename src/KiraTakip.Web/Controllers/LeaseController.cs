@@ -452,7 +452,8 @@ public partial class LeaseController(
             viewModel.File.FileName,
             viewModel.File.ContentType,
             memoryStream.ToArray(),
-            InvalidateOld: true));
+            InvalidateOld: false,
+            ReplaceDocumentId: viewModel.ReplaceDocumentId));
 
         return RedirectToAction(nameof(Draft), new { id = viewModel.LeaseId });
     }
