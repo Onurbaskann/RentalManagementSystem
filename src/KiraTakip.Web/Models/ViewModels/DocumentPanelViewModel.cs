@@ -12,3 +12,12 @@ public class DocumentPanelViewModel
     public List<DocumentDto> Documents { get; set; } = [];
     public bool CanEdit { get; set; }
 }
+
+public sealed record DocumentUploadFormModel(
+    DocumentOwnerType OwnerType,
+    int OwnerId,
+    int DocumentTypeId,
+    int? ReplaceDocumentId,
+    string Accept,
+    string AllowedExtensions,
+    int MaxSizeMb);

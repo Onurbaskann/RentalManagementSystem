@@ -240,9 +240,27 @@ public class DocumentService(
                 "Tenant.InvalidDocumentType");
         }
 
-        var oldDocument = input.InvalidateOld
-            ? await documentRepository.GetCurrentAsync(input.OwnerType, input.OwnerId, input.DocumentTypeId)
-            : null;
+        Document? oldDocument;
+        if (input.ReplaceDocumentId is { } replaceId)
+        {
+            // Güncelle: yalnız seçilen belge değişir; aynı türdeki diğer belgeler geçerli kalır.
+            var target = await documentRepository.FindAsync(replaceId);
+            oldDocument = Guard.NotFound(
+                target is { IsDeleted: false, IsInvalid: false }
+                    && target.OwnerType == input.OwnerType
+                    && target.OwnerId == input.OwnerId
+                    && target.DocumentTypeId == input.DocumentTypeId
+                    ? target
+                    : null,
+                "Güncellenecek belge bulunamadı.",
+                "Document.ReplaceTargetNotFound");
+        }
+        else
+        {
+            oldDocument = input.InvalidateOld
+                ? await documentRepository.GetCurrentAsync(input.OwnerType, input.OwnerId, input.DocumentTypeId)
+                : null;
+        }
 
         var newDocument = new Document
         {

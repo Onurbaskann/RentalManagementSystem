@@ -21,13 +21,14 @@
     <div class="divide-y divide-[var(--color-border)]">
         @foreach (var documentType in Model.DocumentTypes)
         {
-            var currentDocument = Model.Documents.FirstOrDefault(document => document.DocumentTypeId == documentType.Id);
+            var typeDocuments = Model.Documents.Where(document => document.DocumentTypeId == documentType.Id).ToList();
+            var hasDocuments = typeDocuments.Count > 0;
             var acceptAttribute = string.Join(",", documentType.AllowedExtensions.Split(',').Select(extension => "." + extension.Trim()));
-            <div x-data="{ showForm: false }" class="px-5 py-4">
+            <div x-data="{ form: null }" class="px-5 py-4">
                 <div class="flex items-center justify-between gap-4">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 @(currentDocument != null ? "bg-success/10 border border-success/30 text-success" : "bg-surface border border-[var(--color-border)] text-slate-400")">
-                            @if (currentDocument != null)
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 @(hasDocuments ? "bg-success/10 border border-success/30 text-success" : "bg-surface border border-[var(--color-border)] text-slate-400")">
+                            @if (hasDocuments)
                             {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                             }
@@ -44,76 +45,77 @@
                                     <span class="badge badge-gecmis text-[10px]">Zorunlu</span>
                                 }
                             </div>
-                            @if (currentDocument != null)
-                            {
-                                <div class="text-[11.5px] text-muted mt-0.5 truncate tabular-nums">
-                                    @currentDocument.FileName
-                                    — @(currentDocument.FileSize < 1024 * 1024 ? $"{currentDocument.FileSize / 1024.0:F0} KB" : $"{currentDocument.FileSize / 1024.0 / 1024.0:F1} MB")
-                                    — @currentDocument.CreatedAt.ToString("dd.MM.yyyy")
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="text-[11.5px] text-slate-400 mt-0.5">Henüz yüklenmedi</div>
-                            }
+                            <div class="text-[11.5px] mt-0.5 tabular-nums @(hasDocuments ? "text-muted" : "text-slate-400")">
+                                @(hasDocuments ? $"{typeDocuments.Count} belge" : "Henüz yüklenmedi")
+                            </div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1.5 flex-shrink-0">
-                        @if (currentDocument != null)
+                    @if (Model.CanEdit)
+                    {
+                        <button type="button" @@click="form = form === 'add' ? null : 'add'"
+                                class="btn btn-sm btn-secondary flex items-center gap-1.5 flex-shrink-0 transition-all"
+                                :class="form === 'add' ? 'bg-slate-200 border-slate-300' : ''">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                 x-show="form !== 'add'" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                                 x-show="form === 'add'" x-cloak aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                            <span x-text="form === 'add' ? 'Vazgeç' : '@(hasDocuments ? "Ekle" : "Yükle")'"></span>
+                        </button>
+                    }
+                </div>
+
+                @if (hasDocuments)
+                {
+                    <div class="mt-3 ml-12 space-y-2">
+                        @foreach (var document in typeDocuments)
                         {
-                            <uni-icon-btn href="/Document/Download/@currentDocument.Id.ToHashId()" target="_blank" tip="İndir">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            </uni-icon-btn>
-                            @if (Model.CanEdit && !documentType.Required)
-                            {
-                                <form method="post" action="/Document/Delete/@currentDocument.Id.ToHashId()" data-confirm="Bu belge silinsin mi?" class="inline">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="icon-btn hover:text-danger" data-tip="Sil" aria-label="Sil">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                    </button>
-                                </form>
-                            }
-                        }
-                        @if (Model.CanEdit)
-                        {
-                            <button type="button" @@click="showForm = !showForm"
-                                    class="btn btn-sm btn-secondary flex items-center gap-1.5 transition-all"
-                                    :class="showForm ? 'bg-slate-200 border-slate-300' : ''">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                     x-show="!showForm" aria-hidden="true">
-                                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                                </svg>
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                     x-show="showForm" x-cloak aria-hidden="true">
-                                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                                </svg>
-                                <span x-text="showForm ? 'Vazgeç' : '@(currentDocument != null ? "Güncelle" : "Yükle")'"></span>
-                            </button>
+                            <div>
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="text-[11.5px] text-muted truncate tabular-nums min-w-0">
+                                        @document.FileName
+                                        — @(document.FileSize < 1024 * 1024 ? $"{document.FileSize / 1024.0:F0} KB" : $"{document.FileSize / 1024.0 / 1024.0:F1} MB")
+                                        — @document.CreatedAt.ToString("dd.MM.yyyy")
+                                    </div>
+                                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                                        <uni-icon-btn href="/Document/Download/@document.Id.ToHashId()" target="_blank" tip="İndir">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                        </uni-icon-btn>
+                                        @if (Model.CanEdit)
+                                        {
+                                            <button type="button" @@click="form = form === @document.Id ? null : @document.Id"
+                                                    class="btn btn-sm btn-secondary"
+                                                    x-text="form === @document.Id ? 'Vazgeç' : 'Güncelle'">Güncelle</button>
+                                            @if (!documentType.Required)
+                                            {
+                                                <form method="post" action="/Document/Delete/@document.Id.ToHashId()" data-confirm="Bu belge silinsin mi?" class="inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="icon-btn hover:text-danger" data-tip="Sil" aria-label="Sil">
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                                    </button>
+                                                </form>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                                @if (Model.CanEdit)
+                                {
+                                    <div x-show="form === @document.Id" x-cloak class="mt-2 pt-2 border-t border-slate-100">
+                                        @await Html.PartialAsync("_DocumentUploadForm", new KiraTakip.Web.Models.ViewModels.DocumentUploadFormModel(Model.OwnerType, Model.OwnerId, documentType.Id, document.Id, acceptAttribute, documentType.AllowedExtensions, documentType.MaxSizeMb))
+                                    </div>
+                                }
+                            </div>
                         }
                     </div>
-                </div>
+                }
 
                 @if (Model.CanEdit)
                 {
-                    <div x-show="showForm" x-cloak class="mt-3 pt-3 border-t border-slate-100">
-                        <form method="post" action="/Document/Upload" enctype="multipart/form-data"
-                              class="flex flex-col sm:flex-row items-start sm:items-end gap-3">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="ownerType" value="@((int)Model.OwnerType)" />
-                            <input type="hidden" name="ownerId" value="@Model.OwnerId" />
-                            <input type="hidden" name="documentTypeId" value="@documentType.Id" />
-                            <div class="flex-1 w-full">
-                                <input type="file" name="file" class="form-control text-xs
-                                       file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0
-                                       file:text-[11px] file:font-bold file:bg-primary-light file:text-primary
-                                       hover:file:bg-accent/20 transition-all"
-                                       accept="@acceptAttribute" />
-                                <div class="text-[10.5px] text-muted mt-1.5 tabular-nums">
-                                    İzin verilen: @documentType.AllowedExtensions — Maks. @documentType.MaxSizeMb MB
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-primary btn-sm px-5 flex-shrink-0">Kaydet</button>
-                        </form>
+                    <div x-show="form === 'add'" x-cloak class="mt-3 pt-3 border-t border-slate-100">
+                        @await Html.PartialAsync("_DocumentUploadForm", new KiraTakip.Web.Models.ViewModels.DocumentUploadFormModel(Model.OwnerType, Model.OwnerId, documentType.Id, null, acceptAttribute, documentType.AllowedExtensions, documentType.MaxSizeMb))
                     </div>
                 }
             </div>

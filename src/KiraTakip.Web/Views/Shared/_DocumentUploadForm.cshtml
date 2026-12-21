@@ -1,0 +1,24 @@
+@model KiraTakip.Web.Models.ViewModels.DocumentUploadFormModel
+
+<form method="post" action="/Document/Upload" enctype="multipart/form-data"
+      class="flex flex-col sm:flex-row items-start sm:items-end gap-3">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="ownerType" value="@((int)Model.OwnerType)" />
+    <input type="hidden" name="ownerId" value="@Model.OwnerId" />
+    <input type="hidden" name="documentTypeId" value="@Model.DocumentTypeId" />
+    @if (Model.ReplaceDocumentId is { } replaceDocumentId)
+    {
+        <input type="hidden" name="replaceDocumentId" value="@replaceDocumentId" />
+    }
+    <div class="flex-1 w-full">
+        <input type="file" name="file" class="form-control text-xs
+               file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0
+               file:text-[11px] file:font-bold file:bg-primary-light file:text-primary
+               hover:file:bg-accent/20 transition-all"
+               accept="@Model.Accept" />
+        <div class="text-[10.5px] text-muted mt-1.5 tabular-nums">
+            İzin verilen: @Model.AllowedExtensions — Maks. @Model.MaxSizeMb MB
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm px-5 flex-shrink-0">Kaydet</button>
+</form>

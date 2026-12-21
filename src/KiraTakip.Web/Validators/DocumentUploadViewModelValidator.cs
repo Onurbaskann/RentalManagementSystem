@@ -22,6 +22,9 @@ public class DocumentUploadViewModelValidator : IValidator<DocumentUploadViewMod
         if (input.DocumentTypeId < 1)
             errors.Add(new ValidationError("Belge türü seçilmelidir.", nameof(input.DocumentTypeId)));
 
+        if (input.ReplaceDocumentId is < 1)
+            errors.Add(new ValidationError("Güncellenecek belge geçersiz.", nameof(input.ReplaceDocumentId)));
+
         if (input.File == null || input.File.Length == 0)
         {
             errors.Add(new ValidationError("Dosya seçilmedi.", nameof(input.File)));

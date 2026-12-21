@@ -45,7 +45,8 @@ public class DocumentController(IDocumentService documentService) : Controller
             viewModel.File.ContentType,
             memoryStream.ToArray(),
             viewModel.Description,
-            InvalidateOld: true));
+            InvalidateOld: false,
+            ReplaceDocumentId: viewModel.ReplaceDocumentId));
 
         return RedirectToEntity(viewModel.OwnerType, viewModel.OwnerId);
     }

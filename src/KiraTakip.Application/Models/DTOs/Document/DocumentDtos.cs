@@ -24,7 +24,8 @@ public record UploadDocumentInput(
     string MimeType,
     byte[] Content,
     string? Description = null,
-    bool InvalidateOld = true);
+    bool InvalidateOld = true,
+    int? ReplaceDocumentId = null);
 
 public record DownloadDocumentInput(int DocumentId);
 
