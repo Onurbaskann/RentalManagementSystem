@@ -1,6 +1,6 @@
 # Aylık dönem: başlangıç gününe bağlı seçenek — etki analizi
 
-> Durum: **analiz, karar bekliyor** (2026-12-21). Kod değişmedi. Uygulama planı, Bölüm 5'teki kararlardan sonra yazılır.
+> Durum: **kararlar verildi** (2026-12-22, Bölüm 5.1). Kod değişmedi. Bölüm 3 ve 5'teki "ayrı kolon" ve "K4/K6/K13" önerilerinin yerini Bölüm 5.1 aldı.
 > Kaynak: 4 okuma ajanı (borç üretimi, yaşam döngüsü, ödeme/rapor, model/form/test); kritik iddialar ana oturumda kodda tekrar okundu.
 > Satır numaraları 2026-12-21 tarihli `alan-hiyerarsisi` dalına göredir (`e3ceba7`). Uygulamada yeniden doğrulanır.
 
@@ -155,6 +155,25 @@ Her soruda önerilen seçenek **kalın** yazılmıştır. "3/12 gibi" = bugün 3
 | K14 | DESİS | **DESİS'te "Aylık" → çapalı aylık; 101 aktarılır, ödemeleri doğrudan eşleşir** · 101 elle girilir |
 
 Not: K12'de "iki aya bölünür" seçeneği raporları ve ana sayfayı yeniden yazmayı gerektirir; 3/12 aylık bugün de bölünmüyor.
+
+### 5.1 Onur'un kararları (2026-12-21/22)
+
+- **K1 → sistem ayarı (kolon yok).**
+  - Sistem Ayarları → Sözleşme bölümüne bir boolean ayar eklenir: "Aylık dönemler başlangıç gününe bağlı". Varsayılan kapalıdır, yani takvim ayı.
+  - Ayar veritabanının tamamı için geçerlidir. Teknopark kapalı kalır; DESİS veritabanında aktarımdan önce açılır.
+  - **Kilit:** Silinmemiş en az bir aylık sözleşme (taslak dahil) varsa ayar değiştirilemez. Ekranda gri görünür ve nedeni yazar; servis de değişikliği reddeder.
+  - **Neden:** Dönemler uzatma, fesih, tarife, TÜFE ve etiket hesabında her seferinde yeniden hesaplanıyor. Ayar sonradan değişirse mevcut borçlarla örtüşmeyen dönemler oluşur.
+- **K13 → formda ek seçim yok.** Ayar açıksa "Aylık" seçildiğinde kısa bir bilgi yazısı görünür: "Dönemler başlangıç gününe göre oluşur (ör. 21.10 – 20.11)." Ayar kapalıysa form bugünkü gibi kalır.
+- **K4 → vade yapısı tüm dönem türlerinde değişir; bu, ayrı bir iş paketidir.**
+  - **Gerekçe:** Vade, borcun başladığı günden önce olamaz. Bugünkü "her ayın X'i" kuralı (`ChargeDueDatePolicy.cs:13-20`) kısmi ilk ayda vadeyi dönem başından önceye atıyor. Örnek: 18.10 başlangıç ve X=5 olunca ilk dönemin vadesi 05.10 çıkıyor.
+  - **Varsayılan:** Vade, dönemin ilk günüdür.
+  - **İsteğe bağlı:** "Ödeme ek süresi (gün)", 0–30 arası; vade = dönem başı + N gün. Formda şu açıklama yer alır: "Borç dönem başında oluşur. Ek süre verirseniz kiracı bu süre boyunca gecikmeye düşmeden ödeyebilir."
+  - "Her ayın X'i" kaldırılır. Mevcut sözleşmeler X−1 gün ek süreye çevrilir.
+  - Bugünkü "dönemin X. günü" (PeriodStartOffset, X=1 dönem başı) de ek süreye çevrilir: N = X−1.
+  - **Oluşmuş borçların vadesine dokunulmaz.** Yeni kural yalnız bundan sonra üretilen borçlara uygulanır.
+  - Canlı veri için dönüşüm SQL'i `dotnet ef migrations script` ile üretilir; Onur kendisi çalıştırır.
+- **K6 → grup sözleşmeleri de ayara uyar; istisna yok.** Gruptaki sorun "her ayın X'i" vadesinden kaynaklanıyordu, o kural K4 ile kalkıyor.
+- **K2, K3, K5, K7, K8, K9, K10, K11, K12, K14 → tablodaki öneriler kabul edildi (2026-12-22).** K5 notu: ayar açıkken kira dışı kalemler ilk sürümde aylık kullanılamaz.
 
 ## 6. Doğrulanmamış noktalar (uygulama planında kontrol edilecek)
 
