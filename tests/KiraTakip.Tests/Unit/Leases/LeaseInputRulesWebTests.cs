@@ -17,7 +17,7 @@ public class LeaseInputRulesWebTests
     }
 
     [Theory]
-    [InlineData("DueDateRuleType", "Lease.InvalidDueDateRuleType")]
+    [InlineData("PaymentGraceDays", "Lease.InvalidPaymentGraceDays")]
     [InlineData("LeaseLineItems", "Lease.DuplicateChargeType")]
     [InlineData("TerminationDescription", "LeaseActivityLog.DescriptionTooLong")]
     public void ServiceFieldError_IsShownUnderSameFormField(string field, string code)
@@ -33,12 +33,12 @@ public class LeaseInputRulesWebTests
         => Assert.False(Map(new BusinessException("mesaj", ErrorType.Conflict, "Lease.NotActive")).Mapped);
 
     [Theory]
-    [InlineData(typeof(CreateLeaseViewModel), "DueDateRuleType")]
+    [InlineData(typeof(CreateLeaseViewModel), "PaymentGraceDays")]
     [InlineData(typeof(CreateLeaseViewModel), "LeaseLineItems")]
-    [InlineData(typeof(LeaseDraftViewModel), "DueDateRuleType")]
+    [InlineData(typeof(LeaseDraftViewModel), "PaymentGraceDays")]
     [InlineData(typeof(LeaseDraftViewModel), "LeaseLineItems")]
-    [InlineData(typeof(LeaseGroupFormViewModel), "DueDateRuleType")]
-    [InlineData(typeof(LeaseGroupRestructureViewModel), "DueDateRuleType")]
+    [InlineData(typeof(LeaseGroupFormViewModel), "PaymentGraceDays")]
+    [InlineData(typeof(LeaseGroupRestructureViewModel), "PaymentGraceDays")]
     [InlineData(typeof(LeaseGroupRestructureViewModel), "TerminationReason")]
     [InlineData(typeof(LeaseGroupRestructureViewModel), "TerminationDescription")]
     [InlineData(typeof(ExtendLeaseViewModel), "InflationRate")]
@@ -49,7 +49,7 @@ public class LeaseInputRulesWebTests
     [InlineData(typeof(TerminateLeaseViewModel), "Description")]
     [InlineData(typeof(TerminateLeaseGroupViewModel), "TerminationReason")]
     [InlineData(typeof(TerminateLeaseGroupViewModel), "Description")]
-    [InlineData(typeof(UpdateLeaseDueDateViewModel), "RuleType")]
+    [InlineData(typeof(UpdateLeaseDueDateViewModel), "PaymentGraceDays")]
     [InlineData(typeof(UpdateLeaseDueDateViewModel), "Description")]
     [InlineData(typeof(RegenerateLeaseViewModel), "StartDate")]
     [InlineData(typeof(CalculateRentIncreaseViewModel), "CurrentAmount")]

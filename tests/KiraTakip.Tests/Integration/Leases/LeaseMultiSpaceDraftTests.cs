@@ -65,8 +65,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             seed.TenantId,
             Start,
             End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Güncel",
             _harness.Rates(seed),
             lease.RowVersion));
@@ -98,8 +97,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
                 seed.TenantId,
                 Start,
                 End,
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Güncel",
                 _harness.Rates(seed),
                 lease.RowVersion)));
@@ -129,8 +127,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             seed.TenantId,
             Start,
             End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Güncel",
             _harness.Rates(seed),
             "Tamamlandı",
@@ -256,8 +253,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             seed.TenantId,
             Start,
             End.AddDays(-1),
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Güncel",
             _harness.Rates(seed),
             lease.RowVersion));
@@ -347,8 +343,7 @@ public class LeaseMultiSpaceDraftTests : IDisposable
             seed.TenantId,
             start ?? Start,
             end ?? End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Çok alanlı test",
             _harness.Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;

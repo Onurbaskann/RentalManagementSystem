@@ -7,10 +7,9 @@ namespace KiraTakip.Services.Interfaces.Leases;
 
 public sealed record ValidatedLeaseApplication(LeaseSpaceContextDto Space, decimal RentedArea);
 
-/// <summary>Başvurunun faturalama koşulları; boşsa aylık, vade kuralı serbest ve TÜFE işareti kapalı sayılır.</summary>
+/// <summary>Başvurunun faturalama koşulları; boşsa aylık, ek süre ayrı verilir ve TÜFE işareti kapalı sayılır.</summary>
 public sealed record LeaseBillingTerms(
     BillingPeriod BillingPeriod,
-    DueDateRuleType DueDateRuleType,
     bool IsTufeIncreaseEnabled);
 
 /// <summary>
@@ -60,7 +59,7 @@ public interface ILeaseApplicationRules
         int tenantId,
         DateTime startDate,
         DateTime endDate,
-        int dueDay,
+        int paymentGraceDays,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         bool isRentFree,
         decimal? rentedArea = null,

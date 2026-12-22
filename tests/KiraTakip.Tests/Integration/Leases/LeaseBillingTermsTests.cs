@@ -38,8 +38,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
     private CreateLeaseDraftInput Create(
         LeaseServiceTestHarness.Seed seed,
         BillingPeriod period = BillingPeriod.Monthly,
-        DueDateRuleType rule = DueDateRuleType.FixedDayOfMonth,
-        int dueDay = 10,
+        int graceDays = 9,
         bool tufe = false,
         decimal? bond = null,
         DateTime? start = null,
@@ -50,8 +49,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
             seed.TenantId,
             start ?? Start,
             end ?? End,
-            rule,
-            dueDay,
+            graceDays,
             "Test",
             rates ?? _harness.Rates(seed),
             BillingPeriod: period,
@@ -93,25 +91,25 @@ public sealed class LeaseBillingTermsTests : IDisposable
     [Theory]
     [InlineData(BillingPeriod.Quarterly)]
     [InlineData(BillingPeriod.Yearly)]
-    public async Task Create_PeriodAboveMonthly_FixedDayRule_Rejected(BillingPeriod period)
+    public async Task Create_PeriodAboveMonthly_GraceDays_Accepted(BillingPeriod period)
     {
         var seed = await _harness.SeedAsync();
 
-        await RejectsAsync(
-            seed,
-            Create(seed, period, DueDateRuleType.FixedDayOfMonth, 1),
-            "Lease.BillingPeriodDueRuleLocked");
+        var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(Create(seed, period, 15));
+
+        Assert.Equal(15, (await ReloadAsync(id)).PaymentGraceDays);
     }
 
-    [Fact]
-    public async Task Create_PeriodAboveMonthly_OffsetDayNotOne_Rejected()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(31)]
+    public async Task Create_GraceDaysOutOfRange_Rejected(int graceDays)
     {
         var seed = await _harness.SeedAsync();
 
-        await RejectsAsync(
-            seed,
-            Create(seed, BillingPeriod.Quarterly, DueDateRuleType.PeriodStartOffset, 5),
-            "Lease.BillingPeriodDueRuleLocked");
+        var exception = await RejectsAsync(seed, Create(seed, BillingPeriod.Monthly, graceDays), "Lease.InvalidPaymentGraceDays");
+
+        Assert.Equal("PaymentGraceDays", exception.Field);
     }
 
     [Fact]
@@ -120,7 +118,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var seed = await _harness.SeedAsync();
 
         var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(Create(
-            seed, BillingPeriod.Quarterly, DueDateRuleType.PeriodStartOffset, 1,
+            seed, BillingPeriod.Quarterly, 0,
             tufe: true, bond: 5000m, end: new DateTime(2031, 1, 1)));
 
         var lease = await ReloadAsync(id);
@@ -140,7 +138,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
 
         var exception = await RejectsAsync(
             seed,
-            Create(seed, BillingPeriod.Yearly, DueDateRuleType.PeriodStartOffset, 1, rates: rates),
+            Create(seed, BillingPeriod.Yearly, 0, rates: rates),
             "Lease.BillingPeriodNonRentChargeForbidden");
 
         Assert.Equal("LeaseLineItems", exception.Field);
@@ -152,7 +150,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var seed = await _harness.SeedAsync();
 
         var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
-            Create(seed, BillingPeriod.Yearly, DueDateRuleType.PeriodStartOffset, 1));
+            Create(seed, BillingPeriod.Yearly, 0));
 
         Assert.Equal(BillingPeriod.Yearly, (await ReloadAsync(id)).BillingPeriod);
     }
@@ -215,7 +213,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => rules.ValidateApplicationDataAsync(
             [seed.SpaceId], seed.TenantId, Start, End, 1, [], false,
             isGroupFlow: true,
-            billingTerms: new LeaseBillingTerms(period, DueDateRuleType.PeriodStartOffset, false)));
+            billingTerms: new LeaseBillingTerms(period, false)));
 
         Assert.Equal("LeaseGroup.BillingPeriodMustBeMonthly", exception.Code);
     }
@@ -229,7 +227,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var validated = await rules.ValidateApplicationDataAsync(
             [seed.SpaceId], seed.TenantId, Start, End, 10, [], false,
             isGroupFlow: true,
-            billingTerms: new LeaseBillingTerms(BillingPeriod.Monthly, DueDateRuleType.FixedDayOfMonth, false));
+            billingTerms: new LeaseBillingTerms(BillingPeriod.Monthly, false));
 
         Assert.Single(validated);
     }
@@ -240,13 +238,13 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var seed = await _harness.SeedAsync();
         var service = _harness.CreateService(seed.ApplicantId);
         var id = await CreateOwnedDraftAsync(seed, Create(
-            seed, BillingPeriod.Quarterly, DueDateRuleType.PeriodStartOffset, 1,
+            seed, BillingPeriod.Quarterly, 0,
             tufe: true, bond: 7500m, end: new DateTime(2031, 1, 1)));
         var lease = await ReloadAsync(id);
 
         await service.UpdateDraftAsync(new UpdateLeaseDraftInput(
             id, [seed.SpaceId], seed.TenantId, Start, new DateTime(2031, 1, 1),
-            DueDateRuleType.PeriodStartOffset, 1, "Güncellendi", _harness.Rates(seed), lease.RowVersion,
+            0, "Güncellendi", _harness.Rates(seed), lease.RowVersion,
             BillingPeriod: BillingPeriod.Quarterly,
             IsTufeIncreaseEnabled: true,
             PerformanceBondAmount: 7500m));
@@ -269,7 +267,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() => service.UpdateDraftAsync(
             new UpdateLeaseDraftInput(
                 id, [seed.SpaceId], seed.TenantId, Start, End,
-                DueDateRuleType.FixedDayOfMonth, 10, "Kısa", _harness.Rates(seed), lease.RowVersion,
+                9, "Kısa", _harness.Rates(seed), lease.RowVersion,
                 IsTufeIncreaseEnabled: true)));
 
         Assert.Equal("Lease.TufeIncreaseNotAllowed", exception.Code);
@@ -281,7 +279,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
         var seed = await _harness.SeedAsync();
         var applicant = _harness.CreateService(seed.ApplicantId);
         var id = await CreateOwnedDraftAsync(seed, Create(
-            seed, BillingPeriod.Yearly, DueDateRuleType.PeriodStartOffset, 1, bond: 1200.50m));
+            seed, BillingPeriod.Yearly, 0, bond: 1200.50m));
         var lease = await ReloadAsync(id);
         await _harness.CreateService(seed.ReviewerId).RequestRevisionAsync(
             new RequestLeaseRevisionInput(id, "Düzeltin", lease.RowVersion));
@@ -289,7 +287,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
 
         await applicant.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
             id, [seed.SpaceId], seed.TenantId, Start, End,
-            DueDateRuleType.PeriodStartOffset, 1, "Düzeltildi", _harness.Rates(seed), "Gönder", lease.RowVersion,
+            0, "Düzeltildi", _harness.Rates(seed), "Gönder", lease.RowVersion,
             BillingPeriod: BillingPeriod.Yearly,
             PerformanceBondAmount: 1200.50m));
 
@@ -303,7 +301,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
     {
         var seed = await _harness.SeedAsync();
         var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
-            Create(seed, BillingPeriod.Quarterly, DueDateRuleType.PeriodStartOffset, 1));
+            Create(seed, BillingPeriod.Quarterly, 0));
         return (seed, id);
     }
 
@@ -431,22 +429,19 @@ public sealed class LeaseBillingTermsTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateDueDate_PeriodAboveMonthly_Conflict()
+    public async Task UpdateDueDate_PeriodAboveMonthly_Updates()
     {
         var seed = await _harness.SeedAsync();
         var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
-            Create(seed, BillingPeriod.Quarterly, DueDateRuleType.PeriodStartOffset, 1));
+            Create(seed, BillingPeriod.Quarterly, 0));
         var lease = await _ctx.Leases.SingleAsync(item => item.Id == id);
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(
-            () => _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(
-                new UpdateLeaseDueDateInput(id, DueDateRuleType.PeriodStartOffset, 5, null)));
+        await _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(
+            new UpdateLeaseDueDateInput(id, 4, null));
 
-        Assert.Equal(ErrorType.Conflict, exception.ErrorType);
-        Assert.Equal("Lease.DueDateLockedForPeriod", exception.Code);
-        Assert.Equal(1, (await ReloadAsync(id)).DueDay);
+        Assert.Equal(4, (await ReloadAsync(id)).PaymentGraceDays);
     }
 
     [Theory]

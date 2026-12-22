@@ -151,8 +151,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
                     null,
                     TerminationDate.AddDays(1),
                     new DateTime(2031, 6, 30),
-                    DueDateRuleType.FixedDayOfMonth,
-                    10,
+                    9,
                     "Yeni dağılım",
                     false,
                     [
@@ -278,7 +277,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
         var member = (await LoadLeasesAsync(group.Id)).First();
 
         await _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(new UpdateLeaseDueDateInput(
-            member.Id, DueDateRuleType.FixedDayOfMonth, 15, null));
+            member.Id, 14, null));
         _context.ChangeTracker.Clear();
 
         Assert.NotEqual(before, await VersionAsync(group.Id));
@@ -297,8 +296,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
                 seed.SpaceId,
                 Start,
                 End,
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Paylaşımlı test",
                 false,
                 [
@@ -347,8 +345,7 @@ public class LeaseGroupConcurrencyTests : IDisposable
             version,
             Start,
             endDate,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Paylaşımlı test",
             false,
             leases.Select(lease => new LeaseGroupMemberInput(lease.Id, lease.TenantId, 30, rates)).ToList());

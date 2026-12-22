@@ -25,8 +25,7 @@ public class LeaseDetailDto
     public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
     public bool IsTufeIncreaseEnabled { get; set; }
     public decimal? PerformanceBondAmount { get; set; }
-    public DueDateRuleType DueDateRuleType { get; set; }
-    public int DueDay { get; set; }
+    public int PaymentGraceDays { get; set; }
     public List<LeaseActivityLogDto> ActivityLog { get; set; } = [];
     public List<LeaseRateDto> LeaseRateOverrides { get; set; } = [];
 

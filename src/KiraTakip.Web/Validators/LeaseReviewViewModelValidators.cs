@@ -15,11 +15,9 @@ public sealed class LeaseDraftViewModelValidator : IValidator<LeaseDraftViewMode
             errors.Add(new ValidationError("Lütfen bir kiracı seçin.", nameof(input.TenantId)));
         if (input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
-        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
-            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
-        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
+        LeaseInputValidationRules.AddPaymentGraceDaysErrors(input.PaymentGraceDays, nameof(input.PaymentGraceDays), errors);
         LeaseInputValidationRules.AddBillingTermsErrors(
-            input.BillingPeriod, input.DueDateRuleType, input.DueDay, input.IsTufeIncreaseEnabled,
+            input.BillingPeriod, input.IsTufeIncreaseEnabled,
             input.StartDate, input.EndDate, nameof(input.BillingPeriod), errors);
         LeaseInputValidationRules.AddPerformanceBondErrors(
             input.PerformanceBondAmount, nameof(input.PerformanceBondAmount), errors);

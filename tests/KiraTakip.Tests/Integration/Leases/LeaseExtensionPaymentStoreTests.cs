@@ -43,7 +43,7 @@ public sealed class LeaseExtensionPaymentStoreTests : IDisposable
         var seed = await _harness.SeedAsync(area: 50);
         var second = await _harness.AddSpaceAsync(seed, 80);
         var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            [seed.SpaceId, second.Id], seed.TenantId, Jan, MidMarch, DueDateRuleType.FixedDayOfMonth, 10,
+            [seed.SpaceId, second.Id], seed.TenantId, Jan, MidMarch, 9,
             "Uzatma mağaza testi", _harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();

@@ -128,8 +128,7 @@ public class LeaseGroupServiceTests : IDisposable
                     seed.SpaceId,
                     new DateTime(2031, 1, 1),
                     new DateTime(2031, 12, 31),
-                    DueDateRuleType.FixedDayOfMonth,
-                    10,
+                    9,
                     null,
                     false,
                     [
@@ -248,7 +247,7 @@ public class LeaseGroupServiceTests : IDisposable
             _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(
                 new UpdateLeaseDraftInput(
                     lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
-                    DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
+                    9, null, _harness.Rates(seed),
                     lease.RowVersion)));
         var delete = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(seed.ReviewerId).DeleteDraftAsync(
@@ -295,7 +294,7 @@ public class LeaseGroupServiceTests : IDisposable
             _harness.CreateService(seed.ApplicantId).ResubmitRevisionAsync(
                 new ResubmitLeaseRevisionInput(
                     lease.Id, [seed.SpaceId], lease.TenantId, Start, End,
-                    DueDateRuleType.FixedDayOfMonth, 10, null, _harness.Rates(seed),
+                    9, null, _harness.Rates(seed),
                     "Düzeltildi", current.RowVersion)));
 
         Assert.Equal("Lease.GroupOperationRequired", exception.Code);
@@ -332,8 +331,7 @@ public class LeaseGroupServiceTests : IDisposable
     {
         var (seed, tenantB) = await SeedAsync();
         var service = _harness.CreateGroupService(seed.ApplicantId);
-        var input = new CreateLeaseGroupInput(seed.SpaceId, default, End, DueDateRuleType.FixedDayOfMonth,
-            10, null, false,
+        var input = new CreateLeaseGroupInput(seed.SpaceId, default, End, 9, null, false,
             [new(null, seed.TenantId, 30, _harness.Rates(seed)), new(null, tenantB, 30, _harness.Rates(seed))]);
 
         var create = await Assert.ThrowsAsync<BusinessValidationException>(() => service.CreateGroupAsync(input));
@@ -495,8 +493,7 @@ public class LeaseGroupServiceTests : IDisposable
                 unitId ?? seed.SpaceId,
                 Start,
                 End,
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Paylaşımlı test",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(
@@ -520,8 +517,7 @@ public class LeaseGroupServiceTests : IDisposable
             version,
             Start,
             End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Paylaşımlı test",
             false,
             rows.Select(row => new LeaseGroupMemberInput(

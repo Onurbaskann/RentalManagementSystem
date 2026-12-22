@@ -37,8 +37,7 @@ public sealed class LeaseGroupFormViewModel
     public int? SpaceId { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-    public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
-    public int DueDay { get; set; } = 1;
+    public int PaymentGraceDays { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
     public List<LeaseGroupMemberFormModel> Members { get; set; } = [new(), new()];
@@ -128,8 +127,7 @@ public sealed class LeaseGroupRestructureViewModel
     public string? TerminationDescription { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-    public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
-    public int DueDay { get; set; } = 1;
+    public int PaymentGraceDays { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
     public List<LeaseGroupMemberFormModel> Members { get; set; } = [new(), new()];
@@ -154,8 +152,7 @@ public sealed class LeaseGroupRestructureViewModel
             : [],
         StartDate = StartDate,
         EndDate = EndDate,
-        DueDateRuleType = DueDateRuleType,
-        DueDay = DueDay,
+        PaymentGraceDays = PaymentGraceDays,
         Description = Description,
         IsRentFree = IsRentFree,
         Members = Members,

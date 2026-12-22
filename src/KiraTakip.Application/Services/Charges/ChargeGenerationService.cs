@@ -130,8 +130,8 @@ public class ChargeGenerationService(
                 PeriodEnd = periodEnd,
                 DueDate = ChargeDueDatePolicy.Calculate(
                     periodStartDate,
-                    lease.DueDateRuleType,
-                    lease.DueDay),
+                    lease.StartDate,
+                    lease.PaymentGraceDays),
                 ExpectedAmount = lineItems.Sum(k => k.Amount),
                 KdvAmount = lineItems.Sum(k => k.KdvAmount),
                 TotalAmount = totalAmount,
@@ -366,7 +366,7 @@ public class ChargeGenerationService(
             LeaseId = lease.Id,
             PeriodStart = periodStartDate,
             PeriodEnd = periodEnd,
-            DueDate = ChargeDueDatePolicy.Calculate(periodStartDate, lease.DueDateRuleType, lease.DueDay),
+            DueDate = ChargeDueDatePolicy.Calculate(periodStartDate, lease.StartDate, lease.PaymentGraceDays),
             ExpectedAmount = lines.Sum(item => item.Amount),
             KdvAmount = lines.Sum(item => item.KdvAmount),
             TotalAmount = lines.Sum(item => item.TotalAmount),
@@ -609,8 +609,8 @@ public class ChargeGenerationService(
         {
             t.DueDate = ChargeDueDatePolicy.Calculate(
                 t.PeriodStart,
-                lease.DueDateRuleType,
-                lease.DueDay);
+                lease.StartDate,
+                lease.PaymentGraceDays);
 
             t.Status = ChargeStatusPolicy.DetermineStatus(
                 t.PaidAmount,

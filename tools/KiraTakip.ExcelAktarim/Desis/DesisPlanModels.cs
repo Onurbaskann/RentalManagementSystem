@@ -217,8 +217,7 @@ public sealed class DesisPlannedLease
     public required DateTime StartDate { get; init; }
     public required DateTime EndDate { get; init; }
     public required BillingPeriod BillingPeriod { get; init; }
-    public required DueDateRuleType DueDateRuleType { get; init; }
-    public required int DueDay { get; init; }
+    public required int PaymentGraceDays { get; init; }
     public string? Description { get; init; }
     public required bool IsTufeIncreaseEnabled { get; init; }
     public decimal? PerformanceBondAmount { get; init; }

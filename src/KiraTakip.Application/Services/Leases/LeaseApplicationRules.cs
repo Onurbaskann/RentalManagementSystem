@@ -47,7 +47,7 @@ public class LeaseApplicationRules(
         int tenantId,
         DateTime startDate,
         DateTime endDate,
-        int dueDay,
+        int paymentGraceDays,
         IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides,
         bool isRentFree,
         decimal? rentedArea = null,
@@ -61,10 +61,10 @@ public class LeaseApplicationRules(
             "Bitiş tarihi başlangıç tarihinden sonra olmalıdır.",
             "Lease.InvalidDateRange");
         Guard.InvalidField(
-            !LeaseSchedulePolicy.IsValidDueDay(dueDay),
-            nameof(dueDay),
-            "Vade günü 1-31 arasında olmalıdır.",
-            "Lease.InvalidDueDay");
+            !LeaseSchedulePolicy.IsValidPaymentGraceDays(paymentGraceDays),
+            "PaymentGraceDays",
+            "Ödeme ek süresi 0-30 gün arasında olmalıdır.",
+            LeaseErrorCodes.InvalidPaymentGraceDays);
         Guard.InvalidField(
             spaceIds.Count == 0,
             SpaceIdsField,
@@ -81,7 +81,7 @@ public class LeaseApplicationRules(
             "Paylaşımlı grup tek alan içerir.",
             "LeaseGroup.SingleSpaceRequired");
 
-        EnsureBillingTerms(billingTerms, dueDay, startDate, endDate, isGroupFlow);
+        EnsureBillingTerms(billingTerms, startDate, endDate, isGroupFlow);
 
         var accessScope = scopeReader.SpaceScope;
         var spaces = new List<LeaseSpaceContextDto>();
@@ -162,7 +162,6 @@ public class LeaseApplicationRules(
 
     private static void EnsureBillingTerms(
         LeaseBillingTerms? terms,
-        int dueDay,
         DateTime startDate,
         DateTime endDate,
         bool isGroupFlow)
@@ -179,11 +178,6 @@ public class LeaseApplicationRules(
             "BillingPeriod",
             "Paylaşımlı grup sözleşmelerinde faturalama dönemi aylıktır.",
             LeaseErrorCodes.GroupBillingPeriodMustBeMonthly);
-        Guard.InvalidField(
-            !LeaseInputRules.IsDueDateRuleAllowedForPeriod(terms.BillingPeriod, terms.DueDateRuleType, dueDay),
-            nameof(dueDay),
-            "3 veya 12 aylık faturalamada vade, dönem başı ve gün 1 olmalıdır.",
-            LeaseErrorCodes.BillingPeriodDueRuleLocked);
         Guard.InvalidField(
             terms.IsTufeIncreaseEnabled && !LeaseInputRules.IsTufeIncreaseAllowed(startDate, endDate),
             "IsTufeIncreaseEnabled",
@@ -552,7 +546,7 @@ public class LeaseApplicationRules(
             lease.TenantId,
             lease.StartDate,
             lease.EndDate,
-            lease.DueDay,
+            lease.PaymentGraceDays,
             (await leaseRateRepository.GetWithChargeTypeAsync(lease.Id))
                 .Select(rate => new LeaseRateOverrideInput(
                     rate.ChargeTypeId,

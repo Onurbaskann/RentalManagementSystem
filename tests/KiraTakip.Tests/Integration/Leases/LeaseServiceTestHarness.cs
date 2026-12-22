@@ -93,8 +93,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             tenantId ?? seed.TenantId,
             startDate,
             endDate,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Test başvurusu",
             Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;

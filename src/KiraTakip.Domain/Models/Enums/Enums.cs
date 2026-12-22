@@ -136,12 +136,6 @@ public enum PaymentSourceType
     VirtualPos = 3
 }
 
-public enum DueDateRuleType
-{
-    FixedDayOfMonth = 1,
-    PeriodStartOffset = 2
-}
-
 public enum InvitationStatus
 {
     Pending = 1,

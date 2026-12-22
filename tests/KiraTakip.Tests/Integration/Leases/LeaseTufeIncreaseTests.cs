@@ -79,7 +79,7 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
         var seed = await harness.SeedAsync(area: 50);
         List<int> spaceIds = twoAreas ? [seed.SpaceId, (await harness.AddSpaceAsync(seed, 50)).Id] : [seed.SpaceId];
         var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            spaceIds, seed.TenantId, start, end, DueDateRuleType.FixedDayOfMonth, 10, "TÜFE testi",
+            spaceIds, seed.TenantId, start, end, 9, "TÜFE testi",
             [new LeaseRateOverrideInput(seed.RentChargeTypeId, rent, CalculationMethod.Fixed, 20)])));
         lease.Status = LeaseStatus.Active;
         lease.BillingPeriod = period;

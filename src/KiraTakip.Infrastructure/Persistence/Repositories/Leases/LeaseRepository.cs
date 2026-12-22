@@ -203,8 +203,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             BillingPeriod = s.BillingPeriod,
             IsTufeIncreaseEnabled = s.IsTufeIncreaseEnabled,
             PerformanceBondAmount = s.PerformanceBondAmount,
-            DueDateRuleType = s.DueDateRuleType,
-            DueDay = s.DueDay,
+            PaymentGraceDays = s.PaymentGraceDays,
             ActivityLog = s.ActivityLog
                     .OrderByDescending(ig => ig.TransactionDate)
                     .Select(ig => new LeaseActivityLogDto
@@ -821,8 +820,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 .ToList(),
             StartDate = lease.StartDate,
             EndDate = lease.EndDate,
-            DueDateRuleType = lease.DueDateRuleType,
-            DueDay = lease.DueDay,
+            PaymentGraceDays = lease.PaymentGraceDays,
             Description = lease.Description,
             IsRentFree = lease.IsRentFree,
             BillingPeriod = lease.BillingPeriod,

@@ -4,8 +4,7 @@ namespace KiraTakip.Web.Models.ViewModels;
 
 public class UpdateLeaseDueDateViewModel
 {
-    public DueDateRuleType RuleType { get; set; }
-    public int DueDay { get; set; }
+    public int PaymentGraceDays { get; set; }
     public string? Description { get; set; }
 }
 

@@ -68,21 +68,12 @@ public class LeaseInputRulesTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(3, false)]
     [InlineData(-1, false)]
-    public void DueDateRuleType_MustBeDefined(int value, bool expected)
-        => Assert.Equal(expected, LeaseInputRules.IsValidDueDateRuleType((DueDateRuleType)value));
-
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(31, true)]
-    [InlineData(32, false)]
-    public void DueDay_UsesSchedulePolicyRange(int dueDay, bool expected)
-        => Assert.Equal(expected, LeaseInputRules.IsValidDueDay(dueDay));
+    [InlineData(0, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public void PaymentGraceDays_UsesSchedulePolicyRange(int graceDays, bool expected)
+        => Assert.Equal(expected, LeaseInputRules.IsValidPaymentGraceDays(graceDays));
 
     [Fact]
     public void StartDate_DefaultIsMissing()

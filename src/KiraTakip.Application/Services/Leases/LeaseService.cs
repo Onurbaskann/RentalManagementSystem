@@ -242,7 +242,6 @@ public class LeaseService(
 
     public async Task<int> CreateDraftAsync(CreateLeaseDraftInput input)
     {
-        LeaseInputGuards.EnsureDueDateRuleType(input.DueDateRuleType);
         LeaseInputGuards.EnsurePerformanceBond(input.PerformanceBondAmount);
         DocumentUploadTypeGuard.EnsureAllowed(
             (input.Documents ?? []).Select(document => document.DocumentTypeId),
@@ -254,12 +253,12 @@ public class LeaseService(
             input.TenantId,
             input.StartDate,
             input.EndDate,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.RateOverrides,
             input.IsRentFree,
             billedAreas: new LeaseBilledAreaRequest(
                 input.BilledAreas, await approverPolicy.CanEditBilledAreaAsync(), new Dictionary<int, decimal>()),
-            billingTerms: new LeaseBillingTerms(input.BillingPeriod, input.DueDateRuleType, input.IsTufeIncreaseEnabled));
+            billingTerms: new LeaseBillingTerms(input.BillingPeriod, input.IsTufeIncreaseEnabled));
         var plan = await rules.PlaceAsync(new LeasePlacementRequest(
             validated.Select(item => item.Space).ToList(),
             [input.TenantId],
@@ -276,8 +275,7 @@ public class LeaseService(
             EndDate = input.EndDate,
             Description = input.Description,
             Status = LeaseStatus.Draft,
-            DueDateRuleType = input.DueDateRuleType,
-            DueDay = input.DueDay,
+            PaymentGraceDays = input.PaymentGraceDays,
             IsRentFree = input.IsRentFree,
             BillingPeriod = input.BillingPeriod,
             IsTufeIncreaseEnabled = input.IsTufeIncreaseEnabled,
@@ -352,8 +350,7 @@ public class LeaseService(
             input.TenantId,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
@@ -395,8 +392,7 @@ public class LeaseService(
             input.TenantId,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.Description,
             input.RateOverrides,
             input.IsRentFree,
@@ -619,12 +615,12 @@ public class LeaseService(
 
     public async Task UpdateDueDateAsync(UpdateLeaseDueDateInput input)
     {
-        LeaseInputGuards.EnsureDueDateRuleType(input.RuleType, nameof(input.RuleType));
         LeaseInputGuards.EnsureActivityDescription(input.Description);
-        Guard.Against(
-            !LeaseSchedulePolicy.IsValidDueDay(input.DueDay),
-            "Vade günü 1-31 arasında olmalıdır.",
-            "Lease.InvalidDueDay");
+        Guard.InvalidField(
+            !LeaseSchedulePolicy.IsValidPaymentGraceDays(input.PaymentGraceDays),
+            nameof(input.PaymentGraceDays),
+            "Ödeme ek süresi 0-30 gün arasında olmalıdır.",
+            LeaseErrorCodes.InvalidPaymentGraceDays);
 
         await LockLeaseRootsAsync(input.LeaseId);
         var lease = Guard.NotFound(
@@ -637,25 +633,19 @@ public class LeaseService(
             !LeaseLifecycle.CanUpdateDueDate(lease.Status),
             "Yalnız aktif sözleşmenin vadesi güncellenebilir.",
             "Lease.NotActive");
-        Guard.Conflict(
-            lease.BillingPeriod != BillingPeriod.Monthly,
-            "3 veya 12 aylık faturalamada vade kuralı değiştirilemez.",
-            LeaseErrorCodes.DueDateLockedForPeriod);
 
-        var oldRuleType = lease.DueDateRuleType;
-        var oldDueDay = lease.DueDay;
-        if (oldRuleType == input.RuleType && oldDueDay == input.DueDay) return;
+        var oldGraceDays = lease.PaymentGraceDays;
+        if (oldGraceDays == input.PaymentGraceDays) return;
 
         await TouchGroupAsync(lease);
-        lease.DueDateRuleType = input.RuleType;
-        lease.DueDay = input.DueDay;
+        lease.PaymentGraceDays = input.PaymentGraceDays;
         lease.ActivityLog.Add(new LeaseActivityLog
         {
             LeaseId = input.LeaseId,
             ActivityType = LeaseActivityType.ChargeRegeneration,
             TransactionDate = clock.Now,
             Description = input.Description
-                ?? $"Vade kuralı güncellendi: {oldRuleType}({oldDueDay}) → {input.RuleType}({input.DueDay})"
+                ?? $"Ödeme ek süresi güncellendi: {oldGraceDays} → {input.PaymentGraceDays} gün"
         });
 
         await uow.SaveChangesAsync();
@@ -911,8 +901,7 @@ public class LeaseService(
         int TenantId,
         DateTime StartDate,
         DateTime EndDate,
-        DueDateRuleType DueDateRuleType,
-        int DueDay,
+        int PaymentGraceDays,
         string? Description,
         IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
         bool IsRentFree,
@@ -933,8 +922,7 @@ public class LeaseService(
         var tenantId = input.TenantId;
         var startDate = input.StartDate;
         var endDate = input.EndDate;
-        var dueDateRuleType = input.DueDateRuleType;
-        var dueDay = input.DueDay;
+        var paymentGraceDays = input.PaymentGraceDays;
         var description = input.Description;
         var rateOverrides = input.RateOverrides;
         var isRentFree = input.IsRentFree;
@@ -944,7 +932,6 @@ public class LeaseService(
         var billedAreas = input.BilledAreas;
         var canEditBilledArea = input.CanEditBilledArea;
         var actorUserId = input.ActorUserId;
-        LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         LeaseInputGuards.EnsurePerformanceBond(input.PerformanceBondAmount);
         Guard.Conflict(
             !LeaseApplicationLifecycle.CanChangeBillingTerms(lease.Status)
@@ -959,11 +946,11 @@ public class LeaseService(
             tenantId,
             startDate,
             endDate,
-            dueDay,
+            paymentGraceDays,
             rateOverrides,
             isRentFree,
             billedAreas: new LeaseBilledAreaRequest(billedAreas, canEditBilledArea, storedAreas),
-            billingTerms: new LeaseBillingTerms(input.BillingPeriod, dueDateRuleType, input.IsTufeIncreaseEnabled));
+            billingTerms: new LeaseBillingTerms(input.BillingPeriod, input.IsTufeIncreaseEnabled));
         var plan = await rules.PlaceAsync(new LeasePlacementRequest(
             validated.Select(item => item.Space).ToList(),
             [tenantId],
@@ -980,8 +967,7 @@ public class LeaseService(
         lease.TenantId = tenantId;
         lease.StartDate = startDate;
         lease.EndDate = endDate;
-        lease.DueDateRuleType = dueDateRuleType;
-        lease.DueDay = dueDay;
+        lease.PaymentGraceDays = paymentGraceDays;
         lease.Description = description;
         lease.IsRentFree = isRentFree;
         lease.BillingPeriod = input.BillingPeriod;

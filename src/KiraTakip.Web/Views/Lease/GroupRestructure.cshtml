@@ -15,11 +15,6 @@
         ["RestructureTerminationDate"] = Model.TerminationDate.ToString("yyyy-MM-dd"),
         ["RestructureStartManual"] = startManual
     };
-    var dueDateRuleOptions = new List<UniOption>
-    {
-        new("1", "Sabit Ay Günü (ayın N'i)"),
-        new("2", "Dönem Başı + N Gün")
-    };
 }
 
 <div class="max-w-[1000px] mx-auto">
@@ -73,7 +68,7 @@
             <div class="card mt-4">
                 <div class="text-[15px] font-bold mb-5 pb-3 border-b border-[var(--color-border)] flex items-center gap-2">
                     <span class="w-1.5 h-4 bg-primary rounded-full"></span>
-                    <span>Yeni Grup: Süre ve Vade (tüm sözleşmeler için ortak)</span>
+                    <span>Yeni Grup: Süre ve Ödeme Ek Süresi (tüm sözleşmeler için ortak)</span>
                 </div>
                 <input type="hidden" name="SpaceId" value="@Model.SpaceId" />
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -91,17 +86,10 @@
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-3.5">
                     <div class="form-group mb-0">
-                        <label class="form-label" for="DueDateRuleType">Vade Kuralı</label>
-                        <uni-select name="DueDateRuleType"
-                                    id="DueDateRuleType"
-                                    items="dueDateRuleOptions"
-                                    value="@(((int)Model.DueDateRuleType).ToString())"
-                                    alpine-model="dueDateRuleType" />
-                    </div>
-                    <div class="form-group mb-0">
-                        <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span></label>
-                        <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" />
-                        <span asp-validation-for="DueDay" class="form-error"></span>
+                        <label class="form-label" for="PaymentGraceDays">Ödeme ek süresi (gün) <span class="text-danger">*</span></label>
+                        <input asp-for="PaymentGraceDays" type="number" min="0" max="30" step="1" class="form-control tabular-nums" x-model.number="paymentGraceDays" />
+                        <span asp-validation-for="PaymentGraceDays" class="form-error"></span>
+                        <p class="text-xs text-slate-700 mt-1">Borç dönem başında oluşur. Ek süre verirseniz kiracı bu süre boyunca gecikmeye düşmeden ödeyebilir.</p>
                     </div>
                 </div>
                 <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-success/30 bg-success/5 p-3 mt-4">

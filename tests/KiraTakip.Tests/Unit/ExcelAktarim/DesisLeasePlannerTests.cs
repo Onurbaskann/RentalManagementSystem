@@ -210,8 +210,7 @@ public class DesisLeasePlannerTests
 
         var lease = Assert.Single(plan.Leases);
         Assert.Equal(BillingPeriod.Yearly, lease.BillingPeriod);
-        Assert.Equal(DueDateRuleType.PeriodStartOffset, lease.DueDateRuleType);
-        Assert.Equal(1, lease.DueDay);
+        Assert.Equal(0, lease.PaymentGraceDays);
     }
 
     [Fact]

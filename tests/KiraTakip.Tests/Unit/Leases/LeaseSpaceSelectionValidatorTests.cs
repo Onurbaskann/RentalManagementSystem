@@ -15,8 +15,7 @@ public class LeaseSpaceSelectionValidatorTests
         TenantId = 3,
         StartDate = new DateTime(2030, 1, 1),
         EndDate = new DateTime(2030, 12, 31),
-        DueDateRuleType = DueDateRuleType.FixedDayOfMonth,
-        DueDay = 5
+        PaymentGraceDays = 4
     };
 
     private static LeaseDraftViewModel ValidDraft(params int[] spaceIds) => new()
@@ -27,8 +26,7 @@ public class LeaseSpaceSelectionValidatorTests
         TenantId = 3,
         StartDate = new DateTime(2030, 1, 1),
         EndDate = new DateTime(2030, 12, 31),
-        DueDateRuleType = DueDateRuleType.FixedDayOfMonth,
-        DueDay = 5
+        PaymentGraceDays = 4
     };
 
     [Theory]

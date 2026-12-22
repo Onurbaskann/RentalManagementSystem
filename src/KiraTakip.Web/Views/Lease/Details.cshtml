@@ -66,12 +66,6 @@
         .Select(t => (DateTime?)t.DueDate)
         .FirstOrDefault();
     string thkSagligiSinif = thkOdemeOrani >= 90 ? "text-success" : thkOdemeOrani >= 70 ? "text-warning-strong" : "text-danger";
-
-    var dueDateRuleOptions = new List<UniOption>
-    {
-        new("1", "Sabit Ay Günü (ayın N'i)"),
-        new("2", "Dönem Başı + N Gün")
-    };
 }
 
 @if (feshedildi)
@@ -93,8 +87,7 @@
     showYenidenUret: false,
     showVade: false,
 
-    vadeKuraliTipi: @((int)s.DueDateRuleType),
-    vadeGunu: @s.DueDay,
+    odemeEkSuresi: @s.PaymentGraceDays,
     tufeEnabled: false,
     yeniBitisTarihi: '@s.EndDate.AddYears(1).ToString("yyyy-MM-dd")',
     mevcutBitisTarihi: '@s.EndDate.ToString("yyyy-MM-dd")',
@@ -299,19 +292,19 @@
             </div>
             <div class="mt-3 pt-3 border-t border-[var(--color-border)] flex items-center justify-between">
                 <div>
-                    <div class="text-[11.5px] text-muted">Vade Kuralı</div>
+                    <div class="text-[11.5px] text-muted">Ödeme ek süresi</div>
                     <div class="text-[13px] font-semibold mt-0.5 tabular-nums">
-                        @if (s.DueDateRuleType == DueDateRuleType.FixedDayOfMonth)
+                        @if (s.PaymentGraceDays == 0)
                         {
-                            <span>Her ayın @s.DueDay</span><span>'i</span>
+                            <span>yok</span>
                         }
                         else
                         {
-                            <span>Dönem başı + @(s.DueDay - 1) gün</span>
+                            <span>@s.PaymentGraceDays gün</span>
                         }
                     </div>
                 </div>
-                @if (canUpdateDueDate && LeaseLifecycle.CanUpdateDueDate(s.Status) && periodAy == 1)
+                @if (canUpdateDueDate && LeaseLifecycle.CanUpdateDueDate(s.Status))
                 {
                     <button class="btn btn-sm btn-secondary" type="button" @@click="showVade = true">Düzenle</button>
                 }
@@ -1272,31 +1265,19 @@
         </form>
     </uni-modal>
 
-    <!-- MODAL: Vade Kuralını Güncelle -->
-    <uni-modal open="showVade" title="Vade Kuralını Güncelle">
+    <!-- MODAL: Ödeme Ek Süresini Güncelle -->
+    <uni-modal open="showVade" title="Ödeme Ek Süresini Güncelle">
         <uni-alert variant="warning" class="mb-4">
-            Vade değişikliği <strong>Bekleniyor / Kısmen Ödendi / Gecikti</strong> durumundaki tahakkukların vadelerini günceller. Tam ödenmiş veya iptal edilmiş tahakkuklara dokunulmaz.
+            Ek süre değişikliği <strong>Bekleniyor / Kısmen Ödendi / Gecikti</strong> durumundaki tahakkukların vadelerini günceller. Tam ödenmiş veya iptal edilmiş tahakkuklara dokunulmaz.
         </uni-alert>
 
         <form method="post" action="/Lease/UpdateDueDate/@s.Id.ToHashId()">
             @Html.AntiForgeryToken()
 
             <div class="form-group">
-                <label class="form-label" for="RuleType">Vade Kuralı <span class="text-danger">*</span></label>
-                <uni-select name="RuleType"
-                            id="RuleType"
-                            items="dueDateRuleOptions"
-                            value="@(((int)s.DueDateRuleType).ToString())"
-                            alpine-model="vadeKuraliTipi" />
-                <div class="text-[11px] text-muted mt-1.5">
-                    <span x-show="vadeKuraliTipi == 1">Her ay vade tarihi seçilen güne denk gelir. 31 gün olmayan aylarda son güne çekilir.</span>
-                    <span x-show="vadeKuraliTipi == 2">Vade her dönemin başlangıcından N gün sonradır (N=1 dönem başıdır).</span>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Vade Günü <span class="text-danger">*</span></label>
-                <input type="number" name="DueDay" class="form-control tabular-nums" x-model.number="vadeGunu" />
+                <label class="form-label" for="PaymentGraceDays">Ödeme ek süresi (gün) <span class="text-danger">*</span></label>
+                <input type="number" id="PaymentGraceDays" name="PaymentGraceDays" min="0" max="30" step="1" class="form-control tabular-nums" x-model.number="odemeEkSuresi" />
+                <div class="text-[11px] text-muted mt-1.5">Borç dönem başında oluşur. Ek süre verirseniz kiracı bu süre boyunca gecikmeye düşmeden ödeyebilir.</div>
             </div>
 
             <div class="form-group">

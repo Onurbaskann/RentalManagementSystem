@@ -82,7 +82,7 @@ public class LeaseDraftApproverEditTests : IDisposable
         var resubmit = await Assert.ThrowsAsync<BusinessException>(() =>
             approverService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
                 lease.Id, [seed.SpaceId], seed.TenantId, Start, End,
-                DueDateRuleType.FixedDayOfMonth, 10, "Revizyonda", _harness.Rates(seed),
+                9, "Revizyonda", _harness.Rates(seed),
                 "Gönder", lease.RowVersion)));
 
         Assert.Equal("Lease.InvalidDraftStatus", update.Code);
@@ -110,8 +110,7 @@ public class LeaseDraftApproverEditTests : IDisposable
             seed.TenantId,
             Start,
             End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             description,
             _harness.Rates(seed),
             lease.RowVersion);

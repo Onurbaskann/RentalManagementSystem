@@ -111,8 +111,7 @@ public class LeaseDraftUpdateVsApprovalConcurrencyTests(DatabaseFixture fixture)
             seed.TenantId,
             ConcurrencyTestHarness.LeaseStart,
             ConcurrencyTestHarness.LeaseEnd,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Eşzamanlılık testi",
             harness.Rates(seed),
             rowVersion));

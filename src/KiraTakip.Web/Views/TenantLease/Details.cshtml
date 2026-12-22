@@ -219,15 +219,15 @@
             </div>
         </div>
         <div class="mt-3 pt-3 border-t border-[var(--color-border)]">
-            <div class="text-[11.5px] text-muted">Vade Kuralı</div>
+            <div class="text-[11.5px] text-muted">Ödeme ek süresi</div>
             <div class="text-[13px] font-semibold mt-0.5 tabular-nums">
-                @if (leaseDetails.DueDateRuleType == DueDateRuleType.FixedDayOfMonth)
+                @if (leaseDetails.PaymentGraceDays == 0)
                 {
-                    <span>Her ayın @leaseDetails.DueDay</span><span>'i</span>
+                    <span>yok</span>
                 }
                 else
                 {
-                    <span>Dönem başı + @(leaseDetails.DueDay - 1) gün</span>
+                    <span>@leaseDetails.PaymentGraceDays gün</span>
                 }
             </div>
         </div>

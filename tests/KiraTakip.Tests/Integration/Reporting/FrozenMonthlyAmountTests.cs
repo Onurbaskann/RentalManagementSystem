@@ -244,7 +244,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         var harness = new LeaseServiceTestHarness(_ctx);
         var seed = await harness.SeedAsync(area: 50);
         var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            [seed.SpaceId], seed.TenantId, Jan, end, DueDateRuleType.FixedDayOfMonth, 10, "Test",
+            [seed.SpaceId], seed.TenantId, Jan, end, 9, "Test",
             harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         await _ctx.SaveChangesAsync();

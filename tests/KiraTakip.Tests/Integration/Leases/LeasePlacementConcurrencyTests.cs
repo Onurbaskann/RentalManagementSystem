@@ -96,8 +96,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
                     seed.TenantId,
                     Start,
                     End,
-                    DueDateRuleType.FixedDayOfMonth,
-                    10,
+                    9,
                     "Kilit testi",
                     harness.Rates(seed))));
             return ex.Code;
@@ -136,8 +135,7 @@ public class LeasePlacementConcurrencyTests : IAsyncLifetime
             seed.SpaceId,
             Start,
             End,
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Grup",
             false,
             [

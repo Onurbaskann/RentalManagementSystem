@@ -37,14 +37,14 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     private static string Text(int length) => new('a', length);
 
     private sealed record Snapshot(
-        LeaseStatus Status, DateTime End, string? Reason, DueDateRuleType Rule, int DueDay, int Logs, int Rates, int Charges);
+        LeaseStatus Status, DateTime End, string? Reason, int GraceDays, int Logs, int Rates, int Charges);
 
     private async Task<Snapshot> SnapshotAsync(int leaseId)
     {
         _ctx.ChangeTracker.Clear();
         var lease = await _ctx.Leases.AsNoTracking().SingleAsync(item => item.Id == leaseId);
         return new Snapshot(
-            lease.Status, lease.EndDate, lease.TerminationReason, lease.DueDateRuleType, lease.DueDay,
+            lease.Status, lease.EndDate, lease.TerminationReason, lease.PaymentGraceDays,
             await _ctx.SozlesmeIslemGecmisleri.CountAsync(log => log.LeaseId == leaseId),
             await _ctx.SozlesmeTarifeler.CountAsync(rate => rate.LeaseId == leaseId),
             await _ctx.Charges.CountAsync(charge => charge.LeaseId == leaseId));
@@ -181,17 +181,17 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public async Task UpdateDueDate_UndefinedRuleType_RejectedWithoutWrite(int ruleType)
+    [InlineData(-1)]
+    [InlineData(31)]
+    public async Task UpdateDueDate_GraceDaysOutOfRange_RejectedWithoutWrite(int graceDays)
     {
         var (seed, lease) = await ActiveLeaseAsync();
 
         await AssertLeaseRejectsAsync(
             lease,
             () => _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(
-                new UpdateLeaseDueDateInput(lease.Id, (DueDateRuleType)ruleType, 5, null)),
-            "Lease.InvalidDueDateRuleType", nameof(UpdateLeaseDueDateInput.RuleType));
+                new UpdateLeaseDueDateInput(lease.Id, graceDays, null)),
+            "Lease.InvalidPaymentGraceDays", nameof(UpdateLeaseDueDateInput.PaymentGraceDays));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
         await AssertLeaseRejectsAsync(
             lease,
             () => _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(new UpdateLeaseDueDateInput(
-                lease.Id, DueDateRuleType.PeriodStartOffset, 5,
+                lease.Id, 4,
                 Text(LeaseInputRules.ActivityDescriptionMaxLength + 1))),
             "LeaseActivityLog.DescriptionTooLong", nameof(UpdateLeaseDueDateInput.Description));
     }
@@ -213,9 +213,9 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
         var (seed, lease) = await ActiveLeaseAsync();
 
         await _harness.CreateService(seed.ReviewerId).UpdateDueDateAsync(new UpdateLeaseDueDateInput(
-            lease.Id, DueDateRuleType.PeriodStartOffset, 5, Text(LeaseInputRules.ActivityDescriptionMaxLength)));
+            lease.Id, 4, Text(LeaseInputRules.ActivityDescriptionMaxLength)));
 
-        Assert.Equal(DueDateRuleType.PeriodStartOffset, (await SnapshotAsync(lease.Id)).Rule);
+        Assert.Equal(4, (await SnapshotAsync(lease.Id)).GraceDays);
     }
 
     [Fact]
@@ -233,20 +233,20 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     private async Task<int> LeaseCountAsync() => await _ctx.Leases.IgnoreQueryFilters().CountAsync();
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public async Task CreateDraft_UndefinedRuleType_RejectedWithoutWrite(int ruleType)
+    [InlineData(-1)]
+    [InlineData(31)]
+    public async Task CreateDraft_GraceDaysOutOfRange_RejectedWithoutWrite(int graceDays)
     {
         var seed = await _harness.SeedAsync();
         var before = await LeaseCountAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-                [seed.SpaceId], seed.TenantId, Start, End, (DueDateRuleType)ruleType, 10, null,
+                [seed.SpaceId], seed.TenantId, Start, End, graceDays, null,
                 _harness.Rates(seed))));
 
-        Assert.Equal("Lease.InvalidDueDateRuleType", exception.Code);
-        Assert.Equal(nameof(CreateLeaseDraftInput.DueDateRuleType), exception.Field);
+        Assert.Equal("Lease.InvalidPaymentGraceDays", exception.Code);
+        Assert.Equal("PaymentGraceDays", exception.Field);
         Assert.Equal(before, await LeaseCountAsync());
     }
 
@@ -260,7 +260,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAnyAsync<BusinessException>(() =>
             _harness.CreateService(sessionUserId).CreateDraftAsync(new CreateLeaseDraftInput(
-                [seed.SpaceId], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, null,
+                [seed.SpaceId], seed.TenantId, Start, End, 9, null,
                 _harness.Rates(seed))));
 
         Assert.Equal(code, exception.Code);
@@ -285,9 +285,9 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
         var operations = new Func<Task>[]
         {
             () => service.CreateGroupAsync(new CreateLeaseGroupInput(
-                seed.SpaceId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, "Grup", false, members)),
+                seed.SpaceId, Start, End, 9, "Grup", false, members)),
             () => service.UpdateGroupAsync(new UpdateLeaseGroupInput(
-                group.Id, version, Start, End, DueDateRuleType.FixedDayOfMonth, 10, "Grup", false, updateMembers)),
+                group.Id, version, Start, End, 9, "Grup", false, updateMembers)),
             () => service.ResubmitGroupAsync(new ResubmitLeaseGroupInput(group.Id, version, null)),
             () => service.DeleteGroupDraftAsync(new DeleteLeaseGroupDraftInput(group.Id, version, "Silinsin")),
             () => service.ApproveGroupAsync(new ApproveLeaseGroupInput(group.Id, version, null)),
@@ -297,7 +297,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
                 group.Id, version, TerminationDate, "Test fesih", null)),
             () => service.RestructureGroupAsync(new RestructureLeaseGroupInput(
                 group.Id, version, TerminationDate, "Test", null,
-                TerminationDate.AddDays(1), new DateTime(2031, 6, 30), DueDateRuleType.FixedDayOfMonth, 10, "Yeni",
+                TerminationDate.AddDays(1), new DateTime(2031, 6, 30), 9, "Yeni",
                 false, members))
         };
 
@@ -318,7 +318,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
         var seed = await _harness.SeedAsync();
 
         var leaseId = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            [seed.SpaceId], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, null,
+            [seed.SpaceId], seed.TenantId, Start, End, 9, null,
             _harness.Rates(seed)));
 
         var history = await _ctx.SozlesmeIncelemeGecmisleri.AsNoTracking()
@@ -341,7 +341,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-                [seed.SpaceId], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, null,
+                [seed.SpaceId], seed.TenantId, Start, End, 9, null,
                 DuplicateRates(seed))));
 
         Assert.Equal("Lease.DuplicateChargeType", exception.Code);
@@ -360,7 +360,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(new UpdateLeaseDraftInput(
-                lease.Id, [seed.SpaceId], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, null,
+                lease.Id, [seed.SpaceId], seed.TenantId, Start, End, 9, null,
                 DuplicateRates(seed), rowVersion)));
 
         Assert.Equal("Lease.DuplicateChargeType", exception.Code);
@@ -369,7 +369,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateDraft_UndefinedRuleType_RejectedAndLeaseUnchanged()
+    public async Task UpdateDraft_GraceDaysOutOfRange_RejectedAndLeaseUnchanged()
     {
         var seed = await _harness.SeedAsync();
         var lease = await _harness.CreateDraftAsync(seed, Start, End);
@@ -379,10 +379,10 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateService(seed.ApplicantId).UpdateDraftAsync(new UpdateLeaseDraftInput(
-                lease.Id, [seed.SpaceId], seed.TenantId, Start, End, (DueDateRuleType)9, 10, null,
+                lease.Id, [seed.SpaceId], seed.TenantId, Start, End, 31, null,
                 _harness.Rates(seed), rowVersion)));
 
-        Assert.Equal("Lease.InvalidDueDateRuleType", exception.Code);
+        Assert.Equal("Lease.InvalidPaymentGraceDays", exception.Code);
         Assert.Equal(before, await SnapshotAsync(lease.Id));
     }
 
@@ -403,9 +403,9 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     private Task<LeaseGroup> CreateGroupAsync(
         LeaseServiceTestHarness.Seed seed,
         IReadOnlyCollection<LeaseGroupMemberInput> members,
-        DueDateRuleType ruleType = DueDateRuleType.FixedDayOfMonth)
+        int graceDays = 9)
         => _harness.CreateGroupService(seed.ApplicantId).CreateGroupAsync(new CreateLeaseGroupInput(
-            seed.SpaceId, Start, End, ruleType, 10, "Grup", false, members));
+            seed.SpaceId, Start, End, graceDays, "Grup", false, members));
 
     [Fact]
     public async Task CreateGroup_DuplicateChargeTypeInMember_RejectedWithoutWrite()
@@ -424,18 +424,18 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public async Task CreateGroup_UndefinedRuleType_RejectedWithoutWrite(int ruleType)
+    [InlineData(-1)]
+    [InlineData(31)]
+    public async Task CreateGroup_GraceDaysOutOfRange_RejectedWithoutWrite(int graceDays)
     {
         var (seed, tenantB) = await SharedSeedAsync();
         var groups = await _ctx.LeaseGroups.CountAsync();
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            CreateGroupAsync(seed, Members(seed, tenantB), (DueDateRuleType)ruleType));
+            CreateGroupAsync(seed, Members(seed, tenantB), graceDays));
 
-        Assert.Equal("Lease.InvalidDueDateRuleType", exception.Code);
-        Assert.Equal("DueDateRuleType", exception.Field);
+        Assert.Equal("Lease.InvalidPaymentGraceDays", exception.Code);
+        Assert.Equal("PaymentGraceDays", exception.Field);
         Assert.Equal(groups, await _ctx.LeaseGroups.CountAsync());
     }
 
@@ -452,7 +452,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
 
         var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
             _harness.CreateGroupService(seed.ApplicantId).UpdateGroupAsync(new UpdateLeaseGroupInput(
-                group.Id, version, Start, End, DueDateRuleType.FixedDayOfMonth, 10, "Grup", false,
+                group.Id, version, Start, End, 9, "Grup", false,
                 [
                     new(existing[0].Id, existing[0].TenantId, 30, DuplicateRates(seed)),
                     new(existing[1].Id, existing[1].TenantId, 30, [new(seed.RentChargeTypeId, 1000, CalculationMethod.Fixed, 20)])
@@ -593,7 +593,7 @@ public sealed class LeaseInputRulesServiceTests : IDisposable
         string reason, string? terminationDescription)
         => _harness.CreateGroupService(seed.ReviewerId).RestructureGroupAsync(new RestructureLeaseGroupInput(
             group.Id, version, TerminationDate, reason, terminationDescription,
-            TerminationDate.AddDays(1), new DateTime(2031, 6, 30), DueDateRuleType.FixedDayOfMonth, 10, "Yeni",
+            TerminationDate.AddDays(1), new DateTime(2031, 6, 30), 9, "Yeni",
             false, Members(seed, tenantB)));
 
     [Fact]

@@ -13,8 +13,7 @@ public class LeaseBillingTermsWebTests
         TenantId = 1,
         StartDate = new DateTime(2030, 1, 1),
         EndDate = new DateTime(2030, 12, 31),
-        DueDateRuleType = DueDateRuleType.FixedDayOfMonth,
-        DueDay = 10
+        PaymentGraceDays = 9
     };
 
     private static bool Rejects(CreateLeaseViewModel model, string field)
@@ -45,17 +44,18 @@ public class LeaseBillingTermsWebTests
     }
 
     [Theory]
-    [InlineData(DueDateRuleType.FixedDayOfMonth, 1, true)]
-    [InlineData(DueDateRuleType.PeriodStartOffset, 5, true)]
-    [InlineData(DueDateRuleType.PeriodStartOffset, 1, false)]
-    public void Validator_PeriodAboveMonthly_RequiresOffsetDayOne(DueDateRuleType rule, int day, bool rejected)
+    [InlineData(BillingPeriod.Quarterly, 0, false)]
+    [InlineData(BillingPeriod.Quarterly, 4, false)]
+    [InlineData(BillingPeriod.Yearly, 30, false)]
+    [InlineData(BillingPeriod.Yearly, 31, true)]
+    [InlineData(BillingPeriod.Monthly, -1, true)]
+    public void Validator_GraceDays_AllowedInEveryPeriodWithinRange(BillingPeriod period, int days, bool rejected)
     {
         var model = Valid();
-        model.BillingPeriod = BillingPeriod.Quarterly;
-        model.DueDateRuleType = rule;
-        model.DueDay = day;
+        model.BillingPeriod = period;
+        model.PaymentGraceDays = days;
 
-        Assert.Equal(rejected, Rejects(model, nameof(model.DueDay)));
+        Assert.Equal(rejected, Rejects(model, nameof(model.PaymentGraceDays)));
     }
 
     [Theory]

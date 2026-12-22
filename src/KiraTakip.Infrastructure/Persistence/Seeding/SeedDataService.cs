@@ -833,7 +833,7 @@ public class SeedDataService(
         // SZL-000001: Ofis 101 - yzCozum (Aktif, Doğrudan Onaylanmış)
         var sozlesme1 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(1), birim101, yzCozum,
             startYearMinus1, startYearMinus1.AddYears(2).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 5,
+            odemeEkSuresiGun: 4,
             notlar: "Yapay Zeka Çözümleri ana ofis kiralama sözleşmesi");
         sozlesme1.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -861,7 +861,7 @@ public class SeedDataService(
         // SZL-000002: Ofis 102 - megaFinans (Aktif, Revizyon Sürecinden Geçmiş)
         var sozlesme2 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(2), birim102, megaFinans,
             startYearMinus1.AddMonths(3), startYearMinus1.AddMonths(24).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 10,
+            odemeEkSuresiGun: 9,
             notlar: "Mega Finans operasyon merkezi sözleşmesi");
         sozlesme2.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -907,7 +907,7 @@ public class SeedDataService(
         // SZL-000003: Ofis 103 - biotech (Aktif, Akademik Firma)
         var sozlesme3 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(3), birim103, biotech,
             startYearMinus1.AddMonths(6), startYearMinus1.AddYears(2).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 15,
+            odemeEkSuresiGun: 14,
             notlar: "BiyoTek Ar-Ge laboratuvar ve ofis sözleşmesi");
         sozlesme3.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -935,7 +935,7 @@ public class SeedDataService(
         // SZL-000004: Ofis 104 - yzCozum (Aktif, Aynı Kiracının 2. Ofisi)
         var sozlesme4 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(4), birim104, yzCozum,
             startYearMinus1.AddMonths(1), startYearMinus1.AddYears(2).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.PeriodStartOffset, vadeGunu: 5,
+            odemeEkSuresiGun: 4,
             notlar: "Yapay Zeka Çözümleri ek çalışma alanı sözleşmesi");
         sozlesme4.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -963,7 +963,7 @@ public class SeedDataService(
         // SZL-000005: Tekno Kafe K01 - agroGida (Aktif, Ticari Kafe Alanı)
         var sozlesme5 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(5), birimKafe, agroGida,
             startYearMinus1.AddMonths(2), startYearMinus1.AddYears(3).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 1,
+            odemeEkSuresiGun: 0,
             notlar: "Tekno Kafe işletme ve kafeterya kiralama sözleşmesi");
         sozlesme5.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -991,7 +991,7 @@ public class SeedDataService(
         // SZL-000006: Açık Otopark - egeLojistik (Aktif, Tekil Taşınmaz Kiralama)
         var sozlesme6 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(6), birimOtopark, egeLojistik,
             startYearMinus1.AddMonths(4), startYearMinus1.AddYears(2).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 5,
+            odemeEkSuresiGun: 4,
             notlar: "Açık otopark alanı filo kiralama sözleşmesi",
             rentedArea: 2500m);
         sozlesme6.ReviewHistory.Add(new LeaseReviewHistory
@@ -1020,7 +1020,7 @@ public class SeedDataService(
         // SZL-000007: B Blok Ofis 201 - egeLojistik (Sona Ermiş / Ended)
         var sozlesme7 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(7), birimB201, egeLojistik,
             startYearMinus1.AddMonths(-12), now.AddMonths(-2), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 10,
+            odemeEkSuresiGun: 9,
             status: LeaseStatus.Ended,
             notlar: "Süre bitimi nedeniyle yenilenmeyerek sona erdi.");
         sozlesme7.ReviewHistory.Add(new LeaseReviewHistory
@@ -1049,7 +1049,7 @@ public class SeedDataService(
         // SZL-000008: B Blok Ofis 202 - megaFinans (Erken Feshedilmiş / Terminated)
         var sozlesme8 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(8), birimB202, megaFinans,
             startYearMinus1, now.AddMonths(6), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 10,
+            odemeEkSuresiGun: 9,
             status: LeaseStatus.Terminated,
             terminationDate: now.AddMonths(-1),
             terminationReason: "Kiracının operasyonel küçülme talebi ve karşılıklı protokol ile erken fesih.",
@@ -1086,7 +1086,7 @@ public class SeedDataService(
         // SZL-000009: B Blok Ofis 203 - agroGida (Aktif, 3 Seviyeli Tarife Düşüşü Örneği)
         var sozlesme9 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(9), birimB203, agroGida,
             now.AddMonths(-3), now.AddMonths(21), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 10,
+            odemeEkSuresiGun: 9,
             notlar: "AgroGıda Ar-Ge ofis sözleşmesi");
         sozlesme9.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -1114,7 +1114,7 @@ public class SeedDataService(
         // SZL-000010: B Blok Ofis 301 - biotech (Revizyon Bekleyen Taslak / RevisionRequested)
         var sozlesme10 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(10), birimB301, biotech,
             now.AddMonths(1), now.AddMonths(13).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 1,
+            odemeEkSuresiGun: 0,
             status: LeaseStatus.RevisionRequested,
             notlar: "B-301 Ar-Ge ofisi kiralama başvurusu");
         sozlesme10.ReviewHistory.Add(new LeaseReviewHistory
@@ -1137,7 +1137,7 @@ public class SeedDataService(
         // SZL-000011: B Blok Ofis 302 - megaFinans (Yönetici Onayı Bekleyen Taslak / Draft)
         var sozlesme11 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(11), birimB302, megaFinans,
             now.AddMonths(2), now.AddMonths(14).AddDays(-1), true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 1,
+            odemeEkSuresiGun: 0,
             status: LeaseStatus.Draft,
             notlar: "B-302 nolu büyük ofis için yeni kiralama başvurusu.");
         sozlesme11.ReviewHistory.Add(new LeaseReviewHistory
@@ -1156,7 +1156,7 @@ public class SeedDataService(
 
         var sozlesme12 = MakeSozlesme(LeaseNumberPolicy.FormatLeaseNo(12), birim105, biotech,
             yakindaBaslangicTarihi, yakindaBitisTarihi, true,
-            vadeKuraliTipi: DueDateRuleType.FixedDayOfMonth, vadeGunu: 5,
+            odemeEkSuresiGun: 4,
             notlar: "BiyoTek Ar-Ge ek ofis kiralama sözleşmesi (Süresi 18 gün sonra dolacak)");
         sozlesme12.ReviewHistory.Add(new LeaseReviewHistory
         {
@@ -2804,8 +2804,7 @@ public class SeedDataService(
     private Lease MakeSozlesme(string leaseNo, Space space, Tenant tenant,
         DateTime baslangic, DateTime bitis,
         bool kdv, decimal kdvOrani = 20, string? notlar = null,
-        DueDateRuleType vadeKuraliTipi = DueDateRuleType.FixedDayOfMonth,
-        int vadeGunu = 1,
+        int odemeEkSuresiGun = 0,
         LeaseStatus status = LeaseStatus.Active,
         DateTime? terminationDate = null,
         string? terminationReason = null,
@@ -2822,8 +2821,7 @@ public class SeedDataService(
             TerminationDate = terminationDate,
             TerminationReason = terminationReason,
             IsKdvApplied = kdv,
-            DueDateRuleType = vadeKuraliTipi,
-            DueDay = vadeGunu
+            PaymentGraceDays = odemeEkSuresiGun
         };
 
     private static async Task<byte[]> GetDummyPdfBytesAsync()

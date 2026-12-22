@@ -36,7 +36,7 @@
                 { key: 'dates', needs: [], need: 'Önce başlangıç ve bitiş tarihini seçin.' },
                 { key: 'space', needs: ['dates'], need: 'Önce paylaşılacak alanı seçin.' },
                 { key: 'members', needs: ['space'], need: 'Önce kiracıları ve paylarını girin.' },
-                { key: 'payment', needs: ['space'], need: 'Önce vade gününü girin.' },
+                { key: 'payment', needs: ['space'], need: 'Önce ödeme ek süresini girin.' },
                 { key: 'notes', needs: [], optional: true }
             ].filter(step => step.key !== 'kind' || window.leaseSpaceSelect().hasKindChoice)),
             stepDone(key) {
@@ -45,21 +45,25 @@
                     case 'dates': return this.pickerRangeValid();
                     case 'space': return this.selectedSpaces.length > 0;
                     case 'members': return this.distinctTenantCount() >= 2 && Math.abs(this.remaining()) < 0.005;
-                    case 'payment': return Number(this.dueDay) > 0;
+                    case 'payment': return this.paymentGraceValid();
                     default: return false;
                 }
             },
             datesText() { return this.pickerRangeValid() ? this.pickerRangeText() : ''; },
             membersText() { return this.distinctTenantCount() >= 2 ? `${this.distinctTenantCount()} kiracı` : ''; },
+            paymentGraceValid() {
+                const raw = String(this.paymentGraceDays).trim();
+                const value = Number(raw);
+                return raw !== '' && Number.isInteger(value) && value >= 0 && value <= 30;
+            },
             paymentText() {
-                const rule = Number(this.dueDateRuleType) === 2 ? `Dönem başı + ${this.dueDay} gün` : `Her ayın ${this.dueDay}. günü`;
-                return Number(this.dueDay) > 0 ? rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
+                const rule = Number(this.paymentGraceDays) > 0 ? `Dönem başı + ${this.paymentGraceDays} gün ek süre` : 'Ek süre yok';
+                return this.paymentGraceValid() ? rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
             },
             get spaceId() { return this.primarySpaceId(); },
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
-            dueDateRuleType: @((int)Model.DueDateRuleType),
-            dueDay: @Model.DueDay,
+            paymentGraceDays: @Model.PaymentGraceDays,
             isRentFree: @(Model.IsRentFree ? "true" : "false"),
             readOnly: false,
             submitting: false,

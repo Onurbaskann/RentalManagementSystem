@@ -103,8 +103,7 @@ public class LeaseApprovalServiceTests : IDisposable
             seed.TenantId,
             lease.StartDate,
             lease.EndDate.AddDays(1),
-            lease.DueDateRuleType,
-            lease.DueDay,
+            lease.PaymentGraceDays,
             "Güncellendi",
             Rates(seed),
             "Revizyon tamamlandı",
@@ -127,8 +126,7 @@ public class LeaseApprovalServiceTests : IDisposable
                 seed.TenantId,
                 lease.StartDate,
                 lease.EndDate,
-                lease.DueDateRuleType,
-                lease.DueDay,
+                lease.PaymentGraceDays,
                 lease.Description,
                 Rates(seed),
                 lease.RowVersion)));
@@ -143,8 +141,7 @@ public class LeaseApprovalServiceTests : IDisposable
             seed.TenantId,
             lease.StartDate,
             lease.EndDate,
-            lease.DueDateRuleType,
-            lease.DueDay,
+            lease.PaymentGraceDays,
             lease.Description,
             Rates(seed),
             null,
@@ -461,8 +458,7 @@ public class LeaseApprovalServiceTests : IDisposable
         await Assert.ThrowsAsync<BusinessException>(() => reviewer.UpdateDueDateAsync(
             new UpdateLeaseDueDateInput(
                 lease.Id,
-                DueDateRuleType.FixedDayOfMonth,
-                15,
+                14,
                 null)));
         await Assert.ThrowsAsync<BusinessException>(() => CreateChargeGenerationService()
             .GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id)));
@@ -822,8 +818,7 @@ public class LeaseApprovalServiceTests : IDisposable
             seed.TenantId,
             startDate ?? new DateTime(2026, 9, 1),
             endDate ?? new DateTime(2026, 10, 31),
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Test başvurusu",
             rates ?? Rates(seed),
             isRentFree))))!;

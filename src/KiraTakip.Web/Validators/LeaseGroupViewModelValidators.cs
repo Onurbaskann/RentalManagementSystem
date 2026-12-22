@@ -20,9 +20,7 @@ public sealed class LeaseGroupFormViewModelValidator : IValidator<LeaseGroupForm
         if (LeaseInputRules.IsStartDateProvided(input.StartDate)
             && !LeaseSchedulePolicy.HasValidDateRange(input.StartDate, input.EndDate))
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
-        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
-            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
-        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
+        LeaseInputValidationRules.AddPaymentGraceDaysErrors(input.PaymentGraceDays, nameof(input.PaymentGraceDays), errors);
 
         for (var index = 0; index < input.Members.Count; index++)
         {
@@ -147,9 +145,7 @@ public sealed class LeaseGroupRestructureViewModelValidator : IValidator<LeaseGr
             input.TerminationDescription, nameof(input.TerminationDescription), errors, "Fesih açıklaması");
         if (input.EndDate <= input.StartDate)
             errors.Add(new ValidationError("Bitiş tarihi başlangıç tarihinden büyük olmalıdır.", nameof(input.EndDate)));
-        LeaseInputValidationRules.AddDueDateRuleTypeErrors(
-            input.DueDateRuleType, nameof(input.DueDateRuleType), errors);
-        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
+        LeaseInputValidationRules.AddPaymentGraceDaysErrors(input.PaymentGraceDays, nameof(input.PaymentGraceDays), errors);
 
         for (var index = 0; index < input.Members.Count; index++)
         {

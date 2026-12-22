@@ -76,8 +76,7 @@ public class LeaseAreaSnapshotTests : IDisposable
             seed.TenantId,
             lease.StartDate,
             lease.EndDate,
-            lease.DueDateRuleType,
-            lease.DueDay,
+            lease.PaymentGraceDays,
             lease.Description,
             _harness.Rates(seed),
             lease.RowVersion));

@@ -255,8 +255,7 @@ public class LeaseOccupancyAcceptanceTests : IDisposable
                 seed.SpaceId,
                 Start,
                 End,
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Grup",
                 false,
                 [

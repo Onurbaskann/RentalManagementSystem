@@ -9,8 +9,7 @@ public class UpdateLeaseDueDateViewModelValidator : IValidator<UpdateLeaseDueDat
     {
         var errors = new List<ValidationError>();
 
-        LeaseInputValidationRules.AddDueDateRuleTypeErrors(input.RuleType, nameof(input.RuleType), errors);
-        LeaseInputValidationRules.AddDueDayErrors(input.DueDay, nameof(input.DueDay), errors);
+        LeaseInputValidationRules.AddPaymentGraceDaysErrors(input.PaymentGraceDays, nameof(input.PaymentGraceDays), errors);
         LeaseInputValidationRules.AddActivityDescriptionErrors(input.Description, nameof(input.Description), errors);
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);

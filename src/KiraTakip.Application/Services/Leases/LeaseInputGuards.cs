@@ -68,11 +68,4 @@ internal static class LeaseInputGuards
             $"Fesih nedeni en fazla {LeaseInputRules.TerminationReasonMaxLength} karakter olabilir.",
             LeaseErrorCodes.TerminationReasonTooLong);
     }
-
-    public static void EnsureDueDateRuleType(DueDateRuleType ruleType, string field = "DueDateRuleType")
-        => Guard.InvalidField(
-            !LeaseInputRules.IsValidDueDateRuleType(ruleType),
-            field,
-            "Geçerli bir vade kuralı seçilmelidir.",
-            LeaseErrorCodes.InvalidDueDateRuleType);
 }

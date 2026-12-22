@@ -462,8 +462,7 @@ public class LeaseGroupLifecycleTests : IDisposable
                 seed.SpaceId,
                 Start,
                 End,
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Paylaşımlı test",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(
@@ -517,8 +516,7 @@ public class LeaseGroupLifecycleTests : IDisposable
                 null,
                 startDate ?? TerminationDate.AddDays(1),
                 new DateTime(2031, 6, 30),
-                DueDateRuleType.FixedDayOfMonth,
-                10,
+                9,
                 "Yeni dağılım",
                 false,
                 shares.Select(share => new LeaseGroupMemberInput(

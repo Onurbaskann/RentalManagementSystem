@@ -15,12 +15,12 @@ public class LeaseSchedulePolicyTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(31, true)]
-    [InlineData(32, false)]
-    public void IsValidDueDay_ShouldAcceptOnlyCalendarDayRange(int dueDay, bool expected)
-        => Assert.Equal(expected, LeaseSchedulePolicy.IsValidDueDay(dueDay));
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public void IsValidPaymentGraceDays_ShouldAcceptZeroToThirty(int graceDays, bool expected)
+        => Assert.Equal(expected, LeaseSchedulePolicy.IsValidPaymentGraceDays(graceDays));
 
     [Fact]
     public void CanExtend_ShouldRequireNewerEndDate()

@@ -148,7 +148,6 @@ public class LeaseApprovalDatabaseTests : IDisposable
         Status = LeaseStatus.Draft,
         StartDate = new DateTime(2026, 9, 1),
         EndDate = new DateTime(2027, 9, 1),
-        DueDay = 1,
         Areas =
         [
             new LeaseArea

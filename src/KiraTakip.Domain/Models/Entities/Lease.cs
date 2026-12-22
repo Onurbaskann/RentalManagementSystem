@@ -25,11 +25,8 @@ public class Lease : BaseEntity
     [Column("BedelsizMi")]
     public bool IsRentFree { get; set; }
 
-    [Column("VadeKuraliTipi")]
-    public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
-
-    [Column("VadeGunu")]
-    public int DueDay { get; set; } = 1;
+    [Column("OdemeEkSuresiGun")]
+    public int PaymentGraceDays { get; set; }
 
     [Column("FaturalamaDonemi")]
     public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;

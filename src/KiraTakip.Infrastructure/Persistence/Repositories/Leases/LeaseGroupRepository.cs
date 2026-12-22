@@ -87,8 +87,7 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
             {
                 lease.StartDate,
                 lease.EndDate,
-                lease.DueDateRuleType,
-                lease.DueDay,
+                lease.PaymentGraceDays,
                 lease.Description,
                 lease.IsRentFree,
                 SnapshotPath = lease.Areas.OrderBy(area => area.Id).Select(area => area.SnapshotPath).FirstOrDefault()
@@ -138,8 +137,7 @@ public class LeaseGroupRepository(ApplicationDbContext ctx)
             SpaceArea = group.SpaceArea,
             StartDate = first?.StartDate ?? default,
             EndDate = first?.EndDate ?? default,
-            DueDateRuleType = first?.DueDateRuleType ?? default,
-            DueDay = first?.DueDay ?? 1,
+            PaymentGraceDays = first?.PaymentGraceDays ?? 0,
             Description = first?.Description,
             IsRentFree = first?.IsRentFree ?? false,
             OwnerUserId = group.CreatedBy,

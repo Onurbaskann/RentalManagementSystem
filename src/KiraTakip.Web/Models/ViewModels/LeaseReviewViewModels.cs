@@ -11,8 +11,7 @@ public interface ILeaseFormViewModel
     int TenantId { get; set; }
     DateTime StartDate { get; set; }
     DateTime EndDate { get; set; }
-    DueDateRuleType DueDateRuleType { get; set; }
-    int DueDay { get; set; }
+    int PaymentGraceDays { get; set; }
     string? Description { get; set; }
     bool IsRentFree { get; set; }
     BillingPeriod BillingPeriod { get; set; }
@@ -54,8 +53,7 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     public IReadOnlyList<LeaseDraftAreaDto> Areas { get; set; } = [];
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-    public DueDateRuleType DueDateRuleType { get; set; }
-    public int DueDay { get; set; }
+    public int PaymentGraceDays { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
     public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
@@ -93,8 +91,7 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
         TenantId = posted.TenantId;
         StartDate = posted.StartDate;
         EndDate = posted.EndDate;
-        DueDateRuleType = posted.DueDateRuleType;
-        DueDay = posted.DueDay;
+        PaymentGraceDays = posted.PaymentGraceDays;
         Description = posted.Description;
         IsRentFree = posted.IsRentFree;
         BillingPeriod = posted.BillingPeriod;

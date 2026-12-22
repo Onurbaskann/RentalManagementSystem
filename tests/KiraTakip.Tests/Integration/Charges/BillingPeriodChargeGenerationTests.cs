@@ -66,7 +66,7 @@ public sealed class BillingPeriodChargeGenerationTests : IDisposable
         var seed = await harness.SeedAsync(area: 50);
         int[] spaceIds = twoAreas ? [seed.SpaceId, (await harness.AddSpaceAsync(seed, 80)).Id] : [seed.SpaceId];
         var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            spaceIds, seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10, "Dönem testi",
+            spaceIds, seed.TenantId, Start, End, 9, "Dönem testi",
             harness.Rates(seed))));
         lease.Status = LeaseStatus.Active;
         lease.BillingPeriod = BillingPeriod.Quarterly;

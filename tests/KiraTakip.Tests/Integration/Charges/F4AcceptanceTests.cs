@@ -401,7 +401,7 @@ public sealed class F4AcceptanceTests(DatabaseFixture fixture) : ScopeTestBase(f
     private async Task<Lease> DraftAsync(LeaseServiceTestHarness harness, LeaseServiceTestHarness.Seed seed, Blocks blocks)
     {
         var lease = await harness.LoadLeaseAsync(await harness.CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
-            [blocks.Ofis102.Id, blocks.Depo5.Id], seed.TenantId, Start, End, DueDateRuleType.FixedDayOfMonth, 10,
+            [blocks.Ofis102.Id, blocks.Depo5.Id], seed.TenantId, Start, End, 9,
             "F4 kabul testi", harness.Rates(seed))));
         lease.CreatedBy = seed.ApplicantId;
         await Ctx.SaveChangesAsync();

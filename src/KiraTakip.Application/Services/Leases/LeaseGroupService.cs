@@ -49,8 +49,7 @@ public class LeaseGroupService(
             input.SpaceId,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.IsRentFree,
             input.Members,
             existingLeaseIds: new HashSet<int>());
@@ -87,8 +86,7 @@ public class LeaseGroupService(
                 member,
                 input.StartDate,
                 input.EndDate,
-                input.DueDateRuleType,
-                input.DueDay,
+                input.PaymentGraceDays,
                 input.Description,
                 input.IsRentFree,
                 actorUserId,
@@ -115,8 +113,7 @@ public class LeaseGroupService(
             group.SpaceId,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.IsRentFree,
             input.Members,
             existingIds);
@@ -160,8 +157,7 @@ public class LeaseGroupService(
                     member,
                     input.StartDate,
                     input.EndDate,
-                    input.DueDateRuleType,
-                    input.DueDay,
+                    input.PaymentGraceDays,
                     input.Description,
                     input.IsRentFree,
                     actorUserId,
@@ -174,8 +170,7 @@ public class LeaseGroupService(
             lease.TenantId = member.TenantId;
             lease.StartDate = input.StartDate;
             lease.EndDate = input.EndDate;
-            lease.DueDateRuleType = input.DueDateRuleType;
-            lease.DueDay = input.DueDay;
+            lease.PaymentGraceDays = input.PaymentGraceDays;
             lease.Description = input.Description;
             lease.IsRentFree = input.IsRentFree;
             await leaseRepository.ReplaceLeaseAreasAsync(lease.Id, [(space, member.Area)]);
@@ -486,8 +481,7 @@ public class LeaseGroupService(
             oldGroup.SpaceId,
             input.StartDate,
             input.EndDate,
-            input.DueDateRuleType,
-            input.DueDay,
+            input.PaymentGraceDays,
             input.Description,
             input.IsRentFree,
             input.Members,
@@ -497,8 +491,7 @@ public class LeaseGroupService(
             createInput.SpaceId,
             createInput.StartDate,
             createInput.EndDate,
-            createInput.DueDateRuleType,
-            createInput.DueDay,
+            createInput.PaymentGraceDays,
             createInput.IsRentFree,
             createInput.Members,
             existingLeaseIds: new HashSet<int>());
@@ -628,13 +621,11 @@ public class LeaseGroupService(
         int spaceId,
         DateTime startDate,
         DateTime endDate,
-        DueDateRuleType dueDateRuleType,
-        int dueDay,
+        int paymentGraceDays,
         bool isRentFree,
         IReadOnlyCollection<LeaseGroupMemberInput> members,
         IReadOnlySet<int> existingLeaseIds)
     {
-        LeaseInputGuards.EnsureDueDateRuleType(dueDateRuleType);
         var space = Guard.NotFound(
             await leaseRepository.GetSpaceContextAsync(spaceId),
             "Seçilen alan bulunamadı.",
@@ -693,7 +684,7 @@ public class LeaseGroupService(
                 member.TenantId,
                 startDate,
                 endDate,
-                dueDay,
+                paymentGraceDays,
                 member.RateOverrides,
                 isRentFree,
                 member.Area,
@@ -708,8 +699,7 @@ public class LeaseGroupService(
         LeaseGroupMemberInput member,
         DateTime startDate,
         DateTime endDate,
-        DueDateRuleType dueDateRuleType,
-        int dueDay,
+        int paymentGraceDays,
         string? description,
         bool isRentFree,
         string actorUserId,
@@ -731,8 +721,7 @@ public class LeaseGroupService(
             EndDate = endDate,
             Description = description,
             Status = LeaseStatus.Draft,
-            DueDateRuleType = dueDateRuleType,
-            DueDay = dueDay,
+            PaymentGraceDays = paymentGraceDays,
             IsRentFree = isRentFree,
             BillingPeriod = BillingPeriod.Monthly,
             CreatedBy = actorUserId

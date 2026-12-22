@@ -203,8 +203,7 @@ public partial class LeaseController(
                 viewModel.TenantId,
                 viewModel.StartDate,
                 viewModel.EndDate,
-                viewModel.DueDateRuleType,
-                viewModel.DueDay,
+                viewModel.PaymentGraceDays,
                 viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree),
                 viewModel.IsRentFree,
@@ -255,8 +254,7 @@ public partial class LeaseController(
             TenantId = draft.TenantId,
             StartDate = draft.StartDate,
             EndDate = draft.EndDate,
-            DueDateRuleType = draft.DueDateRuleType,
-            DueDay = draft.DueDay,
+            PaymentGraceDays = draft.PaymentGraceDays,
             Description = draft.Description,
             IsRentFree = draft.IsRentFree,
             BillingPeriod = draft.BillingPeriod,
@@ -315,8 +313,8 @@ public partial class LeaseController(
         {
             await leaseService.UpdateDraftAsync(new UpdateLeaseDraftInput(
                 viewModel.LeaseId, viewModel.SpaceIds, viewModel.TenantId,
-                viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
-                viewModel.DueDay, viewModel.Description,
+                viewModel.StartDate, viewModel.EndDate,
+                viewModel.PaymentGraceDays, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), viewModel.RowVersion,
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
@@ -341,8 +339,8 @@ public partial class LeaseController(
         {
             await leaseService.ResubmitRevisionAsync(new ResubmitLeaseRevisionInput(
                 viewModel.LeaseId, viewModel.SpaceIds, viewModel.TenantId,
-                viewModel.StartDate, viewModel.EndDate, viewModel.DueDateRuleType,
-                viewModel.DueDay, viewModel.Description,
+                viewModel.StartDate, viewModel.EndDate,
+                viewModel.PaymentGraceDays, viewModel.Description,
                 BuildRateOverrideInputs(viewModel.LeaseLineItems, viewModel.IsRentFree), null, viewModel.RowVersion,
                 viewModel.IsRentFree,
                 viewModel.ShownPreAllocationIds, viewModel.ConfirmPreAllocationRemoval,
@@ -532,8 +530,7 @@ public partial class LeaseController(
 
         await leaseService.UpdateDueDateAsync(new UpdateLeaseDueDateInput(
             id,
-            viewModel.RuleType,
-            viewModel.DueDay,
+            viewModel.PaymentGraceDays,
             viewModel.Description?.Trim()));
 
         return RedirectToAction(nameof(Details), new { id });

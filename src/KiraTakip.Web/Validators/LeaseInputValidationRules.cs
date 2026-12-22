@@ -45,23 +45,14 @@ internal static class LeaseInputValidationRules
                 $"Fesih nedeni en fazla {LeaseInputRules.TerminationReasonMaxLength} karakter olabilir.", field));
     }
 
-    public static void AddDueDateRuleTypeErrors(
-        DueDateRuleType ruleType, string field, ICollection<ValidationError> errors)
+    public static void AddPaymentGraceDaysErrors(int graceDays, string field, ICollection<ValidationError> errors)
     {
-        if (!LeaseInputRules.IsValidDueDateRuleType(ruleType))
-            errors.Add(new ValidationError("Geçerli bir vade kuralı seçilmelidir.", field));
-    }
-
-    public static void AddDueDayErrors(int dueDay, string field, ICollection<ValidationError> errors)
-    {
-        if (!LeaseInputRules.IsValidDueDay(dueDay))
-            errors.Add(new ValidationError("Vade günü 1-31 arasında olmalıdır.", field));
+        if (!LeaseInputRules.IsValidPaymentGraceDays(graceDays))
+            errors.Add(new ValidationError("Ödeme ek süresi 0-30 gün arasında olmalıdır.", field));
     }
 
     public static void AddBillingTermsErrors(
         BillingPeriod period,
-        DueDateRuleType ruleType,
-        int dueDay,
         bool isTufeIncreaseEnabled,
         DateTime startDate,
         DateTime endDate,
@@ -73,9 +64,6 @@ internal static class LeaseInputValidationRules
             errors.Add(new ValidationError("Geçerli bir faturalama dönemi seçilmelidir.", field));
             return;
         }
-        if (!LeaseInputRules.IsDueDateRuleAllowedForPeriod(period, ruleType, dueDay))
-            errors.Add(new ValidationError(
-                "3 veya 12 aylık faturalamada vade, dönem başı ve gün 1 olmalıdır.", nameof(ILeaseFormViewModel.DueDay)));
         if (isTufeIncreaseEnabled && !LeaseInputRules.IsTufeIncreaseAllowed(startDate, endDate))
             errors.Add(new ValidationError(
                 "TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.", nameof(ILeaseFormViewModel.IsTufeIncreaseEnabled)));

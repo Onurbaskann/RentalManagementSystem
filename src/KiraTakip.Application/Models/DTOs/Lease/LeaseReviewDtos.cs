@@ -31,8 +31,7 @@ public sealed class LeaseDraftEditDto
     public IReadOnlyList<LeaseDraftAreaDto> Areas { get; init; } = [];
     public DateTime StartDate { get; init; }
     public DateTime EndDate { get; init; }
-    public DueDateRuleType DueDateRuleType { get; init; }
-    public int DueDay { get; init; }
+    public int PaymentGraceDays { get; init; }
     public string? Description { get; init; }
     public bool IsRentFree { get; init; }
     public BillingPeriod BillingPeriod { get; init; } = BillingPeriod.Monthly;
@@ -69,8 +68,7 @@ public sealed record CreateLeaseDraftInput(
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     bool IsRentFree = false,
@@ -90,8 +88,7 @@ public sealed record UpdateLeaseDraftInput(
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     byte[] ExpectedRowVersion,
@@ -109,8 +106,7 @@ public sealed record ResubmitLeaseRevisionInput(
     int TenantId,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     IReadOnlyCollection<LeaseRateOverrideInput> RateOverrides,
     string? Explanation,

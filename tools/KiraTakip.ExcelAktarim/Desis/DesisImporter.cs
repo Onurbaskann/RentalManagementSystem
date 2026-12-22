@@ -715,7 +715,7 @@ public sealed class DesisImporter
         var documents = LoadDocuments(lease, attempt);
         var leaseService = _sp.GetRequiredService<ILeaseService>();
         var leaseId = await leaseService.CreateDraftAsync(new CreateLeaseDraftInput(
-            spaceIds, tenantId, lease.StartDate, lease.EndDate, lease.DueDateRuleType, lease.DueDay, lease.Description,
+            spaceIds, tenantId, lease.StartDate, lease.EndDate, lease.PaymentGraceDays, lease.Description,
             overrides, IsRentFree: false, ShownPreAllocationIds: null, ConfirmPreAllocationRemoval: false,
             Documents: documents.Take(1).ToList(), BilledAreas: null, BillingPeriod: lease.BillingPeriod,
             IsTufeIncreaseEnabled: lease.IsTufeIncreaseEnabled, PerformanceBondAmount: lease.PerformanceBondAmount));

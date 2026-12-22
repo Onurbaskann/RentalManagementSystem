@@ -17,8 +17,7 @@ public class CreateLeaseViewModel : ILeaseFormViewModel
     public int? SourceTenantId { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-    public DueDateRuleType DueDateRuleType { get; set; } = DueDateRuleType.FixedDayOfMonth;
-    public int DueDay { get; set; } = 1;
+    public int PaymentGraceDays { get; set; }
     public string? Description { get; set; }
     public bool IsRentFree { get; set; }
     public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;

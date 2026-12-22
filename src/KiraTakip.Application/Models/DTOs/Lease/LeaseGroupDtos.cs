@@ -22,8 +22,7 @@ public sealed record CreateLeaseGroupInput(
     int SpaceId,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
@@ -35,8 +34,7 @@ public sealed record UpdateLeaseGroupInput(
     byte[] ExpectedRowVersion,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
@@ -93,8 +91,7 @@ public sealed record RestructureLeaseGroupInput(
     string? TerminationDescription,
     DateTime StartDate,
     DateTime EndDate,
-    DueDateRuleType DueDateRuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description,
     bool IsRentFree,
     IReadOnlyCollection<LeaseGroupMemberInput> Members,
@@ -130,8 +127,7 @@ public sealed class LeaseGroupDetailDto
     public decimal SpaceArea { get; init; }
     public DateTime StartDate { get; init; }
     public DateTime EndDate { get; init; }
-    public DueDateRuleType DueDateRuleType { get; init; }
-    public int DueDay { get; init; }
+    public int PaymentGraceDays { get; init; }
     public string? Description { get; init; }
     public bool IsRentFree { get; init; }
     public string OwnerUserId { get; init; } = string.Empty;

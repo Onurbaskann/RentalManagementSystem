@@ -854,7 +854,6 @@ public class ReservationArchitectureTests : IDisposable
             Status = LeaseStatus.Active,
             StartDate = new DateTime(2025, 1, 1),
             EndDate = new DateTime(2030, 1, 1),
-            DueDay = 1,
             Areas =
             [
                 new LeaseArea

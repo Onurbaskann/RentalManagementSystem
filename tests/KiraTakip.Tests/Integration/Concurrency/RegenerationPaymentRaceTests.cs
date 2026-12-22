@@ -48,7 +48,7 @@ public sealed class RegenerationPaymentRaceTests(DatabaseFixture fixture)
                         setup, leaseHarness.CreateService(seed.ApplicantId))
                     .CreateDraftAsync(new CreateLeaseDraftInput(
                         [seed.SpaceId], seed.TenantId, Start, new DateTime(2030, 3, 31),
-                        DueDateRuleType.FixedDayOfMonth, 10, "Yarış testi",
+                        9, "Yarış testi",
                         leaseHarness.Rates(seed)));
                 await setup.Leases.Where(item => item.Id == leaseId)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, LeaseStatus.Active));

@@ -17,11 +17,6 @@
         new("3", "3 Aylık"),
         new("12", "Yıllık")
     };
-    var dueDateRuleOptions = new List<UniOption>
-    {
-        new("1", "Sabit Ay Günü (ayın N'i)"),
-        new("2", "Dönem Başı + N Gün")
-    };
     ViewDataDictionary Step(int number, string key, string title, string? hint = null, string? summary = null) =>
         new(ViewData) { ["Number"] = (number + offset).ToString(), ["StepKey"] = key, ["StepTitle"] = title, ["Hint"] = hint, ["SummaryExpr"] = summary };
 }
@@ -110,7 +105,7 @@
 
 <div class="card mt-6 transition-opacity" id="step-payment" :class="stepLocked('payment') ? 'step-locked' : ''">
     @await Html.PartialAsync("_LeaseStepHeader", null, Step(4, "payment", "Ödeme koşulları",
-        "Kiranın her ay hangi gün ödeneceğini belirleyin.", "paymentText()"))
+        "Borç dönem başında oluşur; isterseniz ödeme için ek süre tanımlayın.", "paymentText()"))
     <div x-effect="$el.inert = stepLocked('payment')">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
             <div class="form-group mb-0">
@@ -133,26 +128,14 @@
                 <span asp-validation-for="PerformanceBondAmount" class="form-error"></span>
             </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 transition-opacity" :class="Number(billingPeriod) > 1 ? 'opacity-60' : ''" x-effect="$el.inert = Number(billingPeriod) > 1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div class="form-group mb-0">
-                <label class="form-label" for="DueDateRuleType">Vade Kuralı<span x-show="Number(billingPeriod) > 1" x-cloak><svg class="inline-block align-[-2px] ml-1" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span></label>
-                <uni-select name="DueDateRuleType"
-                            id="DueDateRuleType"
-                            items="dueDateRuleOptions"
-                            value="@(((int)Model.DueDateRuleType).ToString())"
-                            alpine-model="dueDateRuleType"
-                            disabled="@readOnly" />
-            </div>
-            <div class="form-group mb-0">
-                <label class="form-label" for="DueDay">Vade Günü <span class="text-danger">*</span><span x-show="Number(billingPeriod) > 1" x-cloak><svg class="inline-block align-[-2px] ml-1" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span></label>
-                <input asp-for="DueDay" type="number" class="form-control tabular-nums" x-model.number="dueDay" disabled="@readOnly" :readonly="Number(billingPeriod) > 1" :class="Number(billingPeriod) > 1 ? 'bg-slate-100 cursor-not-allowed' : ''" />
-                <span asp-validation-for="DueDay" class="form-error"></span>
+                <label class="form-label" for="PaymentGraceDays">Ödeme ek süresi (gün) <span class="text-danger">*</span></label>
+                <input asp-for="PaymentGraceDays" type="number" min="0" max="30" step="1" class="form-control tabular-nums" x-model.number="paymentGraceDays" disabled="@readOnly" />
+                <span asp-validation-for="PaymentGraceDays" class="form-error"></span>
+                <p class="text-xs text-slate-700 mt-1">Borç dönem başında oluşur. Ek süre verirseniz kiracı bu süre boyunca gecikmeye düşmeden ödeyebilir.</p>
             </div>
         </div>
-        <p class="flex items-start gap-2 text-xs text-slate-700 mt-2 rounded-md bg-slate-50 border border-[var(--color-border)] p-2" x-show="Number(billingPeriod) > 1" x-cloak>
-            <svg class="shrink-0 mt-[1px]" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-            <span>3 aylık/yıllık dönemlerde vade, her dönemin ilk günüdür (sözleşme başlangıç günü). Aylık seçerseniz vade gününü kendiniz belirlersiniz.</span>
-        </p>
         <label class="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 mt-4"
                :class="tufeAllowed() ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'"
                :title="tufeAllowed() ? '' : tufeHint">

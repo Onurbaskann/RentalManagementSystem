@@ -16,8 +16,7 @@ public class LeaseValidatorParityTests
             SpaceId = 1,
             StartDate = default,
             EndDate = new DateTime(2027, 2, 15),
-            DueDay = 10,
-            DueDateRuleType = DueDateRuleType.FixedDayOfMonth,
+            PaymentGraceDays = 9,
             Members = [new() { TenantId = 1, Area = 30 }, new() { TenantId = 2, Area = 30 }]
         };
 
@@ -107,7 +106,7 @@ public class LeaseValidatorParityTests
         {
             GroupId = 1, RowVersion = [1], TerminationDate = new DateTime(2026, 6, 1), TerminationReason = reason!,
             StartDate = new DateTime(2026, 6, 2), EndDate = new DateTime(2027, 6, 2),
-            DueDateRuleType = DueDateRuleType.FixedDayOfMonth, DueDay = 5
+            PaymentGraceDays = 4
         };
         Assert.Equal(!valid, Rejects(new TerminateLeaseViewModelValidator(), lease, nameof(lease.TerminationReason)));
         Assert.Equal(!valid, Rejects(new TerminateLeaseGroupViewModelValidator(), group, nameof(group.TerminationReason)));
@@ -131,47 +130,34 @@ public class LeaseValidatorParityTests
             GroupId = 1, RowVersion = [1], TerminationDate = new DateTime(2026, 6, 1), TerminationReason = "x",
             TerminationDescription = new string('a', LeaseInputRules.ActivityDescriptionMaxLength + 1),
             StartDate = new DateTime(2026, 6, 2), EndDate = new DateTime(2027, 6, 2),
-            DueDateRuleType = DueDateRuleType.FixedDayOfMonth, DueDay = 5
+            PaymentGraceDays = 4
         };
         Assert.True(Rejects(new LeaseGroupRestructureViewModelValidator(), restructure, nameof(restructure.TerminationDescription)));
     }
 
     [Theory]
+    [InlineData(-1)]
     [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void DueDateRuleType_MatchesRulesInEveryForm(int value)
-    {
-        var ruleType = (DueDateRuleType)value;
-        var expectedReject = !LeaseInputRules.IsValidDueDateRuleType(ruleType);
-
-        var update = new UpdateLeaseDueDateViewModel { RuleType = ruleType, DueDay = 5 };
-        Assert.Equal(expectedReject, Rejects(new UpdateLeaseDueDateViewModelValidator(), update, nameof(update.RuleType)));
-
-        var draft = new LeaseDraftViewModel { LeaseId = 1, RowVersion = [1], DueDateRuleType = ruleType, DueDay = 5 };
-        Assert.Equal(expectedReject, Rejects(new LeaseDraftViewModelValidator(), draft, nameof(draft.DueDateRuleType)));
-
-        var create = new CreateLeaseViewModel { DueDateRuleType = ruleType, DueDay = 5 };
-        Assert.Equal(expectedReject, Rejects(new CreateLeaseViewModelValidator(), create, nameof(create.DueDateRuleType)));
-
-        var group = new LeaseGroupFormViewModel { DueDateRuleType = ruleType, DueDay = 5 };
-        Assert.Equal(expectedReject, Rejects(new LeaseGroupFormViewModelValidator(), group, nameof(group.DueDateRuleType)));
-
-        var restructure = new LeaseGroupRestructureViewModel { DueDateRuleType = ruleType, DueDay = 5 };
-        Assert.Equal(expectedReject, Rejects(new LeaseGroupRestructureViewModelValidator(), restructure, nameof(restructure.DueDateRuleType)));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
+    [InlineData(30)]
     [InlineData(31)]
-    [InlineData(32)]
-    public void DueDay_MatchesRules(int dueDay)
+    public void PaymentGraceDays_MatchesRulesInEveryForm(int days)
     {
-        var update = new UpdateLeaseDueDateViewModel { RuleType = DueDateRuleType.PeriodStartOffset, DueDay = dueDay };
-        Assert.Equal(!LeaseInputRules.IsValidDueDay(dueDay),
-            Rejects(new UpdateLeaseDueDateViewModelValidator(), update, nameof(update.DueDay)));
+        var expectedReject = !LeaseInputRules.IsValidPaymentGraceDays(days);
+
+        var update = new UpdateLeaseDueDateViewModel { PaymentGraceDays = days };
+        Assert.Equal(expectedReject, Rejects(new UpdateLeaseDueDateViewModelValidator(), update, nameof(update.PaymentGraceDays)));
+
+        var draft = new LeaseDraftViewModel { LeaseId = 1, RowVersion = [1], PaymentGraceDays = days };
+        Assert.Equal(expectedReject, Rejects(new LeaseDraftViewModelValidator(), draft, nameof(draft.PaymentGraceDays)));
+
+        var create = new CreateLeaseViewModel { PaymentGraceDays = days };
+        Assert.Equal(expectedReject, Rejects(new CreateLeaseViewModelValidator(), create, nameof(create.PaymentGraceDays)));
+
+        var group = new LeaseGroupFormViewModel { PaymentGraceDays = days };
+        Assert.Equal(expectedReject, Rejects(new LeaseGroupFormViewModelValidator(), group, nameof(group.PaymentGraceDays)));
+
+        var restructure = new LeaseGroupRestructureViewModel { PaymentGraceDays = days };
+        Assert.Equal(expectedReject, Rejects(new LeaseGroupRestructureViewModelValidator(), restructure, nameof(restructure.PaymentGraceDays)));
     }
 
     [Fact]
@@ -179,7 +165,7 @@ public class LeaseValidatorParityTests
     {
         var model = new UpdateLeaseDueDateViewModel
         {
-            RuleType = DueDateRuleType.FixedDayOfMonth, DueDay = 5,
+            PaymentGraceDays = 4,
             Description = new string('a', LeaseInputRules.ActivityDescriptionMaxLength + 1)
         };
         Assert.True(Rejects(new UpdateLeaseDueDateViewModelValidator(), model, nameof(model.Description)));

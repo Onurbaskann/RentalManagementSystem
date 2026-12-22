@@ -27,7 +27,7 @@
                 { key: 'tenant', needs: [], need: 'Önce kiracıyı seçin.' },
                 { key: 'dates', needs: ['tenant'], need: 'Önce başlangıç ve bitiş tarihini seçin.' },
                 { key: 'space', needs: ['tenant', 'dates'], need: 'Önce kiralanacak alanı seçin.' },
-                { key: 'payment', needs: ['space'], need: 'Önce vade gününü girin.' },
+                { key: 'payment', needs: ['space'], need: 'Önce ödeme ek süresini girin.' },
                 { key: 'rate', needs: ['tenant', 'dates', 'space'] },
                 { key: 'notes', needs: [], optional: true }
             ].filter(step => step.key !== 'kind' || window.leaseSpaceSelect().hasKindChoice)),
@@ -38,7 +38,7 @@
                     case 'tenant': return Number(this.tenantId) > 0;
                     case 'dates': return this.pickerRangeValid();
                     case 'space': return this.selectedSpaces.length > 0;
-                    case 'payment': return Number(this.dueDay) > 0;
+                    case 'payment': return this.paymentGraceValid();
                     case 'rate': return this.lineItems.length > 0;
                     case 'notes': return false;
                     default: return false;
@@ -52,23 +52,26 @@
                 const text = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(limit.getDate()).padStart(2, '0')}`;
                 return this.endDate.substring(0, 10) > text;
             },
+            paymentGraceValid() {
+                const raw = String(this.paymentGraceDays).trim();
+                const value = Number(raw);
+                return raw !== '' && Number.isInteger(value) && value >= 0 && value <= 30;
+            },
             tenantName() { return this.tenantNames[String(this.tenantId)] || ''; },
             datesText() { return this.pickerRangeValid() ? this.pickerRangeText() : ''; },
             paymentText() {
                 const period = Number(this.billingPeriod) > 1 ? `${this.billingPeriod} aylık · ` : '';
-                const rule = Number(this.dueDateRuleType) === 2 ? `Dönem başı + ${this.dueDay} gün` : `Her ayın ${this.dueDay}. günü`;
-                return Number(this.dueDay) > 0 ? period + rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
+                const rule = Number(this.paymentGraceDays) > 0 ? `Dönem başı + ${this.paymentGraceDays} gün ek süre` : 'Ek süre yok';
+                return this.paymentGraceValid() ? period + rule + (this.isRentFree ? ' · Bedelsiz' : '') : '';
             },
             rateText() { return this.lineItems.length ? `${this.lineItems.length} tarife kalemi` : ''; },
             tenantId: @(Model.TenantId > 0 ? Model.TenantId : "null"),
             startDate: '@Model.StartDate.ToString("yyyy-MM-dd")',
             endDate: '@Model.EndDate.ToString("yyyy-MM-dd")',
             endDateManuallyChanged: false,
-            dueDateRuleType: @((int)Model.DueDateRuleType),
-            dueDay: @Model.DueDay,
+            paymentGraceDays: @Model.PaymentGraceDays,
             isRentFree: @(Model.IsRentFree ? "true" : "false"),
             billingPeriod: @((int)Model.BillingPeriod),
-            monthlyDue: null,
             isTufeIncreaseEnabled: @(Model.IsTufeIncreaseEnabled ? "true" : "false"),
             tufeHint: 'TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.',
             leaseId: @(leaseId?.ToString() ?? "null"),
@@ -108,18 +111,6 @@
                 }
             },
             init() {
-                this.$watch('billingPeriod', (value, previous) => {
-                    if (this.readOnly) return;
-                    if (Number(value) > 1) {
-                        if (Number(previous) <= 1) this.monthlyDue = { rule: this.dueDateRuleType, day: this.dueDay };
-                        this.dueDateRuleType = 2;
-                        this.dueDay = 1;
-                    } else if (this.monthlyDue) {
-                        this.dueDateRuleType = this.monthlyDue.rule;
-                        this.dueDay = this.monthlyDue.day;
-                        this.monthlyDue = null;
-                    }
-                });
                 const syncTufe = () => { if (!this.readOnly && !this.tufeAllowed()) this.isTufeIncreaseEnabled = false; };
                 this.$watch('startDate', syncTufe);
                 this.$watch('endDate', syncTufe);

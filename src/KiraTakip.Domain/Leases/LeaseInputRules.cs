@@ -42,20 +42,13 @@ public static class LeaseInputRules
     public static bool IsTerminationReasonWithinLimit(string? reason)
         => FieldRules.IsWithinMaxLength(reason, TerminationReasonMaxLength);
 
-    public static bool IsValidDueDateRuleType(DueDateRuleType ruleType)
-        => FieldRules.IsDefinedEnum(ruleType);
-
     public static bool IsValidBillingPeriod(BillingPeriod period)
         => period is BillingPeriod.Monthly or BillingPeriod.Quarterly or BillingPeriod.Yearly;
-
-    public static bool IsDueDateRuleAllowedForPeriod(BillingPeriod period, DueDateRuleType ruleType, int dueDay)
-        => period == BillingPeriod.Monthly
-            || (ruleType == DueDateRuleType.PeriodStartOffset && dueDay == 1);
 
     public static bool IsTufeIncreaseAllowed(DateTime startDate, DateTime endDate)
         => endDate.Date > startDate.Date.AddYears(1).AddDays(-1);
 
-    public static bool IsValidDueDay(int dueDay) => LeaseSchedulePolicy.IsValidDueDay(dueDay);
+    public static bool IsValidPaymentGraceDays(int graceDays) => LeaseSchedulePolicy.IsValidPaymentGraceDays(graceDays);
 
     public static bool IsStartDateProvided(DateTime startDate) => FieldRules.IsDateProvided(startDate);
 

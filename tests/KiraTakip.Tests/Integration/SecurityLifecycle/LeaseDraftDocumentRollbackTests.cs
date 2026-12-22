@@ -91,8 +91,7 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
             seed.TenantId,
             new DateTime(2026, 1, 1),
             new DateTime(2026, 12, 31),
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Belge hatası testi",
             harness.Rates(seed),
             Documents:
@@ -138,8 +137,7 @@ public class LeaseDraftDocumentRollbackTests : IAsyncLifetime
             seed.TenantId,
             new DateTime(2026, 1, 1),
             new DateTime(2026, 12, 31),
-            DueDateRuleType.FixedDayOfMonth,
-            10,
+            9,
             "Belge türü testi",
             harness.Rates(seed),
             Documents:

@@ -364,7 +364,6 @@ public class LeaseApprovalRepositoryTests : IDisposable
             Status = status,
             StartDate = new DateTime(2026, 1, 1),
             EndDate = new DateTime(2027, 1, 1),
-            DueDay = 1,
             CreatedBy = createdBy
         };
 

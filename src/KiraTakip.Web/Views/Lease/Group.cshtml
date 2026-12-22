@@ -68,7 +68,7 @@
 
     <div class="mb-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs tabular-nums">
         <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Süre</span><strong>@group.StartDate.ToString("dd.MM.yyyy") – @group.EndDate.ToString("dd.MM.yyyy")</strong></div>
-        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Vade</span><strong>@(group.DueDateRuleType == DueDateRuleType.FixedDayOfMonth ? $"Ayın {group.DueDay}. günü" : $"Dönem başı + {group.DueDay} gün")</strong></div>
+        <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Ödeme ek süresi</span><strong>@(group.PaymentGraceDays == 0 ? "yok" : $"{group.PaymentGraceDays} gün")</strong></div>
         <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Alan yüzölçümü / Σ m²</span><strong class="@(areaMatches ? "" : "text-warning-strong")">@group.SpaceArea.M2() / @Model.TotalArea.M2()</strong></div>
         <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"><span class="text-muted block">Oluşturma</span><strong>@group.CreatedAt.ToString("dd.MM.yyyy HH:mm")</strong></div>
     </div>

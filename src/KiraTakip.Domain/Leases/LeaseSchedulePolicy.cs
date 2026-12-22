@@ -7,8 +7,11 @@ public static class LeaseSchedulePolicy
     public static bool HasValidDateRange(DateTime startDate, DateTime endDate)
         => endDate > startDate;
 
-    public static bool IsValidDueDay(int dueDay)
-        => dueDay is >= 1 and <= 31;
+    public const int PaymentGraceDaysMin = 0;
+    public const int PaymentGraceDaysMax = 30;
+
+    public static bool IsValidPaymentGraceDays(int graceDays)
+        => graceDays is >= PaymentGraceDaysMin and <= PaymentGraceDaysMax;
 
     public static bool CanExtend(DateTime currentEndDate, DateTime newEndDate)
         => newEndDate > currentEndDate;

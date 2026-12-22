@@ -1119,14 +1119,6 @@ namespace KiraTakip.Migrations
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("Aciklama");
 
-                    b.Property<int>("DueDateRuleType")
-                        .HasColumnType("int")
-                        .HasColumnName("VadeKuraliTipi");
-
-                    b.Property<int>("DueDay")
-                        .HasColumnType("int")
-                        .HasColumnName("VadeGunu");
-
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime2")
                         .HasColumnName("BitisTarihi");
@@ -1161,6 +1153,10 @@ namespace KiraTakip.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("SozlesmeNo");
+
+                    b.Property<int>("PaymentGraceDays")
+                        .HasColumnType("int")
+                        .HasColumnName("OdemeEkSuresiGun");
 
                     b.Property<decimal?>("PerformanceBondAmount")
                         .HasPrecision(18, 2)
@@ -1217,9 +1213,9 @@ namespace KiraTakip.Migrations
                         {
                             t.HasCheckConstraint("CK_Sozlesmeler_FaturalamaDonemi", "[FaturalamaDonemi] IN (1,3,12)");
 
-                            t.HasCheckConstraint("CK_Sozlesmeler_TarihSirasi", "[BitisTarihi] > [BaslangicTarihi]");
+                            t.HasCheckConstraint("CK_Sozlesmeler_OdemeEkSuresiGun", "[OdemeEkSuresiGun] BETWEEN 0 AND 30");
 
-                            t.HasCheckConstraint("CK_Sozlesmeler_VadeGunu", "[VadeGunu] BETWEEN 1 AND 31");
+                            t.HasCheckConstraint("CK_Sozlesmeler_TarihSirasi", "[BitisTarihi] > [BaslangicTarihi]");
                         });
                 });
 

@@ -119,8 +119,7 @@ public record TerminateLeaseInput(
 
 public record UpdateLeaseDueDateInput(
     int LeaseId,
-    DueDateRuleType RuleType,
-    int DueDay,
+    int PaymentGraceDays,
     string? Description);
 
 public record RegenerateLeaseInput(

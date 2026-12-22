@@ -30,7 +30,7 @@ internal sealed class LeaseConfiguration : IEntityTypeConfiguration<Lease>
         entity.ToTable(t =>
         {
             t.HasCheckConstraint("CK_Sozlesmeler_TarihSirasi", "[BitisTarihi] > [BaslangicTarihi]");
-            t.HasCheckConstraint("CK_Sozlesmeler_VadeGunu", "[VadeGunu] BETWEEN 1 AND 31");
+            t.HasCheckConstraint("CK_Sozlesmeler_OdemeEkSuresiGun", "[OdemeEkSuresiGun] BETWEEN 0 AND 30");
             t.HasCheckConstraint("CK_Sozlesmeler_FaturalamaDonemi", "[FaturalamaDonemi] IN (1,3,12)");
         });
     }
