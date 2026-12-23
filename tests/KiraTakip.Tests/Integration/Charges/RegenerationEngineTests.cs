@@ -435,7 +435,7 @@ public sealed class RegenerationEngineTests : IDisposable
     public async Task Regenerate_WhenPaymentArrivesAfterPreview_ShouldStopWithPreviewChanged()
     {
         var (harness, seed, lease) = await ActiveLeaseAsync(new DateTime(2026, 3, 31));
-        var service = harness.CreateService(seed.ReviewerId);
+        var service = harness.CreateService(seed.ReviewerId, OverrideRate);
         var preview = await service.GetRegenerationPreviewAsync(new GetRegenerationPreviewInput(lease.Id, Jan));
         Assert.Equal(string.Empty, preview.ProtectedSignature);
         Assert.All(preview.Months, month => Assert.Equal(ChargeRegenerationClass.Delete, month.Class));
