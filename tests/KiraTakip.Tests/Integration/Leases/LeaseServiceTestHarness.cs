@@ -34,6 +34,11 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
 
     public OperationalPolicySettings? FreezePolicy { get; set; }
 
+    public bool AnchoredMonthly { get; set; }
+
+    private TestOperationalPolicyProvider Policy()
+        => new(new OperationalPolicySettings { AnchoredMonthlyPeriods = AnchoredMonthly });
+
     public sealed record Seed(
         string Suffix,
         int SpaceId,
@@ -152,7 +157,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new LeaseRateRepository(context),
             new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context));
+            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context), Policy());
         return new LeaseService(
             leaseRepository,
             rateRepository,
@@ -167,7 +172,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 rateRepository,
                 rateResolver,
                 batchRateResolver,
-                new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
+                Policy(), TestBusinessClock.Create()),
             new LeaseReviewHistoryRepository(context),
             new DocumentRepository(context),
             new DocumentTypeRepository(context),
@@ -178,7 +183,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             _scopeContext,
             TestBusinessClock.Create(),
             new PreAllocationRepository(context, TestBusinessClock.Create()),
-            new TestOperationalPolicyProvider(),
+            Policy(),
             new TestLeaseApproverPolicy(actorPermissions),
             new TestCurrentUserPermissions(actorPermissions));
     }
@@ -214,7 +219,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new SpaceLockRepository(context),
             new PreAllocationRepository(context, TestBusinessClock.Create()),
             TestBusinessClock.Create(),
-            CreateFreezeService(leaseRepository, rateRepository, chargeTypeRepository));
+            CreateFreezeService(leaseRepository, rateRepository, chargeTypeRepository), Policy());
 
     public LeaseApplicationRules CreateApplicationRules()
         => CreateRules(
@@ -246,7 +251,11 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new TenantRepository(context, TestBusinessClock.Create()),
             CreateSpaceRateResolver(),
             new PaymentStoreRoutingRepository(context),
-            TestBusinessClock.Create(), new TestOperationalPolicyProvider(FreezePolicy));
+            TestBusinessClock.Create(), new TestOperationalPolicyProvider(new OperationalPolicySettings
+            {
+                OnlinePaymentEnabled = FreezePolicy?.OnlinePaymentEnabled ?? true,
+                AnchoredMonthlyPeriods = AnchoredMonthly
+            }));
 
     public LeaseGroupService CreateGroupService(
         string actorUserId,
@@ -273,7 +282,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new LeaseRateRepository(context),
             new SpaceRepository(context, TestBusinessClock.Create()),
             new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context));
+            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context), Policy());
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),
@@ -294,14 +303,15 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 rateRepository,
                 rateResolver,
                 batchRateResolver,
-                new TestOperationalPolicyProvider(), TestBusinessClock.Create()),
+                Policy(), TestBusinessClock.Create()),
             depositRefundStatusService ?? new DummyDepositRefundStatusService(),
             new TestUserContext(actorUserId),
             _scopeContext,
             new UnitOfWork(context),
             TestBusinessClock.Create(),
             new TestLeaseApproverPolicy(actorPermissions),
-            new TestCurrentUserPermissions(actorPermissions));
+            new TestCurrentUserPermissions(actorPermissions),
+            Policy());
     }
 
     private static ApplicationUser CreateUser(string userName, string displayName) => new()

@@ -19,6 +19,7 @@ using KiraTakip.Services.Interfaces;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Settings;
 
@@ -37,7 +38,8 @@ public class LeaseApplicationRules(
     ISpaceLockRepository lockRepository,
     IPreAllocationRepository preAllocationRepository,
     IBusinessClock clock,
-    ILeaseRateFreezeService rateFreezeService) : ILeaseApplicationRules
+    ILeaseRateFreezeService rateFreezeService,
+    IOperationalPolicyProvider operationalPolicyProvider) : ILeaseApplicationRules
 {
     private const string SpaceIdsField = "SpaceIds";
     private const string BilledAreasField = "BilledAreas";
@@ -154,7 +156,9 @@ public class LeaseApplicationRules(
             "Faturalanan m² değerini değiştirme yetkiniz bulunmuyor.",
             LeaseErrorCodes.BilledAreaForbidden);
         await EnsureRateOverridesAsync(rateOverrides, validated.Sum(item => item.RentedArea), isRentFree);
-        if (billingTerms is { BillingPeriod: not BillingPeriod.Monthly })
+        var anchoredMonthly = operationalPolicyProvider.Current.AnchoredMonthlyPeriods;
+        if (billingTerms is { BillingPeriod: not BillingPeriod.Monthly }
+            || (anchoredMonthly && (isGroupFlow || billingTerms is { BillingPeriod: BillingPeriod.Monthly })))
             await EnsureOnlyRentChargesAsync(rateOverrides);
 
         return validated;
@@ -196,7 +200,7 @@ public class LeaseApplicationRules(
         Guard.InvalidField(
             rateOverrides.Any(rate => !rentChargeTypeIds.Contains(rate.ChargeTypeId)),
             "LeaseLineItems",
-            "3 veya 12 aylık sözleşmeye kira dışında borç kalemi eklenemez.",
+            "3 veya 12 aylık ya da başlangıç gününe bağlı aylık sözleşmeye kira dışında borç kalemi eklenemez.",
             LeaseErrorCodes.BillingPeriodNonRentChargeForbidden);
     }
 
@@ -412,10 +416,10 @@ public class LeaseApplicationRules(
             !LeaseSchedulePolicy.CanExtend(lease.EndDate, newEndDate),
             "Yeni bitiş tarihi mevcut bitiş tarihinden büyük olmalıdır.",
             "Lease.InvalidExtensionDate");
-        var periodMonths = (int)lease.BillingPeriod;
+        var schedule = BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
         Guard.InvalidField(
-            periodMonths > 1
-                && newEndDate.Date != BillingPeriodPolicy.GetContainingPeriodEnd(lease.StartDate, periodMonths, newEndDate),
+            !schedule.IsCalendarMonthly
+                && newEndDate.Date != BillingPeriodPolicy.GetContainingPeriodEnd(lease.StartDate, schedule.Months, newEndDate),
             "NewEndDate",
             "Yeni bitiş tarihi bir fatura döneminin son günü olmalıdır.",
             LeaseErrorCodes.ExtensionEndNotPeriodEnd);

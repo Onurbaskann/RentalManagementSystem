@@ -11,13 +11,14 @@ internal static class LeaseRateFreezing
     public static async Task FreezeAsync(
         ApplicationDbContext context,
         int leaseId,
-        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null)
+        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null,
+        bool anchoredMonthly = false)
     {
         var start = await context.Leases.AsNoTracking()
             .Where(lease => lease.Id == leaseId)
             .Select(lease => lease.StartDate)
             .SingleAsync();
-        var service = new LeaseServiceTestHarness(context).CreateFreezeService();
+        var service = new LeaseServiceTestHarness(context) { AnchoredMonthly = anchoredMonthly }.CreateFreezeService();
         var plan = await service.BuildPlanByIdAsync(new BuildLeaseRateFreezePlanByIdInput(leaseId, new DateTime(start.Year, start.Month, 1), start.Year));
         var given = explicitDecisions ?? [];
         var givenKeys = given.Select(d => (d.LeaseAreaId, d.ChargeTypeId)).ToHashSet();

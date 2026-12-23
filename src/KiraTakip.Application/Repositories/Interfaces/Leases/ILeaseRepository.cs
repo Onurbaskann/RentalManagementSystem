@@ -10,11 +10,12 @@ namespace KiraTakip.Repositories.Interfaces.Leases;
 
 public interface ILeaseRepository : IRepositoryBase<Lease>
 {
-    Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope);
+    Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope, bool anchoredMonthly);
     Task<PagedResult<LeaseListItemDto>> GetPagedListAsync(
         TableQuery query,
         string? filter,
-        SpaceAccessScope scope);
+        SpaceAccessScope scope,
+        bool anchoredMonthly);
     Task<LeaseDetailDto?> GetDetailsAsync(int id, SpaceAccessScope scope);
     Task<LeaseDetailDto?> GetTenantDetailsAsync(int leaseId, int tenantId, SpaceAccessScope scope);
     Task<PagedResult<LeaseListItemDto>> GetTenantPortalPagedListAsync(
@@ -34,8 +35,8 @@ public interface ILeaseRepository : IRepositoryBase<Lease>
     Task<int> CountActiveByTenantAsync(int tenantId, DateTime currentTime, SpaceAccessScope scope);
     Task<int> GetTerminatedCountAsync(SpaceAccessScope scope);
     /// <summary>Aktif, TÜFE işaretli, sıradaki yıldönümü bugün veya öncesi olan ve sözleşme süresi içinde kalan sözleşmeler (kapsamdaki). Sıradaki yıldönümü = başlangıç + (günlükteki TÜFE artışı sayısı + 1) yıl.</summary>
-    Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope);
-    Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope);
+    Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope, bool anchoredMonthly);
+    Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope, bool anchoredMonthly);
 
     // Dropdown — entity döner (Tenant + Areas.Space yüklü)
     Task<List<Lease>> GetAktiflerAsync();

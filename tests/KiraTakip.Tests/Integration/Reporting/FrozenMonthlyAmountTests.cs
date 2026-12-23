@@ -72,7 +72,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         RateRepository(),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
 
     private sealed record Context(Category Category, Tenant Tenant, Space Parent);
 
@@ -389,7 +389,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
             new KiraTakip.Models.Dtos.Charge.GetCurrentLeaseChargeInput(lease.Id, new DateTime(2026, 9, 1)));
 
         Assert.NotNull(current.Period);
-        Assert.Equal(1, current.Period!.Months);
+        Assert.Equal(0, current.Period!.Months);
         Assert.Equal("Ağustos 2026", current.Period.Label);
     }
 }

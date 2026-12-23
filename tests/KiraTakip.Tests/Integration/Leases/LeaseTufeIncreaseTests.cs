@@ -55,7 +55,7 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
         new LeaseRateRepository(_ctx),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
 
     private LeaseTufeIncreaseService CreateService(LeaseServiceTestHarness harness, DateTime today, IPermissionScopeReader? scope = null)
     {
@@ -69,7 +69,7 @@ public sealed class LeaseTufeIncreaseTests : IDisposable
             harness.CreateApplicationRules(),
             scope ?? harness.ScopeReader,
             clock,
-            new UnitOfWork(_ctx));
+            new UnitOfWork(_ctx), new TestOperationalPolicyProvider());
     }
 
     private async Task<(LeaseServiceTestHarness Harness, Lease Lease)> ActiveLeaseAsync(

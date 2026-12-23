@@ -15,10 +15,11 @@ internal static class ExtensionDecisions
         int leaseId,
         DateTime newEndDate,
         IReadOnlyCollection<int>? coveredChargeTypeIds = null,
-        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null)
+        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null,
+        bool anchoredMonthly = false)
     {
         var lease = await LoadAsync(context, leaseId);
-        var preview = await new LeaseServiceTestHarness(context).CreateFreezeService()
+        var preview = await new LeaseServiceTestHarness(context) { AnchoredMonthly = anchoredMonthly }.CreateFreezeService()
             .GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEndDate));
         return Complete(preview.Lines, coveredChargeTypeIds, explicitDecisions);
     }
@@ -43,10 +44,11 @@ internal static class ExtensionDecisions
         int leaseId,
         DateTime startMonth,
         IReadOnlyCollection<int>? coveredChargeTypeIds = null,
-        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null)
+        IReadOnlyList<LeaseRateFreezeDecision>? explicitDecisions = null,
+        bool anchoredMonthly = false)
     {
         var lease = await LoadAsync(context, leaseId);
-        var lines = await new LeaseServiceTestHarness(context).CreateFreezeService()
+        var lines = await new LeaseServiceTestHarness(context) { AnchoredMonthly = anchoredMonthly }.CreateFreezeService()
             .GetRegenerationRatesAsync(new GetLeaseRegenerationRatesInput(lease, startMonth));
         return Complete(lines, coveredChargeTypeIds, explicitDecisions);
     }

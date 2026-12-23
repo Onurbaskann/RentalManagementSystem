@@ -8,12 +8,12 @@ public static class TufeIncreasePolicy
         => leaseStartDate.Date.AddYears(appliedIncreaseCount + 1);
 
     public static bool IsPending(
-        DateTime leaseStartDate, DateTime leaseEndDate, int appliedIncreaseCount, DateTime today, int periodMonths)
+        DateTime leaseStartDate, DateTime leaseEndDate, int appliedIncreaseCount, DateTime today, BillingSchedule schedule)
     {
         var anniversary = NextAnniversary(leaseStartDate, appliedIncreaseCount);
         return anniversary <= today.Date
             && anniversary <= leaseEndDate.Date
-            && RegenerationStart(anniversary, leaseStartDate, periodMonths) <= leaseEndDate.Date;
+            && RegenerationStart(anniversary, leaseStartDate, schedule) <= leaseEndDate.Date;
     }
 
     public static (int Year, int Month) ReferenceMonth(DateTime anniversary)
@@ -25,11 +25,11 @@ public static class TufeIncreasePolicy
     public static decimal Apply(decimal previousAmount, decimal ratePercent)
         => Math.Round(previousAmount * (1 + ratePercent / 100m), 2, MidpointRounding.AwayFromZero);
 
-    public static DateTime EffectiveFrom(DateTime anniversary, DateTime leaseStartDate, int periodMonths)
-        => LeaseRateSelectionPolicy.EffectiveMonthForExtension(anniversary, periodMonths, leaseStartDate);
+    public static DateTime EffectiveFrom(DateTime anniversary, DateTime leaseStartDate, BillingSchedule schedule)
+        => LeaseRateSelectionPolicy.EffectiveMonthForExtension(anniversary, schedule, leaseStartDate);
 
-    public static DateTime RegenerationStart(DateTime anniversary, DateTime leaseStartDate, int periodMonths)
-        => periodMonths <= 1
-            ? EffectiveFrom(anniversary, leaseStartDate, periodMonths)
-            : BillingPeriodPolicy.GetContainingPeriodStart(leaseStartDate, periodMonths, anniversary);
+    public static DateTime RegenerationStart(DateTime anniversary, DateTime leaseStartDate, BillingSchedule schedule)
+        => schedule.IsCalendarMonthly
+            ? EffectiveFrom(anniversary, leaseStartDate, schedule)
+            : BillingPeriodPolicy.GetContainingPeriodStart(leaseStartDate, schedule.Months, anniversary);
 }

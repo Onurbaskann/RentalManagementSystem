@@ -25,21 +25,21 @@ public static class ChargePeriodPolicy
     public static IEnumerable<DateTime> GetPeriodStarts(
         DateTime leaseStartDate,
         DateTime leaseEndDate,
-        int periodMonths)
-        => periodMonths <= 1
+        BillingSchedule schedule)
+        => schedule.IsCalendarMonthly
             ? GetMonthlyPeriodStarts(leaseStartDate, leaseEndDate)
-            : BillingPeriodPolicy.GetPeriodStarts(leaseStartDate, leaseEndDate, periodMonths);
+            : BillingPeriodPolicy.GetPeriodStarts(leaseStartDate, leaseEndDate, schedule.Months);
 
     public static DateTime GetPeriodEnd(
         DateTime periodStartDate,
         DateTime leaseStartDate,
         DateTime leaseEndDate,
-        int periodMonths)
+        BillingSchedule schedule)
     {
-        if (periodMonths <= 1)
+        if (schedule.IsCalendarMonthly)
             return GetPeriodEnd(periodStartDate, leaseEndDate);
 
-        var periodEnd = BillingPeriodPolicy.GetContainingPeriodEnd(leaseStartDate, periodMonths, periodStartDate);
+        var periodEnd = BillingPeriodPolicy.GetContainingPeriodEnd(leaseStartDate, schedule.Months, periodStartDate);
         return leaseEndDate < periodEnd ? leaseEndDate : periodEnd;
     }
 }

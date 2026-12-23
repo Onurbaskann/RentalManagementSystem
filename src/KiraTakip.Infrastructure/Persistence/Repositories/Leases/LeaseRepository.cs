@@ -54,7 +54,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
         Status = lease.Status
     };
 
-    public async Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope)
+    public async Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope, bool anchoredMonthly)
     {
         var now = clock.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
@@ -66,7 +66,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             "gecmis" => query.Where(s => s.Status == LeaseStatus.Ended),
             "feshedildi" => query.Where(s => s.Status == LeaseStatus.Terminated),
             "onaybekliyor" => query.Where(s => s.Status == LeaseStatus.Draft),
-            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date)),
+            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date, anchoredMonthly)),
             "revizyon" => query.Where(s => s.Status == LeaseStatus.RevisionRequested),
             "tum" => query,
             _ => query
@@ -98,7 +98,8 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
     public async Task<PagedResult<LeaseListItemDto>> GetPagedListAsync(
         TableQuery tableQuery,
         string? filter,
-        SpaceAccessScope scope)
+        SpaceAccessScope scope,
+        bool anchoredMonthly)
     {
         var now = clock.Now;
         var query = ApplyScope(_dbSet.AsNoTracking(), scope);
@@ -110,7 +111,7 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             "gecmis" => query.Where(lease => lease.Status == LeaseStatus.Ended),
             "feshedildi" => query.Where(lease => lease.Status == LeaseStatus.Terminated),
             "onaybekliyor" => query.Where(lease => lease.Status == LeaseStatus.Draft),
-            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date)),
+            "tufebekleyen" => query.Where(PendingTufeIncrease(now.Date, anchoredMonthly)),
             "revizyon" => query.Where(lease => lease.Status == LeaseStatus.RevisionRequested),
             _ => query.Where(lease => lease.Status != LeaseStatus.Terminated)
         };
@@ -389,20 +390,21 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
                 scope)
             .CountAsync();
 
-    private static System.Linq.Expressions.Expression<Func<Lease, bool>> PendingTufeIncrease(DateTime today)
+    private static System.Linq.Expressions.Expression<Func<Lease, bool>> PendingTufeIncrease(DateTime today, bool anchoredMonthly)
         => lease => lease.Status == LeaseStatus.Active
             && lease.IsTufeIncreaseEnabled
             && lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1) <= today
             && lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1) <= lease.EndDate
             && (lease.BillingPeriod != BillingPeriod.Monthly
+                || anchoredMonthly
                 || lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Day == 1
                 || lease.EndDate.Year * 12 + lease.EndDate.Month
                     > lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Year * 12
                         + lease.StartDate.AddYears(lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease) + 1).Month);
 
-    public async Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope)
+    public async Task<List<PendingTufeIncreaseDto>> GetPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope, bool anchoredMonthly)
     {
-        var rows = await ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today)), scope)
+        var rows = await ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today, anchoredMonthly)), scope)
             .OrderBy(lease => lease.LeaseNo)
             .Select(lease => new
             {
@@ -418,8 +420,8 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             .ToList();
     }
 
-    public Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope)
-        => ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today)), scope).CountAsync();
+    public Task<int> CountPendingTufeIncreasesAsync(DateTime today, SpaceAccessScope scope, bool anchoredMonthly)
+        => ApplyScope(_dbSet.AsNoTracking().Where(PendingTufeIncrease(today, anchoredMonthly)), scope).CountAsync();
 
     public Task<int> GetTerminatedCountAsync(SpaceAccessScope scope)
         => ApplyScope(

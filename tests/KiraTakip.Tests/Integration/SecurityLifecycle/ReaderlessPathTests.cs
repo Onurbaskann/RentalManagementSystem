@@ -195,6 +195,7 @@ public class ReaderlessPathTests : IDisposable
         await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
         AssertReaderIsUninitialized();
 
+        await _scope.ServiceProvider.GetRequiredService<KiraTakip.Services.Interfaces.Payments.IOperationalPolicyProvider>().RefreshAsync();
         var service = _scope.ServiceProvider.GetRequiredService<IChargeGenerationService>();
         await service.GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
 

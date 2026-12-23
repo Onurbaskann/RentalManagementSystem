@@ -44,7 +44,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                           SpacePath = t.Space!.Path,
                           PeriodStart = t.PeriodStart,
                           PeriodEnd = t.PeriodEnd,
-                          PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
+                          PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 0,
                           DueDate = t.DueDate,
                           TotalAmount = t.TotalAmount,
                           PaidAmount = t.PaidAmount,
@@ -185,7 +185,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                    SpacePath = t.Space!.Path,
                                    PeriodStart = t.PeriodStart,
                                    PeriodEnd = t.PeriodEnd,
-                                   PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
+                                   PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 0,
                                    DueDate = t.DueDate,
                                    TotalAmount = t.TotalAmount,
                                    PaidAmount = t.PaidAmount,
@@ -308,7 +308,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 SpacePath = charge.Space!.Path,
                 PeriodStart = charge.PeriodStart,
                 PeriodEnd = charge.PeriodEnd,
-                PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1,
+                PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 0,
                 DueDate = charge.DueDate,
                 TotalAmount = charge.TotalAmount,
                 PaidAmount = charge.PaidAmount,
@@ -416,7 +416,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                                SpaceName = t.Space!.Name,
                                SpacePath = t.Space!.Path,
                                PeriodStart = t.PeriodStart,
-                               PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 1,
+                               PeriodMonths = t.SourceType == ChargeSourceType.Lease && t.Lease != null ? (int)t.Lease.BillingPeriod : 0,
                                PeriodEnd = t.PeriodEnd,
                                DueDate = t.DueDate,
                                ExpectedAmount = t.ExpectedAmount,
@@ -675,7 +675,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                 item.Id,
                 item.PeriodStart,
                 item.PeriodEnd,
-                Months = item.SourceType == ChargeSourceType.Lease && item.Lease != null ? (int)item.Lease.BillingPeriod : 1
+                Months = item.SourceType == ChargeSourceType.Lease && item.Lease != null ? (int)item.Lease.BillingPeriod : 0
             })
             .FirstOrDefaultAsync();
 
@@ -750,7 +750,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                     SpacePath = charge.Space!.Path,
                     PeriodStart = charge.PeriodStart,
                     PeriodEnd = charge.PeriodEnd,
-                    PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1,
+                    PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 0,
                     DueDate = charge.DueDate,
                     TotalAmount = charge.TotalAmount,
                     PaidAmount = charge.PaidAmount,
@@ -910,7 +910,7 @@ public class ChargeRepository : RepositoryBase<Charge>, IChargeRepository
                         ? charge.Space.Name
                         : charge.Lease!.Areas.OrderBy(area => area.Id).Select(area => area.Space.Name).FirstOrDefault(),
                     charge.PeriodEnd,
-                    charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1))
+                    charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 0))
                 .ToListAsync();
         }
 

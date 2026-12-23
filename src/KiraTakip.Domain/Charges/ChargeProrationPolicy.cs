@@ -24,10 +24,10 @@ public static class ChargeProrationPolicy
         DateTime periodStartDate,
         DateTime leaseStartDate,
         DateTime leaseEndDate,
-        int periodMonths)
-        => periodMonths <= 1
+        BillingSchedule schedule)
+        => schedule.IsCalendarMonthly
             ? CalculatePeriodMultiplier(periodStartDate, leaseStartDate, leaseEndDate)
-            : BillingPeriodPolicy.CalculatePeriodMultiplier(periodStartDate, leaseStartDate, leaseEndDate, periodMonths);
+            : BillingPeriodPolicy.CalculatePeriodMultiplier(periodStartDate, leaseStartDate, leaseEndDate, schedule.Months);
 
     public static decimal ResolveLineItemMultiplier(
         ChargeTypeBehavior behavior,

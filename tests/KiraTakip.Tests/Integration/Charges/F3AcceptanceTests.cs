@@ -56,7 +56,7 @@ public sealed class F3AcceptanceTests : IDisposable
         new LeaseRateRepository(_ctx),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
 
     private sealed record Context(Category Category, Tenant Tenant, Space Parent);
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using KiraTakip.Data;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Constants;
@@ -16,6 +17,7 @@ using KiraTakip.Services.Charges;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Settings;
 
@@ -30,7 +32,8 @@ public class LeaseTufeIncreaseService(
     ILeaseApplicationRules rules,
     IPermissionScopeReader scopeReader,
     IBusinessClock clock,
-    IUnitOfWork uow) : ILeaseTufeIncreaseService, ITransactionalService
+    IUnitOfWork uow,
+    IOperationalPolicyProvider operationalPolicyProvider) : ILeaseTufeIncreaseService, ITransactionalService
 {
     private const string DifferenceDescription = DifferenceChargeDescriptions.TufeIncrease;
     private static readonly CultureInfo TurkishCulture = new("tr-TR");
@@ -53,10 +56,12 @@ public class LeaseTufeIncreaseService(
     private sealed record PlannedLine(LeaseRate Previous, string ChargeTypeName, string SpacePath);
 
     public async Task<IReadOnlyList<PendingTufeIncreaseDto>> GetPendingAsync()
-        => await leaseRepository.GetPendingTufeIncreasesAsync(clock.Today, scopeReader.SpaceScope);
+        => await leaseRepository.GetPendingTufeIncreasesAsync(
+            clock.Today, scopeReader.SpaceScope, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
 
     public Task<int> GetPendingCountAsync()
-        => leaseRepository.CountPendingTufeIncreasesAsync(clock.Today, scopeReader.SpaceScope);
+        => leaseRepository.CountPendingTufeIncreasesAsync(
+            clock.Today, scopeReader.SpaceScope, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
 
     public async Task<LeaseTufeIncreasePreviewDto?> GetPreviewAsync(GetLeaseTufeIncreaseInput input)
     {
@@ -210,12 +215,12 @@ public class LeaseTufeIncreaseService(
         if (!lease.IsTufeIncreaseEnabled || !LeaseLifecycle.CanRegenerateCharges(lease.Status)) return null;
 
         var applied = lease.ActivityLog.Count(log => log.ActivityType == LeaseActivityType.TufeIncrease);
-        var periodMonths = (int)lease.BillingPeriod;
-        if (!TufeIncreasePolicy.IsPending(lease.StartDate, lease.EndDate, applied, clock.Today, periodMonths)) return null;
+        var schedule = BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
+        if (!TufeIncreasePolicy.IsPending(lease.StartDate, lease.EndDate, applied, clock.Today, schedule)) return null;
 
         var anniversary = TufeIncreasePolicy.NextAnniversary(lease.StartDate, applied);
-        var effectiveFrom = TufeIncreasePolicy.EffectiveFrom(anniversary, lease.StartDate, periodMonths);
-        var regenerationStart = TufeIncreasePolicy.RegenerationStart(anniversary, lease.StartDate, periodMonths);
+        var effectiveFrom = TufeIncreasePolicy.EffectiveFrom(anniversary, lease.StartDate, schedule);
+        var regenerationStart = TufeIncreasePolicy.RegenerationStart(anniversary, lease.StartDate, schedule);
 
         var (year, month) = TufeIncreasePolicy.ReferenceMonth(anniversary);
         var label = new DateTime(year, month, 1).ToString("MMMM yyyy", TurkishCulture);
@@ -244,7 +249,7 @@ public class LeaseTufeIncreaseService(
             if (!IsRent(type)) continue;
 
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                rows, key.LeaseAreaId, key.ChargeTypeId, regenerationStart, type.Behavior, lease.StartDate, periodMonths);
+                rows, key.LeaseAreaId, key.ChargeTypeId, regenerationStart, type.Behavior, lease.StartDate, schedule);
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var previous = ratesById[selection.Row!.Id];

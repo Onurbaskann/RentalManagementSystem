@@ -108,7 +108,7 @@ public class ChargeReminderService(
                         ?? string.Empty,
                     PeriodStart = charge.PeriodStart,
                     PeriodEnd = charge.PeriodEnd,
-                    PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 1,
+                    PeriodMonths = charge.SourceType == ChargeSourceType.Lease && charge.Lease != null ? (int)charge.Lease.BillingPeriod : 0,
                     DueDate = charge.DueDate,
                     TotalAmount = charge.TotalAmount,
                     PaidAmount = charge.Allocations

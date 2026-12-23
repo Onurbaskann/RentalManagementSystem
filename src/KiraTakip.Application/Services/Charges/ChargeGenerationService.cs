@@ -17,6 +17,7 @@ using KiraTakip.Repositories.Interfaces.Spaces;
 using KiraTakip.Repositories.Interfaces.Tenants;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Leases;
 
@@ -33,7 +34,8 @@ public class ChargeGenerationService(
     ITenantRepository tenantRepository,
     IPermissionScopeReader scopeReader,
     IBusinessClock clock,
-    IChargeLineItemRepository chargeLineItemRepository) : IChargeGenerationService, ITransactionalService
+    IChargeLineItemRepository chargeLineItemRepository,
+    IOperationalPolicyProvider operationalPolicyProvider) : IChargeGenerationService, ITransactionalService
 {
     public async Task GenerateForLeaseAsync(GenerateLeaseChargesInput input)
     {
@@ -59,17 +61,17 @@ public class ChargeGenerationService(
 
         var usedChargeNos = (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
 
-        var periodMonths = (int)lease.BillingPeriod;
+        var schedule = ScheduleOf(lease);
         foreach (var periodStartDate in ChargePeriodPolicy.GetPeriodStarts(
             lease.StartDate,
             lease.EndDate,
-            periodMonths))
+            schedule))
         {
             var periodEnd = ChargePeriodPolicy.GetPeriodEnd(
-                periodStartDate, lease.StartDate, lease.EndDate, periodMonths);
+                periodStartDate, lease.StartDate, lease.EndDate, schedule);
 
             Charge? staleCharge = null;
-            if (periodMonths <= 1)
+            if (schedule.IsCalendarMonthly)
             {
                 var exists = await chargeRepository.AnyAsync(t => t.LeaseId == input.LeaseId
                     && t.PeriodStart == periodStartDate
@@ -191,14 +193,17 @@ public class ChargeGenerationService(
         return new PricingContext(areas, spaceAreas, ToRateRows(rates), rates.ToDictionary(rate => rate.Id), keys, chargeTypes);
     }
 
-    private static List<ChargeLineItem> BuildLineItems(PricingContext context, Lease lease, DateTime periodStartDate)
+    private BillingSchedule ScheduleOf(Lease lease)
+        => BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
+
+    private List<ChargeLineItem> BuildLineItems(PricingContext context, Lease lease, DateTime periodStartDate)
     {
-        var periodMonths = (int)lease.BillingPeriod;
+        var schedule = ScheduleOf(lease);
         var proRata = ChargeProrationPolicy.CalculatePeriodMultiplier(
             periodStartDate,
             lease.StartDate,
             lease.EndDate,
-            periodMonths);
+            schedule);
         var details = new List<ChargeDetailResult>();
 
         foreach (var key in context.Keys)
@@ -211,7 +216,7 @@ public class ChargeGenerationService(
                 periodStartDate,
                 behavior,
                 lease.StartDate,
-                periodMonths);
+                schedule);
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var rate = context.RatesById[selection.Row!.Id];
@@ -251,7 +256,7 @@ public class ChargeGenerationService(
             "Yalnız aktif sözleşme için tahakkuk üretilebilir.",
             "Lease.NotActive");
 
-        var periodMonths = (int)lease.BillingPeriod;
+        var schedule = ScheduleOf(lease);
         var fromPeriodStart = input.PeriodStart.Date;
         var existingCharges = (await chargeRepository.GetAllAsync(charge => charge.LeaseId == input.LeaseId
                 && charge.PeriodStart >= fromPeriodStart
@@ -275,7 +280,7 @@ public class ChargeGenerationService(
             context ??= await LoadPricingContextAsync(lease);
             usedChargeNos ??= (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
             var periodStart = existing.PeriodStart.Date;
-            var periodEnd = ChargePeriodPolicy.GetPeriodEnd(periodStart, lease.StartDate, lease.EndDate, periodMonths);
+            var periodEnd = ChargePeriodPolicy.GetPeriodEnd(periodStart, lease.StartDate, lease.EndDate, schedule);
             await AddDifferenceChargeAsync(
                 lease, existing, periodStart, periodEnd, BuildLineItems(context, lease, periodStart), usedChargeNos, input.Description);
         }
@@ -434,7 +439,7 @@ public class ChargeGenerationService(
 
         var rateRows = ToRateRows(rates);
         var keys = DistinctKeys(rates);
-        var windows = LeaseRateSelectionPolicy.RegenerationWindows(startMonth, keys, rateRows, (int)lease.BillingPeriod)
+        var windows = LeaseRateSelectionPolicy.RegenerationWindows(startMonth, keys, rateRows, ScheduleOf(lease))
             .ToDictionary(window => new RateKey(window.LeaseAreaId, window.ChargeTypeId));
         var ratesById = rates.ToDictionary(rate => rate.Id);
         var areas = lease.Areas.ToDictionary(area => area.Id);
@@ -443,7 +448,7 @@ public class ChargeGenerationService(
         {
             var type = chargeTypes[key.ChargeTypeId];
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                rateRows, key.LeaseAreaId, key.ChargeTypeId, startMonth, type.Behavior, lease.StartDate, (int)lease.BillingPeriod);
+                rateRows, key.LeaseAreaId, key.ChargeTypeId, startMonth, type.Behavior, lease.StartDate, ScheduleOf(lease));
             var old = selection.Row == null ? null : ratesById[selection.Row.Id];
             var window = windows[key];
             var next = window.UntilExclusive == null
@@ -482,8 +487,8 @@ public class ChargeGenerationService(
                     item.Candidate.TotalAmount,
                     item.Class,
                     ChargePeriodPolicy.GetPeriodEnd(
-                        item.Candidate.PeriodStart, lease.StartDate, lease.EndDate, (int)lease.BillingPeriod),
-                    (int)lease.BillingPeriod))
+                        item.Candidate.PeriodStart, lease.StartDate, lease.EndDate, ScheduleOf(lease)),
+                    ScheduleOf(lease).Months))
                 .ToList(),
             lines,
             ChargeRegenerationPolicy.ProtectedSignature(classified));
@@ -575,14 +580,14 @@ public class ChargeGenerationService(
 
     private static DateTime MonthStart(DateTime date) => new(date.Year, date.Month, 1);
 
-    private static DateTime RegenerationStart(Lease lease, DateTime date)
+    private DateTime RegenerationStart(Lease lease, DateTime date)
     {
-        var periodMonths = (int)lease.BillingPeriod;
-        if (periodMonths <= 1) return MonthStart(date);
+        var schedule = ScheduleOf(lease);
+        if (schedule.IsCalendarMonthly) return MonthStart(date);
 
         Guard.InvalidField(
             date.Date < lease.StartDate.Date
-                || date.Date != BillingPeriodPolicy.GetContainingPeriodStart(lease.StartDate, periodMonths, date),
+                || date.Date != BillingPeriodPolicy.GetContainingPeriodStart(lease.StartDate, schedule.Months, date),
             "StartDate",
             "Yeniden üretim tarihi bir fatura döneminin ilk günü olmalıdır.",
             LeaseErrorCodes.RegenerationStartNotPeriodStart);
@@ -629,15 +634,15 @@ public class ChargeGenerationService(
             $"Sözleşme {input.LeaseId} bulunamadı.",
             "Lease.NotFound");
 
-        var periodMonths = (int)lease.BillingPeriod;
-        var firstDay = periodMonths <= 1
+        var schedule = ScheduleOf(lease);
+        var firstDay = schedule.IsCalendarMonthly
             ? new DateTime(input.TerminationDate.Year, input.TerminationDate.Month, 1).AddMonths(1)
             : BillingPeriodPolicy.GetPeriodStart(
                 lease.StartDate,
-                periodMonths,
+                schedule.Months,
                 BillingPeriodPolicy.GetPeriodIndex(
                     lease.StartDate,
-                    periodMonths,
+                    schedule.Months,
                     input.TerminationDate.Date < lease.StartDate.Date ? lease.StartDate : input.TerminationDate) + 1);
         var classified = await LockAndClassifyAsync(input.LeaseId, firstDay);
         var cancelIds = classified

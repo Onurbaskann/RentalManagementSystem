@@ -56,10 +56,10 @@ public class LeaseApprovalRepositoryTests : IDisposable
         var seed = await SeedAsync();
         var repository = new LeaseRepository(_context, TestBusinessClock.Create());
 
-        var all = await repository.GetListAsync("tum", GlobalScope);
-        var pending = await repository.GetListAsync("onaybekliyor", GlobalScope);
-        var revision = await repository.GetListAsync("revizyon", GlobalScope);
-        var propertyScoped = await repository.GetListAsync("tum", new SpaceAccessScope(false, [seed.FirstPropertyPath]));
+        var all = await repository.GetListAsync("tum", GlobalScope, false);
+        var pending = await repository.GetListAsync("onaybekliyor", GlobalScope, false);
+        var revision = await repository.GetListAsync("revizyon", GlobalScope, false);
+        var propertyScoped = await repository.GetListAsync("tum", new SpaceAccessScope(false, [seed.FirstPropertyPath]), false);
 
         Assert.Contains(all, lease => lease.Id == seed.DraftLeaseId);
         Assert.Contains(all, lease => lease.Id == seed.RevisionLeaseId);

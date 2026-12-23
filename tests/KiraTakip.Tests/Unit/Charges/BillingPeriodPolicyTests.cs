@@ -70,7 +70,7 @@ public class BillingPeriodPolicyTests
         Assert.Equal(0.5m, BillingPeriodPolicy.CalculatePeriodMultiplier(new DateTime(2026, 11, 16), start, end, 3));
         Assert.Equal(
             new DateTime(2026, 12, 31),
-            ChargePeriodPolicy.GetPeriodEnd(new DateTime(2026, 11, 16), start, end, 3));
+            ChargePeriodPolicy.GetPeriodEnd(new DateTime(2026, 11, 16), start, end, new BillingSchedule(3, false)));
     }
 
     [Fact]
@@ -102,12 +102,61 @@ public class BillingPeriodPolicyTests
 
         Assert.Equal(
             ChargePeriodPolicy.GetMonthlyPeriodStarts(start, end).ToList(),
-            ChargePeriodPolicy.GetPeriodStarts(start, end, 1).ToList());
+            ChargePeriodPolicy.GetPeriodStarts(start, end, new BillingSchedule(1, false)).ToList());
         Assert.Equal(
             ChargePeriodPolicy.GetPeriodEnd(new DateTime(2026, 1, 1), end),
-            ChargePeriodPolicy.GetPeriodEnd(new DateTime(2026, 1, 1), start, end, 1));
+            ChargePeriodPolicy.GetPeriodEnd(new DateTime(2026, 1, 1), start, end, new BillingSchedule(1, false)));
         Assert.Equal(
             ChargeProrationPolicy.CalculatePeriodMultiplier(new DateTime(2026, 1, 1), start, end),
-            ChargeProrationPolicy.CalculatePeriodMultiplier(new DateTime(2026, 1, 1), start, end, 1));
+            ChargeProrationPolicy.CalculatePeriodMultiplier(new DateTime(2026, 1, 1), start, end, new BillingSchedule(1, false)));
     }
+
+    [Fact]
+    public void MonthlyAnchor_21st_ShouldProduceDayAnchoredPeriods()
+    {
+        var anchor = new DateTime(2025, 10, 21);
+
+        var starts = BillingPeriodPolicy.GetPeriodStarts(anchor, new DateTime(2026, 1, 31), 1).ToList();
+
+        Assert.Equal(
+            [new DateTime(2025, 10, 21), new DateTime(2025, 11, 21), new DateTime(2025, 12, 21), new DateTime(2026, 1, 21)],
+            starts);
+        Assert.Equal(new DateTime(2025, 11, 20), BillingPeriodPolicy.GetPeriodEnd(anchor, 1, 0));
+        Assert.Equal(new DateTime(2025, 12, 20), BillingPeriodPolicy.GetPeriodEnd(anchor, 1, 1));
+    }
+
+    [Fact]
+    public void MonthlyAnchor_31st_ShouldClampToMonthEndWithoutDrift()
+    {
+        var anchor = new DateTime(2027, 1, 31);
+
+        var starts = BillingPeriodPolicy.GetPeriodStarts(anchor, new DateTime(2027, 3, 31), 1).ToList();
+
+        Assert.Equal([new DateTime(2027, 1, 31), new DateTime(2027, 2, 28), new DateTime(2027, 3, 31)], starts);
+        Assert.Equal(new DateTime(2028, 2, 29), BillingPeriodPolicy.GetPeriodStart(new DateTime(2028, 1, 31), 1, 1));
+        Assert.Equal(28, BillingPeriodPolicy.GetPeriodDayCount(anchor, 1, 0));
+    }
+
+    [Fact]
+    public void MonthlyAnchor_1st_ShouldMatchCalendarMonths()
+    {
+        var start = new DateTime(2026, 3, 1);
+        var end = new DateTime(2026, 8, 31);
+
+        Assert.Equal(
+            ChargePeriodPolicy.GetMonthlyPeriodStarts(start, end).ToList(),
+            BillingPeriodPolicy.GetPeriodStarts(start, end, 1).ToList());
+        Assert.Equal(new DateTime(2026, 3, 31), BillingPeriodPolicy.GetPeriodEnd(start, 1, 0));
+        Assert.Equal(new DateTime(2026, 4, 30), BillingPeriodPolicy.GetPeriodEnd(start, 1, 1));
+    }
+
+    [Theory]
+    [InlineData(2025, 11, 20, 2025, 10, 21)]
+    [InlineData(2025, 11, 21, 2025, 11, 21)]
+    [InlineData(2026, 1, 5, 2025, 12, 21)]
+    public void MonthlyAnchor_GetContainingPeriodStart_ShouldReturnPeriodContainingDate(
+        int y, int m, int d, int ey, int em, int ed)
+        => Assert.Equal(
+            new DateTime(ey, em, ed),
+            BillingPeriodPolicy.GetContainingPeriodStart(new DateTime(2025, 10, 21), 1, new DateTime(y, m, d)));
 }

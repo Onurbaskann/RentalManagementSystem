@@ -1,3 +1,4 @@
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -8,7 +9,7 @@ public class FrozenRateAmountPolicyPeriodTests
 {
     private static readonly DateTime LeaseStart = new(2026, 8, 16);
 
-    private static decimal Total(DateTime date, int periodMonths)
+    private static decimal Total(DateTime date, int periodMonths, bool anchored = false)
     {
         var rates = new List<LeaseRate>
         {
@@ -23,7 +24,7 @@ public class FrozenRateAmountPolicyPeriodTests
         {
             [7] = new() { Id = 7, Code = "KIRA", Behavior = ChargeTypeBehavior.MonthlyFixed }
         };
-        return FrozenRateAmountPolicy.MonthlyTotal(rates, areas, chargeTypes, date, LeaseStart, false, periodMonths);
+        return FrozenRateAmountPolicy.MonthlyTotal(rates, areas, chargeTypes, date, LeaseStart, false, new BillingSchedule(periodMonths, anchored));
     }
 
     private static LeaseRate Rate(int id, DateTime effectiveFrom, decimal unitValue) => new()
@@ -49,4 +50,11 @@ public class FrozenRateAmountPolicyPeriodTests
     [Fact]
     public void Monthly_KeepsMonthStartSelection()
         => Assert.Equal(99_000m, Total(new DateTime(2026, 11, 1), 1));
+
+    [Fact]
+    public void AnchoredMonthly_MonthlyTotal_UsesPeriodStartMonthRate()
+    {
+        Assert.Equal(90_000m, Total(new DateTime(2026, 11, 10), 1, anchored: true));
+        Assert.Equal(99_000m, Total(new DateTime(2026, 11, 20), 1, anchored: true));
+    }
 }

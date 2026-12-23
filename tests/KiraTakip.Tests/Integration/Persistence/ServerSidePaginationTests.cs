@@ -190,9 +190,9 @@ public class ServerSidePaginationRepositoryTests : IDisposable
         var globalScope = LeaseServiceTestHarness.Scope();
 
         var leases = await new LeaseRepository(_context, TestBusinessClock.Create())
-            .GetPagedListAsync(pageQuery, "tum", globalScope);
+            .GetPagedListAsync(pageQuery, "tum", globalScope, false);
         var searchedLeases = await new LeaseRepository(_context, TestBusinessClock.Create())
-            .GetPagedListAsync(searchQuery, "tum", globalScope);
+            .GetPagedListAsync(searchQuery, "tum", globalScope, false);
         var tenants = await new TenantRepository(_context, TestBusinessClock.Create())
             .GetPagedListAsync(pageQuery, globalScope);
         var searchedTenants = await new TenantRepository(_context, TestBusinessClock.Create())

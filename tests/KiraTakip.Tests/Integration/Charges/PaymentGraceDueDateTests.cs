@@ -51,7 +51,7 @@ public sealed class PaymentGraceDueDateTests : IDisposable
         new LeaseRateRepository(_ctx),
         new SpaceRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx));
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, int LeaseId)> ActiveLeaseWithChargesAsync(
         DateTime start, DateTime end, int graceDays)

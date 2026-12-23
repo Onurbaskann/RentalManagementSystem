@@ -11,6 +11,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Identity;
 using KiraTakip.Infrastructure.Seeding;
 using KiraTakip.Infrastructure.Settings;
+using KiraTakip.Services.Interfaces.Payments;
 
 namespace KiraTakip.Web.Hosting
 {
@@ -58,6 +59,8 @@ namespace KiraTakip.Web.Hosting
                             throw new InvalidOperationException("Bağlantı dizesi doğrulanamadı. Güvenlik nedeniyle seed işlemi iptal edildi.");
                         }
                     }
+
+                    await scope.ServiceProvider.GetRequiredService<IOperationalPolicyProvider>().RefreshAsync();
 
                     if (runSeed)
                     {

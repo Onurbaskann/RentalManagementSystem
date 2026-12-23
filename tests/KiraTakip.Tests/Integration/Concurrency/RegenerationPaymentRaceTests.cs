@@ -167,7 +167,7 @@ public sealed class RegenerationPaymentRaceTests(DatabaseFixture fixture)
         new LeaseRateRepository(context),
         new SpaceRepository(context, TestBusinessClock.Create()),
         new TenantRepository(context, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(context));
+        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(context), new TestOperationalPolicyProvider());
 
     private static PaymentService CreatePaymentService(ApplicationDbContext context)
     {

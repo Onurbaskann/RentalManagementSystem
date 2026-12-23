@@ -8,6 +8,7 @@ using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Reporting;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Services.Leases;
 using KiraTakip.Models.Dtos.Lease;
@@ -105,12 +106,14 @@ public class StatisticsService(
             if (!ratesByLease.TryGetValue(leaseId, out var leaseRates)) continue;
             var areas = infos.GetValueOrDefault(leaseId) ?? [];
             var startDate = areas.Values.Select(info => info.LeaseStartDate).FirstOrDefault();
-            var periodMonths = (int)areas.Values.Select(info => info.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly);
-            var leaseMonth = periodMonths > 1 ? month.Date : monthStart;
+            var schedule = BillingSchedule.From(
+                areas.Values.Select(info => info.BillingPeriod).FirstOrDefault(BillingPeriod.Monthly),
+                operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
+            var leaseMonth = !schedule.IsCalendarMonthly ? month.Date : monthStart;
             var startMonth = new DateTime(startDate.Year, startDate.Month, 1);
-            if (clampToLeaseStart && startMonth > leaseMonth) leaseMonth = periodMonths > 1 ? startDate.Date : startMonth;
+            if (clampToLeaseStart && startMonth > leaseMonth) leaseMonth = !schedule.IsCalendarMonthly ? startDate.Date : startMonth;
             result[leaseId] = FrozenRateAmountPolicy.MonthlyTotal(
-                leaseRates, areas, chargeTypes, leaseMonth, startDate, isRentFree, periodMonths);
+                leaseRates, areas, chargeTypes, leaseMonth, startDate, isRentFree, schedule);
         }
 
         return result;

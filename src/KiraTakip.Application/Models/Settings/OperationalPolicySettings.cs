@@ -11,5 +11,6 @@ public sealed class OperationalPolicySettings
     public int BankMatchingAmountTolerancePercent { get; init; } = 2;
     public int BankMatchingDateToleranceDays { get; init; } = 15;
     public bool OnlinePaymentEnabled { get; init; } = true;
+    public bool AnchoredMonthlyPeriods { get; init; }
     public string BusinessTimeZoneId { get; init; } = BusinessTimeZone.DefaultIanaId;
 }

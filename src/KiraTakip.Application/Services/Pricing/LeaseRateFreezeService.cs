@@ -80,7 +80,7 @@ public class LeaseRateFreezeService(
 
                 var resolved = await spaceRateResolver.ResolveForFreezeAsync(
                     new ResolveSpaceRateForFreezeInput(area.SpaceId, tenant.TenantCategoryId, type.Id, input.FreezeYear));
-                var periodNonRent = input.Lease.BillingPeriod != BillingPeriod.Monthly
+                var periodNonRent = (input.Lease.BillingPeriod != BillingPeriod.Monthly || AnchoredMonthly)
                     && !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
                 lines.Add(resolved == null
                     ? CreateLine(area, type, input.Lease.IsRentFree, null, null, null, null, null, null, null)
@@ -230,6 +230,7 @@ public class LeaseRateFreezeService(
                 rate.Id, rate.LeaseAreaId, rate.ChargeTypeId, rate.EffectiveFrom, rate.Source))
             .Concat(written)
             .ToList();
+        var schedule = ScheduleOf(lease.BillingPeriod);
         var endMonth = ContainingPeriodMonth(lease, endDate);
         var months = frozen
             .Select(rate => rate.EffectiveFrom)
@@ -246,7 +247,7 @@ public class LeaseRateFreezeService(
             var charged = lines
                 .Select(item => item.Current)
                 .Where(line => LeaseRateSelectionPolicy.SelectForMonth(
-                        rows, line.LeaseAreaId, line.ChargeTypeId, month, line.Behavior, lease.StartDate).Kind
+                        rows, line.LeaseAreaId, line.ChargeTypeId, month, line.Behavior, lease.StartDate, schedule).Kind
                     == LeaseRateSelectionKind.Selected);
             messages.AddRange(await GetStoreMismatchesAsync(charged, month));
         }
@@ -299,7 +300,8 @@ public class LeaseRateFreezeService(
                 item.Line.ChargeTypeId,
                 input.Plan.EffectiveFrom,
                 item.Line.Behavior,
-                input.Plan.LeaseStartDate);
+                input.Plan.LeaseStartDate,
+                ScheduleOf(input.Plan.BillingPeriod));
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var area = input.Plan.Areas.Single(a => a.LeaseAreaId == item.Line.LeaseAreaId);
@@ -394,16 +396,21 @@ public class LeaseRateFreezeService(
     public Task<IReadOnlyList<LeaseRate>> ApplyRegenerationAsync(ApplyLeaseRateRegenerationInput input)
         => ApplyRatesAsync(input.Lease, input.StartMonth, input.StartMonth, input.Lease.EndDate, input.Decisions, input.CanOverrideRate);
 
-    private static (DateTime EffectiveFrom, DateTime OldMonth) ExtensionMonths(Lease lease)
+    private bool AnchoredMonthly => operationalPolicyProvider.Current.AnchoredMonthlyPeriods;
+
+    private BillingSchedule ScheduleOf(BillingPeriod period)
+        => BillingSchedule.From(period, AnchoredMonthly);
+
+    private (DateTime EffectiveFrom, DateTime OldMonth) ExtensionMonths(Lease lease)
         => (LeaseRateSelectionPolicy.EffectiveMonthForExtension(
-                lease.EndDate.Date.AddDays(1), (int)lease.BillingPeriod, lease.StartDate),
+                lease.EndDate.Date.AddDays(1), ScheduleOf(lease.BillingPeriod), lease.StartDate),
             ContainingPeriodMonth(lease, lease.EndDate));
 
-    private static DateTime ContainingPeriodMonth(Lease lease, DateTime date)
+    private DateTime ContainingPeriodMonth(Lease lease, DateTime date)
     {
-        var periodMonths = (int)lease.BillingPeriod;
-        var day = periodMonths > 1
-            ? BillingPeriodPolicy.GetContainingPeriodStart(lease.StartDate, periodMonths, date)
+        var schedule = ScheduleOf(lease.BillingPeriod);
+        var day = !schedule.IsCalendarMonthly
+            ? BillingPeriodPolicy.GetContainingPeriodStart(lease.StartDate, schedule.Months, date)
             : date;
         return new DateTime(day.Year, day.Month, 1);
     }
@@ -454,7 +461,7 @@ public class LeaseRateFreezeService(
             .Select(line =>
             {
                 var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                    rows, line.LeaseAreaId, line.ChargeTypeId, oldMonth, line.Behavior, lease.StartDate);
+                    rows, line.LeaseAreaId, line.ChargeTypeId, oldMonth, line.Behavior, lease.StartDate, ScheduleOf(lease.BillingPeriod));
                 var old = selection.Row == null ? null : byId[selection.Row.Id];
                 var area = plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
                 var currentAmount = line.CalculationMethod == null || line.UnitValue == null
@@ -643,10 +650,10 @@ public class LeaseRateFreezeService(
         return candidate is { RoutingId: not null } ? candidate.StoreId : null;
     }
 
-    private static void EnsureNonRentChargeAllowed(LeaseRateFreezePlan plan, LeaseRateFreezeLine line)
+    private void EnsureNonRentChargeAllowed(LeaseRateFreezePlan plan, LeaseRateFreezeLine line)
         => Guard.Conflict(
-            plan.BillingPeriod != BillingPeriod.Monthly && !IsRentLine(line),
-            "3 veya 12 aylık sözleşmede kira dışı borç kalemi için tahakkuk kararı verilemez; kesilmeyecek olarak işaretleyin.",
+            !ScheduleOf(plan.BillingPeriod).IsCalendarMonthly && !IsRentLine(line),
+            "3 veya 12 aylık ya da başlangıç gününe bağlı aylık sözleşmede kira dışı borç kalemi için tahakkuk kararı verilemez; kesilmeyecek olarak işaretleyin.",
             LeaseErrorCodes.BillingPeriodNonRentChargeForbidden);
 
     private static bool IsRentLine(LeaseRateFreezeLine line)

@@ -38,9 +38,9 @@ public static class LeaseRateSelectionPolicy
         DateTime monthStart,
         ChargeTypeBehavior behavior,
         DateTime leaseStartDate,
-        int periodMonths = 1)
+        BillingSchedule schedule)
     {
-        var comparisonMonth = ToComparisonMonth(monthStart, periodMonths, nameof(monthStart));
+        var comparisonMonth = ToComparisonMonth(monthStart, schedule, nameof(monthStart));
 
         var keyRows = rows
             .Where(r => r.LeaseAreaId == leaseAreaId && r.ChargeTypeId == chargeTypeId)
@@ -77,17 +77,17 @@ public static class LeaseRateSelectionPolicy
     }
 
     public static DateTime EffectiveMonthForExtension(
-        DateTime extensionStart, int periodMonths = 1, DateTime? anchorStartDate = null)
+        DateTime extensionStart, BillingSchedule schedule, DateTime? anchorStartDate = null)
     {
-        if (periodMonths > 1)
+        if (!schedule.IsCalendarMonthly)
         {
             var anchor = anchorStartDate
                 ?? throw new ArgumentNullException(nameof(anchorStartDate), "Dönemli sözleşmede çapa gerekir.");
-            var index = BillingPeriodPolicy.GetPeriodIndex(anchor, periodMonths, extensionStart);
-            var periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, periodMonths, index);
+            var index = BillingPeriodPolicy.GetPeriodIndex(anchor, schedule.Months, extensionStart);
+            var periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, schedule.Months, index);
             if (periodStart != extensionStart.Date)
             {
-                periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, periodMonths, index + 1);
+                periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, schedule.Months, index + 1);
             }
 
             return new DateTime(periodStart.Year, periodStart.Month, 1);
@@ -102,9 +102,9 @@ public static class LeaseRateSelectionPolicy
         DateTime selectedMonth,
         IEnumerable<RateKey> keys,
         IEnumerable<LeaseRateRow> existingRows,
-        int periodMonths = 1)
+        BillingSchedule schedule)
     {
-        var comparisonMonth = ToComparisonMonth(selectedMonth, periodMonths, nameof(selectedMonth));
+        var comparisonMonth = ToComparisonMonth(selectedMonth, schedule, nameof(selectedMonth));
 
         var rowList = existingRows.ToList();
 
@@ -135,9 +135,9 @@ public static class LeaseRateSelectionPolicy
             .ToList();
     }
 
-    private static DateTime ToComparisonMonth(DateTime value, int periodMonths, string paramName)
+    private static DateTime ToComparisonMonth(DateTime value, BillingSchedule schedule, string paramName)
     {
-        if (periodMonths > 1)
+        if (!schedule.IsCalendarMonthly)
         {
             return new DateTime(value.Year, value.Month, 1);
         }

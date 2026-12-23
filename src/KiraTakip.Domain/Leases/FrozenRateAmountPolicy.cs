@@ -43,11 +43,11 @@ public static class FrozenRateAmountPolicy
         DateTime monthStart,
         DateTime leaseStartDate,
         bool isRentFree,
-        int periodMonths = 1)
+        BillingSchedule schedule)
     {
-        var selectionDate = periodMonths > 1
+        var selectionDate = !schedule.IsCalendarMonthly
             ? BillingPeriodPolicy.GetContainingPeriodStart(
-                leaseStartDate, periodMonths, monthStart.Date < leaseStartDate.Date ? leaseStartDate : monthStart)
+                leaseStartDate, schedule.Months, monthStart.Date < leaseStartDate.Date ? leaseStartDate : monthStart)
             : monthStart;
         var rows = frozenRates
             .Where(rate => areas.ContainsKey(rate.LeaseAreaId))
@@ -65,7 +65,7 @@ public static class FrozenRateAmountPolicy
             if (!LeaseBillingPolicy.ShouldIncludeChargeType(isRentFree, chargeType.Code)) continue;
 
             var selection = LeaseRateSelectionPolicy.SelectForMonth(
-                rows, key.LeaseAreaId, key.ChargeTypeId, selectionDate, chargeType.Behavior, leaseStartDate, periodMonths);
+                rows, key.LeaseAreaId, key.ChargeTypeId, selectionDate, chargeType.Behavior, leaseStartDate, schedule);
             if (selection.Kind != LeaseRateSelectionKind.Selected) continue;
 
             var area = areas[key.LeaseAreaId];

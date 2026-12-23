@@ -6,6 +6,11 @@ namespace KiraTakip.Tests;
 
 public class LeaseRateSelectionPolicyTests
 {
+    private static readonly BillingSchedule Calendar = new(1, false);
+    private static readonly BillingSchedule Quarterly = new(3, false);
+    private static readonly BillingSchedule Yearly = new(12, false);
+    private static readonly BillingSchedule Anchored = new(1, true);
+
     private const int AreaId = 31;
     private const int TypeId = 1;
     private static readonly DateTime March = new(2026, 3, 1);
@@ -16,7 +21,7 @@ public class LeaseRateSelectionPolicyTests
         => new(id, areaId, typeId, from, source);
 
     private static LeaseRateSelection Select(IEnumerable<LeaseRateRow> rows, DateTime month, ChargeTypeBehavior behavior = ChargeTypeBehavior.MonthlyFixed, DateTime? leaseStart = null)
-        => LeaseRateSelectionPolicy.SelectForMonth(rows, AreaId, TypeId, month, behavior, leaseStart ?? March);
+        => LeaseRateSelectionPolicy.SelectForMonth(rows, AreaId, TypeId, month, behavior, leaseStart ?? March, Calendar);
 
     [Fact]
     public void SelectForMonth_ShouldPickLatestStartedRow()
@@ -151,7 +156,7 @@ public class LeaseRateSelectionPolicyTests
     [InlineData(2026, 12, 31, 2027, 1, 1)]
     public void EffectiveMonthForExtension_ShouldReturnFirstOfSameOrNextMonth(int y, int m, int d, int ey, int em, int ed)
     {
-        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d));
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), Calendar);
 
         Assert.Equal(new DateTime(ey, em, ed), result);
     }
@@ -160,7 +165,7 @@ public class LeaseRateSelectionPolicyTests
     public void RegenerationWindows_ShouldEndAtNextFutureRow()
     {
         var windows = LeaseRateSelectionPolicy.RegenerationWindows(
-            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March), Row(2, August) });
+            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March), Row(2, August) }, Calendar);
 
         var window = Assert.Single(windows);
         Assert.Equal(June, window.From);
@@ -172,7 +177,7 @@ public class LeaseRateSelectionPolicyTests
     public void RegenerationWindows_ShouldBeOpenEnded_WhenNoFutureRow()
     {
         var windows = LeaseRateSelectionPolicy.RegenerationWindows(
-            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March) });
+            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March) }, Calendar);
 
         Assert.Null(Assert.Single(windows).UntilExclusive);
     }
@@ -181,7 +186,7 @@ public class LeaseRateSelectionPolicyTests
     public void RegenerationWindows_ShouldReportExistingRowAtSelectedMonth()
     {
         var windows = LeaseRateSelectionPolicy.RegenerationWindows(
-            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March), Row(7, June) });
+            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, March), Row(7, June) }, Calendar);
 
         Assert.Equal(7, Assert.Single(windows).ExistingRowIdAtFrom);
     }
@@ -192,7 +197,8 @@ public class LeaseRateSelectionPolicyTests
         var windows = LeaseRateSelectionPolicy.RegenerationWindows(
             June,
             new[] { new RateKey(AreaId, TypeId) },
-            new[] { Row(1, March), Row(2, August, LeaseRateSource.NotCharged), Row(3, new DateTime(2026, 10, 1)) });
+            new[] { Row(1, March), Row(2, August, LeaseRateSource.NotCharged), Row(3, new DateTime(2026, 10, 1)) },
+            Calendar);
 
         Assert.Equal(August, Assert.Single(windows).UntilExclusive);
     }
@@ -201,7 +207,7 @@ public class LeaseRateSelectionPolicyTests
     public void RegenerationWindows_ShouldIgnoreOtherKeysRows()
     {
         var windows = LeaseRateSelectionPolicy.RegenerationWindows(
-            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, August, areaId: 99), Row(2, June, typeId: 99) });
+            June, new[] { new RateKey(AreaId, TypeId) }, new[] { Row(1, August, areaId: 99), Row(2, June, typeId: 99) }, Calendar);
 
         var window = Assert.Single(windows);
         Assert.Null(window.UntilExclusive);
@@ -216,7 +222,7 @@ public class LeaseRateSelectionPolicyTests
             new RateKey(32, 2), new RateKey(31, 3), new RateKey(31, 1), new RateKey(32, 2)
         };
 
-        var windows = LeaseRateSelectionPolicy.RegenerationWindows(June, keys, Array.Empty<LeaseRateRow>());
+        var windows = LeaseRateSelectionPolicy.RegenerationWindows(June, keys, Array.Empty<LeaseRateRow>(), Calendar);
 
         Assert.Equal(
             new[] { (31, 1), (31, 3), (32, 2) },
@@ -228,7 +234,7 @@ public class LeaseRateSelectionPolicyTests
     {
         Assert.Throws<ArgumentException>(() =>
             LeaseRateSelectionPolicy.RegenerationWindows(
-                new DateTime(2026, 6, 10), new[] { new RateKey(AreaId, TypeId) }, Array.Empty<LeaseRateRow>()));
+                new DateTime(2026, 6, 10), new[] { new RateKey(AreaId, TypeId) }, Array.Empty<LeaseRateRow>(), Calendar));
     }
 
     private static readonly DateTime QuarterLeaseStart = new(2026, 8, 16);
@@ -240,7 +246,7 @@ public class LeaseRateSelectionPolicyTests
         var rows = new[] { Row(1, August), Row(2, new DateTime(2026, 11, 1)), Row(3, new DateTime(2026, 12, 1)) };
 
         var result = LeaseRateSelectionPolicy.SelectForMonth(
-            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 3);
+            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, Quarterly);
 
         Assert.Equal(LeaseRateSelectionKind.Selected, result.Kind);
         Assert.Equal(2, result.Row!.Id);
@@ -252,7 +258,7 @@ public class LeaseRateSelectionPolicyTests
         var rows = new[] { Row(1, August), Row(3, new DateTime(2026, 12, 1)) };
 
         var result = LeaseRateSelectionPolicy.SelectForMonth(
-            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 3);
+            rows, AreaId, TypeId, QuarterPeriodStart, ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, Quarterly);
 
         Assert.Equal(1, result.Row!.Id);
     }
@@ -263,7 +269,7 @@ public class LeaseRateSelectionPolicyTests
         Assert.Throws<ArgumentException>(() =>
             LeaseRateSelectionPolicy.SelectForMonth(
                 Array.Empty<LeaseRateRow>(), AreaId, TypeId, QuarterPeriodStart,
-                ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, 1));
+                ChargeTypeBehavior.MonthlyFixed, QuarterLeaseStart, Calendar));
     }
 
     [Fact]
@@ -273,7 +279,7 @@ public class LeaseRateSelectionPolicyTests
             QuarterPeriodStart,
             new[] { new RateKey(AreaId, TypeId) },
             new[] { Row(1, August), Row(7, new DateTime(2026, 11, 1)), Row(2, new DateTime(2027, 2, 1)) },
-            3);
+            Quarterly);
 
         var window = Assert.Single(windows);
         Assert.Equal(QuarterPeriodStart, window.From);
@@ -288,7 +294,7 @@ public class LeaseRateSelectionPolicyTests
     public void EffectiveMonthForExtension_Quarterly_ShouldUsePeriodStartMonth(
         int y, int m, int d, int ey, int em, int ed)
     {
-        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), 3, QuarterLeaseStart);
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), Quarterly, QuarterLeaseStart);
 
         Assert.Equal(new DateTime(ey, em, ed), result);
     }
@@ -299,7 +305,7 @@ public class LeaseRateSelectionPolicyTests
     public void EffectiveMonthForExtension_Yearly_ShouldUsePeriodStartMonth(
         int y, int m, int d, int ey, int em, int ed)
     {
-        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), 12, QuarterLeaseStart);
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(new DateTime(y, m, d), Yearly, QuarterLeaseStart);
 
         Assert.Equal(new DateTime(ey, em, ed), result);
     }
@@ -310,8 +316,59 @@ public class LeaseRateSelectionPolicyTests
         var end = new DateTime(2026, 11, 20);
         var oldMonth = BillingPeriodPolicy.GetContainingPeriodStart(QuarterLeaseStart, 3, end);
 
-        var effective = LeaseRateSelectionPolicy.EffectiveMonthForExtension(end.AddDays(1), 3, QuarterLeaseStart);
+        var effective = LeaseRateSelectionPolicy.EffectiveMonthForExtension(end.AddDays(1), Quarterly, QuarterLeaseStart);
 
         Assert.True(effective > new DateTime(oldMonth.Year, oldMonth.Month, 1));
+    }
+
+    [Fact]
+    public void SelectForMonth_Anchored_PeriodStartingNovember21_ShouldTakeNovemberRow()
+    {
+        var leaseStart = new DateTime(2026, 10, 21);
+        var rows = new[] { Row(1, new DateTime(2026, 10, 1)), Row(2, new DateTime(2026, 11, 1)) };
+
+        var november = LeaseRateSelectionPolicy.SelectForMonth(
+            rows, AreaId, TypeId, new DateTime(2026, 11, 21), ChargeTypeBehavior.MonthlyFixed, leaseStart, Anchored);
+        var october = LeaseRateSelectionPolicy.SelectForMonth(
+            rows, AreaId, TypeId, new DateTime(2026, 10, 21), ChargeTypeBehavior.MonthlyFixed, leaseStart, Anchored);
+
+        Assert.Equal(2, november.Row!.Id);
+        Assert.Equal(1, october.Row!.Id);
+    }
+
+    [Fact]
+    public void SelectForMonth_Calendar_MidMonthDate_StillRequiresMonthStart()
+    {
+        var rows = new[] { Row(1, new DateTime(2026, 10, 1)) };
+
+        Assert.Throws<ArgumentException>(() => LeaseRateSelectionPolicy.SelectForMonth(
+            rows, AreaId, TypeId, new DateTime(2026, 11, 21), ChargeTypeBehavior.MonthlyFixed, new DateTime(2026, 10, 21), Calendar));
+    }
+
+    [Fact]
+    public void RegenerationWindows_Anchored_ShouldUseContainingMonthWithoutMonthStartError()
+    {
+        var windows = LeaseRateSelectionPolicy.RegenerationWindows(
+            new DateTime(2026, 11, 21),
+            new[] { new RateKey(AreaId, TypeId) },
+            new[] { Row(1, new DateTime(2026, 10, 1)), Row(7, new DateTime(2026, 11, 1)), Row(2, new DateTime(2027, 2, 1)) },
+            Anchored);
+
+        var window = Assert.Single(windows);
+        Assert.Equal(new DateTime(2026, 11, 21), window.From);
+        Assert.Equal(new DateTime(2027, 2, 1), window.UntilExclusive);
+        Assert.Equal(7, window.ExistingRowIdAtFrom);
+    }
+
+    [Theory]
+    [InlineData(2026, 11, 21, 2026, 11, 1)]
+    [InlineData(2026, 11, 22, 2026, 12, 1)]
+    public void EffectiveMonthForExtension_Anchored_ShouldReturnFirstOfNextPeriodStartMonth(
+        int y, int m, int d, int ey, int em, int ed)
+    {
+        var result = LeaseRateSelectionPolicy.EffectiveMonthForExtension(
+            new DateTime(y, m, d), Anchored, new DateTime(2025, 10, 21));
+
+        Assert.Equal(new DateTime(ey, em, ed), result);
     }
 }

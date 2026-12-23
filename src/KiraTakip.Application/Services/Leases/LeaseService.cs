@@ -1,5 +1,6 @@
 using KiraTakip.Authorization;
 using KiraTakip.Data;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Domain.Pricing;
 using KiraTakip.Domain.Spaces;
@@ -59,7 +60,8 @@ public class LeaseService(
 {
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
-        var list = await leaseRepository.GetListAsync(input.Filter, scopeReader.SpaceScope);
+        var list = await leaseRepository.GetListAsync(
+            input.Filter, scopeReader.SpaceScope, operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
         await PopulateMonthlyAmountsAsync(list);
 
         return list;
@@ -532,7 +534,9 @@ public class LeaseService(
         var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
             LeaseAmountContextMapper.FromLease(lease),
             LeaseRateSelectionPolicy.EffectiveMonthForExtension(
-                lease.EndDate.Date.AddDays(1), (int)lease.BillingPeriod, lease.StartDate)));
+                lease.EndDate.Date.AddDays(1),
+                BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods),
+                lease.StartDate)));
 
         var oldEndDate = lease.EndDate;
         lease.EndDate = input.NewEndDate;
@@ -803,7 +807,8 @@ public class LeaseService(
         var result = await leaseRepository.GetPagedListAsync(
             input.Query,
             input.Filter,
-            scopeReader.SpaceScope);
+            scopeReader.SpaceScope,
+            operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
         await PopulateMonthlyAmountsAsync(result.Items);
         return result;
     }

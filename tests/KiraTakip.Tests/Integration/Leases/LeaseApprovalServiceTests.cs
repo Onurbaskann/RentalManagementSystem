@@ -861,7 +861,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new LeaseRateRepository(_context),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new TenantRepository(_context, TestBusinessClock.Create()),
-            scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(_context));
+            scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(_context), new TestOperationalPolicyProvider());
         var currentUser = new TestCurrentUserContext(actorUserId, isSuperAdmin);
         return new LeaseService(
             leaseRepository,
@@ -906,7 +906,8 @@ public class LeaseApprovalServiceTests : IDisposable
                         new SpaceRateRepository(_context),
                         new RateScheduleRepository(_context)),
                     new PaymentStoreRoutingRepository(_context),
-                    TestBusinessClock.Create(), new TestOperationalPolicyProvider())),
+                    TestBusinessClock.Create(), new TestOperationalPolicyProvider()),
+                new TestOperationalPolicyProvider()),
             new DocumentService(
                 new DocumentRepository(_context),
                 new DocumentContentRepository(_context),
@@ -947,7 +948,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new LeaseRateRepository(_context),
             new SpaceRepository(_context, TestBusinessClock.Create()),
             new TenantRepository(_context, TestBusinessClock.Create()),
-            TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_context));
+            TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_context), new TestOperationalPolicyProvider());
     }
 
     private async Task AddAllRequiredDocumentsAsync(int leaseId)

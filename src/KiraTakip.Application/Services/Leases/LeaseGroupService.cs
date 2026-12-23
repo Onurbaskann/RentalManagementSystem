@@ -4,6 +4,7 @@ using KiraTakip.Models;
 using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Services.Interfaces;
+using KiraTakip.Domain.Charges;
 using KiraTakip.Domain.Leases;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Infrastructure.Transactions;
@@ -18,6 +19,7 @@ using KiraTakip.Repositories.Interfaces.Pricing;
 using KiraTakip.Services.Interfaces.Charges;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Interfaces.Reporting;
 using KiraTakip.Services.Interfaces.Settings;
 using KiraTakip.Domain.Pricing;
@@ -40,7 +42,8 @@ public class LeaseGroupService(
     IUnitOfWork uow,
     IBusinessClock clock,
     ILeaseApproverPolicy approverPolicy,
-    ICurrentUserPermissions currentUserPermissions) : ILeaseGroupService, ITransactionalService
+    ICurrentUserPermissions currentUserPermissions,
+    IOperationalPolicyProvider operationalPolicyProvider) : ILeaseGroupService, ITransactionalService
 {
     public async Task<LeaseGroup> CreateGroupAsync(CreateLeaseGroupInput input)
     {
@@ -402,7 +405,9 @@ public class LeaseGroupService(
             var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
                 LeaseAmountContextMapper.FromLease(lease),
                 LeaseRateSelectionPolicy.EffectiveMonthForExtension(
-                    lease.EndDate.Date.AddDays(1), (int)lease.BillingPeriod, lease.StartDate)));
+                    lease.EndDate.Date.AddDays(1),
+                    BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods),
+                    lease.StartDate)));
 
             var oldEndDate = lease.EndDate;
             lease.EndDate = input.NewEndDate;
