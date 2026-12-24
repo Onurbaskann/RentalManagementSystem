@@ -2,6 +2,7 @@ using Castle.DynamicProxy;
 using KiraTakip.Application.DependencyInjection;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Institutions;
 using KiraTakip.Services.Interfaces.Leases;
 using KiraTakip.Services.Leases;
 using KiraTakip.Web.DependencyInjection;
@@ -17,6 +18,7 @@ public class TransactionalProxyResolutionTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] =
                     "Server=localhost;Database=DBTeknoPark_Test;Integrated Security=True;TrustServerCertificate=True;"
             })
@@ -32,6 +34,7 @@ public class TransactionalProxyResolutionTests
         services.AddApplicationModule();
         services.AddValidationModule();
         services.AddWebModule(configuration);
+        services.AddInstitutionModule(configuration);
         services.AddTransactionalProxies();
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });

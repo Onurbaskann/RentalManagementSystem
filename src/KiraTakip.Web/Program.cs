@@ -1,6 +1,7 @@
 using KiraTakip.Application.DependencyInjection;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Institutions;
 using KiraTakip.Web.DependencyInjection;
 using KiraTakip.Web.Hosting;
 
@@ -13,6 +14,7 @@ builder.Services.AddRepositoryModule();
 builder.Services.AddApplicationModule();
 builder.Services.AddValidationModule();
 builder.Services.AddWebModule(builder.Configuration);
+builder.Services.AddInstitutionModule(builder.Configuration);
 
 // ITransactionalService implement eden tüm servisleri otomatik transaction proxy ile sar.
 // Bu çağrı TÜM AddScoped/AddTransient/AddSingleton register'larından SONRA olmalıdır.

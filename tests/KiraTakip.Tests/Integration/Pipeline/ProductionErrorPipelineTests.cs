@@ -11,6 +11,7 @@ using KiraTakip.Services.Interfaces.Reservations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using KiraTakip.Data;
+using KiraTakip.Institutions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -128,6 +129,7 @@ public sealed class PipelineWebApplicationFactory : WebApplicationFactory<Progra
     {
         builder.UseEnvironment(Environments.Production);
         builder.UseSetting("ConnectionStrings:DefaultConnection", TestConnectionString().ConnectionString);
+        builder.UseSetting("Institution:Code", InstitutionCodes.EgeTeknopark);
         builder.ConfigureTestServices(services =>
         {
             AssertEffectiveConnectionIsTestDatabase(services);

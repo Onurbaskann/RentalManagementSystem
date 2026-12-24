@@ -1,5 +1,6 @@
 using KiraTakip.Authorization;
 using KiraTakip.ExcelAktarim;
+using KiraTakip.Institutions;
 using KiraTakip.Models.Entities;
 using KiraTakip.Services.Interfaces.Identity;
 using KiraTakip.Services.Interfaces.Leases;
@@ -18,6 +19,7 @@ public class ImportServicesTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] = "Server=(local);Database=DBTeknoPark_Test;Trusted_Connection=True;TrustServerCertificate=True"
             })
             .Build();
@@ -65,6 +67,7 @@ public class ImportServicesTests
         => new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] = "Server=(local);Database=DBTeknoPark_Test;Trusted_Connection=True;TrustServerCertificate=True"
             })
             .Build();

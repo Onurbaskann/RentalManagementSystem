@@ -2,6 +2,7 @@ using KiraTakip.Application.DependencyInjection;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Institutions;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -83,6 +84,7 @@ internal sealed class LifecycleHost : IDisposable
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] = fixture.ConnectionString,
                 ["SecureToken:Secret"] = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")
             })
@@ -98,6 +100,7 @@ internal sealed class LifecycleHost : IDisposable
         services.AddApplicationModule();
         services.AddValidationModule();
         services.AddWebModule(configuration);
+        services.AddInstitutionModule(configuration);
         services.AddTransactionalProxies();
         services.Replace(ServiceDescriptor.Scoped<IRazorViewToStringRenderer, NoOpRazorRenderer>());
         services.AddSingleton(sp => new RecordingScopeCache(

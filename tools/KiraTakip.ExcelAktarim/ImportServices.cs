@@ -4,6 +4,7 @@ using KiraTakip.Auditing;
 using KiraTakip.Data;
 using KiraTakip.Infrastructure.DependencyInjection;
 using KiraTakip.Infrastructure.Transactions;
+using KiraTakip.Institutions;
 using KiraTakip.Models.Dtos.Document;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
@@ -48,6 +49,7 @@ public static class ImportServices
                 sql => sql.CommandTimeout(DesisToolSetup.CommandTimeoutSeconds)));
         services.AddRepositoryModule();
         services.AddApplicationModule();
+        services.AddInstitutionModule(configuration);
 
         // Bu çağrı tüm kayıtlardan SONRA olmalıdır (Web Program.cs ile aynı kural).
         services.AddTransactionalProxies();

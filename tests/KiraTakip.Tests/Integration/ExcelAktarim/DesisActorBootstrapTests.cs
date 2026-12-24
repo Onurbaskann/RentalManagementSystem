@@ -1,5 +1,6 @@
 using KiraTakip.Data;
 using KiraTakip.ExcelAktarim;
+using KiraTakip.Institutions;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +18,7 @@ public sealed class DesisActorBootstrapTests(DatabaseFixture fixture)
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] = fixture.ConnectionString
             })
             .Build();

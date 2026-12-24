@@ -1,5 +1,6 @@
 using KiraTakip.ExcelAktarim;
 using KiraTakip.Helpers;
+using KiraTakip.Institutions;
 using KiraTakip.Models.Enums;
 using KiraTakip.Services.Interfaces.Spaces;
 using KiraTakip.Services.Interfaces.Tenants;
@@ -127,6 +128,7 @@ public class ServiceInputMapperTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Institution:Code"] = InstitutionCodes.EgeTeknopark,
                 ["ConnectionStrings:DefaultConnection"] = "Server=.;Database=DBTeknoPark_Test;Trusted_Connection=True;TrustServerCertificate=True"
             })
             .Build();
