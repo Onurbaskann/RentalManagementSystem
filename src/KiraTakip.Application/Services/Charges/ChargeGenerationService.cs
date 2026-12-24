@@ -71,25 +71,14 @@ public class ChargeGenerationService(
                 periodStartDate, lease.StartDate, lease.EndDate, schedule);
 
             Charge? staleCharge = null;
-            if (schedule.IsCalendarMonthly)
+            var existing = (await chargeRepository.GetAllAsync(t => t.LeaseId == input.LeaseId
+                && t.PeriodStart == periodStartDate
+                && t.SourceType == ChargeSourceType.Lease
+                && !t.IsReplacedByRegeneration)).FirstOrDefault();
+            if (existing != null)
             {
-                var exists = await chargeRepository.AnyAsync(t => t.LeaseId == input.LeaseId
-                    && t.PeriodStart == periodStartDate
-                    && t.SourceType == ChargeSourceType.Lease
-                    && !t.IsReplacedByRegeneration);
-                if (exists) continue;
-            }
-            else
-            {
-                var existing = (await chargeRepository.GetAllAsync(t => t.LeaseId == input.LeaseId
-                    && t.PeriodStart == periodStartDate
-                    && t.SourceType == ChargeSourceType.Lease
-                    && !t.IsReplacedByRegeneration)).FirstOrDefault();
-                if (existing != null)
-                {
-                    if (existing.Status == ChargeStatus.Cancelled || existing.PeriodEnd.Date >= periodEnd.Date) continue;
-                    staleCharge = existing;
-                }
+                if (existing.Status == ChargeStatus.Cancelled || existing.PeriodEnd.Date >= periodEnd.Date) continue;
+                staleCharge = existing;
             }
 
             var lineItems = BuildLineItems(context, lease, periodStartDate);

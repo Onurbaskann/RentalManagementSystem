@@ -418,11 +418,18 @@ public sealed class FrozenRateChargeGenerationTests : IDisposable
         Assert.All(
             charges.Where(c => c.PeriodStart >= new DateTime(2026, 4, 1)),
             c => Assert.Equal(1500m, c.ExpectedAmount));
-        Assert.Equal(3, charges.Count(c => c.PeriodStart < new DateTime(2026, 4, 1)));
+        Assert.Equal(4, charges.Count(c => c.PeriodStart < new DateTime(2026, 4, 1)));
         Assert.Equal(3, charges.Count(c => c.PeriodStart >= new DateTime(2026, 4, 1)));
         Assert.All(
             charges.Where(c => c.PeriodStart < new DateTime(2026, 3, 1)),
             c => Assert.Equal(1000m, c.ExpectedAmount));
+        var march = charges.Where(c => c.PeriodStart == new DateTime(2026, 3, 1)).ToList();
+        var shortMarch = Assert.Single(march, c => c.IsReplacedByRegeneration);
+        Assert.Equal(ChargeStatus.Cancelled, shortMarch.Status);
+        var fullMarch = Assert.Single(march, c => !c.IsReplacedByRegeneration);
+        Assert.Equal(shortMarch.Id, fullMarch.ReplacesChargeId);
+        Assert.Equal(new DateTime(2026, 3, 31), fullMarch.PeriodEnd);
+        Assert.Equal(1000m, fullMarch.ExpectedAmount);
     }
 
     [Fact]
