@@ -68,6 +68,11 @@ Her adım ayrı commit olur. Sırayla yürüyen tek bir yazma ajanı (Sonnet) ç
   - fabrika geçişinde değişen sınıflar
   - `Architecture`
 
+## Onur'un cevapları (2026-12-24)
+- **S-F0-1 = A:** Bu bir hata. Özel'de de uzatmada eksik günler tamamlanacak: ödenmemiş tahakkuk yenilenecek, ödenmiş tahakkuk için fark borcu açılacak. Düzeltme F0'dan önce ayrı küçük bir iş olarak yapılır (D1). Senaryo 3 düzeltilmiş davranışı test eder.
+- **S-F0-2 = B:** Fesih ayı kıstla kesilir. Örnek: 5 Mart fesih → 1.000 × 5/30 = 166,67. Bu da ayrı bir düzeltme (D2). Ödenmiş ay ve Kamu'ya uygulanıp uygulanmayacağı Onur'a soruldu.
+- S-F1-1: Bu dalın Özel test DB'si `DBTeknoPark_Test`. `KiraTakipDb_Test` main'indir; bu daldan ona bağlanılmaz.
+
 ## Sorular (Onur)
 - **S-F0-1:** Özel sözleşme 20 Aralık'ta bitiyordu, Aralık tahakkuku 1-20 Aralık için kesildi (666,67). Sözleşme Şubat sonuna uzatılınca 21-31 Aralık hiç faturalanmıyor.
   - Kod takvim ayında var olan ayı atlıyor (`ChargeGenerationService.cs:74-80`).
