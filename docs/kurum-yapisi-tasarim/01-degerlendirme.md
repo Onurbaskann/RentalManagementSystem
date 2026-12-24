@@ -93,7 +93,8 @@ S7+ kararları (rezervasyon, grup, portal, onay adımları vb.) iskelet bittikte
 - K5 B: Kamu'da online ödeme modülü var, ayarla kapalı. Bu yüzden F4'te ilk kapatılacak modül online ödeme olmaz. 404 mekaniği yine kurulur, ama ilk gerçek kullanımı S7+ kararlarını bekler.
 - K6 A.
 - K7: Özel'de 3 aylık veya yıllık sözleşme bulunmamalı. Test DB `DBTeknoPark_Test` kontrol edildi: 14 sözleşmenin hepsi aylık, silinecek kayıt yok.
-- K2 ve K3: damga kavramı açıklandı, cevap bekleniyor.
+- K2/K3: **DB damgası yok.** Kurum ve bağlantı yalnız appsettings ve launch profilinden gelir. Tüm kurumların DB adı aynı: `DBMulkYonetim`, testte `DBMulkYonetim_Test`. Kurumları sunucu ayırır. Varsayılan kurum `EgeTeknopark`. Geliştirme için her kurumun launch profili olacak (EgeTekno, EgeTeknoTest, EgeKamu, EgeKamuTest …).
+- Sonuç: DB koruması (`BranchDatabaseGuard`, test fixture kilidi) ad üzerinden canlıyı ve testi ayıramaz, yalnız `_Test` son ekine bakabilir. F1'de ele alınacak.
 
 Bilinçli olarak **ertelenen** sorular (S7+ ile gelecek):
 - Kamu'da grup sözleşme, kiracı portalı ve rezervasyon olacak mı?
