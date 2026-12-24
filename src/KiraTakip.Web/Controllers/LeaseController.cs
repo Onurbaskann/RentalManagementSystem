@@ -689,7 +689,8 @@ public partial class LeaseController(
             CalculationMethod = preview.CalculationMethod,
             SourceType = preview.SourceType.ToString(),
             IsRateFound = preview.IsRateFound,
-            IsUserModified = false
+            // Sözleşmeye yazılmış tarife kayıtta kalsın diye düzenlenmiş sayılır (yeniden kayıtta silinmez).
+            IsUserModified = preview.SourceType == LineItemSourceType.LeaseRateOverride
         }).ToList();
 
         return Json(result);

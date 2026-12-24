@@ -122,7 +122,7 @@
                     this.$watch('startDate', () => this.fetchLineItems());
                     this.$watch('billingPeriod', (value, old) => this.rescaleLineItems(Number(old), Number(value)));
                 }
-                if (this.lineItems.length === 0 && this.primarySpaceId() && this.tenantId && this.startDate)
+                if (this.primarySpaceId() && this.tenantId && this.startDate)
                     this.fetchLineItems();
             },
             async fetchLineItems() {
@@ -133,7 +133,13 @@
                     const leasePart = this.leaseId ? `&leaseId=${this.leaseId}` : '';
                     const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${spaceId}&tenantId=${this.tenantId}&startDate=${this.startDate}&billingPeriod=${Number(this.billingPeriod) || 1}${leasePart}`);
                     if (!response.ok) throw new Error('Tarife kalemleri alınamadı.');
-                    this.lineItems = (await response.json()).map(item => ({ ...item }));
+                    // Elle düzenlenen ve sözleşmeye yazılmış kalemler korunur; yalnız tarifeden gelenler yenilenir.
+                    const kept = new Map(this.lineItems
+                        .filter(item => item.isUserModified === true || item.isUserModified === 'true')
+                        .map(item => [String(item.chargeTypeId), item]));
+                    const fetched = (await response.json()).map(item => kept.get(String(item.chargeTypeId)) ?? { ...item });
+                    const fetchedIds = new Set(fetched.map(item => String(item.chargeTypeId)));
+                    this.lineItems = fetched.concat([...kept.values()].filter(item => !fetchedIds.has(String(item.chargeTypeId))));
                 } catch (error) { this.error = error.message; }
                 finally { this.loading = false; }
             },
