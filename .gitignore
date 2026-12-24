@@ -35,3 +35,6 @@ Thumbs.db
 ## [Logs]
 logs/
 *.log
+
+# Yerel çalıştırma profilleri (bağlantı bilgisi içerir); şablon: launchSettings.example.json
+**/Properties/launchSettings.json
