@@ -87,6 +87,14 @@ S7+ kararları (rezervasyon, grup, portal, onay adımları vb.) iskelet bittikte
 | K6 | Kamu'da genel tarife ve alan tarifesi ekranları | A: kategorisiz tek satırla kalır · B: tümüyle gizlenir | A |
 | K7 | Özel'de var olan 3 aylık/yıllık sözleşme | Mevcut kayıt korunur, yalnız yeni girişte reddedilir | Bu öneriyle ilerlenir (test DB'sinde yok; canlıda Onur kontrol eder) |
 
+**Onur'un cevapları (2026-12-24):**
+- K1 A: kurum kodu appsettings'te.
+- K4 B: sınıf adları `Private…`/`Public…`.
+- K5 B: Kamu'da online ödeme modülü var, ayarla kapalı. Bu yüzden F4'te ilk kapatılacak modül online ödeme olmaz. 404 mekaniği yine kurulur, ama ilk gerçek kullanımı S7+ kararlarını bekler.
+- K6 A.
+- K7: Özel'de 3 aylık veya yıllık sözleşme bulunmamalı. Test DB `DBTeknoPark_Test` kontrol edildi: 14 sözleşmenin hepsi aylık, silinecek kayıt yok.
+- K2 ve K3: damga kavramı açıklandı, cevap bekleniyor.
+
 Bilinçli olarak **ertelenen** sorular (S7+ ile gelecek):
 - Kamu'da grup sözleşme, kiracı portalı ve rezervasyon olacak mı?
 - Ek onay adımı veya belge (encümen, ihale) gerekiyor mu?
