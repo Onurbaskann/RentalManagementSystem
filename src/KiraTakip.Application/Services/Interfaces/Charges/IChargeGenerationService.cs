@@ -11,7 +11,7 @@ public interface IChargeGenerationService
     Task OpenRateDifferenceAsync(OpenRateDifferenceInput input);
     // I: kapsam çağıranda (LeaseService). Kilit almaz; yalnız okur.
     Task<RegenerationPreviewDto> GetRegenerationPreviewAsync(GetRegenerationPreviewInput input);
-    // Ödemesi/bekleyen kartı olan ay iptal edilmez; iptal edilmeyenler döner.
+    // Fesih dönemi kıstla yeniden kesilir; ödemesi, bekleyen kartı veya fark borcu olan dönem aynen kalır. Dokunulmayanlar döner.
     Task<IReadOnlyList<RetainedChargeDto>> CancelFutureChargesAsync(CancelFutureLeaseChargesInput input);
     Task RecalculatePendingDueDatesAsync(RecalculateLeaseDueDatesInput input);
     // K: dış giriş (LeaseService.GetDefaultLineItemsAsync). Alan reader kapsamında olmalı.

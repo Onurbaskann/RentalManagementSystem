@@ -48,13 +48,23 @@ public class ChargeGenerationService(
             "Yalnız aktif sözleşme için tahakkuk üretilebilir.",
             "Lease.NotActive");
 
+        await GenerateCoreAsync(lease, input.ReplacedChargeIdsByPeriod, onlyPeriodStart: null);
+    }
+
+    private static DateTime BillingEnd(Lease lease) => lease.TerminationDate ?? lease.EndDate;
+
+    private async Task GenerateCoreAsync(
+        Lease lease,
+        IReadOnlyDictionary<DateTime, int>? replacedChargeIdsByPeriod,
+        DateTime? onlyPeriodStart)
+    {
         var leaseWithAreas = Guard.NotFound(
-            await leaseRepository.GetWithAreasAsync(input.LeaseId),
-            $"Sözleşme {input.LeaseId} bulunamadı.",
+            await leaseRepository.GetWithAreasAsync(lease.Id),
+            $"Sözleşme {lease.Id} bulunamadı.",
             "Lease.NotFound");
         Guard.Against(
             leaseWithAreas.Areas.Count == 0,
-            $"Sözleşme {input.LeaseId} için alan bulunamadı.",
+            $"Sözleşme {lease.Id} için alan bulunamadı.",
             "Lease.SpaceNotFound");
 
         var context = await LoadPricingContextAsync(leaseWithAreas);
@@ -62,16 +72,19 @@ public class ChargeGenerationService(
         var usedChargeNos = (await chargeRepository.GetExistingChargeNosAsync()).ToHashSet();
 
         var schedule = ScheduleOf(lease);
+        var billingEnd = BillingEnd(lease);
         foreach (var periodStartDate in ChargePeriodPolicy.GetPeriodStarts(
             lease.StartDate,
-            lease.EndDate,
+            billingEnd,
             schedule))
         {
+            if (onlyPeriodStart != null && periodStartDate != onlyPeriodStart) continue;
+
             var periodEnd = ChargePeriodPolicy.GetPeriodEnd(
-                periodStartDate, lease.StartDate, lease.EndDate, schedule);
+                periodStartDate, lease.StartDate, billingEnd, schedule);
 
             Charge? staleCharge = null;
-            var existing = (await chargeRepository.GetAllAsync(t => t.LeaseId == input.LeaseId
+            var existing = (await chargeRepository.GetAllAsync(t => t.LeaseId == lease.Id
                 && t.PeriodStart == periodStartDate
                 && t.SourceType == ChargeSourceType.Lease
                 && !t.IsReplacedByRegeneration)).FirstOrDefault();
@@ -91,7 +104,7 @@ public class ChargeGenerationService(
             int? replacedByExtensionId = null;
             if (staleCharge != null)
             {
-                var candidate = (await LockAndClassifyAsync(input.LeaseId, periodStartDate))
+                var candidate = (await LockAndClassifyAsync(lease.Id, periodStartDate))
                     .First(item => item.Candidate.ChargeId == staleCharge.Id);
                 if (staleCharge.Status is ChargeStatus.Paid or ChargeStatus.PartiallyPaid
                     || candidate.Class == ChargeRegenerationClass.Protected)
@@ -116,7 +129,7 @@ public class ChargeGenerationService(
                 ChargeNo = chargeNo,
                 TenantId = lease.TenantId,
                 SpaceId = null,
-                LeaseId = input.LeaseId,
+                LeaseId = lease.Id,
                 PeriodStart = periodStartDate,
                 PeriodEnd = periodEnd,
                 DueDate = ChargeDueDatePolicy.Calculate(
@@ -129,7 +142,7 @@ public class ChargeGenerationService(
                 PaidAmount = 0,
                 Status = ChargeStatus.Pending,
                 SourceType = ChargeSourceType.Lease,
-                ReplacesChargeId = input.ReplacedChargeIdsByPeriod?.TryGetValue(periodStartDate, out var replacedId) == true
+                ReplacesChargeId = replacedChargeIdsByPeriod?.TryGetValue(periodStartDate, out var replacedId) == true
                     ? replacedId
                     : replacedByExtensionId,
                 LineItems = lineItems
@@ -191,7 +204,7 @@ public class ChargeGenerationService(
         var proRata = ChargeProrationPolicy.CalculatePeriodMultiplier(
             periodStartDate,
             lease.StartDate,
-            lease.EndDate,
+            BillingEnd(lease),
             schedule);
         var details = new List<ChargeDetailResult>();
 
@@ -277,6 +290,25 @@ public class ChargeGenerationService(
         await uow.SaveChangesAsync();
     }
 
+    // Verilen tahakkukun kalemleri ile aynı döneme açılmış fark borçlarının kalemleri.
+    private async Task<IReadOnlyList<ShortDetail>> LoadBilledDetailsAsync(int leaseId, DateTime periodStartDate, int chargeId)
+    {
+        var differenceDescriptions = DifferenceChargeDescriptions.All.ToList();
+        return (await chargeRepository.GetAllAsync(
+                t => t.Id == chargeId
+                    || (t.LeaseId == leaseId
+                        && t.SourceType == ChargeSourceType.Manual
+                        && t.PeriodStart == periodStartDate
+                        && t.Status != ChargeStatus.Cancelled),
+                t => t.LineItems
+                    .Where(item => t.Id == chargeId || differenceDescriptions.Contains(item.Description))
+                    .SelectMany(item => item.Details.Select(detail =>
+                        new ShortDetail(item.ChargeTypeId, detail.LeaseAreaId, detail.Amount, detail.KdvAmount)))
+                    .ToList()))
+            .SelectMany(list => list)
+            .ToList();
+    }
+
     private async Task AddDifferenceChargeAsync(
         Lease lease,
         Charge paidShortCharge,
@@ -286,19 +318,7 @@ public class ChargeGenerationService(
         HashSet<string> usedChargeNos,
         string description)
     {
-        var differenceDescriptions = DifferenceChargeDescriptions.All.ToList();
-        var shortDetails = (await chargeRepository.GetAllAsync(
-                t => t.Id == paidShortCharge.Id
-                    || (t.LeaseId == lease.Id
-                        && t.SourceType == ChargeSourceType.Manual
-                        && t.PeriodStart == periodStartDate
-                        && t.Status != ChargeStatus.Cancelled),
-                t => t.LineItems
-                    .Where(item => t.Id == paidShortCharge.Id || differenceDescriptions.Contains(item.Description))
-                    .SelectMany(item => item.Details.Select(detail =>
-                        new ShortDetail(item.ChargeTypeId, detail.LeaseAreaId, detail.Amount, detail.KdvAmount)))
-                    .ToList()))
-            .SelectMany(list => list)
+        var shortDetails = (await LoadBilledDetailsAsync(lease.Id, periodStartDate, paidShortCharge.Id))
             .GroupBy(item => (item.LeaseAreaId, item.ChargeTypeId))
             .ToDictionary(
                 group => group.Key,
@@ -625,16 +645,15 @@ public class ChargeGenerationService(
 
         var schedule = ScheduleOf(lease);
         var firstDay = schedule.IsCalendarMonthly
-            ? new DateTime(input.TerminationDate.Year, input.TerminationDate.Month, 1).AddMonths(1)
-            : BillingPeriodPolicy.GetPeriodStart(
+            ? MonthStart(input.TerminationDate)
+            : BillingPeriodPolicy.GetContainingPeriodStart(
                 lease.StartDate,
                 schedule.Months,
-                BillingPeriodPolicy.GetPeriodIndex(
-                    lease.StartDate,
-                    schedule.Months,
-                    input.TerminationDate.Date < lease.StartDate.Date ? lease.StartDate : input.TerminationDate) + 1);
+                input.TerminationDate.Date < lease.StartDate.Date ? lease.StartDate : input.TerminationDate);
         var classified = await LockAndClassifyAsync(input.LeaseId, firstDay);
-        var cancelIds = classified
+        var following = classified.Where(item => item.Candidate.PeriodStart > firstDay).ToList();
+        var retained = following.Where(item => item.Class == ChargeRegenerationClass.Protected).ToList();
+        var cancelIds = following
             .Where(item => item.Class != ChargeRegenerationClass.Protected)
             .Select(item => item.Candidate.ChargeId)
             .ToList();
@@ -645,8 +664,11 @@ public class ChargeGenerationService(
             await uow.SaveChangesAsync();
         }
 
-        return classified
-            .Where(item => item.Class == ChargeRegenerationClass.Protected)
+        var terminationPeriod = classified.FirstOrDefault(item => item.Candidate.PeriodStart == firstDay);
+        if (terminationPeriod != null && await ProrateTerminationPeriodAsync(lease, terminationPeriod))
+            retained.Insert(0, terminationPeriod);
+
+        return retained
             .Select(item => new RetainedChargeDto(
                 item.Candidate.ChargeId,
                 item.Candidate.ChargeNo,
@@ -654,6 +676,29 @@ public class ChargeGenerationService(
                 item.Candidate.Status,
                 item.Candidate.TotalAmount))
             .ToList();
+    }
+
+    // Fesih dönemi tahakkukunu kıstlı olarak yeniden keser; dokunulamadığı için aynen kalıyorsa true döner.
+    private async Task<bool> ProrateTerminationPeriodAsync(Lease lease, ClassifiedRegenerationCandidate item)
+    {
+        var chargeId = item.Candidate.ChargeId;
+        var charge = (await chargeRepository.GetAllAsync(t => t.Id == chargeId)).Single();
+        if (charge.Status == ChargeStatus.Cancelled || charge.PeriodEnd.Date <= BillingEnd(lease).Date)
+            return false;
+
+        if (charge.Status is ChargeStatus.Paid or ChargeStatus.PartiallyPaid
+            || item.Class == ChargeRegenerationClass.Protected
+            || (await LoadBilledDetailsAsync(lease.Id, charge.PeriodStart, chargeId: 0)).Count > 0)
+            return true;
+
+        charge.Status = ChargeStatus.Cancelled;
+        charge.IsReplacedByRegeneration = true;
+        await uow.SaveChangesAsync();
+        await GenerateCoreAsync(
+            lease,
+            new Dictionary<DateTime, int> { [charge.PeriodStart] = charge.Id },
+            charge.PeriodStart);
+        return false;
     }
 
     // K: dış giriş (LeaseService.GetDefaultLineItemsAsync).

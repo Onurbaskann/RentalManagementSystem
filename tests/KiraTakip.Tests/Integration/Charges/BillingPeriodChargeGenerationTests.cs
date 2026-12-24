@@ -233,16 +233,27 @@ public sealed class BillingPeriodChargeGenerationTests : IDisposable
     }
 
     [Fact]
-    public async Task Terminate_MidPeriod_ShouldKeepContainingPeriodAndCancelFollowing()
+    public async Task Terminate_MidPeriod_ShouldProrateContainingPeriodAndCancelFollowing()
     {
         var (_, _, lease) = await QuarterlyLeaseAsync();
+
+        var tracked = await _ctx.Leases.SingleAsync(item => item.Id == lease.Id);
+        tracked.Status = LeaseStatus.Terminated;
+        tracked.TerminationDate = new DateTime(2026, 11, 10);
+        await _ctx.SaveChangesAsync();
 
         await CreateGeneration().CancelFutureChargesAsync(new CancelFutureLeaseChargesInput(lease.Id, new DateTime(2026, 11, 10)));
 
         _ctx.ChangeTracker.Clear();
         var charges = await _ctx.Charges.AsNoTracking()
             .Where(charge => charge.LeaseId == lease.Id).OrderBy(charge => charge.PeriodStart).ToListAsync();
-        Assert.NotEqual(ChargeStatus.Cancelled, charges.Single(charge => charge.PeriodStart == Q1).Status);
+        var containing = charges.Where(charge => charge.PeriodStart == Q1).ToList();
+        var full = Assert.Single(containing, charge => charge.IsReplacedByRegeneration);
+        Assert.Equal(ChargeStatus.Cancelled, full.Status);
+        var prorated = Assert.Single(containing, charge => !charge.IsReplacedByRegeneration);
+        Assert.Equal(full.Id, prorated.ReplacesChargeId);
+        Assert.Equal(new DateTime(2026, 11, 10), prorated.PeriodEnd);
+        Assert.Equal(Math.Round(full.ExpectedAmount * 87m / 92m, 2), prorated.ExpectedAmount);
         Assert.Equal(ChargeStatus.Cancelled, charges.Single(charge => charge.PeriodStart == Q2).Status);
     }
 }
