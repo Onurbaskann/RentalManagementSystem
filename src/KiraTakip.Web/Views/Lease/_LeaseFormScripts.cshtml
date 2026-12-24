@@ -140,12 +140,18 @@
             // Tutarlar dönem bedelidir: dönem değişince Aylık Sabit (behavior 1) kalemler yeni ay sayısına oranlanır.
             rescaleLineItems(from, to) {
                 if (!from || !to || from === to) return;
-                const scale = value => Math.round(Number(value || 0) * to / from * 100) / 100;
+                // Yuvarlanmamış aylık değer saklanır; değer elle değişmediyse ileri geri dönem değişiminde kuruş kaymaz.
+                const scale = (item, field) => {
+                    const bases = item.periodBases || (item.periodBases = {});
+                    const current = Number(item[field] || 0);
+                    const monthly = bases[field] && bases[field].shown === current ? bases[field].monthly : current / from;
+                    const shown = Math.round(monthly * to * 100) / 100;
+                    bases[field] = { monthly, shown };
+                    item[field] = shown;
+                };
                 this.lineItems.forEach(item => {
                     if (Number(item.behavior) !== 1) return;
-                    item.unitValue = scale(item.unitValue);
-                    item.defaultUnitValue = scale(item.defaultUnitValue);
-                    item.defaultAmount = scale(item.defaultAmount);
+                    ['unitValue', 'defaultUnitValue', 'defaultAmount'].forEach(field => scale(item, field));
                 });
             },
             periodMonths() { return Number(this.billingPeriod) || 1; },

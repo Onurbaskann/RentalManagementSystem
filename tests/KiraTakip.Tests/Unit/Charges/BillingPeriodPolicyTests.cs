@@ -1,4 +1,5 @@
 using KiraTakip.Domain.Charges;
+using KiraTakip.Models.Enums;
 
 namespace KiraTakip.Tests;
 
@@ -159,4 +160,20 @@ public class BillingPeriodPolicyTests
         => Assert.Equal(
             new DateTime(ey, em, ed),
             BillingPeriodPolicy.GetContainingPeriodStart(new DateTime(2025, 10, 21), 1, new DateTime(y, m, d)));
+
+    [Theory]
+    [InlineData(ChargeTypeBehavior.MonthlyFixed, BillingPeriod.Quarterly, BillingPeriod.Yearly, 15000, 60000)]
+    [InlineData(ChargeTypeBehavior.MonthlyFixed, BillingPeriod.Yearly, BillingPeriod.Quarterly, 60000, 15000)]
+    [InlineData(ChargeTypeBehavior.MonthlyFixed, BillingPeriod.Quarterly, BillingPeriod.Monthly, 1000, 333.33)]
+    [InlineData(ChargeTypeBehavior.FirstMonthOneTime, BillingPeriod.Quarterly, BillingPeriod.Yearly, 1000, 1000)]
+    public void ConvertPeriodUnitValue_ShouldScaleOnlyMonthlyFixed(
+        ChargeTypeBehavior behavior, BillingPeriod from, BillingPeriod to, decimal value, decimal expected)
+        => Assert.Equal(expected, BillingPeriodPolicy.ConvertPeriodUnitValue(value, behavior, from, to));
+
+    [Theory]
+    [InlineData(ChargeTypeBehavior.MonthlyFixed, BillingPeriod.Yearly, 500, 6000)]
+    [InlineData(ChargeTypeBehavior.FirstMonthOneTime, BillingPeriod.Yearly, 500, 500)]
+    public void ToPeriodUnitValue_ShouldMultiplyOnlyMonthlyFixed(
+        ChargeTypeBehavior behavior, BillingPeriod period, decimal monthly, decimal expected)
+        => Assert.Equal(expected, BillingPeriodPolicy.ToPeriodUnitValue(monthly, behavior, period));
 }

@@ -8,6 +8,12 @@ public static class BillingPeriodPolicy
     public static decimal ToPeriodUnitValue(decimal monthlyUnitValue, ChargeTypeBehavior behavior, BillingPeriod period)
         => behavior == ChargeTypeBehavior.MonthlyFixed ? monthlyUnitValue * (int)period : monthlyUnitValue;
 
+    // Bir dönemin tutarını başka dönemin tutarına çevirir (ör. taslakta 3 aylıktan yıllığa geçiş); yalnız Aylık Sabit kalem.
+    public static decimal ConvertPeriodUnitValue(decimal unitValue, ChargeTypeBehavior behavior, BillingPeriod from, BillingPeriod to)
+        => behavior != ChargeTypeBehavior.MonthlyFixed || from == to
+            ? unitValue
+            : Math.Round(unitValue * (int)to / (int)from, 2, MidpointRounding.AwayFromZero);
+
     public static DateTime GetPeriodStart(DateTime anchorStartDate, int periodMonths, int index)
         => anchorStartDate.Date.AddMonths(index * periodMonths);
 

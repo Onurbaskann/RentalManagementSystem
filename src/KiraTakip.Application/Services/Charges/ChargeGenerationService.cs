@@ -734,6 +734,9 @@ public class ChargeGenerationService(
             && await leaseRepository.GetByIdAsync<bool>(
                 input.LeaseId.Value,
                 lease => lease.IsRentFree);
+        var storedBillingPeriod = input.LeaseId.HasValue
+            ? await leaseRepository.GetByIdAsync<BillingPeriod>(input.LeaseId.Value, lease => lease.BillingPeriod)
+            : input.BillingPeriod;
 
         foreach (var ct in activeChargeTypes)
         {
@@ -761,9 +764,10 @@ public class ChargeGenerationService(
 
             if (snapshot != null)
             {
-                // Sözleşmeye yazılmış tarife zaten dönem tutarıdır; alan/genel tarife aylıktır ve döneme çevrilir.
+                // Sözleşmeye yazılmış tarife kayıtlı dönemin tutarıdır, istenen döneme çevrilir; alan/genel tarife aylıktır.
                 var unitValue = snapshot.SourceType == LineItemSourceType.LeaseRateOverride
-                    ? snapshot.UnitValue
+                    ? BillingPeriodPolicy.ConvertPeriodUnitValue(
+                        snapshot.UnitValue, ct.Behavior, storedBillingPeriod, input.BillingPeriod)
                     : BillingPeriodPolicy.ToPeriodUnitValue(snapshot.UnitValue, ct.Behavior, input.BillingPeriod);
                 var multiplierBase = LeaseRatePolicy.CalculateMultiplier(
                     snapshot.CalculationMethod,
