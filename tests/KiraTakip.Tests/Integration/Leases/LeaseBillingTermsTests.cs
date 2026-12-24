@@ -128,20 +128,19 @@ public sealed class LeaseBillingTermsTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_PeriodAboveMonthly_NonRentOverride_Rejected()
+    public async Task Create_PeriodAboveMonthly_NonRentOverride_StoredAsPeriodAmount()
     {
         var seed = await _harness.SeedAsync();
         var nonRent = (await new ChargeTypeRepository(_ctx).GetActiveGenerationTypesAsync())
-            .FirstOrDefault(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
-        Assert.NotNull(nonRent);
+            .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
         var rates = new[] { new LeaseRateOverrideInput(nonRent.Id, 100, CalculationMethod.Fixed, 20) };
 
-        var exception = await RejectsAsync(
-            seed,
-            Create(seed, BillingPeriod.Yearly, 0, rates: rates),
-            "Lease.BillingPeriodNonRentChargeForbidden");
+        var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
+            Create(seed, BillingPeriod.Yearly, 0, rates: rates));
 
-        Assert.Equal("LeaseLineItems", exception.Field);
+        var row = await _ctx.SozlesmeTarifeler.AsNoTracking()
+            .SingleAsync(rate => rate.LeaseId == id && rate.ChargeTypeId == nonRent.Id);
+        Assert.Equal(100m, row.UnitValue);
     }
 
     [Fact]
@@ -316,7 +315,7 @@ public sealed class LeaseBillingTermsTests : IDisposable
     }
 
     [Fact]
-    public async Task Approval_Quarterly_NonRentChargedDecision_Rejected()
+    public async Task Approval_Quarterly_NonRentChargedDecision_StoredAsPeriodAmount()
     {
         var (_, id) = await QuarterlyDraftAsync();
         var service = _harness.CreateFreezeService();
@@ -329,10 +328,11 @@ public sealed class LeaseBillingTermsTests : IDisposable
                 line.LeaseAreaId, line.ChargeTypeId, false, CalculationMethod.Fixed, 100m, 0m))
             .ToList();
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() =>
-            service.ApplyAsync(new LeaseRateFreezePlanDecisionsInput(plan, decisions)));
+        var rows = await service.ApplyAsync(new LeaseRateFreezePlanDecisionsInput(plan, decisions));
 
-        Assert.Equal("Lease.BillingPeriodNonRentChargeForbidden", exception.Code);
+        Assert.All(
+            rows.Where(row => nonRent.Any(line => line.ChargeTypeId == row.ChargeTypeId)),
+            row => Assert.Equal(100m, row.UnitValue));
     }
 
     private async Task<(Lease Lease, List<LeaseRateFreezeDecision> Decisions)> ActiveQuarterlyWithChargedNonRentAsync()
@@ -356,29 +356,38 @@ public sealed class LeaseBillingTermsTests : IDisposable
     }
 
     [Fact]
-    public async Task Extension_Quarterly_NonRentChargedDecision_Rejected()
+    public async Task Extension_Quarterly_NonRentChargedDecision_Allowed()
     {
         var (lease, decisions) = await ActiveQuarterlyWithChargedNonRentAsync();
+        var newEnd = new DateTime(2031, 3, 31);
+        var all = await ExtensionDecisions.ForLeaseAsync(_ctx, lease.Id, newEnd, explicitDecisions: decisions);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _harness.CreateFreezeService()
-            .ApplyExtensionAsync(new ApplyLeaseRateExtensionInput(lease, new DateTime(2031, 3, 31), decisions, true)));
+        var rows = await _harness.CreateFreezeService()
+            .ApplyExtensionAsync(new ApplyLeaseRateExtensionInput(lease, newEnd, all, true));
 
-        Assert.Equal("Lease.BillingPeriodNonRentChargeForbidden", exception.Code);
+        AssertChargedAsEntered(rows, decisions);
     }
 
     [Fact]
-    public async Task Regeneration_Quarterly_NonRentChargedDecision_Rejected()
+    public async Task Regeneration_Quarterly_NonRentChargedDecision_Allowed()
     {
         var (lease, decisions) = await ActiveQuarterlyWithChargedNonRentAsync();
+        var all = await ExtensionDecisions.ForRegenerationAsync(_ctx, lease.Id, Start, explicitDecisions: decisions);
 
-        var exception = await Assert.ThrowsAsync<BusinessException>(() => _harness.CreateFreezeService()
-            .ApplyRegenerationAsync(new ApplyLeaseRateRegenerationInput(lease, Start, decisions, true)));
+        var rows = await _harness.CreateFreezeService()
+            .ApplyRegenerationAsync(new ApplyLeaseRateRegenerationInput(lease, Start, all, true));
 
-        Assert.Equal("Lease.BillingPeriodNonRentChargeForbidden", exception.Code);
+        AssertChargedAsEntered(rows, decisions);
     }
 
+    private static void AssertChargedAsEntered(
+        IReadOnlyList<LeaseRate> rows, IReadOnlyList<LeaseRateFreezeDecision> decisions)
+        => Assert.All(decisions, decision => Assert.Equal(
+            decision.UnitValue,
+            rows.Single(row => row.LeaseAreaId == decision.LeaseAreaId && row.ChargeTypeId == decision.ChargeTypeId).UnitValue));
+
     [Fact]
-    public async Task Extension_Quarterly_NonRentSpaceRate_AutoNotCharged()
+    public async Task Extension_Quarterly_NonRentSpaceRate_FrozenAsPeriodAmount()
     {
         var (seed, id) = await QuarterlyDraftAsync();
         var draft = await _ctx.Leases.SingleAsync(item => item.Id == id);
@@ -386,7 +395,8 @@ public sealed class LeaseBillingTermsTests : IDisposable
         await _ctx.SaveChangesAsync();
         await LeaseRateFreezing.FreezeAsync(_ctx, id);
         var nonRent = (await new ChargeTypeRepository(_ctx).GetActiveGenerationTypesAsync())
-            .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
+            .First(type => type.Behavior == ChargeTypeBehavior.MonthlyFixed
+                && !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
         var space = await _ctx.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
         var categoryId = await _ctx.Tenants.Where(tenant => tenant.Id == seed.TenantId)
             .Select(tenant => tenant.TenantCategoryId).SingleAsync();
@@ -397,7 +407,8 @@ public sealed class LeaseBillingTermsTests : IDisposable
 
         var preview = await service.GetExtensionPreviewAsync(new GetLeaseRateExtensionPreviewInput(lease, newEnd));
         var line = Assert.Single(preview.Lines, item => item.Current.ChargeTypeId == nonRent.Id);
-        Assert.Equal(LeaseRateSource.NotCharged, line.Current.Source);
+        Assert.NotEqual(LeaseRateSource.NotCharged, line.Current.Source);
+        Assert.Equal(1500m, line.Current.UnitValue);
         Assert.False(line.NeedsDecision);
 
         var decisions = await ExtensionDecisions.ForLeaseAsync(_ctx, id, newEnd);
@@ -408,8 +419,8 @@ public sealed class LeaseBillingTermsTests : IDisposable
             .Where(rate => rate.LeaseId == id && rate.ChargeTypeId == nonRent.Id && rate.EffectiveFrom > Start)
             .ToListAsync();
         var row = Assert.Single(extended);
-        Assert.Equal(LeaseRateSource.NotCharged, row.Source);
-        Assert.Null(row.UnitValue);
+        Assert.NotEqual(LeaseRateSource.NotCharged, row.Source);
+        Assert.Equal(1500m, row.UnitValue);
     }
 
     [Fact]

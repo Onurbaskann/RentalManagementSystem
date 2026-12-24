@@ -156,10 +156,6 @@ public class LeaseApplicationRules(
             "Faturalanan m² değerini değiştirme yetkiniz bulunmuyor.",
             LeaseErrorCodes.BilledAreaForbidden);
         await EnsureRateOverridesAsync(rateOverrides, validated.Sum(item => item.RentedArea), isRentFree);
-        var anchoredMonthly = operationalPolicyProvider.Current.AnchoredMonthlyPeriods;
-        if (billingTerms is { BillingPeriod: not BillingPeriod.Monthly }
-            || (anchoredMonthly && (isGroupFlow || billingTerms is { BillingPeriod: BillingPeriod.Monthly })))
-            await EnsureOnlyRentChargesAsync(rateOverrides);
 
         return validated;
     }
@@ -187,21 +183,6 @@ public class LeaseApplicationRules(
             "IsTufeIncreaseEnabled",
             "TÜFE artışı yalnız süresi 1 yılı aşan sözleşmelerde uygulanır.",
             LeaseErrorCodes.TufeIncreaseNotAllowed);
-    }
-
-    private async Task EnsureOnlyRentChargesAsync(IReadOnlyCollection<LeaseRateOverrideInput> rateOverrides)
-    {
-        if (rateOverrides.Count == 0) return;
-
-        var rentChargeTypeIds = (await chargeTypeRepository.GetActiveGenerationTypesAsync())
-            .Where(chargeType => string.Equals(chargeType.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase))
-            .Select(chargeType => chargeType.Id)
-            .ToHashSet();
-        Guard.InvalidField(
-            rateOverrides.Any(rate => !rentChargeTypeIds.Contains(rate.ChargeTypeId)),
-            "LeaseLineItems",
-            "3 veya 12 aylık ya da başlangıç gününe bağlı aylık sözleşmeye kira dışında borç kalemi eklenemez.",
-            LeaseErrorCodes.BillingPeriodNonRentChargeForbidden);
     }
 
     public async Task<LeasePlacementPlan> PlaceAsync(LeasePlacementRequest request)

@@ -263,7 +263,7 @@ public sealed class AnchoredMonthlyChargeGenerationTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateDraft_NonRentLineItem_ShouldBeRejected_WhenAnchored_AndAllowedWhenOff()
+    public async Task CreateDraft_NonRentLineItem_ShouldBeAllowed_WhenAnchored()
     {
         var nonRent = (await new ChargeTypeRepository(_ctx).GetActiveGenerationTypesAsync())
             .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
@@ -272,17 +272,13 @@ public sealed class AnchoredMonthlyChargeGenerationTests : IDisposable
         var input = new CreateLeaseDraftInput(
             [seed.SpaceId], seed.TenantId, new DateTime(2030, 1, 1), new DateTime(2030, 12, 31), 0, "Test", rates);
 
-        var error = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            _harness.CreateService(seed.ApplicantId).CreateDraftAsync(input));
-        _harness.AnchoredMonthly = false;
         var id = await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(input);
 
-        Assert.Equal(LeaseErrorCodes.BillingPeriodNonRentChargeForbidden, error.Code);
-        Assert.True(id > 0);
+        Assert.True(await _ctx.SozlesmeTarifeler.AnyAsync(rate => rate.LeaseId == id && rate.ChargeTypeId == nonRent.Id));
     }
 
     [Fact]
-    public async Task CreateGroup_NonRentLineItem_ShouldBeRejected_WhenAnchored()
+    public async Task CreateGroup_NonRentLineItem_ShouldBeAllowed_WhenAnchored()
     {
         var nonRent = (await new ChargeTypeRepository(_ctx).GetActiveGenerationTypesAsync())
             .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
@@ -290,8 +286,7 @@ public sealed class AnchoredMonthlyChargeGenerationTests : IDisposable
         var tenantB = await _harness.AddTenantAsync($"b{seed.Suffix}");
         var rates = new[] { new LeaseRateOverrideInput(nonRent.Id, 100, CalculationMethod.Fixed, 20) };
 
-        var error = await Assert.ThrowsAsync<BusinessValidationException>(() =>
-            _harness.CreateGroupService(seed.ApplicantId).CreateGroupAsync(new CreateLeaseGroupInput(
+        await _harness.CreateGroupService(seed.ApplicantId).CreateGroupAsync(new CreateLeaseGroupInput(
                 seed.SpaceId,
                 new DateTime(2030, 1, 1),
                 new DateTime(2030, 12, 31),
@@ -301,9 +296,10 @@ public sealed class AnchoredMonthlyChargeGenerationTests : IDisposable
                 [
                     new LeaseGroupMemberInput(null, seed.TenantId, 30, rates),
                     new LeaseGroupMemberInput(null, tenantB, 30, rates)
-                ])));
+                ]));
 
-        Assert.Equal(LeaseErrorCodes.BillingPeriodNonRentChargeForbidden, error.Code);
+        Assert.Equal(2, await _ctx.SozlesmeTarifeler.CountAsync(rate =>
+            rate.ChargeTypeId == nonRent.Id && (rate.Lease.TenantId == seed.TenantId || rate.Lease.TenantId == tenantB)));
     }
 
     [Fact]

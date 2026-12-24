@@ -80,14 +80,10 @@ public class LeaseRateFreezeService(
 
                 var resolved = await spaceRateResolver.ResolveForFreezeAsync(
                     new ResolveSpaceRateForFreezeInput(area.SpaceId, tenant.TenantCategoryId, type.Id, input.FreezeYear));
-                var periodNonRent = (input.Lease.BillingPeriod != BillingPeriod.Monthly || AnchoredMonthly)
-                    && !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);
                 lines.Add(resolved == null
                     ? CreateLine(area, type, input.Lease.IsRentFree, null, null, null, null, null, null, null)
-                    : periodNonRent
-                    ? CreateLine(area, type, input.Lease.IsRentFree, LeaseRateSource.NotCharged, null, null, null, null, null, null)
                     : CreateLine(area, type, input.Lease.IsRentFree, resolved.Source,
-                        resolved.CalculationMethod, ToPeriodAmount(resolved.UnitValue, input.Lease), resolved.KdvRate,
+                        resolved.CalculationMethod, ToPeriodAmount(resolved.UnitValue, type.Behavior, input.Lease), resolved.KdvRate,
                         resolved.SourceSpaceId, resolved.SourceSpaceRateId, resolved.SourceRateScheduleId));
             }
         }
@@ -107,8 +103,8 @@ public class LeaseRateFreezeService(
             input.Lease.BillingPeriod);
     }
 
-    private static decimal ToPeriodAmount(decimal unitValue, Lease lease)
-        => unitValue * (int)lease.BillingPeriod;
+    private static decimal ToPeriodAmount(decimal unitValue, ChargeTypeBehavior behavior, Lease lease)
+        => behavior == ChargeTypeBehavior.MonthlyFixed ? unitValue * (int)lease.BillingPeriod : unitValue;
 
     public void ValidateDecisions(LeaseRateFreezePlanDecisionsInput input)
     {
@@ -157,7 +153,6 @@ public class LeaseRateFreezeService(
                 continue;
             }
 
-            EnsureNonRentChargeAllowed(input.Plan, line);
             var area = input.Plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
             Guard.Conflict(
                 decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
@@ -528,7 +523,6 @@ public class LeaseRateFreezeService(
                 !canOverrideRate,
                 "Sözleşme tarifesini değiştirme yetkiniz bulunmuyor.",
                 LeaseErrorCodes.OverrideRateForbidden);
-            EnsureNonRentChargeAllowed(plan, line);
             var area = plan.Areas.Single(item => item.LeaseAreaId == line.LeaseAreaId);
             Guard.Conflict(
                 decision.CalculationMethod == null || decision.UnitValue == null || decision.KdvRate == null
@@ -649,12 +643,6 @@ public class LeaseRateFreezeService(
         var candidate = await paymentStoreRoutingRepository.GetResolutionCandidateAsync(chargeTypeId, spaceId);
         return candidate is { RoutingId: not null } ? candidate.StoreId : null;
     }
-
-    private void EnsureNonRentChargeAllowed(LeaseRateFreezePlan plan, LeaseRateFreezeLine line)
-        => Guard.Conflict(
-            !ScheduleOf(plan.BillingPeriod).IsCalendarMonthly && !IsRentLine(line),
-            "3 veya 12 aylık ya da başlangıç gününe bağlı aylık sözleşmede kira dışı borç kalemi için tahakkuk kararı verilemez; kesilmeyecek olarak işaretleyin.",
-            LeaseErrorCodes.BillingPeriodNonRentChargeForbidden);
 
     private static bool IsRentLine(LeaseRateFreezeLine line)
         => string.Equals(line.ChargeTypeCode, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase);

@@ -43,7 +43,6 @@ public static class LeaseErrorCodes
     public const string RentIncreaseInflationRatePrecision = "RentIncrease.InflationRatePrecision";
     public const string RentIncreaseInvalidVatRate = "RentIncrease.InvalidVatRate";
     public const string InvalidBillingPeriod = "Lease.InvalidBillingPeriod";
-    public const string BillingPeriodNonRentChargeForbidden = "Lease.BillingPeriodNonRentChargeForbidden";
     public const string GroupBillingPeriodMustBeMonthly = "LeaseGroup.BillingPeriodMustBeMonthly";
     public const string TufeIncreaseNotAllowed = "Lease.TufeIncreaseNotAllowed";
     public const string TufeIncreaseNotPending = "Lease.TufeIncreaseNotPending";

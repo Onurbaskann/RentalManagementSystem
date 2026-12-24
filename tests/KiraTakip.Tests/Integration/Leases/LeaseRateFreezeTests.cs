@@ -465,11 +465,10 @@ public class LeaseRateFreezeTests : IDisposable
     }
 
     [Theory]
-    [InlineData(BillingPeriod.Monthly, LeaseRateSource.SpaceRate)]
-    [InlineData(BillingPeriod.Quarterly, LeaseRateSource.NotCharged)]
-    [InlineData(BillingPeriod.Yearly, LeaseRateSource.NotCharged)]
-    public async Task Approve_ShouldAutoNotChargeNonRentSpaceRateOnlyWhenPeriodAboveMonthly(
-        BillingPeriod period, LeaseRateSource expectedSource)
+    [InlineData(BillingPeriod.Monthly, 500)]
+    [InlineData(BillingPeriod.Quarterly, 1500)]
+    [InlineData(BillingPeriod.Yearly, 6000)]
+    public async Task Approve_ShouldFreezeNonRentSpaceRateAsPeriodAmount(BillingPeriod period, int expectedAmount)
     {
         var seed = await _harness.SeedAsync(area: 50);
         var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
@@ -485,13 +484,12 @@ public class LeaseRateFreezeTests : IDisposable
         var rent = Assert.Single(rows, row => row.ChargeTypeId == seed.RentChargeTypeId);
         Assert.Equal(LeaseRateSource.SpaceRate, rent.Source);
         var other = Assert.Single(rows, row => row.ChargeTypeId == nonRent.Id);
-        Assert.Equal(expectedSource, other.Source);
-        Assert.Equal(expectedSource == LeaseRateSource.NotCharged ? null : (decimal?)500m, other.UnitValue);
-        Assert.Equal(expectedSource == LeaseRateSource.NotCharged, other.CalculationMethod == null);
+        Assert.Equal(LeaseRateSource.SpaceRate, other.Source);
+        Assert.Equal(expectedAmount, other.UnitValue);
     }
 
     [Fact]
-    public async Task ApprovalPreview_Quarterly_ShouldShowNonRentSpaceRateAsNotCharged()
+    public async Task ApprovalPreview_Quarterly_ShouldShowNonRentSpaceRateAsPeriodAmount()
     {
         var seed = await _harness.SeedAsync(area: 50);
         var space = await _context.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
@@ -504,15 +502,16 @@ public class LeaseRateFreezeTests : IDisposable
         var preview = await _harness.CreateService(seed.ReviewerId).GetApprovalPreviewAsync(new GetLeaseApprovalPreviewInput(lease.Id));
 
         var line = Assert.Single(preview.Plan.Lines, item => item.ChargeTypeId == nonRent.Id);
-        Assert.Equal(LeaseRateSource.NotCharged, line.Source);
-        Assert.False(line.IsMissing);
+        Assert.Equal(LeaseRateSource.SpaceRate, line.Source);
+        Assert.Equal(1500m, line.UnitValue);
         Assert.Equal(90000m, preview.MonthlyRentAmount);
-        Assert.Equal(90000m, preview.MonthlyTotalAmount);
+        Assert.Equal(91500m, preview.MonthlyTotalAmount);
     }
 
     private async Task<ChargeType> NonRentTypeAsync()
         => (await new ChargeTypeRepository(_context).GetActiveGenerationTypesAsync())
-            .First(type => !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
+            .First(type => type.Behavior == ChargeTypeBehavior.MonthlyFixed
+                && !string.Equals(type.Code, BorcTipiConsts.Kira, StringComparison.OrdinalIgnoreCase));
 
     private async Task<Lease> DraftAsync(
         LeaseServiceTestHarness.Seed seed,
