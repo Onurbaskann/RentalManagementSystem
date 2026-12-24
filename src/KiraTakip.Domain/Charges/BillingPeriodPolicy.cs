@@ -1,7 +1,13 @@
+using KiraTakip.Models.Enums;
+
 namespace KiraTakip.Domain.Charges;
 
 public static class BillingPeriodPolicy
 {
+    // Aylık tarifeyi dönem tutarına çevirir: yalnız Aylık Sabit kalem dönemdeki ay sayısıyla çarpılır.
+    public static decimal ToPeriodUnitValue(decimal monthlyUnitValue, ChargeTypeBehavior behavior, BillingPeriod period)
+        => behavior == ChargeTypeBehavior.MonthlyFixed ? monthlyUnitValue * (int)period : monthlyUnitValue;
+
     public static DateTime GetPeriodStart(DateTime anchorStartDate, int periodMonths, int index)
         => anchorStartDate.Date.AddMonths(index * periodMonths);
 

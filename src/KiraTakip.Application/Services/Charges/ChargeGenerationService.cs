@@ -693,6 +693,12 @@ public class ChargeGenerationService(
     // I: çağıran alanı/sözleşmeyi yetkilendirmiştir; kapsam okunmaz. Sözleşme bilgisi filtresiz iç sorgudan gelir.
     public async Task<IList<ChargeLineItemPreview>> ComposeLineItemsCoreAsync(ComposeLeaseLineItemsInput input)
     {
+        Guard.InvalidField(
+            !Enum.IsDefined(input.BillingPeriod),
+            "BillingPeriod",
+            "Geçerli bir faturalama dönemi seçilmelidir.",
+            LeaseErrorCodes.InvalidBillingPeriod);
+
         var space = Guard.NotFound(
             await spaceRepository.GetNoTrackingAsync(input.SpaceId),
             "Alan bulunamadı.",
@@ -755,6 +761,10 @@ public class ChargeGenerationService(
 
             if (snapshot != null)
             {
+                // Sözleşmeye yazılmış tarife zaten dönem tutarıdır; alan/genel tarife aylıktır ve döneme çevrilir.
+                var unitValue = snapshot.SourceType == LineItemSourceType.LeaseRateOverride
+                    ? snapshot.UnitValue
+                    : BillingPeriodPolicy.ToPeriodUnitValue(snapshot.UnitValue, ct.Behavior, input.BillingPeriod);
                 var multiplierBase = LeaseRatePolicy.CalculateMultiplier(
                     snapshot.CalculationMethod,
                     space.Area,
@@ -762,7 +772,7 @@ public class ChargeGenerationService(
                     snapshot.SourceType == LineItemSourceType.LeaseRateOverride,
                     isInLeaseGroup);
                 var calculation = ChargeAmountPolicy.Calculate(
-                    snapshot.UnitValue,
+                    unitValue,
                     multiplierBase,
                     snapshot.KdvRate);
 
@@ -773,7 +783,7 @@ public class ChargeGenerationService(
                     ChargeTypeCode = ct.Code,
                     Behavior = ct.Behavior,
                     CalculationMethod = snapshot.CalculationMethod,
-                    UnitValue = snapshot.UnitValue,
+                    UnitValue = unitValue,
                     Multiplier = multiplierBase,
                     Amount = calculation.Amount,
                     KdvRate = snapshot.KdvRate,

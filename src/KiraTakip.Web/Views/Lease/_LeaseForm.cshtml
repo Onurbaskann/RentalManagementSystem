@@ -163,7 +163,7 @@
 <div class="card mt-6 transition-opacity" id="step-rate" :class="stepLocked('rate') ? 'step-locked' : ''">
     <div class="relative">
         @await Html.PartialAsync("_LeaseStepHeader", null, Step(5, "rate", "Sözleşme tarifesi",
-            "Kiracı, alan ve tarihe göre önerilen tarife aşağıda. Gerekirse tutarları düzenleyin.", "rateText()"))
+            "Kiracı, alan ve tarihe göre önerilen tarife aşağıda. 3 aylık ve yıllık sözleşmede aylık sabit kalemlerin tutarı dönem bedelidir. Gerekirse tutarları düzenleyin.", "rateText()"))
         <span x-show="loading" x-cloak class="absolute right-0 top-2 text-xs text-muted">Yükleniyor…</span>
     </div>
     <div x-effect="$el.inert = stepLocked('rate')">
@@ -176,7 +176,8 @@
                     ["ItemsExpr"] = "lineItems",
                     ["NamePrefix"] = "LeaseLineItems",
                     ["AmountExpr"] = "amount(item)",
-                    ["AreaExpr"] = "spaceArea()"
+                    ["AreaExpr"] = "spaceArea()",
+                    ["PeriodMonthsExpr"] = "periodMonths()"
                 })
             </div>
             <div x-show="!loading && lineItems.length === 0" class="text-muted text-sm italic">Bu seçimlere uygun tarife bulunamadı.</div>

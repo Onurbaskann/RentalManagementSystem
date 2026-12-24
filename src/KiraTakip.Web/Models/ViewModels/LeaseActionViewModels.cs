@@ -86,4 +86,5 @@ public class GetDefaultLeaseLineItemsViewModel
     public int TenantId { get; set; }
     public DateTime StartDate { get; set; }
     public int? LeaseId { get; set; }
+    public BillingPeriod BillingPeriod { get; set; } = BillingPeriod.Monthly;
 }

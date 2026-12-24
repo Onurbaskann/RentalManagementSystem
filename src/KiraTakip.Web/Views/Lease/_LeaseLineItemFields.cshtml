@@ -1,10 +1,11 @@
 @* Sözleşme tarifesi satırları. Alpine kapsamında `readOnly`, `isRentFree`, `sourceLabel()` bulunmalıdır.
-   ViewData: ItemsExpr (satır dizisi), NamePrefix (JS şablon dizesi: ad öneki), AmountExpr (tutar ifadesi), AreaExpr (m² ifadesi). *@
+   ViewData: ItemsExpr (satır dizisi), NamePrefix (JS şablon dizesi: ad öneki), AmountExpr (tutar ifadesi), AreaExpr (m² ifadesi), PeriodMonthsExpr (dönem ay sayısı; Aylık Sabit tutar dönem bedelidir). *@
 @{
     string itemsExpr = ViewData["ItemsExpr"] as string ?? "lineItems";
     string namePrefix = ViewData["NamePrefix"] as string ?? "LeaseLineItems";
     string amountExpr = ViewData["AmountExpr"] as string ?? "amount(item)";
     string areaExpr = ViewData["AreaExpr"] as string ?? "spaceArea()";
+    string periodMonthsExpr = ViewData["PeriodMonthsExpr"] as string ?? "1";
 }
 <template x-for="(item, index) in @itemsExpr" :key="item.chargeTypeId">
     <div class="bg-surface/60 border border-[var(--color-border)] rounded-xl p-4"
@@ -15,7 +16,7 @@
         </div>
         <div class="grid grid-cols-3 gap-2 items-end">
             <div>
-                <label class="text-[10px] text-muted font-bold mb-1 block" x-text="item.calculationMethod == 2 ? '₺ / m²' : 'Tutar (₺)'"></label>
+                <label class="text-[10px] text-muted font-bold mb-1 block" x-text="(item.calculationMethod == 2 ? '₺ / m²' : 'Tutar (₺)') + (Number(item.behavior) === 1 && (@(Html.Raw(periodMonthsExpr))) > 1 ? ` · ${@(Html.Raw(periodMonthsExpr))} ay` : '')"></label>
                 <input type="number" step="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueStep.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMin.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="@KiraTakip.Domain.Pricing.RateValueInputRules.UnitValueMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm tabular-nums"
                        x-model.number="item.unitValue" @@input="item.isUserModified = true" :disabled="readOnly" />
             </div>

@@ -104,7 +104,7 @@ public class LeaseRateFreezeService(
     }
 
     private static decimal ToPeriodAmount(decimal unitValue, ChargeTypeBehavior behavior, Lease lease)
-        => behavior == ChargeTypeBehavior.MonthlyFixed ? unitValue * (int)lease.BillingPeriod : unitValue;
+        => BillingPeriodPolicy.ToPeriodUnitValue(unitValue, behavior, lease.BillingPeriod);
 
     public void ValidateDecisions(LeaseRateFreezePlanDecisionsInput input)
     {

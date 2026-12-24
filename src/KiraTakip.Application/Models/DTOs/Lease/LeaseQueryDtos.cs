@@ -143,7 +143,8 @@ public record ComposeLeaseLineItemsInput(
     int SpaceId,
     int TenantId,
     DateTime Period,
-    int? LeaseId = null);
+    int? LeaseId = null,
+    BillingPeriod BillingPeriod = BillingPeriod.Monthly);
 
 public record CalculateInflationAdjustedAmountInput(decimal CurrentAmount, decimal InflationRate);
 public record CalculateVatAmountInput(decimal AmountExcludingVat, decimal VatRate);

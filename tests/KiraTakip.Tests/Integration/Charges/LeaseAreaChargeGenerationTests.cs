@@ -1,4 +1,5 @@
 using KiraTakip.Data;
+using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Domain.Spaces;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Services.Leases;
@@ -339,5 +340,45 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
             seed.Space.Id, lease.TenantId, new DateTime(2026, 1, 1), lease.Id));
 
         Assert.Equal(1000m, Assert.Single(items, item => item.ChargeTypeId == seed.Fee.Id).Amount);
+    }
+
+    [Theory]
+    [InlineData(BillingPeriod.Quarterly, 3000)]
+    [InlineData(BillingPeriod.Yearly, 12000)]
+    public async Task Preview_PeriodLease_ShouldShowPeriodAmountOnlyForMonthlyFixed(BillingPeriod period, decimal expectedFee)
+    {
+        var seed = await SeedAsync(unitArea: 7m);
+        var oneTime = new ChargeType
+        {
+            Name = "Giriş",
+            Code = $"GIRIS_{Guid.NewGuid().ToString("N")[..8]}",
+            Behavior = ChargeTypeBehavior.FirstMonthOneTime
+        };
+        _ctx.ChargeTypes.Add(oneTime);
+        await _ctx.SaveChangesAsync();
+        await AddPropertyRateAsync(seed, seed.Fee.Id, 1000m, CalculationMethod.Fixed);
+        await AddPropertyRateAsync(seed, oneTime.Id, 500m, CalculationMethod.Fixed);
+        var lease = await AddLeaseAsync(seed, 5m);
+
+        var items = await CreateGeneration().ComposeLineItemsAsync(new ComposeLeaseLineItemsInput(
+            seed.Space.Id, lease.TenantId, new DateTime(2026, 1, 1), null, period));
+
+        var fee = Assert.Single(items, item => item.ChargeTypeId == seed.Fee.Id);
+        Assert.Equal(expectedFee, fee.UnitValue);
+        Assert.Equal(expectedFee, fee.Amount);
+        var entry = Assert.Single(items, item => item.ChargeTypeId == oneTime.Id);
+        Assert.Equal(500m, entry.UnitValue);
+        Assert.Equal(500m, entry.Amount);
+    }
+
+    [Fact]
+    public async Task Preview_InvalidBillingPeriod_ShouldBeRejected()
+    {
+        var seed = await SeedAsync();
+        var lease = await AddLeaseAsync(seed, 5m);
+
+        var error = await Assert.ThrowsAsync<BusinessValidationException>(() => CreateGeneration().ComposeLineItemsAsync(new ComposeLeaseLineItemsInput(
+            seed.Space.Id, lease.TenantId, new DateTime(2026, 1, 1), null, (BillingPeriod)2)));
+        Assert.Equal(LeaseErrorCodes.InvalidBillingPeriod, error.Code);
     }
 }

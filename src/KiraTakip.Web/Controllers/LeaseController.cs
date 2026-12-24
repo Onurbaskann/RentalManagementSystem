@@ -673,7 +673,8 @@ public partial class LeaseController(
                 query.SpaceId,
                 query.TenantId,
                 query.StartDate,
-                query.LeaseId));
+                query.LeaseId,
+                query.BillingPeriod));
 
         var result = previews.Select(preview => new LeaseLineItemInputDto
         {

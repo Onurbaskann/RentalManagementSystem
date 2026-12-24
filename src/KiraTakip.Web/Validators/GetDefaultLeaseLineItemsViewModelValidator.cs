@@ -17,6 +17,8 @@ public class GetDefaultLeaseLineItemsViewModelValidator : IValidator<GetDefaultL
             errors.Add(new ValidationError("Başlangıç tarihi zorunludur.", nameof(input.StartDate)));
         if (input.LeaseId is <= 0)
             errors.Add(new ValidationError("Geçerli bir sözleşme seçilmelidir.", nameof(input.LeaseId)));
+        if (!Enum.IsDefined(input.BillingPeriod))
+            errors.Add(new ValidationError("Geçerli bir faturalama dönemi seçilmelidir.", nameof(input.BillingPeriod)));
 
         return errors.Count == 0 ? ValidationResult.Valid() : ValidationResult.Invalid(errors);
     }

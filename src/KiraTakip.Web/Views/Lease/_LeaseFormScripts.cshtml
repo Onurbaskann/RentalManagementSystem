@@ -120,6 +120,7 @@
                     this.$watch(() => this.primarySpaceId(), () => this.fetchLineItems());
                     this.$watch('tenantId', () => this.fetchLineItems());
                     this.$watch('startDate', () => this.fetchLineItems());
+                    this.$watch('billingPeriod', (value, old) => this.rescaleLineItems(Number(old), Number(value)));
                 }
                 if (this.lineItems.length === 0 && this.primarySpaceId() && this.tenantId && this.startDate)
                     this.fetchLineItems();
@@ -130,12 +131,24 @@
                 this.loading = true; this.error = null;
                 try {
                     const leasePart = this.leaseId ? `&leaseId=${this.leaseId}` : '';
-                    const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${spaceId}&tenantId=${this.tenantId}&startDate=${this.startDate}${leasePart}`);
+                    const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${spaceId}&tenantId=${this.tenantId}&startDate=${this.startDate}&billingPeriod=${Number(this.billingPeriod) || 1}${leasePart}`);
                     if (!response.ok) throw new Error('Tarife kalemleri alınamadı.');
                     this.lineItems = (await response.json()).map(item => ({ ...item }));
                 } catch (error) { this.error = error.message; }
                 finally { this.loading = false; }
             },
+            // Tutarlar dönem bedelidir: dönem değişince Aylık Sabit (behavior 1) kalemler yeni ay sayısına oranlanır.
+            rescaleLineItems(from, to) {
+                if (!from || !to || from === to) return;
+                const scale = value => Math.round(Number(value || 0) * to / from * 100) / 100;
+                this.lineItems.forEach(item => {
+                    if (Number(item.behavior) !== 1) return;
+                    item.unitValue = scale(item.unitValue);
+                    item.defaultUnitValue = scale(item.defaultUnitValue);
+                    item.defaultAmount = scale(item.defaultAmount);
+                });
+            },
+            periodMonths() { return Number(this.billingPeriod) || 1; },
             spaceArea() { return this.totalBilledArea(); },
             async confirmBilledArea(event) {
                 const differing = this.canEditBilledArea && !this.billedConfirmed
