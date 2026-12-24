@@ -267,6 +267,13 @@ Her faz kendi planı, onayı ve Opus denetimiyle yürür.
 
 ## 8. Onur'un kararını bekleyen sorular
 
+**Alınan kararlar:**
+- **S1 (Onur, 2026-12-24):** Her kurum ayrı kurulum ve ayrı DB. Neden: açılışta tek kurum seçimi; tablolara kurum kolonu ve sorgu filtresi gerekmez.
+- **S2 (Onur, 2026-12-24): A.** Ortak kod nötr; zincir Ortak → Kategori (Özel/Kamu) → Kurum yaprağı. Ege teknoparkının da kendi (başta boş) sınıfı olur. Neden: yeni teknopark kendi sınıfında değişir, mevcut kurum etkilenmez; kategori değişirse kurum testleri gösterir.
+- **S3 (Onur, 2026-12-24): A.** `Lease.AnchoredMonthlyPeriods` sistem ayarından kalkar, kurum kimliğine taşınır (Kamu açık, Özel kapalı, kurum ezebilir). Ekrandan değiştirilemez; DB'deki eski değer kurumun kuralıyla çelişirse açılış durur; DESİS aracındaki ayar açma kodu kalkar.
+- **S4 (Onur, 2026-12-24): B.** Faturalama dönemi seçenekleri kurumun kuralından gelir: Özel'de yalnız Aylık, Kamu'da Aylık/3 Aylık/Yıllık; kurum yaprağı açabilir. Neden: teknoparkta bugün yalnız aylık sözleşme var (DBTeknoPark_Test: 14 aylık, 3/12 yok); yeni teknopark isterse kendi sınıfında açar.
+- **S5 (Onur, 2026-12-24): B, ortak kural; kurum yapısından önce ayrı iş olarak yapılır.** Kira dışı kalem yasağı kalkar. Davranışı "Aylık Sabit" olan her borç tipi (kira olsun olmasın) dönemdeki ay sayısıyla çarpılır (aylık ×1, 3 aylık ×3, yıllık ×12). "İlk ay tek sefer" kalemler ilk dönemde bir kez, çarpılmadan kesilir. Kısa son dönem kiradaki gibi gün oranıyla kesilir. Dönem ortasında tarife değişirse dönem başının tarifesi geçerlidir. Kira muafiyetinde yalnız kira kesilmez. "Kullanıcı Manuel" ve rezervasyon tipleri sözleşme tarifesine hiç girmez, kapsam dışıdır. Neden: yasak iş kuralı değil, dönemli hesabın eksik desteğiydi (Onur'un örneği: giriş 1.000 + kira 5.000×3 = 16.000).
+
 Önem sırasıyla. Her soru birden çok raporda tekrar etti.
 
 | # | Soru | Seçenekler | Öneri |
