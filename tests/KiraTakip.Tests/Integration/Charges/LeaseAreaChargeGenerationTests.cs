@@ -46,16 +46,7 @@ public sealed class LeaseAreaChargeGenerationTests : IDisposable
         new LeaseRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()));
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        CreateResolver(),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
+    private ChargeGenerationService CreateGeneration() => TestChargeGeneration.Create(_ctx);
 
     private StatisticsService CreateStatistics() => new(
         new ChargeTypeRepository(_ctx),

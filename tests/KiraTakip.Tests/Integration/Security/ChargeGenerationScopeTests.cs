@@ -22,23 +22,7 @@ public sealed class ChargeGenerationScopeTests(DatabaseFixture fixture) : ScopeT
     private static readonly DateTime Period = new(2026, 5, 1);
 
     private ChargeGenerationService Service(PermissionScopeContext scope)
-        => new(
-            new ChargeRepository(Ctx),
-            new ChargeTypeRepository(Ctx),
-            new UnitOfWork(Ctx),
-            new RateResolverService(
-                new LeaseRateRepository(Ctx),
-                new SpaceRateResolver(
-                    new SpaceRepository(Ctx, TestBusinessClock.Create()),
-                    new SpaceRateRepository(Ctx),
-                    new RateScheduleRepository(Ctx)),
-                new LeaseRepository(Ctx, TestBusinessClock.Create()),
-                new TenantRepository(Ctx, TestBusinessClock.Create())),
-            new LeaseRepository(Ctx, TestBusinessClock.Create()),
-            new LeaseRateRepository(Ctx),
-            new SpaceRepository(Ctx, TestBusinessClock.Create()),
-            new TenantRepository(Ctx, TestBusinessClock.Create()),
-            scope, TestBusinessClock.Create(), new ChargeLineItemRepository(Ctx), new TestOperationalPolicyProvider());
+        => TestChargeGeneration.Create(Ctx, scope: scope);
 
     private async Task<(ScopeMatrix Matrix, ChargeType RateType)> SeedWithAncestorRateAsync()
     {

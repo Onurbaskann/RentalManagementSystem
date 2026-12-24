@@ -42,24 +42,9 @@ public sealed class PeriodNonRentChargeGenerationTests : IDisposable
 
     private sealed record Scenario(int LeaseId, int RentTypeId, int MonthlyTypeId, int OneTimeTypeId);
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        new RateResolverService(
-            new LeaseRateRepository(_ctx),
-            new SpaceRateResolver(
-                new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                new SpaceRateRepository(_ctx),
-                new RateScheduleRepository(_ctx)),
-            new LeaseRepository(_ctx, TestBusinessClock.Create()),
-            new TenantRepository(_ctx, TestBusinessClock.Create())),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx),
-        new TestOperationalPolicyProvider(new OperationalPolicySettings { AnchoredMonthlyPeriods = _harness.AnchoredMonthly }));
+    private ChargeGenerationService CreateGeneration() => TestChargeGeneration.Create(
+        _ctx,
+        policy: new TestOperationalPolicyProvider(new OperationalPolicySettings { AnchoredMonthlyPeriods = _harness.AnchoredMonthly }));
 
     // Kira 5.000, aylık sabit kalem 500, ilk ay tek sefer 1.000 (alan tarifesi, KDV 0).
     private async Task<Scenario> FrozenLeaseAsync(BillingPeriod period, DateTime end, bool isRentFree = false)

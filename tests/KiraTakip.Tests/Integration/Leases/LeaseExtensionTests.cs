@@ -426,23 +426,7 @@ public sealed class LeaseExtensionTests : IDisposable
         Assert.Equal(40000m, charges.Single(charge => charge.PeriodStart == new DateTime(2027, 1, 1)).ExpectedAmount);
     }
 
-    private ChargeGenerationService CreateChargeGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        new RateResolverService(
-            new LeaseRateRepository(_ctx),
-            new SpaceRateResolver(
-                new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                new SpaceRateRepository(_ctx),
-                new RateScheduleRepository(_ctx)),
-            new LeaseRepository(_ctx, TestBusinessClock.Create()),
-            new TenantRepository(_ctx, TestBusinessClock.Create())),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
+    private ChargeGenerationService CreateChargeGeneration() => TestChargeGeneration.Create(_ctx);
 
     [Fact]
     public async Task Extend_RentNotChargedDecision_ShouldBeRejected()

@@ -151,23 +151,7 @@ public sealed class RegenerationPaymentRaceTests(DatabaseFixture fixture)
         }
     }
 
-    private static ChargeGenerationService CreateGeneration(ApplicationDbContext context) => new(
-        new ChargeRepository(context),
-        new ChargeTypeRepository(context),
-        new UnitOfWork(context),
-        new RateResolverService(
-            new LeaseRateRepository(context),
-            new SpaceRateResolver(
-                new SpaceRepository(context, TestBusinessClock.Create()),
-                new SpaceRateRepository(context),
-                new RateScheduleRepository(context)),
-            new LeaseRepository(context, TestBusinessClock.Create()),
-            new TenantRepository(context, TestBusinessClock.Create())),
-        new LeaseRepository(context, TestBusinessClock.Create()),
-        new LeaseRateRepository(context),
-        new SpaceRepository(context, TestBusinessClock.Create()),
-        new TenantRepository(context, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(context), new TestOperationalPolicyProvider());
+    private static ChargeGenerationService CreateGeneration(ApplicationDbContext context) => TestChargeGeneration.Create(context);
 
     private static PaymentService CreatePaymentService(ApplicationDbContext context)
     {

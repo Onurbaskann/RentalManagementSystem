@@ -110,6 +110,32 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
     public async Task<Lease> LoadLeaseAsync(int leaseId)
         => (await context.Leases.FindAsync(leaseId))!;
 
+    public async Task<Lease> CreateActiveLeaseWithChargesAsync(
+        Seed seed, DateTime start, DateTime end, int graceDays, BillingPeriod period, decimal rent)
+    {
+        var lease = await LoadLeaseAsync(await CreateService(seed.ApplicantId).CreateDraftAsync(new CreateLeaseDraftInput(
+            [seed.SpaceId], seed.TenantId, start, end, graceDays, "Test başvurusu",
+            [new LeaseRateOverrideInput(seed.RentChargeTypeId, rent, CalculationMethod.Fixed, 20)])));
+        lease.Status = LeaseStatus.Active;
+        lease.BillingPeriod = period;
+        await context.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(context, lease.Id, anchoredMonthly: AnchoredMonthly);
+        await TestChargeGeneration.Create(context, Policy(), _scopeContext)
+            .GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
+        context.ChangeTracker.Clear();
+        return lease;
+    }
+
+    public async Task<List<Charge>> CurrentChargesAsync(int leaseId, ChargeSourceType source = ChargeSourceType.Lease)
+    {
+        context.ChangeTracker.Clear();
+        return await context.Charges.AsNoTracking()
+            .Include(charge => charge.LineItems)
+            .Where(charge => charge.LeaseId == leaseId && charge.SourceType == source && !charge.IsReplacedByRegeneration)
+            .OrderBy(charge => charge.PeriodStart)
+            .ToListAsync();
+    }
+
     public async Task AddAllRequiredDocumentsAsync(int leaseId)
     {
         var requiredTypes = await context.DocumentTypes
@@ -148,16 +174,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
             new SpaceRateRepository(context),
             new RateScheduleRepository(context),
             leaseRepository);
-        var chargeGeneration = new ChargeGenerationService(
-            new ChargeRepository(context),
-            chargeTypeRepository,
-            new UnitOfWork(context),
-            rateResolver,
-            leaseRepository,
-            new LeaseRateRepository(context),
-            new SpaceRepository(context, TestBusinessClock.Create()),
-            new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context), Policy());
+        var chargeGeneration = TestChargeGeneration.Create(context, Policy(), _scopeContext);
         return new LeaseService(
             leaseRepository,
             rateRepository,
@@ -273,16 +290,7 @@ internal sealed class LeaseServiceTestHarness(ApplicationDbContext context, Perm
                 new RateScheduleRepository(context)),
             leaseRepository,
             new TenantRepository(context, TestBusinessClock.Create()));
-        var chargeGeneration = new ChargeGenerationService(
-            new ChargeRepository(context),
-            chargeTypeRepository,
-            new UnitOfWork(context),
-            rateResolver,
-            leaseRepository,
-            new LeaseRateRepository(context),
-            new SpaceRepository(context, TestBusinessClock.Create()),
-            new TenantRepository(context, TestBusinessClock.Create()),
-            _scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(context), Policy());
+        var chargeGeneration = TestChargeGeneration.Create(context, Policy(), _scopeContext);
         var batchRateResolver = new BatchRateResolver(
             rateRepository,
             new SpaceRepository(context, TestBusinessClock.Create()),

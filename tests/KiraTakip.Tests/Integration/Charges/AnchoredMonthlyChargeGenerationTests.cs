@@ -40,26 +40,9 @@ public sealed class AnchoredMonthlyChargeGenerationTests : IDisposable
         _ctx.Dispose();
     }
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        new RateResolverService(
-            new LeaseRateRepository(_ctx),
-            new SpaceRateResolver(
-                new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                new SpaceRateRepository(_ctx),
-                new RateScheduleRepository(_ctx)),
-            new LeaseRepository(_ctx, TestBusinessClock.Create()),
-            new TenantRepository(_ctx, TestBusinessClock.Create())),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(),
-        TestBusinessClock.Create(),
-        new ChargeLineItemRepository(_ctx),
-        new TestOperationalPolicyProvider(new OperationalPolicySettings { AnchoredMonthlyPeriods = _harness.AnchoredMonthly }));
+    private ChargeGenerationService CreateGeneration() => TestChargeGeneration.Create(
+        _ctx,
+        policy: new TestOperationalPolicyProvider(new OperationalPolicySettings { AnchoredMonthlyPeriods = _harness.AnchoredMonthly }));
 
     private async Task<(LeaseServiceTestHarness.Seed Seed, Lease Lease)> MonthlyLeaseAsync(
         DateTime start, DateTime end, int graceDays = 0, bool tufe = false)

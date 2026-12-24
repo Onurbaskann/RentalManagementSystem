@@ -852,16 +852,7 @@ public class LeaseApprovalServiceTests : IDisposable
             new SpaceRateRepository(_context),
             new RateScheduleRepository(_context),
             leaseRepository);
-        var chargeGeneration = new ChargeGenerationService(
-            new ChargeRepository(_context),
-            chargeTypeRepository,
-            new UnitOfWork(_context),
-            rateResolver,
-            leaseRepository,
-            new LeaseRateRepository(_context),
-            new SpaceRepository(_context, TestBusinessClock.Create()),
-            new TenantRepository(_context, TestBusinessClock.Create()),
-            scopeContext, TestBusinessClock.Create(), new ChargeLineItemRepository(_context), new TestOperationalPolicyProvider());
+        var chargeGeneration = TestChargeGeneration.Create(_context, scope: scopeContext);
         var currentUser = new TestCurrentUserContext(actorUserId, isSuperAdmin);
         return new LeaseService(
             leaseRepository,
@@ -928,28 +919,7 @@ public class LeaseApprovalServiceTests : IDisposable
     }
 
     private IChargeGenerationService CreateChargeGenerationService()
-    {
-        var leaseRepository = new LeaseRepository(_context, TestBusinessClock.Create());
-        var rateRepository = new LeaseRateRepository(_context);
-        var rateResolver = new RateResolverService(
-            rateRepository,
-            new SpaceRateResolver(
-                new SpaceRepository(_context, TestBusinessClock.Create()),
-                new SpaceRateRepository(_context),
-                new RateScheduleRepository(_context)),
-            leaseRepository,
-            new TenantRepository(_context, TestBusinessClock.Create()));
-        return new ChargeGenerationService(
-            new ChargeRepository(_context),
-            new ChargeTypeRepository(_context),
-            new UnitOfWork(_context),
-            rateResolver,
-            leaseRepository,
-            new LeaseRateRepository(_context),
-            new SpaceRepository(_context, TestBusinessClock.Create()),
-            new TenantRepository(_context, TestBusinessClock.Create()),
-            TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_context), new TestOperationalPolicyProvider());
-    }
+        => TestChargeGeneration.Create(_context);
 
     private async Task AddAllRequiredDocumentsAsync(int leaseId)
     {

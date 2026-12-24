@@ -42,23 +42,7 @@ public sealed class BillingPeriodChargeGenerationTests : IDisposable
         _ctx.Dispose();
     }
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        new RateResolverService(
-            new LeaseRateRepository(_ctx),
-            new SpaceRateResolver(
-                new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                new SpaceRateRepository(_ctx),
-                new RateScheduleRepository(_ctx)),
-            new LeaseRepository(_ctx, TestBusinessClock.Create()),
-            new TenantRepository(_ctx, TestBusinessClock.Create())),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
+    private ChargeGenerationService CreateGeneration() => TestChargeGeneration.Create(_ctx);
 
     private async Task<(LeaseServiceTestHarness Harness, LeaseServiceTestHarness.Seed Seed, Lease Lease)> QuarterlyLeaseAsync(bool twoAreas = false)
     {

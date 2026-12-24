@@ -3,12 +3,14 @@ using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Services.Leases;
 using KiraTakip.Models.Entities;
 using KiraTakip.Models.Enums;
+using KiraTakip.Models.Settings;
 using KiraTakip.Repositories.Charges;
 using KiraTakip.Repositories.Leases;
 using KiraTakip.Repositories.Pricing;
 using KiraTakip.Repositories.Spaces;
 using KiraTakip.Repositories.Tenants;
 using KiraTakip.Services.Charges;
+using KiraTakip.Services.Interfaces.Payments;
 using KiraTakip.Services.Pricing;
 using KiraTakip.Services.Reporting;
 using Microsoft.EntityFrameworkCore;
@@ -50,7 +52,7 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         new LeaseRepository(_ctx, TestBusinessClock.Create()),
         new TenantRepository(_ctx, TestBusinessClock.Create()));
 
-    private StatisticsService CreateStatistics() => new(
+    private StatisticsService CreateStatistics(IOperationalPolicyProvider? policy = null) => new(
         new ChargeTypeRepository(_ctx),
         new LeaseRepository(_ctx, TestBusinessClock.Create()),
         RateRepository(),
@@ -61,18 +63,10 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
             new SpaceRateRepository(_ctx),
             new RateScheduleRepository(_ctx),
             new LeaseRepository(_ctx, TestBusinessClock.Create())),
-        new TestOperationalPolicyProvider(), TestBusinessClock.Create());
+        policy ?? new TestOperationalPolicyProvider(), TestBusinessClock.Create());
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        CreateResolver(),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        RateRepository(),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
+    private ChargeGenerationService CreateGeneration(IOperationalPolicyProvider? policy = null)
+        => TestChargeGeneration.Create(_ctx, policy);
 
     private sealed record Context(Category Category, Tenant Tenant, Space Parent);
 
@@ -176,6 +170,32 @@ public sealed class FrozenMonthlyAmountTests : IDisposable
         var charge = await _ctx.Charges.AsNoTracking()
             .Where(item => item.LeaseId == lease.Id).OrderBy(item => item.PeriodStart).FirstAsync();
         Assert.Equal(charge.ExpectedAmount, await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, Jan)));
+    }
+
+    [Theory]
+    [InlineData(BillingPeriod.Monthly, 32000)]
+    [InlineData(BillingPeriod.Yearly, 32000)]
+    public async Task AnchoredLease_ShouldMatchGeneratedCharge(BillingPeriod period, int expected)
+    {
+        var context = await ContextAsync();
+        var type = await AddTypeAsync();
+        var space = await SpaceTestSeed.AddChildAsync(_ctx, context.Parent, "Ofis", 80);
+        var start = new DateTime(2026, 1, 21);
+        var lease = await LeaseAsync(context, start, new DateTime(2027, 1, 20), (space, 80m));
+        lease.BillingPeriod = period;
+        await _ctx.SaveChangesAsync();
+        await AddRowAsync(context, lease, space, type, Jan, CalculationMethod.M2, 400m);
+        var policy = new TestOperationalPolicyProvider(new OperationalPolicySettings { AnchoredMonthlyPeriods = true });
+        var statistics = CreateStatistics(policy);
+
+        var amountContext = LeaseAmountContextMapper.FromLease(lease);
+        var amount = await statistics.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(amountContext, start));
+        await CreateGeneration(policy).GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
+        var charge = await _ctx.Charges.AsNoTracking()
+            .Where(item => item.LeaseId == lease.Id).OrderBy(item => item.PeriodStart).FirstAsync();
+
+        Assert.Equal(expected, amount);
+        Assert.Equal(charge.ExpectedAmount, amount);
     }
 
     [Fact]

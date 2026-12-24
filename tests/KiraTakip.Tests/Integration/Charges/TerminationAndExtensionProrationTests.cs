@@ -189,24 +189,6 @@ public sealed class TerminationAndExtensionProrationTests : IDisposable
         return retained;
     }
 
-    private ChargeGenerationService CreateGeneration() => new(
-        new ChargeRepository(_ctx),
-        new ChargeTypeRepository(_ctx),
-        new UnitOfWork(_ctx),
-        new RateResolverService(
-            new LeaseRateRepository(_ctx),
-            new SpaceRateResolver(
-                new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                new SpaceRateRepository(_ctx),
-                new RateScheduleRepository(_ctx)),
-            new LeaseRepository(_ctx, TestBusinessClock.Create()),
-            new TenantRepository(_ctx, TestBusinessClock.Create())),
-        new LeaseRepository(_ctx, TestBusinessClock.Create()),
-        new LeaseRateRepository(_ctx),
-        new SpaceRepository(_ctx, TestBusinessClock.Create()),
-        new TenantRepository(_ctx, TestBusinessClock.Create()),
-        TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
-
     private Task<(LeaseServiceTestHarness.Seed Seed, Lease Lease)> MonthlyLeaseAsync(DateTime start, DateTime end)
         => LeaseAsync(start, end, BillingPeriod.Monthly, 1000m);
 
@@ -214,27 +196,11 @@ public sealed class TerminationAndExtensionProrationTests : IDisposable
         DateTime start, DateTime end, BillingPeriod billingPeriod, decimal rent)
     {
         var seed = await _harness.SeedAsync(area: 50);
-        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
-            new CreateLeaseDraftInput(
-                [seed.SpaceId], seed.TenantId, start, end, 0, "Kıst testi",
-                [new LeaseRateOverrideInput(seed.RentChargeTypeId, rent, CalculationMethod.Fixed, 20)])));
-        lease.Status = LeaseStatus.Active;
-        lease.BillingPeriod = billingPeriod;
-        await _ctx.SaveChangesAsync();
-        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id);
-        await CreateGeneration().GenerateForLeaseAsync(new GenerateLeaseChargesInput(lease.Id));
-        _ctx.ChangeTracker.Clear();
-        return (seed, lease);
+        return (seed, await _harness.CreateActiveLeaseWithChargesAsync(seed, start, end, 0, billingPeriod, rent));
     }
 
-    private async Task<List<Charge>> CurrentAsync(Lease lease, ChargeSourceType source = ChargeSourceType.Lease)
-    {
-        _ctx.ChangeTracker.Clear();
-        return await _ctx.Charges.AsNoTracking()
-            .Where(charge => charge.LeaseId == lease.Id && charge.SourceType == source && !charge.IsReplacedByRegeneration)
-            .OrderBy(charge => charge.PeriodStart)
-            .ToListAsync();
-    }
+    private Task<List<Charge>> CurrentAsync(Lease lease, ChargeSourceType source = ChargeSourceType.Lease)
+        => _harness.CurrentChargesAsync(lease.Id, source);
 
     private async Task ExtendAsync(LeaseServiceTestHarness.Seed seed, Lease lease, DateTime newEnd)
     {

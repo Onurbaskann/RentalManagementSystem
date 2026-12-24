@@ -47,9 +47,9 @@ Her adım ayrı commit olur. Sırayla yürüyen tek bir yazma ajanı (Sonnet) ç
 | 4 | Kamu | 3 aylık, 3000, ek süre 9: dönemler, vadeler, son dönem 438,20 |
 | 5 | Kamu | Yıllık 12000: 12000, 12000, 3024,66 |
 | 6 | Kamu | 5 + 2028-06-10 fesih: 3. dönem iptal |
-| 7 | Kamu | 5 + uzatma (kısa dönem yenilenir); dönem başı olmayan tarihte yeniden üretim reddedilir |
+| 7 | Kamu | 5 + uzatma (kısa dönem yenilenir); dönem başı olmayan tarihte yeniden üretim reddedilir. Çalıştırılarak belirlendi: yenilenen 3. dönem (2029-03-01..2030-02-28) 12.000 |
 | 8 | Kamu | Aylık, 31 Ocak başlangıç: ay sonu kayması, vadeler, son kıst 32,26 |
-| 9 | Kamu | Rapordaki aylık tutar üretilen tahakkukla eşleşir (`FrozenMonthlyAmountTests`'e eklenir) |
+| 9 | Kamu | Rapordaki aylık tutar üretilen tahakkukla eşleşir (`FrozenMonthlyAmountTests`'e eklenir). Çalıştırılarak belirlendi: yıllıkta da "aylık" tutar 32.000 = yıllık tahakkuk, 12'ye bölünmez (Onur'a soruldu) |
 | 10 | — | 4 ve 5, bayrak açık ve kapalı (Theory) çalıştırıldığında aynı sonucu verir |
 
 - Koddan kesinleşmeyen değerler (7'deki fiyat, 9'daki yıllık "aylık" tutar) testte bugünkü çıktıyla yazılır. Planda bunlar "çalıştırılarak belirlendi" diye işaretlenir.

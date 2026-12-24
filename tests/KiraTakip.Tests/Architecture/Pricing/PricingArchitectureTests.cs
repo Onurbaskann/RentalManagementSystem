@@ -49,17 +49,7 @@ public class PricingArchitectureTests : IDisposable
     }
 
     private ChargeGenerationService CreateProduction()
-    {
-        return new ChargeGenerationService(new ChargeRepository(_ctx),
-                                           new ChargeTypeRepository(_ctx),
-                                           new UnitOfWork(_ctx),
-                                           CreateResolver(),
-                                           new LeaseRepository(_ctx, TestBusinessClock.Create()),
-                                           new LeaseRateRepository(_ctx),
-                                           new SpaceRepository(_ctx, TestBusinessClock.Create()),
-                                           new TenantRepository(_ctx, TestBusinessClock.Create()),
-                                           TestScopes.Global(), TestBusinessClock.Create(), new ChargeLineItemRepository(_ctx), new TestOperationalPolicyProvider());
-    }
+        => TestChargeGeneration.Create(_ctx);
 
     private record SeedData(
         Category KategoriA,
