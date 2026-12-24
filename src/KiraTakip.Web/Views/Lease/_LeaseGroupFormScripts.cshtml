@@ -96,13 +96,13 @@
             init() {
                 this.initSpaceTreePicker();
                 this.initPreAllocationReminder();
-                this.$watch(() => this.primarySpaceId(), () => this.members.forEach(m => { m.lineItems = []; this.fetchItems(m); }));
+                this.$watch(() => this.primarySpaceId(), () => this.members.forEach(m => this.fetchItems(m)));
                 this.$watch('startDate', () => this.members.forEach(m => this.fetchItems(m)));
                 @if (ViewData["RestructureTerminationDate"] is string)
                 {
                     <text>this.$watch('terminationDate', () => this.onTerminationChanged());</text>
                 }
-                this.members.forEach(m => { if (m.lineItems.length === 0) this.fetchItems(m); });
+                this.members.forEach(m => this.fetchItems(m));
             },
             onPickerChanged(event) {
                 if (event.detail.field === 'termination') this.terminationDate = event.detail.value;
@@ -144,7 +144,13 @@
                     const leasePart = m.leaseId ? `&leaseId=${m.leaseId}` : '';
                     const response = await fetch(`/Lease/GetDefaultLineItems?spaceId=${this.spaceId}&tenantId=${m.tenantId}&startDate=${this.startDate}${leasePart}`);
                     if (!response.ok) throw new Error('Tarife kalemleri alınamadı.');
-                    m.lineItems = (await response.json()).map(item => ({ ...item }));
+                    // Elle düzenlenen ve sözleşmeye yazılmış kalemler korunur; yalnız tarifeden gelenler yenilenir.
+                    const kept = new Map(m.lineItems
+                        .filter(item => item.isUserModified === true || item.isUserModified === 'true')
+                        .map(item => [String(item.chargeTypeId), item]));
+                    const fetched = (await response.json()).map(item => kept.get(String(item.chargeTypeId)) ?? { ...item });
+                    const fetchedIds = new Set(fetched.map(item => String(item.chargeTypeId)));
+                    m.lineItems = fetched.concat([...kept.values()].filter(item => !fetchedIds.has(String(item.chargeTypeId))));
                 } catch (error) { m.error = error.message; }
                 finally { m.loading = false; }
             },
