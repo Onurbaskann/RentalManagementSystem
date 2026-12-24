@@ -29,6 +29,8 @@ public class BranchDatabaseGuardTests
     [Theory]
     [InlineData("Server=x;Database=DBTeknoPark;Trusted_Connection=True")]
     [InlineData("Server=x;Initial Catalog=dbteknopark;Trusted_Connection=True")]
+    [InlineData("Server=x;Database=DBMulkYonetim;Trusted_Connection=True")]
+    [InlineData("Server=x;Initial Catalog=dbmulkyonetim;Trusted_Connection=True")]
     public void LiveDatabase_ShouldBeAllowedOnlyForDeployedApplication(string cs)
     {
         // Migration (EF tasarım zamanı) ve Excel aktarımı canlıya bağlanamaz; geliştirme ortamındaki uygulama da.

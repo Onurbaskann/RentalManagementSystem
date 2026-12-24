@@ -3,7 +3,9 @@ using System.Text;
 using KiraTakip.Data;
 using KiraTakip.ExcelAktarim;
 using KiraTakip.ExcelAktarim.Desis;
+using KiraTakip.Institutions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
@@ -68,7 +70,16 @@ public static class CommandRunner
 
         var configuration = DbContextProvider.LoadConfiguration();
         await using var services = ImportServices.Build(configuration);
+        await EnsureInstitutionStampAsync(services);
         return await DesisImporter.RunAsync(services, parsed);
+    }
+
+    private static async Task EnsureInstitutionStampAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await InstitutionStampGuard.EnsureAsync(
+            scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(),
+            services.GetRequiredService<InstitutionProfile>().Code);
     }
 
     private static ImportPlan LoadPlan(string excel)
@@ -115,6 +126,7 @@ public static class CommandRunner
         }
 
         await using var services = ImportServices.Build(configuration);
+        await EnsureInstitutionStampAsync(services);
         var outcome = await ServiceImporter.RunAsync(services, plan, commitIfClean: commit);
 
         var utf8 = new UTF8Encoding(true);

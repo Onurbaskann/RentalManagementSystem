@@ -151,6 +151,7 @@ public class ApplicationDbContext(
     public DbSet<Document> Belgeler { get; set; }
     public DbSet<DocumentContent> DocumentContents { get; set; }
     public DbSet<SystemSetting> SystemSettings { get; set; }
+    public DbSet<InstitutionStamp> InstitutionStamps { get; set; }
     public DbSet<Store> Stores { get; set; }
     public DbSet<StoreAccount> StoreAccounts { get; set; }
     public DbSet<PaymentStoreRouting> PaymentStoreRoutings { get; set; }

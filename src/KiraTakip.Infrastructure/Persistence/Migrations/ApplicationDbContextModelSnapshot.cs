@@ -994,6 +994,25 @@ namespace KiraTakip.Migrations
                         });
                 });
 
+            modelBuilder.Entity("KiraTakip.Models.Entities.InstitutionStamp", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InstitutionCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("KurumKodu");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("KurumDamgasi", t =>
+                        {
+                            t.HasCheckConstraint("CK_KurumDamgasi_TekSatir", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("KiraTakip.Models.Entities.Invitation", b =>
                 {
                     b.Property<int>("Id")

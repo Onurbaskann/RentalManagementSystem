@@ -11,6 +11,7 @@ using KiraTakip.Data;
 using KiraTakip.Infrastructure.Identity;
 using KiraTakip.Infrastructure.Seeding;
 using KiraTakip.Infrastructure.Settings;
+using KiraTakip.Institutions;
 using KiraTakip.Services.Interfaces.Payments;
 
 namespace KiraTakip.Web.Hosting
@@ -24,6 +25,11 @@ namespace KiraTakip.Web.Hosting
 
             using (var scope = app.Services.CreateScope())
             {
+                // Damga, IdentitySeed dahil ilk yazmadan önce her ortamda doğrulanır.
+                await InstitutionStampGuard.EnsureAsync(
+                    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(),
+                    scope.ServiceProvider.GetRequiredService<InstitutionProfile>().Code);
+
                 var seedService = scope.ServiceProvider.GetRequiredService<IdentitySeedService>();
                 await seedService.SeedAsync();
 
