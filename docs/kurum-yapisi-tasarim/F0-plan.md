@@ -71,6 +71,9 @@ Her adım ayrı commit olur. Sırayla yürüyen tek bir yazma ajanı (Sonnet) ç
 ## Onur'un cevapları (2026-12-24)
 - **S-F0-1 = A:** Bu bir hata. Özel'de de uzatmada eksik günler tamamlanacak: ödenmemiş tahakkuk yenilenecek, ödenmiş tahakkuk için fark borcu açılacak. Düzeltme F0'dan önce ayrı küçük bir iş olarak yapılır (D1). Senaryo 3 düzeltilmiş davranışı test eder.
 - **S-F0-2 = B:** Fesih ayı kıstla kesilir. Örnek: 5 Mart fesih → 1.000 × 5/30 = 166,67. Bu da ayrı bir düzeltme (D2). Ödenmiş ay ve Kamu'ya uygulanıp uygulanmayacağı Onur'a soruldu.
+- D2 ayrıntısı:
+  - (a) A: Fesih ayı ödenmişse ya da korunuyorsa tahakkuka dokunulmaz, fazla ödeme uyarıyla listelenir (K53 ile aynı). İadeyi Onur elle yapar.
+  - (b) A: Kıst kuralı iki kurumda da aynıdır (ortak kod). Örnek: yıllık 12.000, dönem 2028-03-01..2029-02-28, fesih 2028-06-10 → 12.000 × 102/365 = 3.353,42.
 - S-F1-1: Bu dalın Özel test DB'si `DBTeknoPark_Test`. `KiraTakipDb_Test` main'indir; bu daldan ona bağlanılmaz.
 
 ## Sorular (Onur)
