@@ -15,6 +15,9 @@
 > bağlantı yalnız `ConnectionStrings__DefaultConnection` ortam değişkeniyle verilir. Veri silen yol (`--clear-domain`) bu DB'de kapalıdır (`EnsureClearableDatabase`).
 > `DBTeknoPark_Test` canlıyla aynı sunucuda, canlının kopyasıdır (gerçek alan/kiracı verisi içerir; seed temizliği bu veriyi siler).
 > Aynı sunucudaki `KiraTakipDb` gerçek eski veridir: ona hiçbir şekilde bağlanılmaz.
+> **Kurum (2026-12-24):** Kurum `Institution:Code` ile seçilir (`EgeTeknopark` = Özel, `EgeUniversitesi` = Kamu); boş ya da bilinmeyen kodda uygulama açılmaz.
+> Her DB'de tek satırlık `KurumDamgasi` vardır; kodla uyuşmazsa Web ve Excel aracı açılmaz. Damga `DBTeknoPark_Test`'te `EgeTeknopark`, `DBMulkYonetim_Test`'te `EgeUniversitesi`.
+> Hedef DB adı her kurumda `DBMulkYonetim` (testte `_Test`), kurumu sunucu ayırır. `launchSettings.json` git'te değil; şablon `launchSettings.example.json`.
 
 ## Proje Özeti
 
