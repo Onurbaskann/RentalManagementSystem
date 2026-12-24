@@ -2,6 +2,7 @@ using KiraTakip.Domain.Leases;
 using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Dtos.Lease;
 using KiraTakip.Models.Enums;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace KiraTakip.Web.Models.ViewModels;
 
@@ -33,6 +34,8 @@ public sealed class LeaseGroupMemberFormModel
 public sealed class LeaseGroupFormViewModel
 {
     public int GroupId { get; set; }
+    [BindNever]
+    public bool AnchoredMonthlyPeriods { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public int? SpaceId { get; set; }
     public DateTime StartDate { get; set; }

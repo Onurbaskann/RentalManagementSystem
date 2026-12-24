@@ -153,3 +153,5 @@ public record CalculateRentIncreaseInput(
     decimal? InflationRate,
     bool ApplyVat,
     decimal? VatRate);
+
+public sealed record LeaseFormSettingsDto(bool AnchoredMonthlyPeriods);

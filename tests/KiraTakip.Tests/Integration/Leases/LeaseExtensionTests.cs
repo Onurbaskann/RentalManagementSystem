@@ -156,6 +156,41 @@ public sealed class LeaseExtensionTests : IDisposable
             charge => Assert.Equal(2000m, charge.ExpectedAmount));
     }
 
+    [Theory]
+    [InlineData(BillingPeriod.Quarterly, false)]
+    [InlineData(BillingPeriod.Monthly, true)]
+    [InlineData(BillingPeriod.Monthly, false)]
+    public async Task Extend_MidMonthStart_ShouldRecordRentAmountOfFirstExtensionPeriod(
+        BillingPeriod billingPeriod, bool anchoredMonthly)
+    {
+        var start = new DateTime(2026, 1, 21);
+        _harness.AnchoredMonthly = anchoredMonthly;
+        var seed = await _harness.SeedAsync();
+        var lease = await _harness.LoadLeaseAsync(await _harness.CreateService(seed.ApplicantId).CreateDraftAsync(
+            new CreateLeaseDraftInput(
+                [seed.SpaceId], seed.TenantId, start, new DateTime(2026, 10, 20), 9,
+                "Uzatma testi", _harness.Rates(seed), BillingPeriod: billingPeriod)));
+        lease.Status = LeaseStatus.Active;
+        await _ctx.SaveChangesAsync();
+        await LeaseRateFreezing.FreezeAsync(_ctx, lease.Id, anchoredMonthly: anchoredMonthly);
+        var space = await _ctx.Spaces.SingleAsync(item => item.Id == seed.SpaceId);
+        var categoryId = await _ctx.Tenants.Where(tenant => tenant.Id == seed.TenantId)
+            .Select(tenant => tenant.TenantCategoryId).SingleAsync();
+        await SpaceTestSeed.AddRateAsync(
+            _ctx, space, categoryId, seed.RentChargeTypeId, 1200m, CalculationMethod.Fixed);
+        var newEnd = new DateTime(2027, 1, 20);
+
+        await _harness.CreateService(seed.ReviewerId).ExtendAsync(new ExtendLeaseInput(
+            lease.Id, newEnd, false, 0, null, null, [],
+            await ExtensionDecisions.ForLeaseAsync(_ctx, lease.Id, newEnd, null, [])));
+
+        var log = await _ctx.SozlesmeIslemGecmisleri.AsNoTracking().SingleAsync(item =>
+            item.LeaseId == lease.Id && item.ActivityType == LeaseActivityType.Extension);
+        var months = (int)billingPeriod;
+        Assert.Equal(1000m, log.OldRentAmount);
+        Assert.Equal(1200m * months, log.NewRentAmount);
+    }
+
     [Fact]
     public async Task Preview_ShouldShowOldFrozenAndCurrentTreeRateSideBySideWithoutWriting()
     {

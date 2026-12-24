@@ -13,4 +13,6 @@ public class SystemSettingEditViewModel
     public SystemSettingInputKind InputKind { get; set; }
     public decimal? MinimumValue { get; set; }
     public decimal? MaximumValue { get; set; }
+    public bool IsLocked { get; set; }
+    public string? LockReason { get; set; }
 }

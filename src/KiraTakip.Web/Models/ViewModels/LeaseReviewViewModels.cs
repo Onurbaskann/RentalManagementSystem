@@ -19,6 +19,7 @@ public interface ILeaseFormViewModel
     decimal? PerformanceBondAmount { get; set; }
     List<int> ShownPreAllocationIds { get; set; }
     bool ConfirmPreAllocationRemoval { get; set; }
+    bool AnchoredMonthlyPeriods { get; set; }
     List<LeaseSpaceOptionDto> SelectedSpaces { get; set; }
     List<LeaseSpaceRootDto> SpaceTreeRoots { get; set; }
     List<TenantListItemDto> Tenants { get; set; }
@@ -46,6 +47,8 @@ public sealed class LeaseDraftViewModel : ILeaseFormViewModel
     [BindNever]
     public List<LeaseBilledAreaFormItem> SavedBilledAreas { get; set; } = [];
     public bool CanEditBilledArea { get; set; }
+    [BindNever]
+    public bool AnchoredMonthlyPeriods { get; set; }
     public int LeaseId { get; set; }
     public string LeaseNo { get; set; } = string.Empty;
     public List<int> SpaceIds { get; set; } = [];

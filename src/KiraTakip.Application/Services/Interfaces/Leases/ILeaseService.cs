@@ -25,6 +25,7 @@ public interface ILeaseService
     Task<List<LeaseSpaceOptionDto>> GetSpaceOptionsAsync(GetLeaseSpaceOptionsInput input);
     /// <summary>Taslak açılınca dönüşecek / kaldırılacak aktif ön tahsisler (yazma yok, kilit yok; kaldırılacak liste ShownPreAllocationIds ile karşılaştırılır).</summary>
     Task<LeasePreAllocationPreviewDto> GetPreAllocationPreviewAsync(GetLeasePreAllocationPreviewInput input);
+    LeaseFormSettingsDto GetFormSettings();
     Task<int> CreateDraftAsync(CreateLeaseDraftInput input);
     Task<LeaseDraftEditDto?> GetDraftForEditAsync(GetLeaseDraftInput input);
     Task<IReadOnlyList<LeaseReviewHistoryDto>> GetReviewHistoryAsync(GetLeaseReviewHistoryInput input);

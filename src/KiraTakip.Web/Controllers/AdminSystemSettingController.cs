@@ -91,6 +91,8 @@ public class AdminSystemSettingController(ISystemSettingService systemSettingSer
         Value = setting.Value,
         InputKind = setting.InputKind,
         MinimumValue = setting.MinimumValue,
-        MaximumValue = setting.MaximumValue
+        MaximumValue = setting.MaximumValue,
+        IsLocked = setting.IsLocked,
+        LockReason = setting.LockReason
     };
 }

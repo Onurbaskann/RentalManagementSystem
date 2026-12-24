@@ -746,6 +746,7 @@ public partial class LeaseController(
 
     private async Task PopulateCreateOptionsAsync(CreateLeaseViewModel viewModel)
     {
+        viewModel.AnchoredMonthlyPeriods = leaseService.GetFormSettings().AnchoredMonthlyPeriods;
         viewModel.CanEditBilledArea = await permissionService.HasPermissionAsync(PermissionCatalog.Lease.EditBilledArea);
         viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(viewModel.SpaceIds));
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
@@ -845,6 +846,7 @@ public partial class LeaseController(
 
     private async Task PopulateDraftOptionsAsync(LeaseDraftViewModel viewModel, bool fromPostedSpaces)
     {
+        viewModel.AnchoredMonthlyPeriods = leaseService.GetFormSettings().AnchoredMonthlyPeriods;
         viewModel.SelectedSpaces = fromPostedSpaces
             ? await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput(viewModel.SpaceIds))
             : viewModel.Areas

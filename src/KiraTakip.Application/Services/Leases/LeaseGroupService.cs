@@ -404,7 +404,7 @@ public class LeaseGroupService(
             if (written.Count > 0) await uow.SaveChangesAsync();
             var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
                 LeaseAmountContextMapper.FromLease(lease),
-                LeaseRateSelectionPolicy.EffectiveMonthForExtension(
+                LeaseRateSelectionPolicy.ExtensionPeriodStart(
                     lease.EndDate.Date.AddDays(1),
                     BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods),
                     lease.StartDate)));

@@ -1,4 +1,6 @@
-﻿using KiraTakip.Data;
+﻿using System.Reflection;
+using KiraTakip.Data;
+using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Infrastructure.Exceptions;
 using KiraTakip.Models.Common;
 using KiraTakip.Models.Dtos;
@@ -61,7 +63,7 @@ public class SystemSettingTests : IDisposable
             repository,
             provider,
             operationalProvider,
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
         var setting = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Reservation.MinimumDurationMinutes);
 
@@ -113,7 +115,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
         return (service, setting);
     }
 
@@ -124,7 +126,7 @@ public class SystemSettingTests : IDisposable
             new SystemSettingRepository(_context),
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
 
         var result = await service.GetPagedAsync(new TableQuery { Page = 2, Size = 5 });
 
@@ -142,7 +144,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
         var maximum = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Reservation.MaximumDurationMinutes);
 
@@ -226,7 +228,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             operationalProvider,
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
         var setting = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Payment.OnlinePaymentEnabled);
 
@@ -244,7 +246,7 @@ public class SystemSettingTests : IDisposable
             repository,
             new RecordingPolicyProvider(),
             new TestOperationalPolicyProvider(),
-            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context), new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
         var setting = (await repository.GetActiveListAsync()).Single(item =>
             item.Key == SystemSettingDefinitions.Payment.OnlinePaymentEnabled);
 
@@ -295,7 +297,75 @@ public class SystemSettingTests : IDisposable
             new TestOperationalPolicyProvider(),
             new UnitOfWork(_context),
             new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context),
-            new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context));
+            new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
+
+    [Fact]
+    public async Task Update_ShouldRejectMonthlyPeriodSettingWhenMonthlyLeaseExists()
+    {
+        var harness = new LeaseServiceTestHarness(_context);
+        var seed = await harness.SeedAsync();
+        await harness.CreateDraftAsync(seed, new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
+        var (service, setting) = await CreateMonthlyPeriodSettingAsync(
+            new KiraTakip.Repositories.Leases.LeaseRepository(_context, TestBusinessClock.Create()));
+        var previousValue = setting.Value;
+        var changed = previousValue == SystemSettingDefinitions.BooleanTrue
+            ? SystemSettingDefinitions.BooleanFalse
+            : SystemSettingDefinitions.BooleanTrue;
+
+        var item = await service.GetByIdAsync(new GetSystemSettingInput(setting.Id));
+        var listed = (await service.GetPagedAsync(new TableQuery { Size = 100 })).Items;
+        var exception = await Assert.ThrowsAsync<BusinessValidationException>(() =>
+            service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, changed)));
+
+        Assert.True(item!.IsLocked);
+        Assert.False(string.IsNullOrWhiteSpace(item.LockReason));
+        Assert.Equal(setting.Key, Assert.Single(listed, entry => entry.IsLocked).Key);
+        Assert.Equal(SystemSettingErrorCodes.Locked, exception.Code);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(
+            previousValue,
+            (await new SystemSettingRepository(_context).GetByIdAsync(setting.Id))!.Value);
+    }
+
+    [Fact]
+    public async Task Update_ShouldChangeMonthlyPeriodSettingWhenNoMonthlyLeaseExists()
+    {
+        var (service, setting) = await CreateMonthlyPeriodSettingAsync(
+            DispatchProxy.Create<ILeaseRepository, NoMonthlyLeaseRepository>());
+        var changed = setting.Value == SystemSettingDefinitions.BooleanTrue
+            ? SystemSettingDefinitions.BooleanFalse
+            : SystemSettingDefinitions.BooleanTrue;
+
+        var item = await service.GetByIdAsync(new GetSystemSettingInput(setting.Id));
+        await service.UpdateAsync(new UpdateSystemSettingInput(setting.Id, changed));
+
+        Assert.False(item!.IsLocked);
+        Assert.Null(item.LockReason);
+        Assert.Equal(changed, (await new SystemSettingRepository(_context).GetByIdAsync(setting.Id))!.Value);
+    }
+
+    private async Task<(SystemSettingService Service, KiraTakip.Models.Entities.SystemSetting Setting)>
+        CreateMonthlyPeriodSettingAsync(ILeaseRepository leaseRepository)
+    {
+        var repository = new SystemSettingRepository(_context);
+        var setting = (await repository.GetActiveListAsync()).Single(item =>
+            item.Key == SystemSettingDefinitions.Lease.AnchoredMonthlyPeriods);
+        var service = new SystemSettingService(
+            repository,
+            new RecordingPolicyProvider(),
+            new TestOperationalPolicyProvider(),
+            new UnitOfWork(_context), new KiraTakip.Repositories.Charges.ChargeTypeRepository(_context),
+            new KiraTakip.Repositories.Payments.PaymentStoreRoutingRepository(_context), leaseRepository);
+        return (service, setting);
+    }
+
+    public class NoMonthlyLeaseRepository : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => targetMethod?.Name == nameof(ILeaseRepository.AnyMonthlyAsync)
+                ? Task.FromResult(false)
+                : throw new NotSupportedException(targetMethod?.Name);
+    }
 
     private async Task<KiraTakip.Models.Entities.SystemSetting> GetOnlinePaymentSettingAsync()
         => (await new SystemSettingRepository(_context).GetActiveListAsync()).Single(item =>

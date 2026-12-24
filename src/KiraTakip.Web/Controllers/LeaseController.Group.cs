@@ -422,6 +422,7 @@ public partial class LeaseController
 
     private async Task PopulateGroupCreateOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
+        viewModel.AnchoredMonthlyPeriods = leaseService.GetFormSettings().AnchoredMonthlyPeriods;
         if (viewModel.SpaceId.HasValue && viewModel.SelectedSpaces.Count == 0)
             viewModel.SelectedSpaces = await leaseService.GetSpaceOptionsAsync(new GetLeaseSpaceOptionsInput([viewModel.SpaceId.Value]));
         viewModel.SpaceTreeRoots = (await leaseService.GetSpaceTreeRootsAsync()).ToList();
@@ -431,6 +432,7 @@ public partial class LeaseController
 
     private async Task PopulateGroupEditOptionsAsync(LeaseGroupFormViewModel viewModel)
     {
+        viewModel.AnchoredMonthlyPeriods = leaseService.GetFormSettings().AnchoredMonthlyPeriods;
         var group = await leaseGroupService.GetDetailAsync(
             new GetLeaseGroupInput(viewModel.GroupId));
         if (group != null)

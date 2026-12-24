@@ -58,6 +58,9 @@ public class LeaseService(
     ILeaseApproverPolicy approverPolicy,
     ICurrentUserPermissions currentUserPermissions) :ILeaseService, ITransactionalService
 {
+    public LeaseFormSettingsDto GetFormSettings()
+        => new(operationalPolicyProvider.Current.AnchoredMonthlyPeriods);
+
     public async Task<List<LeaseListItemDto>> GetAllAsync(GetLeasesInput input)
     {
         var list = await leaseRepository.GetListAsync(
@@ -533,7 +536,7 @@ public class LeaseService(
 
         var newAmount = await statisticsService.GetMonthlyAmountAsync(new GetLeaseMonthlyAmountAtMonthInput(
             LeaseAmountContextMapper.FromLease(lease),
-            LeaseRateSelectionPolicy.EffectiveMonthForExtension(
+            LeaseRateSelectionPolicy.ExtensionPeriodStart(
                 lease.EndDate.Date.AddDays(1),
                 BillingSchedule.From(lease.BillingPeriod, operationalPolicyProvider.Current.AnchoredMonthlyPeriods),
                 lease.StartDate)));

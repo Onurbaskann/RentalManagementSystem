@@ -912,6 +912,10 @@ public class LeaseRepository(ApplicationDbContext ctx, IBusinessClock clock) : R
             && (lease.Status == LeaseStatus.Draft
                 || lease.Status == LeaseStatus.RevisionRequested));
 
+    public Task<bool> AnyMonthlyAsync(CancellationToken cancellationToken = default)
+        => _ctx.Leases.IgnoreQueryFilters()
+            .AnyAsync(lease => !lease.IsDeleted && lease.BillingPeriod == BillingPeriod.Monthly, cancellationToken);
+
     public Task<bool> HasChargesAsync(int leaseId)
         => _ctx.Charges.AsNoTracking().AnyAsync(charge => charge.LeaseId == leaseId);
 

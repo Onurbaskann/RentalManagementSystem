@@ -118,6 +118,10 @@
                             model-number="true"
                             disabled="@readOnly" />
                 <span asp-validation-for="BillingPeriod" class="form-error"></span>
+                @if (Model.AnchoredMonthlyPeriods)
+                {
+                    <p class="text-xs text-muted mt-1" x-show="Number(billingPeriod) === 1" x-cloak>Dönemler başlangıç gününe göre oluşur (ör. 21.10 – 20.11). Bu dönemde kira dışı borç kalemi eklenemez.</p>
+                }
                 <p class="text-xs text-muted mt-1" x-show="Number(billingPeriod) > 1" x-cloak>
                     Dönem başına tek tahakkuk oluşur. Bu dönemde kira dışı borç kalemi eklenemez.
                 </p>

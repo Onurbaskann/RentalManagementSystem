@@ -43,6 +43,7 @@ public static class SystemSettingDefinitions
     public static class Lease
     {
         public const string ExpiringSoonStatusDays = "Lease.ExpiringSoonStatusDays";
+        public const string AnchoredMonthlyPeriods = "Lease.AnchoredMonthlyPeriods";
     }
 
     public static class Dashboard
@@ -102,6 +103,9 @@ public static class SystemSettingDefinitions
         new(13, Lease.ExpiringSoonStatusDays, "Yakında bitecek sözleşme eşiği", "Sözleşme",
             "Sözleşme durumunda 'yakında bitiyor' kabul edilecek gün sayısı.", "30",
             SystemSettingInputKind.Integer, true, 0, 3650),
+        new(20, Lease.AnchoredMonthlyPeriods, "Aylık dönemler başlangıç gününe bağlı", "Sözleşme",
+            "Açıkken aylık sözleşmelerde dönemler başlangıç gününden başlar (ör. 21.10 – 20.11). Aylık sözleşme varken değiştirilemez.",
+            BooleanFalse, SystemSettingInputKind.Boolean, true),
         new(14, Dashboard.ExpiringLeaseLookaheadDays, "Dashboard sözleşme görünüm süresi", "Dashboard",
             "Dashboard üzerinde yaklaşan sözleşmelerin kaç gün önceden gösterileceği.", "60",
             SystemSettingInputKind.Integer, true, 0, 3650),
@@ -260,6 +264,7 @@ public static class SystemSettingDefinitions
             BankMatchingAmountTolerancePercent = ParseRequiredInt(values, BankMatching.AmountTolerancePercent),
             BankMatchingDateToleranceDays = ParseRequiredInt(values, BankMatching.DateToleranceDays),
             OnlinePaymentEnabled = ParseRequiredBool(values, Payment.OnlinePaymentEnabled),
+            AnchoredMonthlyPeriods = ParseRequiredBool(values, Lease.AnchoredMonthlyPeriods),
             BusinessTimeZoneId = values.TryGetValue(General.BusinessTimeZoneId, out var timeZoneId)
                 && !string.IsNullOrWhiteSpace(timeZoneId)
                     ? timeZoneId.Trim()

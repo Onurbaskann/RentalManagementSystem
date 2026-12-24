@@ -13,7 +13,9 @@ public record SystemSettingListItemDto(
     SystemSettingInputKind InputKind,
     bool IsEditable,
     decimal? MinimumValue,
-    decimal? MaximumValue);
+    decimal? MaximumValue,
+    bool IsLocked = false,
+    string? LockReason = null);
 
 public record GetSystemSettingInput(int Id);
 

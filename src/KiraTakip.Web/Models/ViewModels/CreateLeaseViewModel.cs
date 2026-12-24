@@ -13,6 +13,8 @@ public class CreateLeaseViewModel : ILeaseFormViewModel
     [BindNever]
     public List<LeaseBilledAreaFormItem> SavedBilledAreas { get; set; } = [];
     public bool CanEditBilledArea { get; set; }
+    [BindNever]
+    public bool AnchoredMonthlyPeriods { get; set; }
     public int TenantId { get; set; }
     public int? SourceTenantId { get; set; }
     public DateTime StartDate { get; set; }

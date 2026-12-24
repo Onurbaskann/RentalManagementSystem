@@ -79,6 +79,13 @@ public static class LeaseRateSelectionPolicy
     public static DateTime EffectiveMonthForExtension(
         DateTime extensionStart, BillingSchedule schedule, DateTime? anchorStartDate = null)
     {
+        var periodStart = ExtensionPeriodStart(extensionStart, schedule, anchorStartDate);
+        return new DateTime(periodStart.Year, periodStart.Month, 1);
+    }
+
+    public static DateTime ExtensionPeriodStart(
+        DateTime extensionStart, BillingSchedule schedule, DateTime? anchorStartDate = null)
+    {
         if (!schedule.IsCalendarMonthly)
         {
             var anchor = anchorStartDate
@@ -90,7 +97,7 @@ public static class LeaseRateSelectionPolicy
                 periodStart = BillingPeriodPolicy.GetPeriodStart(anchor, schedule.Months, index + 1);
             }
 
-            return new DateTime(periodStart.Year, periodStart.Month, 1);
+            return periodStart;
         }
 
         return extensionStart.Day == 1

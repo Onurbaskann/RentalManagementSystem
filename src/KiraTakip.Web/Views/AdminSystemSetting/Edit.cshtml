@@ -37,7 +37,7 @@
                 }
                 else if (Model.InputKind == SystemSettingInputKind.Boolean)
                 {
-                    <uni-select name="Value" id="Value" items="@boolItems" value="@Model.Value" />
+                    <uni-select name="Value" id="Value" items="@boolItems" value="@Model.Value" disabled="@Model.IsLocked" />
                 }
                 else if (Model.InputKind == SystemSettingInputKind.Decimal)
                 {
@@ -51,11 +51,18 @@
                     <input asp-for="Value" type="text" class="form-control" />
                 }
                 <span asp-validation-for="Value" class="block whitespace-pre-line form-error mt-1"></span>
+                @if (Model.IsLocked)
+                {
+                    <p class="text-xs text-slate-700 mt-1">@Model.LockReason</p>
+                }
             </div>
 
-            <uni-form-actions cancel-url="/Admin/SystemSetting"
-                              submit-text="Kaydet"
-                              permission="@PermissionCatalog.Parameter.Edit" />
+            @if (!Model.IsLocked)
+            {
+                <uni-form-actions cancel-url="/Admin/SystemSetting"
+                                  submit-text="Kaydet"
+                                  permission="@PermissionCatalog.Parameter.Edit" />
+            }
         </form>
     </div>
 </div>

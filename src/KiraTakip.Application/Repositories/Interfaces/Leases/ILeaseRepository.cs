@@ -10,6 +10,7 @@ namespace KiraTakip.Repositories.Interfaces.Leases;
 
 public interface ILeaseRepository : IRepositoryBase<Lease>
 {
+    Task<bool> AnyMonthlyAsync(CancellationToken cancellationToken = default);
     Task<List<LeaseListItemDto>> GetListAsync(string? filter, SpaceAccessScope scope, bool anchoredMonthly);
     Task<PagedResult<LeaseListItemDto>> GetPagedListAsync(
         TableQuery query,

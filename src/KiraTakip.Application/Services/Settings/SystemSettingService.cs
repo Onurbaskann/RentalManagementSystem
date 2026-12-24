@@ -6,6 +6,7 @@ using KiraTakip.Models.Dtos;
 using KiraTakip.Models.Settings;
 using KiraTakip.Repositories.Interfaces;
 using KiraTakip.Repositories.Interfaces.Charges;
+using KiraTakip.Repositories.Interfaces.Leases;
 using KiraTakip.Repositories.Interfaces.Payments;
 using KiraTakip.Repositories.Interfaces.Settings;
 using KiraTakip.Services.Interfaces.Payments;
@@ -20,8 +21,11 @@ public class SystemSettingService(
     IOperationalPolicyProvider operationalPolicyProvider,
     IUnitOfWork unitOfWork,
     IChargeTypeRepository chargeTypeRepository,
-    IPaymentStoreRoutingRepository paymentStoreRoutingRepository) : ISystemSettingService
+    IPaymentStoreRoutingRepository paymentStoreRoutingRepository,
+    ILeaseRepository leaseRepository) : ISystemSettingService
 {
+    private const string MonthlyLeaseLockReason = "Aylık sözleşme bulunduğu için bu ayar değiştirilemez.";
+
     public async Task<PagedResult<SystemSettingListItemDto>> GetPagedAsync(
         TableQuery query,
         CancellationToken cancellationToken = default)
@@ -39,9 +43,13 @@ public class SystemSettingService(
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         var page = Math.Clamp(query.Page, 1, totalPages);
 
+        var items = new List<SystemSettingListItemDto>();
+        foreach (var item in orderedItems.Skip((page - 1) * size).Take(size))
+            items.Add(await WithLockAsync(item, cancellationToken));
+
         return new PagedResult<SystemSettingListItemDto>
         {
-            Items = orderedItems.Skip((page - 1) * size).Take(size).ToList(),
+            Items = items,
             Total = total,
             Page = page,
             Size = size
@@ -53,8 +61,19 @@ public class SystemSettingService(
         CancellationToken cancellationToken = default)
     {
         var setting = await systemSettingRepository.GetByIdAsync(input.Id);
-        return setting == null || !setting.IsActive ? null : ToListItem(setting);
+        var item = setting == null || !setting.IsActive ? null : ToListItem(setting);
+        return item == null ? null : await WithLockAsync(item, cancellationToken);
     }
+
+    private async Task<SystemSettingListItemDto> WithLockAsync(
+        SystemSettingListItemDto item,
+        CancellationToken cancellationToken)
+        => IsMonthlyPeriodSetting(item.Key) && await leaseRepository.AnyMonthlyAsync(cancellationToken)
+            ? item with { IsLocked = true, LockReason = MonthlyLeaseLockReason }
+            : item;
+
+    private static bool IsMonthlyPeriodSetting(string key)
+        => string.Equals(key, SystemSettingDefinitions.Lease.AnchoredMonthlyPeriods, StringComparison.OrdinalIgnoreCase);
 
     public async Task<SystemSettingUpdateResult> UpdateAsync(
         UpdateSystemSettingInput input,
@@ -108,6 +127,13 @@ public class SystemSettingService(
         var warnings = await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var result = new List<string>();
+            Guard.InvalidField(
+                IsMonthlyPeriodSetting(setting.Key)
+                    && !string.Equals(previousValue?.Trim(), normalizedValue, StringComparison.OrdinalIgnoreCase)
+                    && await leaseRepository.AnyMonthlyAsync(ct),
+                nameof(input.Value),
+                MonthlyLeaseLockReason,
+                SystemSettingErrorCodes.Locked);
             setting.Value = normalizedValue;
             await unitOfWork.SaveChangesAsync(ct);
             if (IsOnlinePaymentTurnedOn(setting.Key, previousValue, normalizedValue))
