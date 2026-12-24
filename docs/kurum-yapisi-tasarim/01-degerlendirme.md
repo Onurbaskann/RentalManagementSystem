@@ -93,7 +93,10 @@ S7+ kararları (rezervasyon, grup, portal, onay adımları vb.) iskelet bittikte
 - K5 B: Kamu'da online ödeme modülü var, ayarla kapalı. Bu yüzden F4'te ilk kapatılacak modül online ödeme olmaz. 404 mekaniği yine kurulur, ama ilk gerçek kullanımı S7+ kararlarını bekler.
 - K6 A.
 - K7: Özel'de 3 aylık veya yıllık sözleşme bulunmamalı. Test DB `DBTeknoPark_Test` kontrol edildi: 14 sözleşmenin hepsi aylık, silinecek kayıt yok.
-- K2/K3: **DB damgası kalır.** Damga, veritabanının içindeki tek satırlık bir kayıttır; DB adından bağımsızdır. Kurum ve bağlantı appsettings ve launch profilinden gelir; damga yalnız ikisinin uyuştuğunu denetler. "Damga yoksa ne olur" (K2) ve "nerede durur" (K3) için öneri B/B, Onur'un onayını bekliyor.
+- K2/K3: **DB damgası kalır.** Damga, veritabanının içindeki tek satırlık bir kayıttır; DB adından bağımsızdır. Kurum ve bağlantı appsettings ve launch profilinden gelir; damga yalnız ikisinin uyuştuğunu denetler. Ayrıntılar (Onur onayı):
+  - K2 B: damga yoksa uygulama açılmaz. Her veritabanı için tek satırlık SQL'i Claude verir. Test veritabanlarına Claude yazar, canlıyı Onur çalıştırır.
+  - K3 B: damga, içinde yalnız kurum kodu olan tek satırlık yeni bir tabloda durur.
+- Launch profilleri (A): `launchSettings.json` git'ten çıkarılır. Profillerin yapısını Claude kurar; sunucu, kullanıcı ve şifreyi Onur girer. Yalnız test profilleri kurulur, canlı profil kurulmaz. Not: bu worktree'de dosya zaten `skip-worktree` işaretli; main'de izleniyor.
 - Geçiş dönemi: `DBTeknoPark` ve `DBTeknoPark_Test` çalışmaya devam eder. Onur dalı main'e birleştirip kontrol ettikten sonra bu ikisini silmeyi düşünüyor. O zamana kadar koruma eski adları da kabul eder. Tüm kurumların DB adı aynı: `DBMulkYonetim`, testte `DBMulkYonetim_Test`. Kurumları sunucu ayırır. Varsayılan kurum `EgeTeknopark`. Geliştirme için her kurumun launch profili olacak (EgeTekno, EgeTeknoTest, EgeKamu, EgeKamuTest …).
 - Sonuç: DB koruması (`BranchDatabaseGuard`, test fixture kilidi) ad üzerinden canlıyı ve testi ayıramaz, yalnız `_Test` son ekine bakabilir. F1'de ele alınacak.
 
