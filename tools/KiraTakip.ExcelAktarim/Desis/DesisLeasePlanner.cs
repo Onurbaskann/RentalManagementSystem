@@ -79,7 +79,7 @@ public static class DesisLeasePlanner
                 continue;
             }
 
-            var category = DesisConstants.ExcludedMonthlyContracts.Contains(id) || DesisConstants.ExcludedSpecialContracts.Contains(id)
+            var category = DesisConstants.ExcludedSpecialContracts.Contains(id)
                 ? DesisReportCategory.Excluded
                 : DesisReportCategory.Rejected;
             plan.Excluded.Add(new(id, reason));
@@ -104,7 +104,6 @@ public static class DesisLeasePlanner
         lease = null;
         var subject = $"Sözleşme {id}";
 
-        if (DesisConstants.ExcludedMonthlyContracts.Contains(id)) return "Aylık dönem yapısı sisteme uymuyor; aktarılmadı, elle girilecek.";
         if (DesisConstants.ExcludedSpecialContracts.Contains(id)) return "İrtifak/inşaat özel düzeni; görüşülecek, şimdilik aktarılmadı.";
         if (!ImportRules.TextComparer.Equals(contract.Status, DesisConstants.ActiveStatus)) return $"Beklenmeyen durum '{contract.Status}' (Etkin değil); aktarılmadı.";
         if (contract.TerminationDate is not null) return "Fesih tarihi dolu; aktarılmadı.";

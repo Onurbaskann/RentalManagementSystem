@@ -30,6 +30,7 @@ public static class DesisToolSetup
         await SystemSettingDefaults.EnsureMissingAsync(sp.GetRequiredService<ApplicationDbContext>(), ct);
         await RefreshPoliciesAsync(root, ct);
         await DisableOnlinePaymentAsync(sp, ct);
+        await EnableAnchoredMonthlyAsync(sp, ct);
     }
 
     private static async Task RefreshPoliciesAsync(IServiceProvider root, CancellationToken ct)
@@ -50,6 +51,21 @@ public static class DesisToolSetup
 
         await sp.GetRequiredService<ISystemSettingService>()
             .UpdateAsync(new UpdateSystemSettingInput(setting.Id, SystemSettingDefinitions.BooleanFalse), ct);
+    }
+
+    // DESİS aylık sözleşmeleri başlangıç gününe bağlı dönemle aktarılır (P3). Aylık sözleşme varken ayar kilitlidir; UpdateAsync hata verir.
+    private static async Task EnableAnchoredMonthlyAsync(IServiceProvider sp, CancellationToken ct)
+    {
+        var key = SystemSettingDefinitions.Lease.AnchoredMonthlyPeriods;
+        var settings = await sp.GetRequiredService<ISystemSettingRepository>().GetActiveByKeysAsync([key], ct);
+        var setting = settings.SingleOrDefault()
+            ?? throw new InvalidOperationException($"Sistem ayarı bulunamadı: {key}");
+
+        if (string.Equals(setting.Value?.Trim(), SystemSettingDefinitions.BooleanTrue, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        await sp.GetRequiredService<ISystemSettingService>()
+            .UpdateAsync(new UpdateSystemSettingInput(setting.Id, SystemSettingDefinitions.BooleanTrue), ct);
     }
 }
 

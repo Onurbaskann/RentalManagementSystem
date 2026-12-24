@@ -167,11 +167,10 @@ public class DesisLeasePlannerTests
         Assert.Null(lease.Special);
     }
 
-    [Theory]
-    [InlineData(101)]
-    [InlineData(113)]
-    public void Build_ExcludedContracts_AreListedAndNotPlanned(int id)
+    [Fact]
+    public void Build_ExcludedContracts_AreListedAndNotPlanned()
     {
+        const int id = 113;
         var plan = Plan(Contract(id, Start, End));
 
         Assert.Empty(plan.Leases);

@@ -831,7 +831,7 @@ public sealed class DesisImporter
 
         var snapshots = charges.Select(c => new SystemChargeSnapshot(
             c.PeriodStart, c.PeriodEnd, c.ExpectedAmount, c.KdvAmount, c.TotalAmount,
-            ChargeProrationPolicy.CalculatePeriodMultiplier(c.PeriodStart, header.StartDate, header.EndDate, BillingSchedule.From(header.BillingPeriod, false)) < 1m))
+            ChargeProrationPolicy.CalculatePeriodMultiplier(c.PeriodStart, header.StartDate, header.EndDate, BillingSchedule.From(header.BillingPeriod, _sp.GetRequiredService<IOperationalPolicyProvider>().Current.AnchoredMonthlyPeriods)) < 1m))
             .ToList();
 
         var desisCharges = _wb.Charges.Where(c => c.ContractId == lease.ContractId).ToList();

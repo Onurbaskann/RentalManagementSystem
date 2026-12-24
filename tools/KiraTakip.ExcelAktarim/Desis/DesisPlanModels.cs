@@ -80,7 +80,6 @@ public static class DesisConstants
     public const string PaymentUnapprovedReason = "Mutabakat bekliyor; onaysız aktarıldı (G5).";
     public const string ExpiredReason = "Bitiş tarihi geçmiş; Ended yapıldı (S12).";
 
-    public static readonly IReadOnlySet<int> ExcludedMonthlyContracts = new HashSet<int> { 101 };
     public static readonly IReadOnlySet<int> ExcludedSpecialContracts = new HashSet<int> { 113 };
 
     // İrtifak/inşaat özel düzeni: DESİS'te borç ve ödeme yok. Tüm dönemler için borç oluşturulur, karşılaştırma ve ödeme aktarımı atlanır (Onur, 2026-12-21).
